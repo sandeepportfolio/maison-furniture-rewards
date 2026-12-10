@@ -689,6 +689,24 @@ h3{text-wrap:balance}
 .direct a:hover{background:var(--on-cobalt-wash-2)}
 .direct span{font-size:14px;color:var(--on-cobalt-3)}
 .direct b{font:500 17px/1.2 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* book a demo: the bottom-of-page way in, on the cobalt band */
+.demo-cta{margin-top:36px;max-width:420px;padding:22px 22px 24px;border-radius:var(--r-panel);background:var(--paper);color:var(--ink);box-shadow:0 30px 60px -36px var(--shade-deep)}
+.demo-cta h3{font:500 24px/1.15 var(--display);letter-spacing:-.025em}
+.demo-cta p{margin-top:8px;color:var(--ink-2);font-size:16px;line-height:1.45}
+.demo-cta .btn{margin-top:18px;width:100%}
+.demo-cta .btn svg{width:18px;height:18px;transition:transform .3s var(--ease)}
+@media(hover:hover) and (pointer:fine){.demo-cta .btn:hover svg{transform:translateX(3px)}}
+.contact .demo-cta :focus-visible{outline-color:var(--cobalt)}
+/* the floating way in: shows once the hero is gone, steps aside for the contact band and footer */
+.demo-fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px));z-index:55;display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 22px 0 18px;border-radius:999px;background:var(--cobalt);color:var(--on-cobalt);font:500 16px/1 var(--sans);text-decoration:none;white-space:nowrap;box-shadow:0 2px 4px var(--shade-1),0 18px 40px -14px var(--shade-deep);opacity:0;visibility:hidden;transform:translateY(calc(100% + 24px));transition:transform .5s var(--ease),opacity .3s var(--ease),background-color .2s var(--ease),visibility 0s linear .5s}
+.demo-fab.show{opacity:1;visibility:visible;transform:none;transition:transform .5s var(--ease),opacity .3s var(--ease),background-color .2s var(--ease),visibility 0s}
+.demo-fab svg{width:20px;height:20px;flex:none}
+.demo-fab:active{transform:scale(.97)}
+@media(hover:hover) and (pointer:fine){.demo-fab:hover{background:var(--cobalt-2)}}
+.demo-fab .long{display:none}
+@media(min-width:420px){.demo-fab .long{display:inline}.demo-fab .short{display:none}}
+body.lock .demo-fab{opacity:0;visibility:hidden}
+@media print{.demo-fab{display:none}}
 .form{position:relative;background:var(--paper);color:var(--ink);border-radius:var(--r-panel);padding:clamp(24px,3vw,36px);box-shadow:0 40px 80px -40px var(--shade-deep)}
 .form h3{font:500 22px/1.2 var(--display);letter-spacing:-.02em}
 .form fieldset{border:0;margin:0;padding:0;min-width:0}
@@ -793,6 +811,7 @@ h3{text-wrap:balance}
   </nav>
   <div class="sheet-foot">
     <a class="btn btn-primary" href="#contact">Tell us what&rsquo;s on your mind</a>
+    <p><a href="/studio/book">Book a 30-minute demo call</a></p>
     <p>Or text <a href="sms:+12813071280">(281) 307-1280</a></p>
     <p><a href="/">Back to Regent Stays</a></p>
   </div>
@@ -1317,6 +1336,11 @@ h3{text-wrap:balance}
         <p class="sub">What&rsquo;s on your mind?</p>
       </div>
       <p class="lede" data-reveal>Tell us in your own words, and a sentence is plenty. We&rsquo;ll follow up by text, email or a quick call, whichever you prefer.</p>
+      <div class="demo-cta" data-reveal id="demo">
+        <h3>Rather see it live?</h3>
+        <p>Book a free 30-minute demo call on Google Meet. Pick any open time, starting at 10&nbsp;AM Central.</p>
+        <a class="btn btn-primary" href="/studio/book">Schedule a demo call<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
       <div class="direct" data-reveal>
         <a href="tel:+12813071280"><span>Call or text</span><b>(281) 307-1280</b></a>
         <a href="mailto:hello@bookwithregent.com?subject=Regent%20Studio"><span>Email</span><b>hello@bookwithregent.com</b></a>
@@ -1386,6 +1410,8 @@ h3{text-wrap:balance}
   </div>
   <div class="foot-mark" aria-hidden="true">Studio</div>
 </footer>
+
+<a class="demo-fab" id="demoFab" href="/studio/book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9.5 14.5l2 2 3.5-3.5"/></svg><span class="long">Book a 30-min demo</span><span class="short">Book a demo</span></a>
 
 <script>
 (() => {
@@ -2081,6 +2107,20 @@ function setMotion(paused) {
   figs.forEach(({ stage, fig }) => paused ? stopTour(stage) : startTour(stage, fig));
 }
 if (motionBtn) motionBtn.addEventListener('click', () => setMotion(!motion.paused));
+
+/* ── Book a demo: the floating pill ── */
+(() => {
+  const fab = $('#demoFab');
+  if (!fab) return;
+  const blockers = [$('#top'), $('#contact'), $('.foot')].filter(Boolean);
+  if (!hasIO || !blockers.length) { fab.classList.add('show'); return; }
+  const inView = new Set();
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting) inView.add(e.target); else inView.delete(e.target); });
+    fab.classList.toggle('show', inView.size === 0);
+  }, { threshold: 0, rootMargin: '0px 0px -12% 0px' });
+  blockers.forEach(el => io.observe(el));
+})();
 
 /* ── Hairline figures: the services plates ── */
 window.hairline = fig => {

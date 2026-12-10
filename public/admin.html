@@ -595,6 +595,11 @@ textarea{resize:vertical}
         PM Inquiries
         <span class="nav-badge" id="navPmBadge" style="display:none">0</span>
       </a>
+      <a href="#" class="nav-link" data-section="studio-demos">
+        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M10 13.5l4 2.25-4 2.25z"/></svg>
+        Studio Demos
+        <span class="nav-badge" id="navStudioBadge" style="display:none">0</span>
+      </a>
       <a href="#" class="nav-link" data-section="invoices">
         <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
         Custom Invoice
@@ -847,6 +852,28 @@ textarea{resize:vertical}
       </div>
       <div id="pmTable" style="overflow-x:auto">
         <div class="loading-state"><span class="spinner"></span> Loading PM inquiries...</div>
+      </div>
+    </div>
+
+    <!-- ═══ STUDIO DEMOS ═══ -->
+    <!-- Regent Studio demo calls booked at /studio/book. The booking engine
+         (Cal.com, cal.com/regentstudio/demo) is the source of truth; see studio-bookings.js. -->
+    <div class="section" id="sec-studio-demos">
+      <div class="filter-bar" style="margin-bottom:1rem;display:flex;align-items:center;gap:.8rem;flex-wrap:wrap">
+        <select id="sdFilter" aria-label="Show" style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:.5rem .8rem;color:var(--text);font-size:.85rem;font-family:inherit">
+          <option value="upcoming">Upcoming</option>
+          <option value="past">Past</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="all">All</option>
+        </select>
+        <span id="sdCount" style="font-size:.82rem;color:var(--text-2)"></span>
+        <span id="sdSync" style="font-size:.78rem;color:var(--text-3)"></span>
+        <span style="flex:1"></span>
+        <a class="btn" href="/studio/book" target="_blank" rel="noopener">Booking page</a>
+        <a class="btn" id="sdEngine" href="#" target="_blank" rel="noopener" title="Availability, Google Calendar connection and event settings">Manage availability</a>
+      </div>
+      <div id="sdList">
+        <div class="loading-state"><span class="spinner"></span> Loading demo calls...</div>
       </div>
     </div>
 
@@ -1449,7 +1476,7 @@ $('loginForm').addEventListener('submit', async (e) => {
       authenticated = true;
       currentUser = data.username || '';
       showDashboard();
-      loadOverview();
+      openInitialSection();
     } else {
       errEl.textContent = data.error || 'Invalid credentials';
       errEl.style.display = 'block';
@@ -1465,6 +1492,15 @@ $('loginForm').addEventListener('submit', async (e) => {
   }
 });
 
+// Lets links such as /admin#studio-demos (used in the demo-call emails) open
+// straight to a section after sign-in.
+function openInitialSection() {
+  const wanted = (location.hash || '').slice(1);
+  if (wanted && wanted !== 'overview' && sectionMeta[wanted] && $('sec-' + wanted)) switchSection(wanted);
+  else loadOverview();
+  if (wanted !== 'studio-demos') loadStudioDemos({ badgeOnly: true });
+}
+
 async function checkAuth() {
   try {
     const data = await fetch('/api/admin/auth-check', { credentials: 'same-origin' });
@@ -1473,7 +1509,7 @@ async function checkAuth() {
       authenticated = true;
       currentUser = json.username || '';
       showDashboard();
-      loadOverview();
+      openInitialSection();
     } else {
       showLogin();
     }
@@ -1504,6 +1540,7 @@ const sectionMeta = {
   properties: { title: 'Properties', subtitle: 'Configure property details and visibility' },
   invoices: { title: 'Custom Invoice', subtitle: 'Create reservations with custom pricing and send payment links' },
   'pm-inquiries': { title: 'PM Inquiries', subtitle: 'Property management inquiry submissions' },
+  'studio-demos': { title: 'Studio Demos', subtitle: 'Regent Studio demo calls booked at /studio/book (30 min, Google Meet)' },
   'guest-messages': { title: 'Guest Messages', subtitle: 'Messages from guests via the Trip Portal' },
   maintenance: { title: 'Maintenance', subtitle: 'Manage guest maintenance requests and work orders' },
   careers: { title: 'Careers', subtitle: 'Review job applications and resumes' },
@@ -1545,6 +1582,7 @@ function loadSectionData(section) {
     case 'properties': loadProperties(); break;
     case 'invoices': loadInvoices(); break;
     case 'pm-inquiries': loadPmInquiries(); break;
+    case 'studio-demos': loadStudioDemos(); break;
     case 'guest-messages': loadGuestMessages(); break;
     case 'maintenance': loadMaintenance(); break;
     case 'careers': loadCareers(); break;
@@ -2381,6 +2419,123 @@ async function togglePropVisibility(slug, visible) {
 $('setMaintenance').addEventListener('change', (e) => {
   $('maintLabel').textContent = e.target.checked ? 'On' : 'Off';
 });
+
+/* ═══════════════════════════════════════════════════════════
+   STUDIO DEMOS
+   ═══════════════════════════════════════════════════════════ */
+let allStudioDemos = [];
+let studioDemoRetry = null;
+
+function sdIsCancelled(b) { return b.status === 'cancelled' || b.status === 'rejected'; }
+function sdIsUpcoming(b) { return !sdIsCancelled(b) && new Date(b.endTime).getTime() > Date.now(); }
+
+function sdAnswer(responses, key) {
+  if (!responses || typeof responses !== 'object') return '';
+  const v = responses[key];
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  if (Array.isArray(v)) return v.join(', ');
+  if (typeof v === 'object' && typeof v.value === 'string') return v.value;
+  return String(v);
+}
+
+function sdWhen(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return iso || '--';
+  return d.toLocaleString('en-US', { timeZone: 'America/Chicago', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT';
+}
+
+function sdAgo(iso) {
+  if (!iso) return 'never';
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.round(s / 60) + ' min ago';
+  if (s < 86400) return Math.round(s / 3600) + ' h ago';
+  return new Date(iso).toLocaleDateString();
+}
+
+async function loadStudioDemos(opts = {}) {
+  try {
+    const data = await api('/api/admin/studio-demos');
+    allStudioDemos = Array.isArray(data.bookings) ? data.bookings : [];
+    const upcoming = allStudioDemos.filter(sdIsUpcoming).length;
+    const badge = $('navStudioBadge');
+    if (upcoming > 0) { badge.textContent = upcoming; badge.style.display = ''; }
+    else { badge.style.display = 'none'; }
+    if (opts.badgeOnly) return;
+    if (data.engineUrl) $('sdEngine').href = data.engineUrl + '/availability';
+    $('sdSync').textContent = 'Synced ' + sdAgo(data.lastSyncedAt);
+    renderStudioDemos();
+    // The page also asked the booking engine for a fresh copy; show it once it lands.
+    clearTimeout(studioDemoRetry);
+    if (data.resyncRequested && !opts.isRetry) {
+      studioDemoRetry = setTimeout(() => { if (currentSection === 'studio-demos') loadStudioDemos({ isRetry: true }); }, 5000);
+    }
+  } catch (e) {
+    if (opts.badgeOnly || e.message === 'Unauthorized') return;
+    $('sdList').innerHTML = '<div style="color:var(--text-2);padding:1rem">Failed to load demo calls</div>';
+  }
+}
+
+function renderStudioDemos() {
+  const filter = $('sdFilter').value;
+  let rows = allStudioDemos.slice();
+  if (filter === 'upcoming') rows = rows.filter(sdIsUpcoming).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  else if (filter === 'past') rows = rows.filter(b => !sdIsCancelled(b) && !sdIsUpcoming(b));
+  else if (filter === 'cancelled') rows = rows.filter(sdIsCancelled);
+  $('sdCount').textContent = `${rows.length} call${rows.length === 1 ? '' : 's'}`;
+
+  if (!rows.length) {
+    const empty = { upcoming: 'No upcoming demo calls', past: 'No past demo calls', cancelled: 'No cancelled demo calls', all: 'No demo calls yet' }[filter] || 'No demo calls';
+    $('sdList').innerHTML = `<div style="color:var(--text-2);padding:2rem;text-align:center">${empty}. People book at <a href="/studio/book" target="_blank" rel="noopener" style="color:var(--copper)">bookwithregent.com/studio/book</a>.</div>`;
+    return;
+  }
+
+  const statusStyle = {
+    accepted: ['Confirmed', 'var(--green)'],
+    pending: ['Pending', 'var(--amber)'],
+    awaiting_host: ['Awaiting host', 'var(--amber)'],
+    cancelled: ['Cancelled', 'var(--red)'],
+    rejected: ['Rejected', 'var(--red)'],
+  };
+  const th = 'padding:.6rem .5rem;color:var(--text-2);font-weight:500;white-space:nowrap';
+  const td = 'padding:.65rem .5rem;vertical-align:top';
+  $('sdList').innerHTML = `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.85rem">
+    <thead><tr style="border-bottom:1px solid var(--border);text-align:left">
+      <th style="${th}">When</th><th style="${th}">Name</th><th style="${th}">Email</th><th style="${th}">Phone</th>
+      <th style="${th}">What they want to discuss</th><th style="${th}">Google Meet</th><th style="${th}">Status</th>
+    </tr></thead>
+    <tbody>${rows.map(b => {
+      const a = (b.attendees && b.attendees[0]) || {};
+      const name = a.name || sdAnswer(b.responses, 'name') || '—';
+      const company = sdAnswer(b.responses, 'company');
+      const email = a.email || sdAnswer(b.responses, 'email');
+      const phone = sdAnswer(b.responses, 'phone') || a.phoneNumber || sdAnswer(b.responses, 'attendeePhoneNumber');
+      const notes = sdAnswer(b.responses, 'notes');
+      const [label, color] = b.status === 'cancelled' && b.rescheduled
+        ? ['Rescheduled', 'var(--text-2)']
+        : statusStyle[b.status] || [b.status || '—', 'var(--text-2)'];
+      const manage = b.manageUrl && /^https:\/\/app\.cal\.com\//.test(b.manageUrl)
+        ? `<div><a href="${esc(b.manageUrl)}" target="_blank" rel="noopener" style="color:var(--text-3);font-size:.75rem;font-weight:400">Manage</a></div>`
+        : '';
+      const theirZone = a.timeZone && a.timeZone !== 'America/Chicago' ? `<div style="color:var(--text-3);font-size:.75rem">${esc(a.timeZone)}</div>` : '';
+      const meet = b.meetingUrl && /^https:\/\//.test(b.meetingUrl)
+        ? `<a href="${esc(b.meetingUrl)}" target="_blank" rel="noopener" style="color:var(--copper);font-weight:600">Join</a>`
+        : '<span style="color:var(--text-3)">—</span>';
+      return `<tr style="border-bottom:1px solid var(--border)">
+        <td style="${td};white-space:nowrap;font-weight:500">${esc(sdWhen(b.startTime))}${theirZone}</td>
+        <td style="${td}">${esc(name)}${company ? `<div style="color:var(--text-3);font-size:.75rem">${esc(company)}</div>` : ''}</td>
+        <td style="${td}">${email ? `<a href="mailto:${esc(email)}" style="color:var(--copper)">${esc(email)}</a>` : '—'}</td>
+        <td style="${td};white-space:nowrap">${phone ? `<a href="tel:${esc(phone)}" style="color:var(--text)">${esc(phone)}</a>` : '—'}</td>
+        <td style="${td};max-width:320px;white-space:pre-wrap">${esc(notes) || '<span style="color:var(--text-3)">—</span>'}${b.cancellationReason ? `<div style="color:var(--red);font-size:.78rem;margin-top:4px">Reason: ${esc(b.cancellationReason)}</div>` : ''}</td>
+        <td style="${td}">${meet}</td>
+        <td style="${td};white-space:nowrap;color:${color};font-weight:600">${esc(label)}${manage}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+$('sdFilter').addEventListener('change', renderStudioDemos);
 
 /* ═══════════════════════════════════════════════════════════
    PM INQUIRIES

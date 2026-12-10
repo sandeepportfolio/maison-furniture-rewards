@@ -397,6 +397,11 @@ const resumeUpload = multer({
   }
 });
 
+// Regent Studio demo calls (see studio-bookings.js). Mounted before the JSON
+// parser because the sync route checks a signature over the raw request body.
+const studioBookings = require('./studio-bookings');
+studioBookings.mountStudioBookings(app, { db, requireAuth });
+
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
@@ -491,6 +496,7 @@ app.get('/sitemap.xml', (req, res) => {
     { loc: '/availability', priority: '0.9', changefreq: 'daily' },
     { loc: '/management', priority: '0.7', changefreq: 'monthly' },
     { loc: '/studio', priority: '0.7', changefreq: 'monthly' },
+    { loc: '/studio/book', priority: '0.6', changefreq: 'monthly' },
     { loc: '/regent-inbox', priority: '0.6', changefreq: 'monthly' },
     { loc: '/regent-inbox/privacy', priority: '0.3', changefreq: 'yearly' },
     { loc: '/privacy-policy', priority: '0.3', changefreq: 'yearly' }
@@ -2662,6 +2668,12 @@ app.get(['/regent-ai', '/regent-ai/'], (req, res) => {
 app.get(['/studio', '/studio/'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'studio.html'));
 });
+// Book a 30-minute Regent Studio demo call. The calendar is Cal.com's booking
+// page (cal.com/regentstudio/demo) embedded inline; see studio-bookings.js.
+app.get(['/studio/book', '/studio/book/'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'studio-book.html'));
+});
+app.get(['/studio/demo', '/book-demo'], (req, res) => res.redirect(301, '/studio/book'));
 
 // Serve Careers page
 app.get('/careers', (req, res) => {
@@ -7137,6 +7149,10 @@ app.listen(PORT, '0.0.0.0', () => {
   // seconds later, purely to seed codes into a database that persists locally
   // anyway. Set GUESTY_SEED_TRIP_CODES=true to opt a local run back in.
   const isProductionHost = Boolean(process.env.RENDER) || process.env.NODE_ENV === 'production';
+
+  // Studio demo calls live in the booking engine; rebuild the admin's copy
+  // that this deploy just wiped, then keep it fresh.
+  studioBookings.startStudioBookingsSync({ isProductionHost });
   if (isProductionHost || process.env.GUESTY_SEED_TRIP_CODES === 'true') {
     setTimeout(() => {
       seedTripCodesFromGuesty({ reason: 'startup' }).catch(() => {});
