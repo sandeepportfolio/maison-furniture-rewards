@@ -497,6 +497,7 @@ app.get('/sitemap.xml', (req, res) => {
     { loc: '/management', priority: '0.7', changefreq: 'monthly' },
     { loc: '/studio', priority: '0.7', changefreq: 'monthly' },
     { loc: '/studio/book', priority: '0.6', changefreq: 'monthly' },
+    { loc: '/studio/privacy', priority: '0.3', changefreq: 'yearly' },
     { loc: '/regent-inbox', priority: '0.6', changefreq: 'monthly' },
     { loc: '/regent-inbox/privacy', priority: '0.3', changefreq: 'yearly' },
     { loc: '/privacy-policy', priority: '0.3', changefreq: 'yearly' }
@@ -2674,6 +2675,10 @@ app.get(['/studio/book', '/studio/book/'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'studio-book.html'));
 });
 app.get(['/studio/demo', '/book-demo'], (req, res) => res.redirect(301, '/studio/book'));
+// Regent Studio privacy policy. Meta lead forms for Studio ads link here.
+app.get(['/studio/privacy', '/studio/privacy/'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'studio-privacy.html'));
+});
 
 // Serve Careers page
 app.get('/careers', (req, res) => {
