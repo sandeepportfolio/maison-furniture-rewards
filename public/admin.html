@@ -272,6 +272,50 @@ textarea{resize:vertical}
 .toggle input:checked+.slider{background:var(--copper)}
 .toggle input:checked+.slider::before{transform:translateX(20px)}
 
+/* ── Studio demo email controls ── */
+.sd-mail{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:0 1.15rem;margin-bottom:1.5rem;font-size:.88rem}
+.sd-mail-head,.sd-mail-notice,.sd-mail-row,.sd-mail-tools,.sd-mail-more,.sd-mail-links{display:flex;align-items:center;gap:1rem}
+.sd-mail-head{padding:.75rem 0;gap:2.5rem;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sd-mail-row{min-height:44px;justify-content:space-between;font-weight:500;cursor:pointer}
+.sd-mail-head .sd-mail-row{font-size:.96rem}
+.sd-mail-row small,.sd-mail-note{display:block;color:var(--text-2);font-size:.8rem;font-weight:400;line-height:1.5;margin-top:.18rem;overflow-wrap:anywhere}
+.sd-mail-row .toggle{display:block;flex:none}
+.sd-mail-row input{position:absolute;inset:0;width:100%;height:100%;cursor:inherit}
+.sd-mail-row input:focus-visible+.slider{outline:2px solid var(--copper-soft);outline-offset:3px}
+.sd-mail-row input:disabled+.slider{opacity:.5}
+.sd-mail-row:has(:disabled){cursor:default;color:var(--text-2)}
+.sd-mail-row .slider{pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.sd-mail-row:has([aria-disabled=true]){cursor:progress}
+.sd-mail-row [aria-disabled=true]+.slider{opacity:.7}
+.sd-mail-tools{justify-content:space-between}
+.sd-mail-more{font-size:.83rem;color:var(--copper-soft);font-weight:500;gap:.45rem;min-height:44px}
+.sd-mail-more:hover,.sd-mail-links a:hover{color:var(--text)}
+.sd-mail-more svg{transition:transform .2s var(--ease)}
+.sd-mail-more[aria-expanded=true] svg{transform:rotate(180deg)}
+.sd-mail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2.5rem;border-top:1px solid var(--border);padding:1rem 0}
+.sd-mail-grid .sd-mail-row{padding:.35rem 0}
+.sd-mail h3{font-size:.74rem;letter-spacing:.07em;color:var(--copper-soft);text-transform:uppercase;font-weight:600;margin-bottom:.3rem}
+.sd-mail-links{flex-wrap:wrap;border-top:1px solid var(--border);padding:.7rem 0;gap:.25rem 1.3rem}
+.sd-mail-links h3{margin:0}
+.sd-mail-links a{font-size:.82rem;color:#ddd;padding:.42rem 0;text-decoration:underline;text-underline-offset:.24em;text-decoration-color:#666}
+.sd-mail-notice{color:var(--text-2);font-size:.84rem;justify-content:space-between}
+.sd-mail-notice:has(#sdMailStatus:not(:empty)){padding:.8rem 0}
+.sd-mail-notice .btn[hidden]{display:none}
+#sdMailFeedback{color:var(--text-2);font-size:.8rem}
+#sdMailStatus[data-error=true]{color:#ffb49a}
+#sdList .sd-manage{display:inline-block;color:var(--text-2);font-size:.8rem;font-weight:400;text-decoration:underline;text-underline-offset:.2em;padding:.35rem 0}
+#sdList .sd-manage:hover{color:var(--text)}
+@media(max-width:980px){
+  .sd-mail-head{display:block;padding-bottom:0}
+  .sd-mail-tools{border-top:1px solid var(--border);margin-top:.7rem;flex-direction:row-reverse;gap:.35rem;flex-wrap:wrap}
+  #sdMailFeedback:empty{display:none}
+  .sd-mail-more{flex:1;justify-content:space-between}
+  .sd-mail-grid{grid-template-columns:1fr;gap:1rem}
+  .sd-mail-links{gap:.15rem 1rem}
+  .sd-mail-links h3{width:100%;margin-bottom:.3rem}
+  .sd-mail-links a{padding:.75rem 0}
+}
+
 /* ── Visibility toggle ── */
 .vis-toggle{display:flex;align-items:center;gap:.4rem;cursor:pointer;font-size:.82rem;color:var(--text-2);transition:color .2s}
 .vis-toggle:hover{color:var(--text)}
@@ -859,8 +903,55 @@ textarea{resize:vertical}
     <!-- Regent Studio demo calls booked at /studio/book. The booking engine
          (Cal.com, cal.com/regentstudio/demo) is the source of truth; see studio-bookings.js. -->
     <div class="section" id="sec-studio-demos">
+      <section class="sd-mail" aria-label="Studio demo email settings">
+        <div class="sd-mail-notice">
+          <span id="sdMailStatus" role="status">Loading email settings…</span>
+          <button type="button" class="btn btn-sm" id="sdMailRetry" hidden>Try again</button>
+        </div>
+        <div id="sdMailControls" hidden>
+          <div class="sd-mail-head">
+            <label class="sd-mail-row">
+              <span>Copy customer emails<small id="sdCopyRecipients"></small></span>
+              <span class="toggle"><input type="checkbox" role="switch" name="customerCopies" aria-label="Copy customer emails" aria-describedby="sdCopyRecipients"><span class="slider"></span></span>
+            </label>
+            <div class="sd-mail-tools">
+              <span id="sdMailFeedback" role="status"></span>
+              <button type="button" class="sd-mail-more" id="sdMailMore" aria-expanded="false" aria-controls="sdMailOptions">
+                Email settings &amp; previews
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="sdMailOptions" hidden>
+            <div class="sd-mail-grid">
+              <div>
+                <h3>Team inboxes</h3>
+                <label class="sd-mail-row">
+                  <span>Include reminder copies<small id="sdCopyHelp"></small></span>
+                  <span class="toggle"><input type="checkbox" role="switch" name="copyReminders" aria-label="Include reminder copies" aria-describedby="sdCopyHelp"><span class="slider"></span></span>
+                </label>
+                <label class="sd-mail-row">
+                  <span>Alerts for bookings, reschedules and cancellations<small id="sdProviders"></small></span>
+                  <span class="toggle"><input type="checkbox" role="switch" name="providerAlerts" aria-label="Alerts for bookings, reschedules and cancellations" aria-describedby="sdProviders"><span class="slider"></span></span>
+                </label>
+              </div>
+              <div>
+                <h3>Customer reminders</h3>
+                <label class="sd-mail-row">One day before
+                  <span class="toggle"><input type="checkbox" role="switch" name="reminderDay"><span class="slider"></span></span>
+                </label>
+                <label class="sd-mail-row">30 minutes before
+                  <span class="toggle"><input type="checkbox" role="switch" name="reminder30"><span class="slider"></span></span>
+                </label>
+                <p class="sd-mail-note">Only confirmed calls get reminders. Moving a call updates the reminders. Cancelling stops them.</p>
+              </div>
+            </div>
+            <div class="sd-mail-links"><h3>Customer previews</h3><span id="sdMailLinks" style="display:contents"></span></div>
+          </div>
+        </div>
+      </section>
       <div class="filter-bar" style="margin-bottom:1rem;display:flex;align-items:center;gap:.8rem;flex-wrap:wrap">
-        <select id="sdFilter" aria-label="Show" style="background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:.5rem .8rem;color:var(--text);font-size:.85rem;font-family:inherit">
+        <select id="sdFilter" aria-label="Show demo calls" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-btn);padding:.5rem .8rem;color:var(--text);font-size:.85rem;font-family:inherit">
           <option value="upcoming">Upcoming</option>
           <option value="past">Past</option>
           <option value="cancelled">Cancelled</option>
@@ -870,7 +961,7 @@ textarea{resize:vertical}
         <span id="sdSync" style="font-size:.78rem;color:var(--text-3)"></span>
         <span style="flex:1"></span>
         <a class="btn" href="/studio/book" target="_blank" rel="noopener">Booking page</a>
-        <a class="btn" id="sdEngine" href="#" target="_blank" rel="noopener" title="Availability, Google Calendar connection and event settings">Manage availability</a>
+        <a class="btn" id="sdEngine" href="https://app.cal.com/availability" target="_blank" rel="noopener" title="Availability, Google Calendar connection and event settings">Manage availability</a>
       </div>
       <div id="sdList">
         <div class="loading-state"><span class="spinner"></span> Loading demo calls...</div>
@@ -1340,7 +1431,7 @@ async function api(path, opts = {}) {
     }
     if (!r.ok) {
       const err = await r.json().catch(() => ({ error: r.statusText }));
-      throw new Error(err.error || r.statusText);
+      throw Object.assign(new Error(err.error || r.statusText), { status: r.status });
     }
     return r.json();
   } catch (e) {
@@ -1582,7 +1673,7 @@ function loadSectionData(section) {
     case 'properties': loadProperties(); break;
     case 'invoices': loadInvoices(); break;
     case 'pm-inquiries': loadPmInquiries(); break;
-    case 'studio-demos': loadStudioDemos(); break;
+    case 'studio-demos': loadStudioDemos(); loadStudioEmails(); break;
     case 'guest-messages': loadGuestMessages(); break;
     case 'maintenance': loadMaintenance(); break;
     case 'careers': loadCareers(); break;
@@ -2426,7 +2517,7 @@ $('setMaintenance').addEventListener('change', (e) => {
 let allStudioDemos = [];
 let studioDemoRetry = null;
 
-function sdIsCancelled(b) { return b.status === 'cancelled' || b.status === 'rejected'; }
+function sdIsCancelled(b) { return b.rescheduled || b.rescheduledToUid || ['cancelled', 'canceled', 'rejected'].includes(b.status); }
 function sdIsUpcoming(b) { return !sdIsCancelled(b) && new Date(b.endTime).getTime() > Date.now(); }
 
 function sdAnswer(responses, key) {
@@ -2464,7 +2555,6 @@ async function loadStudioDemos(opts = {}) {
     if (upcoming > 0) { badge.textContent = upcoming; badge.style.display = ''; }
     else { badge.style.display = 'none'; }
     if (opts.badgeOnly) return;
-    if (data.engineUrl) $('sdEngine').href = data.engineUrl + '/availability';
     $('sdSync').textContent = 'Synced ' + sdAgo(data.lastSyncedAt);
     renderStudioDemos();
     // The page also asked the booking engine for a fresh copy; show it once it lands.
@@ -2497,6 +2587,7 @@ function renderStudioDemos() {
     pending: ['Pending', 'var(--amber)'],
     awaiting_host: ['Awaiting host', 'var(--amber)'],
     cancelled: ['Cancelled', 'var(--red)'],
+    canceled: ['Cancelled', 'var(--red)'],
     rejected: ['Rejected', 'var(--red)'],
   };
   const th = 'padding:.6rem .5rem;color:var(--text-2);font-weight:500;white-space:nowrap';
@@ -2513,21 +2604,22 @@ function renderStudioDemos() {
       const email = a.email || sdAnswer(b.responses, 'email');
       const phone = sdAnswer(b.responses, 'phone') || a.phoneNumber || sdAnswer(b.responses, 'attendeePhoneNumber');
       const notes = sdAnswer(b.responses, 'notes');
-      const [label, color] = b.status === 'cancelled' && b.rescheduled
+      const [label, color] = b.rescheduled || b.rescheduledToUid
         ? ['Rescheduled', 'var(--text-2)']
         : statusStyle[b.status] || [b.status || '—', 'var(--text-2)'];
-      const manage = b.manageUrl && /^https:\/\/app\.cal\.com\//.test(b.manageUrl)
-        ? `<div><a href="${esc(b.manageUrl)}" target="_blank" rel="noopener" style="color:var(--text-3);font-size:.75rem;font-weight:400">Manage</a></div>`
+      const active = sdIsUpcoming(b) && b.status === 'accepted';
+      const manage = active && Date.parse(b.startTime) > Date.now() && /^https:\/\/app\.cal\.com\/booking\/[\w-]+$/.test(b.manageUrl)
+        ? `<div><a class="sd-manage" href="${escH(b.manageUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Manage demo for ${escH(String(name))}, reschedule or cancel" title="Reschedule or cancel in Cal.com">Manage</a></div>`
         : '';
       const theirZone = a.timeZone && a.timeZone !== 'America/Chicago' ? `<div style="color:var(--text-3);font-size:.75rem">${esc(a.timeZone)}</div>` : '';
-      const meet = b.meetingUrl && /^https:\/\//.test(b.meetingUrl)
-        ? `<a href="${esc(b.meetingUrl)}" target="_blank" rel="noopener" style="color:var(--copper);font-weight:600">Join</a>`
+      const meet = active && /^https:\/\/meet\.google\.com\//.test(b.meetingUrl)
+        ? `<a href="${escH(b.meetingUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--copper);font-weight:600">Join</a>`
         : '<span style="color:var(--text-3)">—</span>';
       return `<tr style="border-bottom:1px solid var(--border)">
         <td style="${td};white-space:nowrap;font-weight:500">${esc(sdWhen(b.startTime))}${theirZone}</td>
         <td style="${td}">${esc(name)}${company ? `<div style="color:var(--text-3);font-size:.75rem">${esc(company)}</div>` : ''}</td>
-        <td style="${td}">${email ? `<a href="mailto:${esc(email)}" style="color:var(--copper)">${esc(email)}</a>` : '—'}</td>
-        <td style="${td};white-space:nowrap">${phone ? `<a href="tel:${esc(phone)}" style="color:var(--text)">${esc(phone)}</a>` : '—'}</td>
+        <td style="${td}">${email ? `<a href="mailto:${escH(String(email))}" style="color:var(--copper)">${esc(email)}</a>` : '—'}</td>
+        <td style="${td};white-space:nowrap">${phone ? `<a href="tel:${escH(String(phone))}" style="color:var(--text)">${esc(phone)}</a>` : '—'}</td>
         <td style="${td};max-width:320px;white-space:pre-wrap">${esc(notes) || '<span style="color:var(--text-3)">—</span>'}${b.cancellationReason ? `<div style="color:var(--red);font-size:.78rem;margin-top:4px">Reason: ${esc(b.cancellationReason)}</div>` : ''}</td>
         <td style="${td}">${meet}</td>
         <td style="${td};white-space:nowrap;color:${color};font-weight:600">${esc(label)}${manage}</td>
@@ -2537,6 +2629,112 @@ function renderStudioDemos() {
 }
 
 $('sdFilter').addEventListener('change', renderStudioDemos);
+
+// Keep delivery settings separate from the booking list's background resync.
+// The relay owns the revision. Never seed the controls with guessed defaults.
+const sdMailPath = '/api/admin/studio-emails';
+const sdMailInputs = [...$('sdMailControls').querySelectorAll('input[role=switch]')];
+const sdPreviewNames = {
+  BOOKING_CREATED: 'Confirmation', BOOKING_RESCHEDULED: 'Reschedule', BOOKING_CANCELLED: 'Cancellation',
+  REMINDER_DAY: 'Day before', REMINDER_30: '30 minutes before'
+};
+let sdMailData = null;
+let sdMailBusy = false;
+let sdFeedbackTimer;
+
+function sdMailNotice(message = '', error = false) {
+  $('sdMailStatus').textContent = message;
+  $('sdMailStatus').dataset.error = String(error);
+}
+
+function displayStudioEmails(data) {
+  if (!Number.isSafeInteger(data.revision) || !data.settings ||
+      sdMailInputs.some(input => typeof data.settings[input.name] !== 'boolean') ||
+      ![data.copyRecipients, data.providers].every(list => Array.isArray(list) && list.every(v => typeof v === 'string'))) {
+    throw new Error('Invalid Studio email settings');
+  }
+  const { settings, copyRecipients, providers } = data;
+  const copyHelp = !copyRecipients.length ? 'No copy recipients configured.' : !settings.customerCopies ? 'Turn on customer copies first.'
+    : !settings.reminderDay && !settings.reminder30 ? 'Enable a customer reminder first.' : '';
+  $('sdCopyRecipients').textContent = copyRecipients.join(' · ') || 'No copy recipients configured';
+  $('sdProviders').textContent = providers.join(' · ') || 'No team inboxes configured';
+  $('sdCopyHelp').textContent = copyHelp || 'Send to the same copy recipients.';
+  const disabled = { copyReminders: !!copyHelp, customerCopies: !copyRecipients.length, providerAlerts: !providers.length };
+  for (const input of sdMailInputs) {
+    input.disabled = !!disabled[input.name];
+    input.checked = !input.disabled && settings[input.name];
+  }
+  const links = $('sdMailLinks');
+  links.replaceChildren();
+  for (const [type, name] of Object.entries(sdPreviewNames)) {
+    const url = data.previews?.[type];
+    const path = '/studio/emails/preview/' + type;
+    if (url !== path && url !== 'https://www.bookwithregent.com' + path) continue;
+    const link = document.createElement('a');
+    link.href = url;
+    link.textContent = name;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    links.append(link);
+  }
+  if (!links.childElementCount) links.textContent = 'Previews unavailable';
+  sdMailData = data;
+  $('sdMailControls').hidden = false;
+}
+
+// Load after any uncertain save (including another admin's edit) to avoid
+// presenting an optimistic switch as a persisted preference.
+async function loadStudioEmails(changed) {
+  if (sdMailBusy) return;
+  sdMailBusy = true;
+  $('sdMailRetry').hidden = true;
+  clearTimeout(sdFeedbackTimer);
+  const feedback = $('sdMailFeedback');
+  feedback.textContent = changed ? 'Saving…' : '';
+  sdMailNotice(sdMailData ? '' : 'Loading email settings…');
+  for (const input of sdMailInputs) input.setAttribute('aria-disabled', 'true');
+  try {
+    if (changed) {
+      try {
+        const settings = { ...sdMailData.settings, [changed.name]: changed.checked };
+        displayStudioEmails(await api(sdMailPath, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ settings, revision: sdMailData.revision }), signal: AbortSignal.timeout(30000)
+        }));
+        feedback.textContent = 'Changes saved';
+        sdFeedbackTimer = setTimeout(() => { feedback.textContent = ''; }, 1800);
+        return;
+      } catch (e) {
+        if (e.message === 'Unauthorized') throw e;
+        sdMailNotice(e.status === 409
+          ? 'Another admin changed these settings. Review the latest values and try again.'
+          : 'We couldn’t verify your change. Check the latest settings below.', true);
+        feedback.textContent = '';
+      }
+    }
+    displayStudioEmails(await api(sdMailPath, { signal: AbortSignal.timeout(30000) }));
+    if (!changed) sdMailNotice();
+  } catch {
+    sdMailData = null;
+    $('sdMailControls').hidden = true;
+    $('sdMailRetry').hidden = false;
+    sdMailNotice('Email settings are unavailable. Reload to check the current values.', true);
+  } finally {
+    for (const input of sdMailInputs) input.removeAttribute('aria-disabled');
+    sdMailBusy = false;
+  }
+}
+
+for (const input of sdMailInputs) {
+  // Keep the focused switch in the tab order during a write.
+  input.addEventListener('click', e => { if (sdMailBusy || !sdMailData) e.preventDefault(); });
+  input.addEventListener('change', () => loadStudioEmails(input));
+}
+$('sdMailRetry').addEventListener('click', () => loadStudioEmails());
+$('sdMailMore').addEventListener('click', () => {
+  $('sdMailOptions').hidden = !$('sdMailOptions').hidden;
+  $('sdMailMore').setAttribute('aria-expanded', String(!$('sdMailOptions').hidden));
+});
 
 /* ═══════════════════════════════════════════════════════════
    PM INQUIRIES

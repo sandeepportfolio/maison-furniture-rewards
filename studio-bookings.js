@@ -4,12 +4,12 @@
 // hosted plan). Availability, the Google Calendar connection and the Google
 // Meet links live there. Cal.com sends every booking, reschedule and
 // cancellation to the "regent-studio-relay" Cloud Run service (source and
-// runbook: the sibling folder regent-studio-booking/relay/), which emails the
-// team and pushes the full list here.
+// runbook: the sibling folder regent-studio-booking/relay/), which handles
+// email delivery and pushes the full list here.
 //
-// This module gives the admin dashboard a copy of those bookings. It holds no
-// secret: the relay pushes a full snapshot signed with Ed25519, and we check
-// it against the PUBLIC key below. db/ is wiped on every Render deploy, so on
+// The relay signs the snapshot with Ed25519. We verify it with the PUBLIC
+// key below. Its temporary email-settings credential stays in server memory
+// and is never part of a booking. db/ is wiped on every Render deploy, so on
 // boot (and every 15 minutes, and when the admin opens the list) we ask the
 // relay to push again. That request carries nothing and needs no secret.
 const crypto = require('crypto');
@@ -24,6 +24,10 @@ const CALCOM_APP_URL = 'https://app.cal.com';
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 const RESYNC_INTERVAL_MS = 15 * 60 * 1000;
 const RESYNC_MIN_GAP_MS = 30 * 1000;
+const EMAIL_SWITCHES = ['customerCopies', 'copyReminders', 'providerAlerts', 'reminderDay', 'reminder30'];
+const EMAIL_PREVIEWS = ['BOOKING_CREATED', 'BOOKING_RESCHEDULED', 'BOOKING_CANCELLED', 'REMINDER_DAY', 'REMINDER_30'];
+const EMAIL_GRAPHIC = '/studio/emails/studio-build-v1.gif';
+const emailTokens = new WeakMap();
 
 let publicKey = null;
 function getPublicKey() {
@@ -99,19 +103,127 @@ function applySnapshot(db, snapshot) {
     setMeta(db, 'last_synced_at', new Date().toISOString());
     setMeta(db, 'last_reason', typeof snapshot.reason === 'string' ? snapshot.reason.slice(0, 80) : '');
   })();
+  // Only after verification, ordering checks and a successful commit.
+  if (typeof snapshot.emailAdminToken === 'string' && /^\d{13}\.[a-f0-9]{64}$/.test(snapshot.emailAdminToken)) {
+    emailTokens.set(db, snapshot.emailAdminToken);
+  }
   return { applied: true, count: rows.length };
 }
 
 let lastResyncRequest = 0;
+let resyncInFlight = null;
 /** Asks the relay to push a fresh snapshot. Fire-and-forget; never throws. */
 function requestResync(reason, { force = false } = {}) {
   const now = Date.now();
+  if (resyncInFlight) return false;
   if (!force && now - lastResyncRequest < RESYNC_MIN_GAP_MS) return false;
   lastResyncRequest = now;
-  fetch(BOOKING_ORIGIN + '/api/regent/resync', { method: 'POST', signal: AbortSignal.timeout(60000) })
+  resyncInFlight = fetch(BOOKING_ORIGIN + '/api/regent/resync', { method: 'POST', signal: AbortSignal.timeout(60000), redirect: 'error' })
     .then((r) => { if (!r.ok) console.warn(`Studio bookings resync (${reason}) answered ${r.status}`); })
-    .catch((e) => console.warn(`Studio bookings resync (${reason}) failed: ${e.message}`));
+    .catch((e) => console.warn(`Studio bookings resync (${reason}) failed: ${e.message}`))
+    .finally(() => { resyncInFlight = null; });
   return true;
+}
+
+async function getEmailToken(db) {
+  const token = emailTokens.get(db);
+  if (token && Date.now() - Number(token.slice(0, 13)) < 59 * 60000) return token;
+  emailTokens.delete(db);
+  // The list and the settings load in parallel. Share a cold-start resync.
+  requestResync('email settings', { force: true });
+  let timer;
+  try {
+    await Promise.race([resyncInFlight, new Promise(resolve => { timer = setTimeout(resolve, 12000); })]);
+  } finally { clearTimeout(timer); }
+  const fresh = emailTokens.get(db);
+  if (!fresh || Date.now() - Number(fresh.slice(0, 13)) >= 60 * 60000) throw new Error('Email settings unavailable');
+  return fresh;
+}
+
+function validEmailSettings(data) {
+  return Number.isSafeInteger(data?.revision) && data.revision >= 0 &&
+    data.settings && Object.keys(data.settings).length === EMAIL_SWITCHES.length &&
+    EMAIL_SWITCHES.every(key => typeof data.settings[key] === 'boolean');
+}
+
+function validateEmailUpdate(req, res, next) {
+  const host = req.get('host');
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
+  const origin = req.get('origin');
+  const site = req.get('sec-fetch-site');
+  if (!host || (site && site !== 'same-origin') ||
+      (origin !== 'https://' + host && !(local && origin === 'http://' + host))) {
+    return res.status(403).json({ error: 'Same-origin request required' });
+  }
+  if (!req.is('application/json')) return res.status(415).json({ error: 'JSON required' });
+  express.json({ limit: '2kb' })(req, res, err => {
+    if (err || !validEmailSettings(req.body) || Object.keys(req.body).length !== 2) {
+      return res.status(400).json({ error: 'Invalid email settings' });
+    }
+    next();
+  });
+}
+
+async function proxyEmailSettings(db, req, res) {
+  try {
+    const write = req.method === 'PUT';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const token = await getEmailToken(db);
+      const upstream = await fetch(BOOKING_ORIGIN + '/api/regent/email-settings', {
+        method: write ? 'PUT' : 'GET',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: write ? JSON.stringify(req.body) : undefined,
+        signal: AbortSignal.timeout(6500), redirect: 'error'
+      });
+      if (!upstream.ok) {
+        await upstream.body?.cancel();
+        if (upstream.status === 409) return res.status(409).json({ error: 'Settings changed' });
+        if (upstream.status === 401 || upstream.status === 403) {
+          // A refused credential is safe to retry. Never repeat an uncertain write.
+          if (emailTokens.get(db) === token) emailTokens.delete(db);
+          continue;
+        }
+        break;
+      }
+      // Only return known UI fields. Never forward upstream errors or raw headers.
+      const data = await upstream.json();
+      const { revision, settings, providers, copyRecipients, previews } = data;
+      if (!validEmailSettings(data) || ![providers, copyRecipients].every(list =>
+        Array.isArray(list) && list.every(v => typeof v === 'string' && !v.includes(token) && /^[^\s@]+@[^\s@]+$/.test(v)))) break;
+      const links = {};
+      for (const kind of EMAIL_PREVIEWS) {
+        const path = '/studio/emails/preview/' + kind;
+        if (previews?.[kind] === path || previews?.[kind] === 'https://www.bookwithregent.com' + path) {
+          links[kind] = previews[kind];
+        }
+      }
+      return res.json({ revision, settings, providers, copyRecipients, previews: links });
+    }
+  } catch { /* No upstream error details in logs or in responses. */ }
+  res.status(503).json({ error: 'Studio email settings unavailable' });
+}
+
+async function proxyEmailPreview(req, res) {
+  res.set({
+    'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'none'; script-src 'none'; style-src 'unsafe-inline'; img-src 'self' https://www.bookwithregent.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+  });
+  const kind = req.params.kind;
+  const graphic = !kind;
+  if (!graphic && kind !== 'MEET' && !EMAIL_PREVIEWS.includes(kind)) return res.sendStatus(404);
+  const path = graphic ? EMAIL_GRAPHIC : '/studio/emails/preview/' + kind;
+  const type = graphic ? 'image/gif' : 'text/html';
+  try {
+    const upstream = await fetch(BOOKING_ORIGIN + path, { signal: AbortSignal.timeout(12000), redirect: 'error' });
+    if (upstream.status !== 200 || upstream.headers.get('content-type')?.split(';')[0] !== type) {
+      await upstream.body?.cancel();
+      return res.sendStatus(502);
+    }
+    const bytes = Buffer.from(await upstream.arrayBuffer());
+    if (graphic) res.set('Cache-Control', 'public, max-age=3600');
+    res.set('Content-Type', graphic ? type : type + '; charset=utf-8').send(bytes);
+  } catch { res.sendStatus(502); }
 }
 
 /**
@@ -121,6 +233,14 @@ function requestResync(reason, { force = false } = {}) {
  */
 function mountStudioBookings(app, { db, requireAuth }) {
   ensureTables(db);
+
+  app.get('/studio/emails/preview/:kind', proxyEmailPreview);
+  app.get(EMAIL_GRAPHIC, proxyEmailPreview);
+  const settings = (req, res) => proxyEmailSettings(db, req, res);
+  app.route('/api/admin/studio-emails')
+    .all((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }, requireAuth)
+    .get(settings)
+    .put(validateEmailUpdate, settings);
 
   app.post('/api/studio/bookings/sync', express.raw({ type: '*/*', limit: '4mb' }), (req, res) => {
     const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
