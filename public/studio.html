@@ -45,14 +45,14 @@
 :root{
   color-scheme:only light;
   --paper:#F3F0E9;--paper-2:#EBE6DB;--paper-3:#DED8CA;--card:#FBF9F5;--white:#FFFDF8;
-  --ink:#121211;--ink-2:#4A4842;--ink-3:#56534D;--ink-4:#8F8B82;
+  --ink:#121211;--ink-2:#302E2A;--ink-3:#44413B;--ink-4:#8F8B82;
   --line:rgba(18,18,17,.11);--line-field:#767268;--line-2:rgba(18,18,17,.2);--wash:rgba(18,18,17,.05);
   --cobalt:#2034CB;--cobalt-2:#17259D;--cobalt-ink:#1E29B8;--cobalt-soft:rgba(46,59,239,.14);--cobalt-wash:#E3E5FB;--cobalt-lite:#9AA2FF;--cobalt-lite-soft:rgba(154,162,255,.26);
   --on-cobalt:#FFFFFF;--on-cobalt-line:rgba(255,255,255,.55);
-  --on-ink:#F3F0E9;--on-ink-2:rgba(243,240,233,.66);--on-ink-3:rgba(243,240,233,.8);--on-ink-line:rgba(243,240,233,.12);--on-ink-ghost:rgba(243,240,233,.16);
+  --on-ink:#F3F0E9;--on-ink-2:rgba(243,240,233,.88);--on-ink-3:rgba(243,240,233,.92);--on-ink-line:rgba(243,240,233,.12);--on-ink-ghost:rgba(243,240,233,.16);
   --night:#0E0F13;--night-2:#15161C;--night-3:#1F2028;
   --n-line:rgba(241,239,232,.1);--n-line-2:rgba(241,239,232,.18);--n-wash:rgba(241,239,232,.06);--n-wash-2:rgba(241,239,232,.14);
-  --n-ink:#F1EFE8;--n-ink-2:#DADAE2;--n-ink-3:#B8B9C5;
+  --n-ink:#F1EFE8;--n-ink-2:#EEEEF2;--n-ink-3:#D6D6DF;
   --mint:#3FD99A;--mint-ink:#08613B;--mint-deep:#06281A;--mint-soft:rgba(63,217,154,.18);--mint-line:rgba(63,217,154,.55);--mint-done:#1E7A52;
   --ember:#FF6A47;--ember-soft:rgba(255,106,71,.16);--ember-line:rgba(255,106,71,.6);
   --amber-wash:#FFF0D4;--amber-ink:#8A5600;
@@ -145,13 +145,17 @@ h3{text-wrap:balance}
 @media(max-width:359px){.nav-end .btn{display:none}}
 @media(min-width:1240px){.nav-back{display:inline-flex}}
 @media(max-width:399px){.brand{font-size:18px}.brand-mark{width:22px;height:23px}.nav-end{gap:8px}}
-.sheet{position:fixed;inset:var(--nav) 0 0;z-index:59;background:var(--paper);padding:20px var(--gutter) calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:28px;overflow-y:auto;overscroll-behavior:contain;visibility:hidden;opacity:0;transform:translateY(-8px);transition:opacity .28s var(--ease),transform .4s var(--ease),visibility 0s linear .4s}
-.sheet.open{visibility:visible;opacity:1;transform:none;transition:opacity .28s var(--ease),transform .4s var(--ease),visibility 0s}
+body.lock{position:fixed;top:calc(-1 * var(--menu-scroll, 0px));left:0;right:0;width:100%;overflow:hidden}
+body.lock .nav-end>.btn{visibility:hidden}
+.sheet{position:fixed;inset:var(--nav) 0 0;z-index:59;background:var(--paper);padding:20px var(--gutter) calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:28px;overflow-y:auto;overscroll-behavior:contain;visibility:hidden}
+.sheet.open{visibility:visible}
 .sheet nav{display:flex;flex-direction:column}
 .sheet nav a{display:block;font:500 32px/1.1 var(--display);letter-spacing:-.03em;text-decoration:none;padding:16px 0;border-bottom:1px solid var(--line)}
 .sheet-foot{margin-top:auto;display:grid;gap:12px}
 .sheet-foot .btn{width:100%}
-.sheet-foot p{font-size:15px;color:var(--ink-2);text-align:center}
+.sheet-foot p{font-size:15px;color:var(--ink-2);text-align:center;line-height:1.4}
+.sheet-foot p a{display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+@media(max-height:740px){.sheet{gap:16px;padding-top:12px}.sheet nav a{padding:10px 0;font-size:28px}.sheet-foot{gap:2px}}
 .sheet-foot p a{font-weight:500;color:var(--ink)}
 
 /* hero: the claim on one line of columns, the voice-to-build machine running beneath it */
@@ -1455,17 +1459,40 @@ const onScroll = () => nav.classList.toggle('scrolled', scrollY > 8);
 addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
 const menuBtn = $('#menuBtn'), sheet = $('#sheet');
+const menuBackground = [$('#main'), $('.foot'), $('#demoFab'), $('.nav .brand'), ...$$('.nav-end > a')];
+let menuScroll = 0;
 function setMenu(open) {
+  if (open === sheet.classList.contains('open')) return;
+  if (open) {
+    menuScroll = window.scrollY;
+    document.body.style.setProperty('--menu-scroll', menuScroll + 'px');
+  }
+  menuBackground.forEach(el => { if (el) el.inert = open; });
   menuBtn.setAttribute('aria-expanded', String(open));
   menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
   sheet.classList.toggle('open', open);
   sheet.setAttribute('aria-hidden', String(!open));
   if (open) sheet.removeAttribute('inert'); else sheet.setAttribute('inert', '');
   document.body.classList.toggle('lock', open);
+  if (!open) {
+    document.body.style.removeProperty('--menu-scroll');
+    const behavior = document.documentElement.style.scrollBehavior;
+    document.documentElement.style.scrollBehavior = 'auto';
+    window.scrollTo(0, menuScroll);
+    document.documentElement.style.scrollBehavior = behavior;
+  }
 }
 menuBtn.addEventListener('click', () => setMenu(menuBtn.getAttribute('aria-expanded') !== 'true'));
 $$('a', sheet).forEach(a => a.addEventListener('click', () => setMenu(false)));
-addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('open')) { setMenu(false); menuBtn.focus(); } });
+addEventListener('keydown', e => {
+  if (!sheet.classList.contains('open')) return;
+  if (e.key === 'Escape') { setMenu(false); menuBtn.focus(); return; }
+  if (e.key === 'Tab') {
+    const links = $$('a[href]', sheet), first = menuBtn, last = links[links.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+});
 matchMedia('(min-width:1060px)').addEventListener('change', e => { if (e.matches) setMenu(false); });
 
 if (hasIO) {
