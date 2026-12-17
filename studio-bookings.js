@@ -26,7 +26,7 @@ const RESYNC_INTERVAL_MS = 15 * 60 * 1000;
 const RESYNC_MIN_GAP_MS = 30 * 1000;
 const EMAIL_SWITCHES = ['customerCopies', 'copyReminders', 'providerAlerts', 'reminderDay', 'reminder30'];
 const EMAIL_PREVIEWS = ['BOOKING_CREATED', 'BOOKING_RESCHEDULED', 'BOOKING_CANCELLED', 'REMINDER_DAY', 'REMINDER_30'];
-const EMAIL_GRAPHIC = '/studio/emails/studio-build-v1.gif';
+const EMAIL_GRAPHICS = ['/studio/emails/studio-build-v1.gif', '/studio/emails/studio-build-v2.gif'];
 const emailTokens = new WeakMap();
 
 let publicKey = null;
@@ -212,7 +212,7 @@ async function proxyEmailPreview(req, res) {
   const kind = req.params.kind;
   const graphic = !kind;
   if (!graphic && kind !== 'MEET' && !EMAIL_PREVIEWS.includes(kind)) return res.sendStatus(404);
-  const path = graphic ? EMAIL_GRAPHIC : '/studio/emails/preview/' + kind;
+  const path = graphic ? req.route.path : '/studio/emails/preview/' + kind;
   const type = graphic ? 'image/gif' : 'text/html';
   try {
     const upstream = await fetch(BOOKING_ORIGIN + path, { signal: AbortSignal.timeout(12000), redirect: 'error' });
@@ -235,7 +235,7 @@ function mountStudioBookings(app, { db, requireAuth }) {
   ensureTables(db);
 
   app.get('/studio/emails/preview/:kind', proxyEmailPreview);
-  app.get(EMAIL_GRAPHIC, proxyEmailPreview);
+  for (const graphic of EMAIL_GRAPHICS) app.get(graphic, proxyEmailPreview);
   const settings = (req, res) => proxyEmailSettings(db, req, res);
   app.route('/api/admin/studio-emails')
     .all((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }, requireAuth)

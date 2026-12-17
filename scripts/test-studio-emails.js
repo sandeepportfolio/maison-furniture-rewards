@@ -12,7 +12,7 @@ const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
 const adminPath = '/api/admin/studio-emails';
 const demoPath = '/api/admin/studio-demos';
 const previewPath = '/studio/emails/preview/';
-const graphicPath = '/studio/emails/studio-build-v1.gif';
+const graphicPath = '/studio/emails/studio-build-v2.gif';
 const kinds = ['BOOKING_CREATED', 'BOOKING_RESCHEDULED', 'BOOKING_CANCELLED', 'REMINDER_DAY', 'REMINDER_30'];
 const prefs = {
   revision: 0,
@@ -197,6 +197,10 @@ test('Studio email settings and previews', async t => {
     assert.match(gif.headers.get('cache-control'), /max-age=3600/);
     assert.equal(Buffer.from(await gif.arrayBuffer()).toString(), 'GIF89a');
     assert.equal(previews.at(-1).url, '/relay' + graphicPath);
+    const legacy = '/studio/emails/studio-build-v1.gif';
+    assert.equal((await get(legacy)).status, 200);
+    assert.equal(previews.at(-1).url, '/relay' + legacy);
+    assert.equal((await get('/studio/emails/studio-build-v3.gif')).status, 404);
     wrongType = true;
     assert.equal((await get(graphicPath)).status, 502);
     assert.equal((await get(previewPath + kinds[0])).status, 502);
