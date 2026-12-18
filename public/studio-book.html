@@ -82,7 +82,9 @@ main{flex:1}
 #calInline{width:100%;min-height:inherit}
 #calInline iframe{display:block}
 .cal-state{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:32px;text-align:center;color:var(--ink-3);font-size:15px;transition:opacity .3s var(--ease)}
-.cal.ready .cal-state{opacity:0;pointer-events:none}
+.cal.ready .cal-state{display:none}
+.cal-direct{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0 0 12px;color:var(--cobalt-2);font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+.cal-direct:hover{color:var(--ink)}
 .dots{display:flex;gap:6px}
 .dots i{width:8px;height:8px;border-radius:50%;background:var(--cobalt);opacity:.25;animation:pulse 1.2s var(--ease) infinite}
 .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
@@ -123,13 +125,15 @@ main{flex:1}
     </section>
 
     <section aria-label="Choose a time" id="calendar" tabindex="-1">
+      <a class="cal-direct" id="calDirect" href="https://cal.com/regentstudio/demo">Open the booking calendar directly <span aria-hidden="true">↗</span></a>
       <div class="cal" id="calPanel">
         <div id="calInline"></div>
         <div class="cal-state" id="calState" role="status" aria-live="polite">
           <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
           <p id="calMsg">Loading available times&hellip;</p>
+          <noscript><style>#calMsg,.dots{display:none}</style><p>JavaScript is off. Use the direct booking calendar link above to choose a time.</p></noscript>
           <p class="slow" id="calSlow" hidden>The calendar is taking longer than usual to load.</p>
-          <a id="calDirect" hidden target="_blank" rel="noopener">Open the calendar in a new tab</a>
+
         </div>
       </div>
       <p class="cal-note">Your confirmation email includes your Google Meet link and options to reschedule or cancel.<br>Questions? <a href="sms:+12813071280">(281)&nbsp;307-1280</a> &middot; <a href="mailto:hello@bookwithregent.com?subject=Regent%20Studio%20demo">hello@bookwithregent.com</a></p>
@@ -160,13 +164,34 @@ main{flex:1}
   const msg = document.getElementById('calMsg');
   const slow = document.getElementById('calSlow');
   const direct = document.getElementById('calDirect');
-  direct.href = 'https://cal.com/' + CAL_LINK;
+
 
   // Pass a name and email through if the Studio page already has them.
   const params = new URLSearchParams(location.search);
   const prefill = {};
   ['name', 'email', 'notes'].forEach((k) => { const v = params.get(k); if (v) prefill[k] = v.slice(0, 500); });
 
+  const directUrl = new URL(direct.href);
+  Object.entries(prefill).forEach(([key, value]) => directUrl.searchParams.set(key, value));
+  direct.href = directUrl.href;
+
+  let ready = false, failed = false;
+  const markReady = () => { if (ready) return; ready = true; panel.classList.add('ready'); };
+  const showFailed = () => {
+    if (ready) return;
+    failed = true;
+    msg.textContent = 'The calendar could not load here.';
+    slow.textContent = 'Use the direct booking calendar link above to choose a time.';
+    slow.hidden = false;
+  };
+  // Register the timeout before loading the provider, so setup failures cannot suppress it.
+  setTimeout(() => {
+    if (ready || failed) return;
+    slow.textContent = 'The calendar is taking longer than usual. Use the direct booking calendar link above.';
+    slow.hidden = false;
+  }, 8000);
+
+  try {
   // Cal.com's official embed loader.
   (function (C, A, L) { let p = function (a, ar) { a.q.push(ar); }; let d = C.document; C.Cal = C.Cal || function () { let cal = C.Cal; let ar = arguments; if (!cal.loaded) { cal.ns = {}; cal.q = cal.q || []; d.head.appendChild(d.createElement('script')).src = A; cal.loaded = true; } if (ar[0] === L) { const api = function () { p(api, arguments); }; const namespace = ar[1]; api.q = api.q || []; if (typeof namespace === 'string') { cal.ns[namespace] = cal.ns[namespace] || api; p(cal.ns[namespace], ar); p(cal, ['initNamespace', namespace]); } else p(cal, ar); return; } p(cal, ar); }; })(window, ENGINE + '/embed/embed.js', 'init');
 
@@ -188,20 +213,13 @@ main{flex:1}
     } },
   });
 
-  let ready = false;
-  const markReady = () => { if (ready) return; ready = true; panel.classList.add('ready'); };
   Cal.ns[NS]('on', { action: 'linkReady', callback: markReady });
-  Cal.ns[NS]('on', { action: 'linkFailed', callback: () => {
-    msg.textContent = 'The calendar could not load here.';
-    slow.hidden = false; direct.hidden = false;
-  } });
-
-  // If the calendar is slow to appear, after 12 s offer the direct link too.
-  setTimeout(() => {
-    if (ready) return;
-    slow.hidden = false;
-    direct.hidden = false;
-  }, 12000);
+  Cal.ns[NS]('on', { action: 'linkFailed', callback: showFailed });
+  const loader = document.querySelector('script[src="' + ENGINE + '/embed/embed.js"]');
+  if (loader) loader.addEventListener('error', showFailed, { once: true });
+  } catch (error) {
+    showFailed();
+  }
 })();
 </script>
 </body>
