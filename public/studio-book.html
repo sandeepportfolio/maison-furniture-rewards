@@ -152,6 +152,7 @@ main{flex:1}
   </div>
 </footer>
 
+<script src="/js/studio/booking-utm.js"></script>
 <script>
 (() => {
   'use strict';
@@ -166,13 +167,9 @@ main{flex:1}
   const direct = document.getElementById('calDirect');
 
 
-  // Pass a name and email through if the Studio page already has them.
-  const params = new URLSearchParams(location.search);
-  const prefill = {};
-  ['name', 'email', 'notes'].forEach((k) => { const v = params.get(k); if (v) prefill[k] = v.slice(0, 500); });
-
+  const utm = window.studioBookingUtmParams?.() ?? new URLSearchParams();
   const directUrl = new URL(direct.href);
-  Object.entries(prefill).forEach(([key, value]) => directUrl.searchParams.set(key, value));
+  utm.forEach((value, key) => directUrl.searchParams.set(key, value));
   direct.href = directUrl.href;
 
   let ready = false, failed = false;
@@ -192,6 +189,17 @@ main{flex:1}
   }, 8000);
 
   try {
+  // Cal's loader reads the parent query for debug switches even without query forwarding.
+  // Expose only the validated tags before loading it; keep the direct link if cleanup fails.
+  const query = utm.toString();
+  const safeSearch = query ? '?' + query : '';
+  if (location.search !== safeSearch) {
+    const pageUrl = new URL(location.href);
+    pageUrl.search = safeSearch;
+    history.replaceState(history.state, '', pageUrl.href);
+    if (location.search !== safeSearch) return showFailed();
+  }
+
   // Cal.com's official embed loader.
   (function (C, A, L) { let p = function (a, ar) { a.q.push(ar); }; let d = C.document; C.Cal = C.Cal || function () { let cal = C.Cal; let ar = arguments; if (!cal.loaded) { cal.ns = {}; cal.q = cal.q || []; d.head.appendChild(d.createElement('script')).src = A; cal.loaded = true; } if (ar[0] === L) { const api = function () { p(api, arguments); }; const namespace = ar[1]; api.q = api.q || []; if (typeof namespace === 'string') { cal.ns[namespace] = cal.ns[namespace] || api; p(cal.ns[namespace], ar); p(cal, ['initNamespace', namespace]); } else p(cal, ar); return; } p(cal, ar); }; })(window, ENGINE + '/embed/embed.js', 'init');
 
@@ -199,7 +207,7 @@ main{flex:1}
   Cal.ns[NS]('inline', {
     elementOrSelector: '#calInline',
     calLink: CAL_LINK,
-    config: Object.assign({ layout: 'month_view', theme: 'light' }, prefill),
+    config: { layout: 'month_view', theme: 'light', ...Object.fromEntries(utm) },
   });
   Cal.ns[NS]('ui', {
     theme: 'light',
