@@ -401,6 +401,8 @@ const resumeUpload = multer({
 // parser because the sync route checks a signature over the raw request body.
 const studioBookings = require('./studio-bookings');
 studioBookings.mountStudioBookings(app, { db, requireAuth });
+// Public Studio adapter is scoped and parsed before global middleware; private sync stays unchanged.
+require('./studio-demo').mountStudioDemo(app, { db });
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
@@ -2669,11 +2671,8 @@ app.get(['/regent-ai', '/regent-ai/'], (req, res) => {
 app.get(['/studio', '/studio/'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'studio.html'));
 });
-// Book a 30-minute Regent Studio demo call. The calendar is Cal.com's booking
-// page (cal.com/regentstudio/demo) embedded inline; see studio-bookings.js.
-app.get(['/studio/book', '/studio/book/'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'studio-book.html'));
-});
+// Book a 30-minute Regent Studio demo call; the scoped adapter above serves
+// the single-submit page and fixed-event API. See studio-demo.js.
 app.get(['/studio/demo', '/book-demo'], (req, res) => res.redirect(301, '/studio/book'));
 // Regent Studio privacy policy. Meta lead forms for Studio ads link here.
 app.get(['/studio/privacy', '/studio/privacy/'], (req, res) => {

@@ -1,32 +1,20 @@
-// Chromium QA: use installed Playwright and a saved copy of the public Cal.com embed loader.
-// PLAYWRIGHT_MODULE=/absolute/path/to/playwright CAL_EMBED_JS=/absolute/path/to/embed.js \
-//   node --test scripts/test-studio-booking-utm.cjs
-// All page requests are intercepted; no real Cal.com scheduling page or backend is contacted.
+// Offline browser QA: every request is fulfilled by a local file or explicit fixture.
+// PLAYWRIGHT_MODULE=/installed/playwright node --test scripts/test-studio-booking-utm.cjs
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { before, after, test } = require('node:test');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-
-const origin = 'https://studio-utm-qa.test';
-const cal = 'https://cal.com/regentstudio/demo';
-const engine = 'https://app.cal.com';
-const embed = engine + '/regentstudio/demo/embed';
-const loader = engine + '/embed/embed.js';
-const fixture = fs.readFileSync(process.env.CAL_EMBED_JS);
+const origin = 'https://www.bookwithregent.com';
 const publicDir = path.resolve(__dirname, '../public');
 const files = new Map([
-  ['/studio', 'studio.html'],
-  ['/studio/book', 'studio-book.html'],
+  ['/studio', 'studio.html'], ['/studio/book', 'studio-book.html'],
   ['/js/studio/booking-utm.js', 'js/studio/booking-utm.js'],
+  ['/js/studio/demo.js', 'js/studio/demo.js'],
   ['/js/studio/hairline-kernel.js', 'js/studio/hairline-kernel.js'],
   ...['belt', 'layers', 'month'].map(name => [`/js/studio/figures/${name}.js`, `js/studio/figures/${name}.js`]),
 ]);
-const iframeDefaults = {
-  layout: 'month_view', theme: 'light', embedType: 'inline', 'ui.color-scheme': 'light', embed: 'studio',
-};
-const configDefaults = { layout: 'month_view', theme: 'light' };
 const allTags = {
   utm_source: 'regent_qa', utm_medium: 'test', utm_campaign: 'booking_readback',
   utm_content: 'Demo-CTA_7', utm_term: 'd'.repeat(64),
@@ -52,181 +40,146 @@ const cases = [
   ['debug-looking text in a discarded value cannot enable parent logging',
     '?other=cal.embed.logging=1&utm_source=regent_qa', { utm_source: 'regent_qa' }],
 ];
+
 let browser;
 before(async () => {
-  browser = await chromium.launch({ channel: 'chrome', timeout: 10000,
+  browser = await chromium.launch({ ...(process.env.STUDIO_BROWSER_EXECUTABLE ? {executablePath:process.env.STUDIO_BROWSER_EXECUTABLE} : {channel:'chrome'}), timeout: 10000,
     args: ['--host-resolver-rules=MAP * ~NOTFOUND'] });
-  console.log('Chrome ' + browser.version());
 });
 after(async () => { if (browser) await browser.close(); });
-
+const start = new Date(Date.now() + 2 * 86400000).toISOString().replace(/T.*/, 'T16:00:00.000Z');
+const later = new Date(Date.parse(start) + 86400000).toISOString();
+const end = new Date(Date.parse(start) + 1800000).toISOString();
 async function run(options, fn) {
-  const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce', ...options.context });
+  const context = await browser.newContext({ serviceWorkers:'block', reducedMotion:'reduce', ...options.context });
   context.setDefaultTimeout(5000);
-  const errors = [];
-  const parentLogs = [];
-  const unexpected = [];
-  let release;
-  const loaderGate = new Promise(resolve => { release = resolve; });
-  try {
-    await context.route('**/*', async route => {
-      const request = route.request();
-      const url = new URL(request.url());
-      if (request.method() !== 'GET') {
-        unexpected.push('non-GET request');
-        return route.abort();
-      }
-      if (url.origin === origin && files.has(url.pathname)) {
-        const file = path.join(publicDir, files.get(url.pathname));
-        if (!fs.existsSync(file)) return route.fulfill({ status: 404 });
-        return route.fulfill({ path: file, contentType: file.endsWith('.html') ? 'text/html' : 'application/javascript' });
-      }
-      if (url.href === loader) {
-        if (options.blockEmbed) return route.abort();
-        await loaderGate;
-        return route.fulfill({ contentType: 'application/javascript', body: fixture });
-      }
-      if (url.origin + url.pathname === embed || url.origin + url.pathname === cal) {
-        return route.fulfill({ contentType: 'text/html', body: '<h1>Offline calendar</h1>' });
-      }
-      if (['image', 'stylesheet', 'font', 'media'].includes(request.resourceType())) return route.abort();
-      unexpected.push('unexpected ' + request.resourceType() + ' request: ' + url.origin + url.pathname);
-      return route.abort();
+  const errors = [], external = [], posts = [];
+  await context.route('**/*', async route => {
+    const request = route.request(); const url = new URL(request.url());
+    if (url.origin === origin && files.has(url.pathname)) {
+      const file = path.join(publicDir, files.get(url.pathname));
+      return route.fulfill({ path:file, contentType:file.endsWith('.html')?'text/html':'application/javascript' });
+    }
+    if (url.origin === origin && url.pathname === '/api/studio/demo/slots') {
+      return route.fulfill({contentType:'application/json',body:JSON.stringify({requestKey:require('node:crypto').randomUUID(),requestKeyExpiresAt:Date.now()+120000,slots:[start,new Date(Date.parse(start)+1800000).toISOString(),later]})});
+    }
+    if (url.origin === origin && url.pathname === '/api/studio/demo/bookings') {
+      posts.push(request.postDataJSON());
+      if(options.reply) return options.reply(route, request);
+      return route.fulfill({contentType:'application/json',body:JSON.stringify({state:'accepted',start,end,timeZone:posts.at(-1).timeZone})});
+    }
+    // The unchanged landing page's legacy font/image requests are blocked too.
+    if(options.landing && ['image','stylesheet','font'].includes(request.resourceType())) return route.abort();
+    if (url.origin !== origin) external.push(url.origin);
+    return route.abort();
+  });
+  const page = await context.newPage();
+  page.on('pageerror', e => errors.push(e.message));
+  try { await fn(page,posts); assert.deepEqual(errors,[]); assert.deepEqual(external,[], 'no external requests'); }
+  finally { await context.close(); }
+}
+async function fill(page) {
+  await page.getByLabel('Name',{exact:true}).fill('Ada Lovelace');
+  await page.getByLabel('Email',{exact:true}).fill('ada@example.invalid');
+}
+async function pick(page) { await page.locator('#times input').first().check(); }
+for (const [label,search,expected] of cases) {
+  test('single-submit attribution: '+label, async () => {
+    await run({}, async (page,posts) => {
+      await page.goto(origin+'/studio/book'+search);
+      await fill(page); await pick(page);
+      await page.getByRole('button',{name:'Book my demo',exact:true}).click();
+      await page.getByText('Your demo is booked.',{exact:false}).waitFor();
+      assert.deepEqual(posts[0].attribution,expected);
+      assert.equal(page.url(),origin+'/studio/book'+(Object.keys(expected).length?'?'+new URLSearchParams(expected):''));
+      assert.equal(await page.locator('iframe').count(),0);
+      assert.equal(await page.locator('form').count(),1);
     });
-    const page = await context.newPage();
-    page.on('pageerror', error => errors.push(error.message));
-    page.on('console', message => {
-      if (message.type() === 'log' && message.text().startsWith('Parent:')) parentLogs.push('Cal parent log');
-    });
-    await fn(page, release);
-    assert.deepEqual(errors, [], 'no uncaught page errors');
-    assert.deepEqual(parentLogs, [], 'no vendor parent debug logs');
-    assert.deepEqual(unexpected, [], 'no unapproved requests');
-  } finally {
-    release();
-    await context.close();
-  }
-}
-
-function urlParams(raw, destination) {
-  const url = new URL(raw);
-  assert.equal(url.origin + url.pathname, destination);
-  assert.equal(url.username + url.password + url.hash, '');
-  return [...url.searchParams].sort();
-}
-
-function checkUrl(raw, destination, expected) {
-  assert.deepEqual(urlParams(raw, destination), Object.entries(expected).sort());
-}
-
-function fallback(page) { return page.getByRole('link', { name: /Open the booking calendar directly/ }); }
-
-async function checkBooking(page, release, expected) {
-  const config = await page.evaluate(() => Array.from(window.Cal.ns.studio.q).find(args => args[0] === 'inline')[1]);
-  const request = page.waitForRequest(r => r.url().startsWith(embed + '?') && r.resourceType() === 'document');
-  release();
-  const frameUrl = (await request).url();
-  assert.equal(await page.locator('#calInline iframe').getAttribute('src'), frameUrl);
-  assert.equal(await fallback(page).isVisible(), true);
-  assert.deepEqual({
-    directLink: urlParams(await fallback(page).getAttribute('href'), cal),
-    inlineCall: config,
-    iframeRequest: urlParams(frameUrl, embed),
-  }, {
-    directLink: Object.entries(expected).sort(),
-    inlineCall: { elementOrSelector: '#calInline', calLink: 'regentstudio/demo', config: { ...configDefaults, ...expected } },
-    iframeRequest: Object.entries({ ...iframeDefaults, ...expected }).sort(),
   });
 }
-
-for (const [label, search, expected] of cases) {
-  test('booking page: ' + label, async () => run({}, async (page, release) => {
-    await page.goto(origin + '/studio/book' + search, { waitUntil: 'domcontentloaded' });
-    const query = new URLSearchParams(expected).toString();
-    const expectedUrl = origin + '/studio/book' + (query ? '?' + query : '');
-    await checkBooking(page, release, expected);
-    assert.equal(page.url(), expectedUrl, 'only validated UTMs remain on the booking page');
-  }));
-}
-
-test('Studio entry: only all three booking links carry allowed tags; real CTA reaches the booking page', async () => {
-  await run({}, async (page, release) => {
-    const search = '?utm_source=regent_qa&utm_medium=test&utm_campaign=booking_readback&utm_campaign=other&email=qa%40example.invalid';
-    const expected = { utm_source: 'regent_qa', utm_medium: 'test' };
-    const links = () => page.locator('a').evaluateAll(anchors => anchors.map(a => ({ href: a.href, raw: a.getAttribute('href') })));
-    const isBooking = ({ href }) => new URL(href).origin + new URL(href).pathname === origin + '/studio/book';
-    const otherHrefs = anchors => anchors.filter(link => !isBooking(link)).map(link => link.raw);
-    await page.goto(origin + '/studio');
-    const baseline = await links();
-    assert.deepEqual(baseline.filter(isBooking).map(link => link.raw), Array(3).fill('/studio/book'));
-    await page.goto(origin + '/studio' + search);
-    const tagged = await links();
-    const bookingLinks = tagged.filter(isBooking);
-    assert.equal(bookingLinks.length, 3);
-    for (const { href } of bookingLinks) checkUrl(href, origin + '/studio/book', expected);
-    assert.ok(tagged.some(({ raw }) => raw === '/studio/privacy'));
-    // Fragment-only links inherit the current document URL when resolved; their attributes must not change.
-    assert.deepEqual(otherHrefs(tagged), otherHrefs(baseline));
-    await page.getByRole('link', { name: 'Schedule a demo call' }).click({ noWaitAfter: true });
-    await page.waitForURL(url => url.pathname === '/studio/book', { waitUntil: 'domcontentloaded' });
-    checkUrl(page.url(), origin + '/studio/book', expected);
-    await checkBooking(page, release, expected);
+test('Studio links preserve only existing safe tags', async () => {
+  await run({landing:true}, async page => {
+    await page.goto(origin+'/studio?utm_source=regent_qa&email=private%40example.invalid&fbclid=discard');
+    const links=await page.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')).filter(h=>h?.startsWith('/studio/book')));
+    assert.equal(links.length,3); assert.ok(links.every(h=>h==='/studio/book?utm_source=regent_qa'));
   });
 });
-
-const mobile = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
-test('booking query cleanup preserves the calendar fragment and current history state', async () => {
-  await run({}, async (page, release) => {
-    await page.addInitScript(() => history.replaceState({ studioQa: true }, ''));
-    await page.goto(origin + '/studio/book?other=ignored&utm_source=regent_qa#calendar', { waitUntil: 'domcontentloaded' });
-    await checkBooking(page, release, { utm_source: 'regent_qa' });
-    assert.equal(page.url(), origin + '/studio/book?utm_source=regent_qa#calendar');
-    assert.deepEqual(await page.evaluate(() => history.state), { studioQa: true });
+test('name/email/time required including Enter, optional description empty, date and zone clear selection', async () => {
+  await run({}, async (page,posts) => {
+    await page.goto(origin+'/studio/book');
+    const button=page.getByRole('button',{name:'Book my demo',exact:true});
+    assert.equal(await button.isDisabled(),true);
+    await page.getByLabel('Name',{exact:true}).press('Enter'); assert.equal(posts.length,0);
+    await fill(page); assert.equal(await button.isDisabled(),true);
+    await pick(page); assert.equal(await button.isEnabled(),true);
+    await page.locator('#days input').last().check(); assert.equal(await button.isDisabled(),true);
+    await pick(page); await page.getByLabel('Time zone',{exact:true}).selectOption('UTC');
+    assert.equal(await button.isDisabled(),true);
+    await pick(page); await page.getByLabel('Email',{exact:true}).fill('invalid'); assert.equal(await button.isDisabled(),true);
+    await page.getByLabel('Email',{exact:true}).press('Enter'); assert.equal(posts.length,0);
   });
 });
-
-for (const mode of ['throws', 'no-op']) {
-  test(`mobile tagged fallback works without loading Cal when history cleanup ${mode}`, async () => {
-    await run({ context: mobile }, async (page, release) => {
-      await page.addInitScript(mode => {
-        history.replaceState = () => {
-          if (mode === 'throws') throw new DOMException('Synthetic history denial', 'SecurityError');
-        };
-      }, mode);
-      let vendorLoads = 0;
-      page.on('request', request => { if (request.url() === loader) vendorLoads++; });
-      release();
-      await page.goto(origin + '/studio/book?utm_source=regent_qa&cal.embed.logging=1');
-      assert.equal(vendorLoads, 0, 'Cal loader was never requested');
-      await page.getByText('The calendar could not load here.').waitFor();
-      assert.equal(await page.locator('#calInline iframe').count(), 0);
-      const link = fallback(page);
-      assert.equal(await link.isVisible(), true);
-      const expected = { utm_source: 'regent_qa' };
-      checkUrl(await link.getAttribute('href'), cal, expected);
-      await link.tap();
-      await page.getByRole('heading', { name: 'Offline calendar' }).waitFor();
-      checkUrl(page.url(), cal, expected);
-      assert.equal(vendorLoads, 0);
-    });
+test('race preserves answers, clears stale selection and requires a new selection', async () => {
+  await run({reply:route=>route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({state:'conflict'})})}, async (page,posts) => {
+    await page.goto(origin+'/studio/book'); await fill(page); await pick(page);
+    await page.getByRole('button',{name:'Book my demo',exact:true}).click();
+    await page.getByText('That time is no longer available.',{exact:false}).waitFor();
+    assert.equal(await page.getByLabel('Name',{exact:true}).inputValue(),'Ada Lovelace');
+    assert.equal(await page.locator('#times input:checked').count(),0);
+    assert.equal(await page.getByRole('button',{name:'Book my demo',exact:true}).isDisabled(),true);
+    assert.equal(posts.length,1);
   });
-}
-
-for (const javaScriptEnabled of [true, false]) {
-  test(javaScriptEnabled ? 'mobile fallback works with embed loader blocked' : 'mobile static fallback works with JavaScript disabled', async () => {
-    await run({ blockEmbed: true, context: { ...mobile, javaScriptEnabled } }, async page => {
-      await page.goto(origin + '/studio/book?utm_source=regent_qa');
-      if (javaScriptEnabled) await page.getByText('The calendar could not load here.').waitFor();
-      assert.equal(await page.locator('#calInline iframe').count(), 0);
-      const link = fallback(page);
-      assert.equal(await link.isVisible(), true);
-      const box = await link.boundingBox();
-      assert.ok(box && box.y >= 0 && box.y + box.height <= mobile.viewport.height, 'fallback visible above fold');
-      const expected = javaScriptEnabled ? { utm_source: 'regent_qa' } : {};
-      checkUrl(await link.getAttribute('href'), cal, expected);
-      await link.tap();
-      await page.getByRole('heading', { name: 'Offline calendar' }).waitFor();
-      checkUrl(page.url(), cal, expected);
-    });
+});
+for(const mode of ['uncertain','network','malformed']) test('no confirmation and persistent duplicate lock on '+mode, async () => {
+  await run({reply:route=>mode==='network'?route.abort():route.fulfill({status:mode==='uncertain'?503:200,contentType:'application/json',body:JSON.stringify(mode==='malformed'?{state:'accepted',start}:{state:'uncertain'})})}, async(page,posts)=>{
+    await page.goto(origin+'/studio/book'); await fill(page); await pick(page);
+    await page.getByRole('button',{name:'Book my demo',exact:true}).click();
+    await page.getByText('Check your email',{exact:false}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Book my demo',exact:true}).isDisabled(),true);
+    assert.equal(await page.getByText('Your demo is booked.',{exact:false}).count(),0);
+    await page.reload(); await page.getByText('Check your email',{exact:false}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Book my demo',exact:true}).isDisabled(),true); assert.equal(posts.length,1);
   });
-}
+});
+for(const width of [320,375,390,430,768,820,1024,1440,1920]) test('responsive single form at '+width,async()=>{
+  await run({context:{viewport:{width,height:1000}}},async page=>{
+    await page.goto(origin+'/studio/book'); await page.locator('#times input').first().waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth),true);
+    assert.equal(await page.locator('form').count(),1);
+    await fill(page); await pick(page);
+    await page.getByLabel('What are you trying to build?',{exact:false}).click();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.getByRole('button',{name:'Book my demo',exact:true}).evaluate(el=>el===document.activeElement),true);
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle !== 'none'),true);
+  });
+});
+test('query cleanup keeps fragment and existing history state',async()=>{
+  await run({},async page=>{
+    await page.addInitScript(()=>history.replaceState({studioQa:true},''));
+    await page.goto(origin+'/studio/book?other=private&utm_source=regent_qa#calendar');
+    await page.locator('#times input').first().waitFor();
+    assert.equal(page.url(),origin+'/studio/book?utm_source=regent_qa#calendar');
+    assert.deepEqual(await page.evaluate(()=>history.state),{studioQa:true});
+  });
+});
+for(const mode of ['throws','no-op'])test('history cleanup '+mode+' fails closed without a vendor fallback',async()=>{
+  await run({},async(page,posts)=>{
+    await page.addInitScript(mode=>{history.replaceState=()=>{if(mode==='throws')throw new DOMException('Denied','SecurityError');};},mode);
+    await page.goto(origin+'/studio/book?private=discard&utm_source=regent_qa');
+    await page.getByText('Booking is unavailable in this browser.',{exact:false}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Book my demo',exact:true}).isDisabled(),true);
+    assert.equal(await page.locator('iframe').count(),0);assert.equal(posts.length,0);
+  });
+});
+test('JavaScript disabled offers support without another booking form or external calendar',async()=>{
+  await run({context:{javaScriptEnabled:false,viewport:{width:390,height:844}}},async(page,posts)=>{
+    await page.goto(origin+'/studio/book');
+    assert.equal(await page.getByRole('button',{name:'Book my demo',exact:true}).isDisabled(),true);
+    assert.equal(await page.locator('noscript p').isVisible(),true);
+    assert.ok((await page.locator('noscript p').innerText()).includes('Enable JavaScript'));
+    assert.equal(await page.locator('noscript a').isVisible(),true);
+    assert.equal(await page.locator('noscript a').getAttribute('href'),'mailto:hello@bookwithregent.com');
+    assert.equal(await page.locator('form').count(),1);assert.equal(await page.locator('iframe').count(),0);assert.equal(posts.length,0);
+    assert.equal(await page.locator('a[href*="cal.com"]').count(),0);
+  });
+});
