@@ -2,11 +2,12 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const form=$('demo'), submit=$('submit'), zone=$('zone'), days=$('days'), times=$('times'), status=$('status');
+  const calendarStatus=$('calendar-status'), recovery=$('times-recovery'), retry=$('retry-times');
   const fields=['name','email','notes'];
   const utm=window.studioBookingUtmParams?.() || new URLSearchParams();
   const STORAGE='regent-studio-demo-attempt';
   const ISO=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
-  let slots=[], selected='', selectedDay='', busy=false, locked=false, generation=0, freshUntil=0;
+  let slots=[], selected='', selectedDay='', busy=false, locked=false, loadingTimes=false, generation=0, freshUntil=0;
   let refreshTimer, requestKey='', requestKeyExpiresAt=0;
   function message(text,error=false,focus=false) {
     status.textContent=text; status.dataset.error=String(error);
@@ -47,8 +48,9 @@
   }
   function update() {
     const valid=fields.map(id=>validField(id)).every(Boolean);
-    submit.disabled=locked || busy || !valid || !selected || Date.now() >= freshUntil || Date.now() >= requestKeyExpiresAt || !requestKey;
-    $('dates').disabled=locked||busy; $('time-options').disabled=locked||busy; $('details').disabled=locked||busy; zone.disabled=locked||busy;
+    submit.disabled=locked || busy || loadingTimes || !valid || !selected || Date.now() >= freshUntil || Date.now() >= requestKeyExpiresAt || !requestKey;
+    $('dates').disabled=locked||busy||loadingTimes; $('time-options').disabled=locked||busy||loadingTimes; $('details').disabled=locked||busy; zone.disabled=locked||busy||loadingTimes;
+    retry.disabled=locked||busy||loadingTimes;
     submit.textContent=busy?'Booking…':'Book my demo';
   }
   function radio(container,name,value,text,checked,onChange,accessible) {
@@ -93,16 +95,22 @@
     const result=await response.json(); return {response,result};
   }
   async function load(preserve=false) {
-    if(locked||busy) return;
+    if(locked||busy||loadingTimes) return;
     clearTimeout(refreshTimer);
     const current=++generation;
     const previous=preserve?selected:'';
-    if(!preserve) {slots=[]; selected=''; freshUntil=0; render();}
-    $('calendar-status').textContent='Loading available times…';
+    const retryFocused=document.activeElement===retry;
+    loadingTimes=true;
+    if(!preserve) {slots=[]; selected=''; freshUntil=0; requestKey=''; requestKeyExpiresAt=0; render();}
+    calendarStatus.textContent='Loading available times…';
+    update();
     try {
       const {response,result}=await json('/api/studio/demo/slots?'+new URLSearchParams({timeZone:zone.value}));
       if(current!==generation || locked || busy) return;
-      if(!response.ok || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(result.requestKey || '') || !Number.isSafeInteger(result.requestKeyExpiresAt) || result.requestKeyExpiresAt <= Date.now() || !Array.isArray(result.slots) || result.slots.length>2400 || !result.slots.every(s=>typeof s==='string' && ISO.test(s) && Number.isFinite(Date.parse(s)))) throw new Error('invalid');
+      if(!response.ok || !result || typeof result!=='object' || Array.isArray(result) || typeof result.requestKey!=='string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(result.requestKey) ||
+        !Number.isSafeInteger(result.requestKeyExpiresAt) || result.requestKeyExpiresAt <= Date.now() || !Array.isArray(result.slots) || result.slots.length>2400 ||
+        !result.slots.every(s=>typeof s==='string' && ISO.test(s) && Number.isFinite(Date.parse(s)))) throw new Error('invalid');
       slots=[...new Set(result.slots)].filter(s=>Date.parse(s)>=Date.now()+120*60000 && Date.parse(s)<Date.now()+7*86400000).sort();
       slots=[...new Set(slots.map(s=>new Date(s).toISOString()))].sort();
       requestKey=result.requestKey; requestKeyExpiresAt=result.requestKeyExpiresAt;
@@ -113,15 +121,22 @@
         for(const input of times.querySelectorAll('input')) input.checked=input.value===selected;
         $('selection').textContent=label(selected); update();
       } else if(previous) message('That time is no longer available. Choose another time; your answers are saved.',true);
-      $('calendar-status').textContent=slots.length?'Times shown in '+zone.value.replaceAll('_',' ')+'.':'No available times in the next seven days. Contact support for help.';
+      calendarStatus.textContent=slots.length?'Times shown in '+zone.value.replaceAll('_',' ')+'.':'No available times in the next seven days. Contact support for help.';
+      recovery.hidden=true;
       refreshTimer=setTimeout(()=>load(true),60000);
     } catch {
       if(current!==generation || locked || busy) return;
       slots=[]; selected=''; freshUntil=0; requestKey=''; requestKeyExpiresAt=0; render();
-      $('calendar-status').textContent='Available times could not load. Refresh this page or contact support.';
-      update();
+      calendarStatus.textContent='Available times could not load.';
+      recovery.hidden=false;
+    } finally {
+      if(current===generation) {
+        loadingTimes=false; update();
+        if(retryFocused && (document.activeElement===retry || document.activeElement===document.body)) (recovery.hidden?calendarStatus:retry).focus();
+      }
     }
   }
+  retry.addEventListener('click',()=>load());
   for(const id of fields) {
     $(id).addEventListener('input',update);
     $(id).addEventListener('blur',()=>{$(id).dataset.touched='true';validField(id,true);});

@@ -6,6 +6,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
 const path=require('node:path');
+const crypto=require('node:crypto');
 const START=new Date(Date.now()+2*86400000).toISOString().replace(/T.*/,'T16:00:00.000Z');
 const END=new Date(Date.parse(START)+1800000).toISOString();
 const NEXT=new Date(Date.parse(START)+86400000).toISOString();
@@ -17,15 +18,17 @@ class Element {
   addEventListener(name,fn){(this.events[name] ||= []).push(fn);}
   async emit(name){for(const fn of this.events[name]||[]) await fn({preventDefault(){}});}
   setCustomValidity(value){this.validityMessage=value;}
-  focus(){this.focused=true;}
+  focus(){this.focused=true;this.ownerDocument.activeElement=this;}
   querySelectorAll(){return this.children.flatMap(c=>c.children).filter(c=>c.type==='radio');}
 }
 function fixture(options={}) {
-  const els=Object.fromEntries(['demo','submit','zone','days','times','status','selection','date-heading','calendar-status','dates','time-options','details','name','email','notes','name-error','email-error','notes-error'].map(id=>[id,new Element()]));
+  const els=Object.fromEntries(['demo','submit','zone','days','times','status','selection','date-heading','calendar-status','times-recovery','retry-times','dates','time-options','details','name','email','notes','name-error','email-error','notes-error'].map(id=>[id,new Element()]));
+  els['times-recovery'].hidden=true;
   const store=options.store || new Map(); const calls=[]; const timers=[];
   const location=new URL('https://www.bookwithregent.com/studio/book'+(options.search||''));
-  const doc={activeElement:null,getElementById:id=>els[id],createElement:()=>new Element(),addEventListener(){}};
-  const context={document:doc,location,URL,URLSearchParams,Intl,Date:class extends Date {static now(){return Date.now()+(options.clock?.offset || 0);}},AbortSignal,crypto:require('node:crypto'),
+  const doc=Object.assign(new Element(),{activeElement:null,hidden:false,getElementById:id=>els[id],createElement:()=>Object.assign(new Element(),{ownerDocument:doc})});
+  for(const el of Object.values(els)) el.ownerDocument=doc;
+  const context={document:doc,location,URL,URLSearchParams,Intl,Date:class extends Date {static now(){return Date.now()+(options.clock?.offset || 0);}},AbortSignal,crypto,
     setTimeout(fn){timers.push(fn);return timers.length;},clearTimeout(){},
     sessionStorage:{getItem:k=>{if(options.denyStorage)throw Error('denied');return store.get(k);},setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
     history:{state:{preserved:true},replaceState(state,title,url){location.href=new URL(url,location).href;}},
@@ -36,7 +39,8 @@ function fixture(options={}) {
         const body=JSON.parse(init.body);
         return new Response(JSON.stringify({state:'accepted',start:body.start,end:END,timeZone:body.timeZone}),{headers:{'Content-Type':'application/json'}});
       }
-      return new Response(JSON.stringify({requestKey:'12345678-1234-4123-8123-123456789abc',requestKeyExpiresAt:Date.now()+120000,...(options.availability || {slots:[START,NEXT]})}),{headers:{'Content-Type':'application/json'}});
+      if(options.getReply)return options.getReply(url,init);
+      return slotReply(options.availability);
     }};
   context.window=context;
   vm.createContext(context);
@@ -95,11 +99,13 @@ test('accepted browser lock expires only after booked end; uncertain key stays l
   const uncertain=fixture({store:new Map([['regent-studio-demo-attempt','opaque-uncertain-key']])});await uncertain.settle();assert.equal(uncertain.calls.length,0);
 });
 
-test('failed refresh clears time, preserves answers and supports a safe reload',async()=>{
+test('failed refresh clears time, preserves answers and exposes inline recovery',async()=>{
   const availability={slots:[START,NEXT]};const f=fixture({availability});await f.settle();await f.fill();await f.pick();
   availability.slots=null;await f.refresh();
   assert.equal(f.els.submit.disabled,true);assert.equal(f.els.selection.textContent,'');assert.equal(f.els.name.value,'Ada Lovelace');
-  assert.match(f.els['calendar-status'].textContent,/Refresh this page/);
+  assert.equal(f.els['calendar-status'].textContent,'Available times could not load.');
+  assert.equal(f.els['times-recovery'].hidden,false);
+  assert.equal(f.els['retry-times'].disabled,false);
   await f.els.demo.emit('submit');assert.equal(f.posts().length,0);
 });
 
@@ -113,4 +119,108 @@ test('locked ticket response cannot refresh into another booking chain',async()=
   const f=fixture({reply:async()=>new Response(JSON.stringify({state:'locked'}),{status:409,headers:{'Content-Type':'application/json'}})});
   await f.settle();await f.fill();await f.pick();const before=f.calls.length;await f.els.demo.emit('submit');await f.refresh();
   assert.equal(f.calls.length,before+1);assert.equal(f.els.submit.disabled,true);assert.equal(f.els.status.focused,true);assert.match(f.els.status.textContent,/Contact support/);
+});
+
+const UNSAFE='<img src=x onerror=alert(1)>PRIVATE_UPSTREAM_DETAIL';
+function slotReply(overrides={},status=200) {
+  return new Response(JSON.stringify({requestKey:crypto.randomUUID(),requestKeyExpiresAt:Date.now()+120000,slots:[START,NEXT],...overrides}),{status,headers:{'Content-Type':'application/json'}});
+}
+function assertTimesFailure(f) {
+  assert.equal(f.els['calendar-status'].textContent,'Available times could not load.');
+  assert.equal(f.els['times-recovery'].hidden,false);
+  assert.equal(f.els['retry-times'].disabled,false);
+  assert.equal(f.els.submit.disabled,true);
+  assert.equal(f.els.days.querySelectorAll().length,0);
+  assert.equal(f.els.times.querySelectorAll().length,0);
+  assert.equal(f.els.selection.textContent,'');
+  assert.ok(Object.values(f.els).every(el=>!el.textContent.includes('PRIVATE_UPSTREAM_DETAIL')));
+  assert.equal(f.posts().length,0);
+}
+const failures=[
+  ['network',()=>{throw Error(UNSAFE);}],
+  ['timeout',()=>{throw new DOMException(UNSAFE,'TimeoutError');}],
+  ['HTTP error with otherwise valid slots',()=>slotReply({error:UNSAFE,supportUrl:'https://example.invalid'},503)],
+  ['wrong content type',()=>new Response(UNSAFE,{headers:{'Content-Type':'text/html'}})],
+  ['invalid JSON',()=>new Response(UNSAFE,{headers:{'Content-Type':'application/json'}})],
+  ...[null,false,UNSAFE,[],{}].map(value=>['invalid envelope '+JSON.stringify(value),()=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}})]),
+  ['non-array slots',()=>slotReply({slots:{start:START,error:UNSAFE}})],
+  ['mixed unsafe slots',()=>slotReply({slots:[START,UNSAFE]})],
+  ['non-string slot',()=>slotReply({slots:[{start:START,label:UNSAFE}]})],
+  ['invalid date',()=>slotReply({slots:['2026-99-99T99:99:99Z']})],
+  ['oversized slots',()=>slotReply({slots:Array(2401).fill(START)})],
+  ['unsafe request key',()=>slotReply({requestKey:UNSAFE})],
+  ['coercible non-string request key',()=>slotReply({requestKey:[crypto.randomUUID()]})],
+  ['expired request key',()=>slotReply({requestKeyExpiresAt:Date.now()-1})],
+  ['non-numeric expiry',()=>slotReply({requestKeyExpiresAt:String(Date.now()+120000)})],
+];
+for(const [mode,reply] of failures)test('availability '+mode+' fails with fixed text and GET-only recovery',async()=>{
+  const f=fixture({getReply:reply});await f.settle();await f.fill();
+  assertTimesFailure(f);
+  await f.els['retry-times'].emit('click');await f.settle();assertTimesFailure(f);
+  await f.els.demo.emit('submit');assert.equal(f.calls.length,2);assert.equal(f.posts().length,0);
+  for(const call of f.calls) {
+    assert.match(call.url,/^\/api\/studio\/demo\/slots\?timeZone=/);
+    assert.ok(!call.init.method || call.init.method==='GET');
+    assert.equal(call.init.body,undefined);
+    assert.equal(call.init.credentials,'same-origin');assert.equal(call.init.cache,'no-store');assert.equal(call.init.redirect,'error');
+  }
+});
+test('repeated availability failures recover without stale choices, lost answers, changed tags or any POST',async()=>{
+  let mode='ready';
+  const f=fixture({search:'?utm_source=regent_qa&utm_campaign=retry#calendar',getReply:()=>mode==='ready'?slotReply():mode==='recovered'?slotReply({slots:[NEXT],label:UNSAFE,error:UNSAFE}):slotReply({error:UNSAFE},503)});
+  await f.settle();await f.fill();f.els.notes.value='Keep this idea';await f.els.notes.emit('input');await f.pick();
+  const url=f.location.href;mode='failed';await f.refresh();assertTimesFailure(f);
+  f.els['retry-times'].focus();await f.els['retry-times'].emit('click');await f.settle();assertTimesFailure(f);
+  assert.equal(f.doc.activeElement,f.els['retry-times']);
+  mode='recovered';await f.els['retry-times'].emit('click');await f.settle();
+  assert.equal(f.calls.length,4);assert.equal(f.posts().length,0);assert.equal(f.store.size,0);
+  assert.equal(f.els['times-recovery'].hidden,true);assert.match(f.els['calendar-status'].textContent,/^Times shown in /);
+  assert.equal(f.doc.activeElement,f.els['calendar-status']);
+  assert.equal(f.els.name.value,'Ada Lovelace');assert.equal(f.els.email.value,'ada@example.invalid');assert.equal(f.els.notes.value,'Keep this idea');
+  assert.equal(f.location.href,url);assert.equal(f.els.selection.textContent,'');assert.equal(f.els.submit.disabled,true);
+  assert.deepEqual(f.els.times.querySelectorAll().map(input=>input.value),[NEXT]);
+  assert.ok(f.els.times.querySelectorAll().every(input=>!input.checked));
+  await f.pick();assert.equal(f.els.submit.disabled,false);assert.equal(f.posts().length,0);
+  assert.ok(Object.values(f.els).every(el=>!el.textContent.includes('PRIVATE_UPSTREAM_DETAIL')));
+});
+test('availability retry and visibility events cannot overlap a pending GET or submit',async()=>{
+  let resolve;
+  const f=fixture({getReply:()=>{if(!resolve)return new Promise(done=>{resolve=done;});throw Error('overlap');}});
+  await f.settle();assert.equal(f.els.zone.disabled,true);assert.equal(f.els.dates.disabled,true);assert.equal(f.els['time-options'].disabled,true);
+  await f.doc.emit('visibilitychange');assert.equal(f.calls.length,1);
+  resolve(slotReply({},503));await f.settle();assertTimesFailure(f);
+  f.els['retry-times'].focus();
+  let recover;
+  f.calls.length=0;
+  // Hold a subsequent fetch so duplicate clicks and visibility can race it.
+  resolve=null;
+  const pending=f.els['retry-times'].emit('click');recover=resolve;
+  assert.equal(f.calls.length,1);assert.equal(f.els['retry-times'].disabled,true);
+  assert.equal(f.els.zone.disabled,true);assert.equal(f.els.details.disabled,false);
+  await f.els['retry-times'].emit('click');await f.doc.emit('visibilitychange');await f.els.zone.emit('change');
+  await f.fill('Grace Hopper','grace@example.invalid');f.els.email.focus();await f.els.demo.emit('submit');
+  assert.equal(f.calls.length,1);assert.equal(f.posts().length,0);
+  recover(slotReply());await pending;await f.settle();
+  assert.equal(f.els['times-recovery'].hidden,true);assert.equal(f.els['retry-times'].disabled,false);assert.equal(f.els.zone.disabled,false);
+  assert.equal(f.doc.activeElement,f.els.email);assert.equal(f.els.name.value,'Grace Hopper');assert.equal(f.els.email.value,'grace@example.invalid');
+  assert.equal(f.els.submit.disabled,true);assert.equal(f.posts().length,0);
+});
+test('a pending minute refresh disables stale choices and cannot overlap retry or visibility',async()=>{
+  let resolve;let count=0;
+  const f=fixture({getReply:()=>++count===1?slotReply():new Promise(done=>{resolve=done;})});
+  await f.settle();await f.fill();await f.pick();
+  const pending=f.refresh();assert.equal(f.els.submit.disabled,true);assert.equal(f.els['time-options'].disabled,true);
+  await f.doc.emit('visibilitychange');await f.els['retry-times'].emit('click');await f.els.demo.emit('submit');
+  assert.equal(f.calls.length,2);assert.equal(f.posts().length,0);
+  resolve(slotReply({slots:[NEXT]}));await pending;
+  assert.equal(f.els.selection.textContent,'');assert.equal(f.els.submit.disabled,true);assert.equal(f.posts().length,0);
+});
+test('empty availability stays an empty state, including after recovery',async()=>{
+  let ready=false;
+  const f=fixture({getReply:()=>ready?slotReply({slots:[]}):slotReply({},503)});await f.settle();
+  assertTimesFailure(f);ready=true;await f.els['retry-times'].emit('click');await f.settle();
+  assert.equal(f.els['calendar-status'].textContent,'No available times in the next seven days. Contact support for help.');
+  assert.equal(f.els['times-recovery'].hidden,true);assert.equal(f.els.times.querySelectorAll().length,0);assert.equal(f.els.submit.disabled,true);assert.equal(f.posts().length,0);
+  const empty=fixture({availability:{slots:[]}});await empty.settle();
+  assert.equal(empty.els['calendar-status'].textContent,f.els['calendar-status'].textContent);assert.equal(empty.els['times-recovery'].hidden,true);
 });
