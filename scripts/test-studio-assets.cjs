@@ -75,12 +75,21 @@ function check(shelf, id) {
   }
   if (piece.credit) need(piece.credit.by && /^https:\/\//.test(piece.credit.url) && /^(MIT|ISC|BSD|Apache-2\.0|CC0)/.test(piece.credit.license || ''), 'credit needs by, url and an open license');
   if (piece.demo) need(['hover', 'cycle', 'toggle', 'click', 'type', 'play'].some(k => piece.demo[k]), 'demo must be hover, cycle, toggle, click, type or play');
-  const flat = plan[shelf] && plan[shelf].room === 'flat', cards = flat && plan[shelf].layout === 'cards';
-  if (cards) {
-    // Every card stands on the same shell, so a page of them looks like one set.
-    const shell = [...rules(css)].filter(([head]) => head === '.' + id).map(([, body]) => body).join(';');
-    for (const line of ['--size: 252px', '--u: calc(var(--size) / 378)', 'width: var(--size)', 'height: calc(var(--u) * 451)', 'border-radius: calc(var(--u) * 98)', 'background: var(--card)', '"Plus Jakarta Sans"']) need(shell.includes(line), `the card shell needs "${line}"`);
-    need(piece.demo && Array.isArray(piece.demo.play), 'a flat card shows itself being used: demo.play');
+  const flat = plan[shelf] && plan[shelf].room === 'flat', kit = flat && plan[shelf].kit;
+  if (kit) {
+    // A kit only looks like one if every piece follows the same few rules.
+    need(id.startsWith(shelf + '-'), `an id on this shelf starts with ${shelf}-`);
+    const shell = [...rules(css)].filter(([head]) => head === '.' + id).map(([, body]) => body).join(';').replace(/\s+/g, ' ');
+    for (const line of ['container-type: inline-size', 'width: 100%', 'max-width: ', `"${kit.font}"`]) need(shell.includes(line), `.${id} needs "${line}"`);
+    need(['--c1', '--c2', '--surface', '--speed'].every(v => piece.controls.some(c => c.var === v)), 'the controls are --c1, --c2, --surface, --speed and up to two texts');
+    const [w, h] = piece.frame || [], most = { s: [340, 240], w: [700, 240], t: [340, 580], l: [700, 580] }[piece.size];
+    need(w <= most[0] && h <= most[1], `size ${piece.size} is shown in a frame of up to ${most.join(' by ')}, found ${piece.frame}`);
+    need(Array.isArray(piece.phone) && piece.phone[0] === 358 && piece.phone[1] >= 60 && piece.phone[1] <= 660, '"phone" is [358, height], up to 660 high');
+    need(!/gradient\(|backdrop-filter|blur\(|text-shadow|text-transform\s*:\s*uppercase|monospace/.test(css.replace(/mask(-image)?\s*:[^;}]+/g, '')), 'flat color only: no gradient (but in a mask), blur, uppercase or monospace');
+    need(![...css.matchAll(/box-shadow\s*:\s*([^;}]+)/g)].some(([, v]) => !/^none|^(inset )?0 0 0 /.test(v.trim())), 'no shadows');
+    need(piece.demo && Array.isArray(piece.demo.play) && piece.demo.play.length >= 2, 'a kit piece shows itself being used: demo.play');
+    need(piece.js, 'a kit piece really works, so it has a script');
+    need(!/\b(watch|wrist)\b/i.test(piece.name + piece.about + piece.motion + piece.tags), 'these are website components, not watch screens');
   }
   if (flat && plan[shelf].layout === 'icons') {
     // One family: the same grid, size, thickness and ends, and the same few lines that play a moving one.
@@ -91,8 +100,8 @@ function check(shelf, id) {
     if (shelf === 'moving-icons') need(piece.js === fs.readFileSync(path.join(root, shelf, 'icon-bell.html'), 'utf8').match(/<script>\n([\s\S]*?)\n?<\/script>/)[1].trim().replaceAll('icon-bell', id), 'a moving icon uses the script in icon-bell.html, unchanged but for the name');
     if (shelf === 'switch-icons') need(/^<button[^>]*aria-pressed="false"/.test(piece.html) && piece.demo && piece.demo.click === '.' + id, 'a switching icon is a button with aria-pressed="false" and demo.click on itself');
   }
-  if (piece.demo && piece.demo.play) for (const step of piece.demo.play) need(step && ['press', 'slide', 'hold'].filter(k => typeof step[k] === 'string').length === 1 && (!step.slide || typeof step.to === 'number'), 'each demo.play step is {press}, {slide, to} or {hold}');
-  const limit = flat ? (plan[shelf].layout === 'icons' ? 6000 : 16000) : shelf === 'isometric-glass' ? 26000 : shelf.endsWith('-filters') ? 32000 : 12000; // a filter is a scene and its controls
+  if (piece.demo && piece.demo.play) for (const step of piece.demo.play) need(step && (step.wait > 0 || step.key && step.on || ['press', 'slide', 'hold', 'type', 'drag'].filter(k => typeof step[k] === 'string').length === 1 && (!step.slide || typeof step.to === 'number') && (!step.type || typeof step.text === 'string') && (!step.drag || step.onto || step.by)), 'each demo.play step is {press}, {type, text}, {drag, onto or by}, {slide, to}, {hold}, {key, on} or {wait}');
+  const limit = flat ? (plan[shelf].layout === 'icons' ? 6000 : 26000) : shelf === 'isometric-glass' ? 26000 : shelf.endsWith('-filters') ? 32000 : 12000; // a filter is a scene and its controls
   need(source.length <= limit, `${source.length} bytes, limit ${limit}`);
   return bad;
 }
@@ -123,6 +132,7 @@ if (want.length) process.exit(failed ? 1 : 0);
     if (text) assert.ok(!words.code(piece, { [text.key]: '<b>x</b>' }).includes('<b>x</b>'), `${piece.id}: typed text is escaped`);
     assert.deepEqual(words.clean(piece, { [color.var]: 'red;} body{display:none', nope: 1 }), {}, `${piece.id}: bad link values are dropped`);
   }
+  for (const shelf of library.shelves.filter(s => s.kit)) for (const cols of [2, 4]) assert.equal(holes(shelf.pieces.map(p => p.size), cols), 0, `${shelf.id}: the order in shelves.json leaves a hole at ${cols} columns`);
   for (const cols of [2, 3, 4]) for (const sizes of [['l', 's', 's', 's'], ['s', 's', 's'], ['l', 't', 's', 'w', 's']]) assert.ok(holes(fitSizes(sizes, cols), cols) <= holes(sizes, cols));
 
   const app = require('express')();
@@ -191,12 +201,20 @@ if (want.length) process.exit(failed ? 1 : 0);
   const rpc = (method, params = {}, extra = {}) => post({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: meta } }, { 'mcp-protocol-version': now, 'mcp-method': method, ...(params.name ? { 'mcp-name': params.name } : {}), ...extra });
   const hello = await rpc('server/discover');
   assert.deepEqual([hello.status, hello.body.result.resultType, hello.body.result.supportedVersions, hello.body.result.cacheScope], [200, 'complete', [now], 'public']);
-  assert.equal((await rpc('tools/list')).body.result.tools.length, 2);
-  const found = await rpc('tools/call', { name: 'search_assets', arguments: { query: 'weekly goal ring' } });
-  assert.equal(found.body.result.structuredContent.results[0].id, 'goal-ring');
-  const got = await rpc('tools/call', { name: 'get_asset', arguments: { id: 'goal-ring', format: 'react', settings: { c1: '#123456', card: 'nonsense' } } });
+  assert.equal((await rpc('tools/list')).body.result.tools.length, 3);
+  // Each kit can be handed over whole: its rules, then every piece in it.
+  for (const shelf of library.shelves.filter(s => s.kit)) {
+    const sheet = await get(`/studio/assets/flat/${shelf.id}.md`), tool = await rpc('tools/call', { name: 'get_style', arguments: { kit: shelf.id } });
+    assert.ok(shelf.kit.rules.length > 1200, `kits/${shelf.id}.md holds the rules of the kit`);
+    for (const text of [sheet.body, tool.body.result.content[0].text]) assert.ok(text.includes(shelf.kit.rules) && shelf.pieces.every(p => text.includes(`/studio/assets/${p.id}.md)`)), `${shelf.id} is handed over whole`);
+  }
+  assert.equal((await rpc('tools/call', { name: 'get_style', arguments: { kit: 'nope' } })).body.result.isError, true);
+  assert.equal((await get('/studio/assets/flat/nope.md')).status, 404);
+  const found = await rpc('tools/call', { name: 'search_assets', arguments: { query: 'ringing bell icon' } });
+  assert.equal(found.body.result.structuredContent.results[0].id, 'icon-bell');
+  const got = await rpc('tools/call', { name: 'get_asset', arguments: { id: 'icon-bell', format: 'react', settings: { c1: '#123456', c2: 'nonsense' } } });
   assert.ok(got.body.result.content[0].text.includes('--c1: #123456;') && !got.body.result.content[0].text.includes('nonsense'));
-  assert.equal((await rpc('tools/call', { name: 'get_asset', arguments: { id: 'goal rong' } })).body.result.isError, true);
+  assert.equal((await rpc('tools/call', { name: 'get_asset', arguments: { id: 'icon bel' } })).body.result.isError, true);
   assert.deepEqual([(await rpc('tools/list', {}, { 'mcp-method': 'other' })).body.error.code, (await rpc('nope')).status, (await rpc('nope')).body.error.code], [-32020, 404, -32601]);
   const stale = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: { ...meta, 'io.modelcontextprotocol/protocolVersion': '1900-01-01' } } }, { 'mcp-protocol-version': '1900-01-01', 'mcp-method': 'tools/list' });
   assert.deepEqual([stale.status, stale.body.error.code, stale.body.error.data.supported[0]], [400, -32022, now]);
@@ -204,7 +222,7 @@ if (want.length) process.exit(failed ? 1 : 0);
   const legacy = await post({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
   assert.deepEqual([legacy.status, legacy.body.result.protocolVersion, legacy.body.result.resultType], [200, '2025-06-18', undefined]);
   assert.equal((await post({ jsonrpc: '2.0', method: 'notifications/initialized' }, { 'mcp-protocol-version': '2025-06-18' })).status, 202);
-  assert.equal((await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { 'mcp-protocol-version': '2025-06-18' })).body.result.tools.length, 2);
+  assert.equal((await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { 'mcp-protocol-version': '2025-06-18' })).body.result.tools.length, 3);
   assert.deepEqual([(await post('{')).status, (await post([])).status, (await get('/studio/assets/mcp')).status], [400, 400, 405]);
   assert.equal((await post({ jsonrpc: '2.0', id: 1, method: 'ping' }, { origin: 'null' })).status, 403);
   assert.match((await get('/studio/assets/licenses.txt')).body, /Permission is hereby granted/);

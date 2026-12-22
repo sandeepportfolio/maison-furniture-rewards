@@ -58,12 +58,13 @@ const byId = new Map();
 for (const piece of [BOOT.hero, BOOT.piece]) if (piece) byId.set(piece.id, piece);
 const order = $$('.tile').map(t => t.dataset.id);
 const tiles = new Map($$('.tile').map(t => [t.dataset.id, t]));
-let ready = fetchCatalog();
+let styles = {}, ready = fetchCatalog();
 async function fetchCatalog(tries = 0) {
   try {
     const res = await fetch(BOOT.catalog, { credentials: 'same-origin' });
     if (!res.ok) throw new Error(res.status);
-    for (const piece of (await res.json()).pieces) byId.set(piece.id, piece);
+    const all = await res.json(); styles = all.styles || {};
+    for (const piece of all.pieces) byId.set(piece.id, piece);
     return true;
   } catch (error) {
     if (tries < 2) { await new Promise(r => setTimeout(r, 500 * 3 ** tries)); return fetchCatalog(tries + 1); }
@@ -167,7 +168,7 @@ class Preview {
     if (!run) return;
     const root = this.root;
     const doc = {
-      querySelector: s => root.querySelector(s), querySelectorAll: s => root.querySelectorAll(s), getElementById: id => root.getElementById(id),
+      querySelector: s => root.querySelector(s), querySelectorAll: s => root.querySelectorAll(s), getElementById: id => root.getElementById(id), elementFromPoint: (x, y) => root.elementFromPoint(x, y), get activeElement() { return root.activeElement; },
       createElement: (...a) => document.createElement(...a), createElementNS: (...a) => document.createElementNS(...a), createTextNode: t => document.createTextNode(t), createDocumentFragment: () => document.createDocumentFragment(),
       addEventListener() {}, removeEventListener() {}, documentElement: document.documentElement, body: document.body, get hidden() { return document.hidden; }
     };
@@ -182,7 +183,7 @@ class Preview {
     const all = s => Array.from(this.root.querySelectorAll(s));
     const every = d.every || 2400;
     let step = 0;
-    if (d.play) this.play(d.play, every);
+    if (d.play) return this.stopOnUse(this.play(d.play, d.every || 1100));
     const tick = fn => this.ticker = setInterval(() => { if (this.on && !quiet() && !this.touched && !document.hidden) fn(step++); }, every);
     if (d.hover || d.cycle || d.type) this.ghost();
     if (d.hover) tick(n => all(d.hover).forEach(e => e.classList.toggle('is-demo', n % 2 === 0)));
@@ -206,6 +207,11 @@ class Preview {
         if (at >= words[word].length) { at = 0; word = (word + 1) % words.length; hold = 24; }
       }, 110);
     }
+    this.stopOnUse();
+  }
+  /** The first real touch hands the piece over. */
+  stopOnUse() {
+    const d = this.piece.demo;
     const stop = () => { if (this.touched) return; this.touched = true; if (this.finger) this.finger.lift();
       if (d.type && this.typed) { const field = this.root.querySelector(d.type); this.typed = false; if (field) { field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); } } this.root.querySelectorAll('.is-demo').forEach(e => e.classList.remove('is-demo')); };
     this.host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') stop(); });
@@ -214,40 +220,55 @@ class Preview {
     const use = () => { this.used = true; stop(); };
     if (this.editable) { this.host.addEventListener('pointerdown', e => { if (e.isTrusted) use(); }); this.host.addEventListener('focusin', () => { if (!bench.opening) use(); }); }
   }
-  /** Flat cards are shown being used: a finger presses, slides or holds the piece's own controls,
-      one step at a time. Everything it does is a real event on a real control. */
+  /** The kits are shown being used: a pointer presses, types, drags, slides or holds the piece's own
+      controls, one step at a time. Everything it does is a real event on a real control. */
   play(steps, every) {
     this.ghost();
-    const dot = document.createElement('i'), wait = ms => new Promise(r => setTimeout(r, ms)), go = () => this.on && !this.dead && !quiet() && !this.touched && !document.hidden;
-    dot.style.cssText = 'position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;background:rgb(70 68 84/.3);box-shadow:inset 0 0 0 2px rgb(20 18 30/.32),0 0 0 1.5px rgb(255 255 255/.5);pointer-events:none;opacity:0;z-index:9;transition:opacity .16s,scale .16s cubic-bezier(.2,.8,.2,1)';
-    this.root.append(dot);
-    const at = (el, share) => {
-      const h = this.host.getBoundingClientRect(), r = el.getBoundingClientRect(), k = h.width / this.host.offsetWidth || 1;
-      const x = share == null ? r.left + r.width / 2 : r.left + r.height / 2 + share * (r.width - r.height);
-      dot.style.transform = `translate(${(x - h.left) / k}px,${(r.top + r.height / 2 - h.top) / k}px)`;
-    };
-    const down = on => { dot.style.scale = on ? '.82' : '1'; };
-    let held = null, busy = false, n = 0;
-    const lift = () => { dot.style.opacity = 0; down(false); this.root.querySelectorAll('.is-press').forEach(e => e.classList.remove('is-press')); if (held) { held.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); held = null; } };
-    this.finger = { lift };
+    const hand = document.createElement('i'), wait = ms => new Promise(r => setTimeout(r, ms)), go = () => this.on && !this.dead && !quiet() && !this.touched && !document.hidden;
+    hand.style.cssText = 'position:absolute;left:0;top:0;width:26px;height:28px;margin:-2px 0 0 -4px;pointer-events:none;opacity:0;z-index:9;transition:opacity .2s,transform .46s cubic-bezier(.3,.9,.3,1)';
+    hand.innerHTML = '<svg viewBox="0 0 26 28" width="26" height="28" style="display:block;overflow:visible;transform-origin:4px 2px;transition:transform .14s"><path d="M4 2v19.4l5-4.6 3.5 7.9 4-1.8-3.4-7.7h7z" fill="#121016" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
+    this.root.append(hand);
+    const tip = hand.firstChild;
+    /** Screen place to the host's own pixels, which may be scaled. */
+    const put = (x, y, quick) => { const h = this.host.getBoundingClientRect(), k = h.width / this.host.offsetWidth || 1; hand.style.transitionDuration = quick ? '.2s,0s' : ''; hand.style.transform = `translate(${(x - h.left) / k}px,${(y - h.top) / k}px)`; hand.style.opacity = 1; };
+    const spot = (el, share) => { const r = el.getBoundingClientRect(); return share == null ? [r.left + r.width * (r.width > 90 ? .62 : .54), r.top + r.height * .58] : [r.left + r.height / 2 + share * (r.width - r.height), r.top + r.height * .55]; };
+    const down = on => { tip.style.transform = on ? 'scale(.86)' : ''; };
+    let held = null, n = 0;
+    const lift = () => { down(false); this.root.querySelectorAll('.is-press').forEach(e => e.classList.remove('is-press')); if (held) { held(); held = null; } };
+    this.finger = { lift: () => { lift(); hand.style.opacity = 0; } };
+    const ease = p => p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2;
+    const over = async (ms, fn) => { const t0 = performance.now(); for (let p = 0; p < 1;) { await new Promise(r => requestAnimationFrame(r)); if (!go()) return false; p = Math.min(1, (performance.now() - t0) / ms); fn(ease(p)); } return true; };
+    const poke = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: false, isPrimary: true, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y }));
     const perform = async s => {
-      const el = this.root.querySelector(s.press || s.slide || s.hold); if (!el || el.disabled) return;
+      const name = s.press || s.slide || s.hold || s.type || s.drag || s.on, el = name && this.root.querySelector(name); if (!el || el.disabled) return;
+      if (s.key) { for (let i = 0; i < (s.times || 1); i++) { if (!go()) return; el.dispatchEvent(new KeyboardEvent('keydown', { key: s.key, bubbles: true, cancelable: true })); await wait(s.ms || 260); } return; }
       const range = s.slide ? v => (v - el.min) / (el.max - el.min || 1) : null;
-      dot.style.scale = '1.35'; at(el, range && range(el.value)); dot.style.opacity = 1; await wait(240); if (!go()) return;
+      put(...spot(el, range && range(el.value))); await wait(500); if (!go()) return;
       down(true); el.classList.add('is-press');
-      if (s.press) { await wait(130); if (!go()) return; el.click(); at(el); await wait(110); }
-      else if (s.hold) { held = el; el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true })); await wait(s.ms || 1300); }
-      else {
-        const from = Number(el.value), to = s.to, ms = s.ms || 1000, t0 = performance.now();
-        for (let p = 0; p < 1;) {
-          await new Promise(r => requestAnimationFrame(r)); if (!go()) return;
-          p = Math.min(1, (performance.now() - t0) / ms); const e = p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2;
-          el.value = from + (to - from) * e; el.dispatchEvent(new Event('input', { bubbles: true })); at(el, range(from + (to - from) * e));
-        }
-        await wait(120); el.dispatchEvent(new Event('change', { bubbles: true }));
+      if (s.press) { await wait(120); if (!go()) return; el.click(); }
+      else if (s.type) {
+        await wait(110); lift();
+        for (let i = 1; i <= s.text.length; i++) { if (!go()) return; el.value = s.text.slice(0, i); el.dispatchEvent(new Event('input', { bubbles: true })); await wait((s.ms || 1100) / s.text.length); }
+      } else if (s.hold) { const [x, y] = spot(el); held = () => poke(el, 'pointerup', x, y); poke(el, 'pointerdown', x, y); await wait(s.ms || 1300); }
+      else if (s.drag) {
+        const [x, y] = spot(el), to = s.onto && this.root.querySelector(s.onto), k = this.host.getBoundingClientRect().width / this.host.offsetWidth || 1;
+        const [tx, ty] = to ? spot(to) : [x + (s.by || [0, 0])[0] * k, y + (s.by || [0, 0])[1] * k]; let cx = x, cy = y;
+        held = () => poke(el, 'pointerup', cx, cy); poke(el, 'pointerdown', x, y); await wait(90);
+        await over(s.ms || 800, p => { cx = x + (tx - x) * p; cy = y + (ty - y) * p; put(cx, cy, true); poke(el, 'pointermove', cx, cy); }); await wait(80);
+      } else {
+        const from = Number(el.value);
+        if (await over(s.ms || 1000, p => { el.value = from + (s.to - from) * p; el.dispatchEvent(new Event('input', { bubbles: true })); put(...spot(el, range(el.value)), true); })) { await wait(120); el.dispatchEvent(new Event('change', { bubbles: true })); }
       }
     };
-    this.ticker = setInterval(async () => { if (busy || !go()) return; busy = true; try { await perform(steps[n++ % steps.length]); } finally { lift(); busy = false; } }, every);
+    (async () => {
+      await wait(500 + Math.random() * 900);
+      while (!this.dead) {
+        if (!go()) { if (hand.style.opacity !== '0') this.finger.lift(); await wait(350); continue; }
+        const s = steps[n++ % steps.length];
+        if (!s.wait) try { await perform(s); } finally { lift(); }
+        const rest = performance.now() + (s.wait || s.then || every); while (performance.now() < rest && go()) await wait(80);
+      }
+    })();
   }
   /** Copy every :hover and :focus rule onto .is-demo. Done here so copied code stays clean. */
   ghost() {
@@ -357,48 +378,62 @@ function sayInto(box, parts, piece, values, ground) {
 }
 
 // ── The strip ──────────────────────────────────────────────────────────────
-/** The flat room opens on a line of cards. Swiping it changes the piece in the sentence, and
-    changing the piece in the sentence moves the strip. It has no ends. */
+/** The flat room opens on a line of pieces, each at its own size. Swiping it changes the piece in
+    the sentence, and changing the piece in the sentence moves the line. It has no ends. */
 const strip = $('#strip') && (() => {
-  const box = $('#strip'), line = order, n = line.length, slots = new Map();
-  let at = line.indexOf(BOOT.hero.id), goal = at, speed = 0, frame = 0, last = 0, wide = 1, reach = 3, on = true, used = false, timer = 0;
-  const id = k => line[((k % n) + n) % n], home = Math.round(at);
-  $$('.slot', box).forEach(el => slots.set(home + Number(el.style.getPropertyValue('--at')), { el, view: null }));
-  function measure() { const s = $('.slot', box); if (!s) return; wide = s.offsetWidth + parseFloat(getComputedStyle(box).columnGap || 0); reach = Math.min(Math.ceil(innerWidth / wide / 2) + 1, Math.max(1, (n - 1) >> 1)); }
+  const box = $('#strip'), line = [...new Set([...(BOOT.line || []), ...order])], n = line.length, slots = new Map(), most = (n - 1) >> 1;
+  let at = 0, goal = 0, speed = 0, frame = 0, last = 0, X = null, size = 1, on = true, used = false, timer = 0;
+  const id = k => line[((k % n) + n) % n];
+  $$('.slot', box).forEach(el => slots.set(Number(el.dataset.at), { el, view: null }));
+  /** Places are counted in each piece's own pixels, so one number moves the whole line. */
+  function measure() {
+    size = box.offsetHeight / 600 || 1;
+    if (!line.every(k => byId.has(k))) return;
+    X = P.along(line.map(k => byId.get(k)), small.matches);
+    for (const [k, slot] of slots) place(slot.el, k);
+  }
+  const place = (el, k) => { el.style.setProperty('--x', X(k)); el.style.setProperty('--px', X(k)); };
+  const shows = k => Math.abs(X(k) - X(at)) * size < innerWidth / 2 + 420 * size;
+  function make(k) {
+    const piece = byId.get(id(k)), el = document.createElement('div');
+    el.className = 'slot' + (piece.id.startsWith('icon-') ? ' icon' : ''); el.dataset.id = piece.id; el.style.cssText = P.slotCss(piece); el.append(hostFor(piece)); place(el, k); box.append(el);
+    const slot = { el, view: null }; slots.set(k, slot); return slot;
+  }
   function draw() {
+    if (!X) return;
     const mid = Math.round(at);
-    for (const [k, slot] of slots) if (Math.abs(k - mid) > reach) { if (slot.view) slot.view.end(); slot.el.remove(); slots.delete(k); }
-    for (let k = mid - reach; k <= mid + reach; k++) {
-      let slot = slots.get(k); const piece = byId.get(id(k));
-      if (!slot) { if (!piece) continue; const el = document.createElement('div'); el.className = 'slot'; el.dataset.id = piece.id; el.append(hostFor(piece)); box.append(el); slots.set(k, slot = { el, view: null }); }
-      if (!slot.view && piece && self.RSA_PIECES) { slot.el.classList.toggle('icon', tiles.get(piece.id).closest('.shelf').classList.contains('icons')); slot.view = new Preview(piece, $('.host', slot.el), false); slot.view.show(on); }
-      slot.el.style.setProperty('--at', (k - at).toFixed(4)); slot.el.style.setProperty('--off', Math.min(1, Math.abs(k - at)).toFixed(3));
+    for (const [k, slot] of slots) if (k !== mid && !shows(k) || Math.abs(k - mid) > most) { if (slot.view) slot.view.end(); slot.el.remove(); slots.delete(k); }
+    for (const way of [1, -1]) for (let k = way > 0 ? mid : mid - 1; Math.abs(k - mid) <= most && (k === mid || shows(k)); k += way) {
+      const slot = slots.get(k) || make(k);
+      if (!slot.view && self.RSA_PIECES) { slot.view = new Preview(byId.get(id(k)), $('.host', slot.el), false); slot.view.show(on); }
     }
-    const now = id(mid); if (now !== open.piece.id && byId.has(now)) { open.piece = byId.get(now); state.pick = now; syncSays(); save(); }
+    box.style.setProperty('--shift', X(at).toFixed(2));
+    const now = id(mid); if (now !== open.piece.id) { open.piece = byId.get(now); state.pick = now; syncSays(); save(); }
   }
   /** A critically damped spring: it can be caught and thrown again at any moment. */
   function run(t) {
     const dt = Math.min(.032, (t - last) / 1000 || .016); last = t;
-    if (calm.matches) { at = goal; speed = 0; } else { const w = 13; speed += (-(at - goal) * w * w - 2 * w * speed) * dt; at += speed * dt; }
+    if (calm.matches) { at = goal; speed = 0; } else { const w = 11; speed += (-(at - goal) * w * w - 2 * w * speed) * dt; at += speed * dt; }
     if (Math.abs(at - goal) < .001 && Math.abs(speed) < .01) { at = goal; speed = 0; frame = 0; return draw(); }
     draw(); frame = requestAnimationFrame(run);
   }
   const go = k => { goal = k; if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); } };
   const halt = () => { cancelAnimationFrame(frame); frame = 0; };
+  const by = (from, px) => X.back(X(from) + px / size), step = () => (X(Math.floor(at) + 1) - X(Math.floor(at))) * size;
   function rest() { used = true; clearInterval(timer); }
   box.parentElement.addEventListener('pointerdown', e => {
-    if (e.button) return; rest(); hidePop();
+    if (e.button || !X) return; rest(); hidePop();
     const x0 = e.clientX, y0 = e.clientY, from = at; let moved = false, px = x0, pt = e.timeStamp, v = 0; halt();
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return; const dx = ev.clientX - x0;
       if (!moved) { if (Math.abs(dx) < 6) return; if (Math.abs(ev.clientY - y0) > Math.abs(dx)) return void end({ pointerId: e.pointerId, type: 'pointercancel' }); moved = true; try { box.setPointerCapture(e.pointerId); } catch { /* lifted */ } }
       const dt = Math.max(1, ev.timeStamp - pt); v = .7 * (ev.clientX - px) / dt + .3 * v; px = ev.clientX; pt = ev.timeStamp;
-      at = from - dx / wide; draw();
+      at = by(from, -dx); draw();
     };
     const end = ev => {
       if (ev.pointerId !== e.pointerId) return;
       removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
-      if (moved) { speed = -v * 1000 / wide; return go(Math.round(at - v * 190 / wide)); }
+      if (moved) { speed = -v * 1000 / step(); return go(Math.round(by(at, -v * 190))); }
       if (ev.type !== 'pointerup') return go(Math.round(at));
       const hit = document.elementsFromPoint(ev.clientX, ev.clientY).find(el => el.classList.contains('slot')), k = hit && [...slots].find(([, s]) => s.el === hit);
       if (!k) return go(Math.round(at));
@@ -408,18 +443,18 @@ const strip = $('#strip') && (() => {
     addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
   });
   let wheel = 0;
-  box.parentElement.addEventListener('wheel', e => { if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); rest(); halt(); speed = 0; at += e.deltaX / wide; draw(); clearTimeout(wheel); wheel = setTimeout(() => go(Math.round(at)), 90); }, { passive: false });
+  box.parentElement.addEventListener('wheel', e => { if (!X || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); rest(); halt(); speed = 0; at = by(at, e.deltaX); draw(); clearTimeout(wheel); wheel = setTimeout(() => go(Math.round(at)), 90); }, { passive: false });
   // It moves on by itself until someone takes over.
-  timer = setInterval(() => { if (used || !on || quiet() || document.hidden || pop.word || bench.open || open.say.contains(document.activeElement)) return; go(Math.round(goal) + 1); }, 3600);
+  timer = setInterval(() => { if (used || !on || !X || quiet() || document.hidden || pop.word || bench.open || open.say.contains(document.activeElement)) return; go(Math.round(goal) + 1); }, 4800);
   const all = fn => slots.forEach(s => s.view && fn(s.view));
   return {
     lay() { measure(); draw(); }, rest,
     to(want) {
-      const now = Math.round(at); if (id(now) === want && !frame) return draw(); if (id(Math.round(goal)) === want) return;
-      let by = ((line.indexOf(want) - now) % n + n) % n; if (by > n / 2) by -= n;
-      // Far away: take the short way in, not a ride past fifty cards.
-      if (Math.abs(by) > reach + 1) { const near = line.indexOf(want); slots.forEach(s => { if (s.view) s.view.end(); s.el.remove(); }); slots.clear(); at = near - Math.sign(by) * .8; speed = 0; draw(); return go(near); }
-      go(now + by);
+      if (!X) return; const now = Math.round(at); if (id(now) === want && !frame) return draw(); if (id(Math.round(goal)) === want) return;
+      let d = ((line.indexOf(want) - now) % n + n) % n; if (d > n / 2) d -= n;
+      // Far away: take the short way in, not a ride past fifty pieces.
+      if (Math.abs(d) > 3) { const near = line.indexOf(want); slots.forEach(s => { if (s.view) s.view.end(); s.el.remove(); }); slots.clear(); at = near - Math.sign(d) * .8; speed = 0; draw(); return go(near); }
+      go(now + d);
     },
     mid() { const s = slots.get(Math.round(goal)) || slots.get(Math.round(at)); return s && s.el; },
     apply() { all(v => v.apply()); }, sync() { all(v => v.sync()); }, end() {},
@@ -463,7 +498,7 @@ function fillOpen(again) {
 function hostFor(piece) {
   const host = document.createElement('div');
   host.className = 'host' + (piece.fill ? ' fill' : ''); host.setAttribute('aria-hidden', 'true');
-  if (piece.frame) { host.style.setProperty('--w', piece.frame[0]); host.style.setProperty('--h', piece.frame[1]); }
+  host.style.cssText = P.frameCss(piece);
   return host;
 }
 /** Put a piece in the sentence. */
@@ -773,6 +808,8 @@ function sayOnTile(tile, piece) {
   const timer = setTimeout(gone, 1700); return () => { clearTimeout(timer); box.remove(); };
 }
 $('#wall').addEventListener('click', e => {
+  const kit = e.target.closest('[data-style]'); // a whole kit, as rules an AI can build from
+  if (kit) return void copy(ready.then(() => styles[kit.dataset.style]), kit, 'Style copied', 'Copied');
   const tile = e.target.closest('.tile'); if (!tile) return;
   const id = tile.dataset.id, button = e.target.closest('.copy');
   if (button) {

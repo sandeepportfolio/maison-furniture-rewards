@@ -7,7 +7,7 @@ HTML or as a React component. It is served by `studio-assets/index.js`, which
 It has two rooms. **Glass** is `/studio/assets` and **Flat** is `/studio/assets/flat`.
 Each has its own page, opening and data file, so one never downloads the other. A shelf
 picks its room with `"room": "flat"` in `shelves.json`, and its grid with `"layout"`:
-`quilt` (the default, tiles of four sizes), `cards` or `icons`. A piece lives at
+`quilt` (the default, tiles of four sizes), `kit` (the same, with no seams) or `icons`. A piece lives at
 `/studio/assets/<id>` whichever room it is in.
 
 | Path | What it is |
@@ -16,6 +16,7 @@ picks its room with `"room": "flat"` in `shelves.json`, and its grid with `"layo
 | `studio-assets/shelves.json` | Shelf names, blurbs, grounds, the order of pieces and how each is said |
 | `studio-assets/index.js` | Routes, server rendering, caching, layout |
 | `studio-assets/ai.js` | What AI tools read: markdown, the shadcn registry, `llms.txt`, the MCP server |
+| `studio-assets/kits/<kit>.md` | The written rules of each flat UI kit. Visitors copy them and AI tools read them |
 | `studio-assets/site/` | Page template, styles, browser code, fonts |
 | `studio-assets/site/prompt.js` | Builds the prompt, HTML and React text. Used by server and browser |
 | `scripts/studio-iso.cjs` | Drawing kit for isometric glass, used by Glass scenes and both filter shelves |
@@ -31,9 +32,10 @@ copied, what follows the visitor down the wall, and what the editor is built fro
 
 - No house color. Each piece brings its own ground from `GROUNDS`, and `inkOf()` in
   `prompt.js` works out readable text for any ground, including a visitor's own.
-- Three typefaces, all subset and served from `site/`: Schibsted Grotesk for the page,
-  Funnel Sans inside the glass pieces, Plus Jakarta Sans inside the flat ones. Their license is in `site/OFL.txt` and is part of
-  `/studio/assets/licenses.txt`.
+- Four typefaces, served from `site/`: Schibsted Grotesk for the page and the Bright kit,
+  Funnel Sans inside the glass pieces, Mona Sans in the Slab kit, Google Sans Flex in the
+  Signal kit. Their license is in `site/OFL.txt` and is part of `/studio/assets/licenses.txt`.
+  Mona Sans has a reserved name, so its file must stay exactly as Google Fonts serves it.
 - Every shelf closes without a hole at 2, 3 and 4 columns. `fitSizes()` in `prompt.js`
   resizes a few tiles to make that true, on the server and again in the browser for search. Neighbors should not share a ground; the
   order in `shelves.json` was chosen for that.
@@ -96,7 +98,7 @@ The file is a JSON comment, one `<style>`, the markup, and at most one `<script>
    looping or through `demo`. `demo` plays the real interaction: `hover` toggles the
    hover state, `cycle` walks it along a list, `toggle` flips a checkbox or steps
    radios, `click` clicks, `type` fills a field (`"type": ".x-input", "text": ["…"]`).
-   Flat pieces use `play` instead (see Flat cards).
+   Kit pieces use `play` instead (see Flat UI kits).
    Hover styles are written as normal `:hover` rules.
 5. **Cheap motion.** Animate `transform`, `opacity`, and small `clip-path` or
    `background-position` changes. Never `transition: all`, never an animated blur.
@@ -108,41 +110,42 @@ The file is a JSON comment, one `<style>`, the markup, and at most one `<script>
 8. **Real controls.** Buttons are buttons, fields have labels, icons are drawn inline.
 9. **Nothing from outside.** No images, fonts, libraries, links or brand logos.
    Borrowed work must be MIT, ISC, BSD, Apache-2.0 or CC0, with `credit` filled in.
-10. **Size.** Under 12 KB, 26 KB for isometric scenes, 32 KB for filters, 16 KB for
-    flat cards, 6 KB for icons.
+10. **Size.** Under 12 KB, 26 KB for isometric scenes, 32 KB for filters, 26 KB for
+    kit pieces, 6 KB for icons.
 11. **Filters.** The count is worked out from the piece's own sample data, never typed in.
     Choices that would give nothing are visibly unavailable. Everything applied can be
     removed one at a time and all at once. App filters have 44px targets, dashboard
     filters at least 24px. Controls work by keyboard, and the demo stops when used.
 
-## Flat cards
+## Flat UI kits
 
-Watch-sized cards that each do one job and really do it. `pieces/watch/goal-ring.html` is
-the pattern: copy its shell exactly, because the test compares it.
+Three kits, **Slab**, **Bright** and **Signal**, each a shelf of components that belong
+together. `studio-assets/kits/<kit>.md` holds a kit's rules for color, type, shape and motion.
+It is what visitors get from "Copy the style", what `/studio/assets/flat/<kit>.md` and the
+`get_style` tool return, and what to read before adding a piece. These are components for
+websites and apps in general. Nothing here is a watch screen or a phone mockup.
 
-- **Shell.** `--size: 252px` wide and `--u: calc(var(--size) / 378)`. Every length is
-  `calc(var(--u) * n)`, where `n` is a pixel on a 378 by 451 card. Radius 98, padding 32.
-  `"frame": [252, 301]`, `"ground": "mist"`, `"size": "s"`. No shadow, border, glow or blur.
-- **Color.** `--card` is the card and can be any color: `--ink` flips between near-black
-  and near-white from it, `--mute` is quiet text and `--wash` is tracks and idle buttons.
-  Never write a fixed black, white or gray. The accent is `--a` (and `--b`, a step further
-  along), a mix of `--c1` and `--c2` that drifts slowly through a registered
-  `--<id>-t`. One accent per card, on the one thing that matters.
-- **Type.** Plus Jakarta Sans. Label 24 at weight 600 in `--mute`. Title 50 to 54 at 800,
-  line height 1.08, tracking -.045em. A big number 88 to 100 at 800. Small text 22 to 24.
-  Sentence case. Titles are two or three short lines and never touch the edge.
-- **Controls.** A real button, range or checkbox. Pills are 84 to 88 tall at the foot of the
-  card, 32 from its edges. Pressing scales to .97. Numbers roll digit by digit. State
-  changes happen in place: the button that said Reorder says Ordered.
-- **Motion.** One idea per card, on a spring such as `cubic-bezier(.3, 1.3, .4, 1)`. Loops
-  are slow and small. Nothing blinks.
-- **Controls list.** `--c1` "Color" main, `--c2` "Second color" accent, `--card` "Card",
-  `--speed` "Speed", then one or two texts.
-- **Demo.** `"demo": { "play": [...], "every": 2600 }`. The site draws a fingertip and does
-  each step for real: `{"press": ".x"}` clicks, `{"slide": ".x-range", "to": 80, "ms": 900}`
-  drags a range input, `{"hold": ".x", "ms": 1400}` presses and holds (it sends
-  `pointerdown` and `pointerup`). The list repeats, so the last step must lead back to the
-  first. `:active` rules show while the finger is down.
+- **Shell.** The id starts with the kit's name (`slab-sales`). The outer element has
+  `container-type: inline-size`, `width: 100%` and a `max-width`, and names the kit's typeface
+  first in `font-family`. It fills whatever column it is put in and lays itself out with
+  `@container` rules, never `@media (min-width)`. Its inner element holds the design.
+- **Frame.** `"frame": [w, h]` is the box on a desktop wall, up to 340 by 240 for `s`, 700 by 240
+  for `w`, 340 by 580 for `t`, 700 by 580 for `l`. `"phone": [358, h]` is the box on a phone, up to
+  660 high. The piece must fill both exactly and look composed in each, so both are pictures
+  to check, not numbers to guess.
+- **Settings.** `--c1`, `--c2`, `--surface` and `--speed`, then up to two texts. Text color is worked
+  out from the lightness of what is under it, so any color a visitor picks stays readable.
+- **Flat.** No shadow, border, gradient, glow or blur. No uppercase, monospace, emoji or sparkle.
+  The only `box-shadow` allowed is a solid ring, `0 0 0 3px`.
+- **It works.** Every number on it is counted by the script, every control does its job by
+  mouse, touch and keyboard, and pressing things in any order never leaves it broken.
+- **Demo.** `"demo": { "play": [...], "every": 1100 }`. The site draws a pointer and does each step
+  as a real event on the real control: `{"press": ".x"}`, `{"type": ".x-input", "text": "…"}`,
+  `{"drag": ".x-a", "onto": ".x-b"}` (or `"by": [120, 0]`), `{"slide": ".x-range", "to": 80}`,
+  `{"hold": ".x", "ms": 1400}`, `{"key": "ArrowDown", "on": ".x", "times": 2}`, `{"wait": 900}`.
+  `"ms"` sets how long a step takes and `"then"` how long to rest after it. The list repeats, so the
+  last step must lead back to the first. It stops at the first real touch. The script must
+  not check `event.isTrusted`, and may call `setPointerCapture` only inside `try`.
 
 ## Icons
 

@@ -229,6 +229,16 @@
   }
   /** Each copy on a page is set up once, however often the script runs: two copies pasted in, or React running effects twice. */
   const jsFor = piece => piece.js.replace(/^(document\.querySelectorAll\('\.[\w-]+)('\)\.forEach\((\w+) => \{)/, (_, a, b, root) => `${a}:not([data-ready])${b}\n  ${root}.dataset.ready = '';`);
+  /** The kits are drawn in typefaces anyone can load for free. */
+  const TYPE = { 'Mona Sans': 'Mona+Sans:wdth,wght@75..125,200..900', 'Google Sans Flex': 'Google+Sans+Flex:wdth,wght,ROND@25..151,1..1000,0..100', 'Schibsted Grotesk': 'Schibsted+Grotesk:wght@400..900' };
+  const typeNote = css => Object.keys(TYPE).filter(name => css.includes(name)).slice(0, 1).map(name => `- The type is ${name}, free from Google Fonts. Load it if my site does not have it: <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${TYPE[name]}&display=swap">`);
+  /** What an AI needs to build the rest of a site in one of the kits. */
+  function style(shelf, home) {
+    return [`Build my site in the ${shelf.title} style, a free UI kit from Regent Studio.`, '', shelf.kit.rules, '', '## Ready-made pieces', '',
+      `Use these before you draw your own. Each link is one piece as markdown, with its code as HTML and as React. Settings go in the address, for example ?c1=0f62fe.`, '',
+      ...shelf.pieces.map(p => `- [${p.name}](${home}/${p.id}.md): ${p.about}`), '',
+      `See them move: ${home}/flat#${shelf.id}`].join('\n');
+  }
   function prompt(piece, values, ground) {
     return [
       plain(sentence(piece, values, ground)),
@@ -241,7 +251,7 @@
       '- Use the code below as the source of truth. Keep its proportions, colors, layering and timing.',
       '- If my project uses a framework, turn it into one component there and keep the class names.',
       '- The settings are CSS variables on the outer class. Leave them there so I can change them later.',
-    ].concat(/Plus Jakarta Sans/.test(piece.css) ? ['- The type is Plus Jakarta Sans, free from Google Fonts. Load it if my site does not have it, or use my own bold sans.'] : [], piece.notes.map(note => '- ' + note), piece.fill ? [] : ['- It is shown on ' + nameOf(ground || piece.ground) + ' (' + bare(ground || piece.ground).toUpperCase() + '). Match its contrast if my background is different.'], [
+    ].concat(typeNote(piece.css), piece.notes.map(note => '- ' + note), piece.fill ? [] : ['- It is shown on ' + nameOf(ground || piece.ground) + ' (' + bare(ground || piece.ground).toUpperCase() + '). Match its contrast if my background is different.'], [
       '- Do not add any libraries, and keep the prefers-reduced-motion rules.',
       '- Place it where it fits my page, then check it at phone width.',
       '',
@@ -310,6 +320,23 @@
       '  return (\n    <>\n      <style>{css}</style>\n' + roots + '    </>\n  );\n}\n' + (notice(piece) ? '\n// ' + notice(piece) + '\n' : '');
   }
   // How the wall is laid out. Here because the browser needs it too: search results are packed again.
+  /** The box a piece is shown in, and the narrower one it is shown in on a phone. */
+  const frameCss = p => p.frame ? `--w0:${p.frame[0]};--h0:${p.frame[1]}` + (p.phone ? `;--w1:${p.phone[0]};--h1:${p.phone[1]}` : '') : '';
+  /** Where each piece of a line stands, center to center, in its own pixels. The line has no ends, and k may fall between two. */
+  const SPACE = 36;
+  /** On the line an icon gets a card of its own to stand on. */
+  const lineBox = (p, phone) => /^icon-/.test(p.id) ? [270, 270] : phone && p.phone || p.frame || [360, 300];
+  const slotCss = p => { const [w, h] = lineBox(p), [w1, h1] = lineBox(p, true); return `--w0:${w};--h0:${h};--w1:${w1};--h1:${h1}`; };
+  function along(line, phone) {
+    const wide = p => lineBox(p, phone)[0], n = line.length, stops = [0];
+    for (let i = 0; i < n; i++) stops.push(stops[i] + (wide(line[i]) + wide(line[(i + 1) % n])) / 2 + SPACE);
+    const whole = k => Math.floor(k / n) * stops[n] + stops[((k % n) + n) % n];
+    const at = k => { const a = Math.floor(k), f = k - a; return f ? whole(a) + (whole(a + 1) - whole(a)) * f : whole(a); };
+    /** The other way round: which place is x pixels along. */
+    at.back = x => { const turn = Math.floor(x / stops[n]); let rest = x - turn * stops[n], i = 0; while (i < n - 1 && stops[i + 1] <= rest) i++; return turn * n + i + (rest - stops[i]) / (stops[i + 1] - stops[i]); };
+    return at;
+  }
+
   // Dense grid packing leaves holes when the sizes do not add up. Simulate it for
   // each column count and widen the smallest pieces until every row is full.
   const SPAN = { s: [1, 1], w: [2, 1], t: [1, 2], l: [2, 2] };
@@ -359,5 +386,5 @@
     return out;
   }
 
-  return { holes, fitSizes, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, htmlFor, jsFor, nameFor, credit, notice, NOTICE, code, prompt, react, keyOf, valueOf, cssValue, show };
+  return { holes, fitSizes, frameCss, slotCss, along, style, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, htmlFor, jsFor, nameFor, credit, notice, NOTICE, code, prompt, react, keyOf, valueOf, cssValue, show };
 });

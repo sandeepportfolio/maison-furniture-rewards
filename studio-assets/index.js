@@ -26,7 +26,7 @@ const TOOLS = [
   ['cursor', 'Cursor', JSON.stringify({ mcpServers: { 'regent-assets': { url: MCP } } }), 'Goes in .cursor/mcp.json.', 'cursor://anysphere.cursor-deeplink/mcp/install?name=regent-assets&config=' + encodeURIComponent(Buffer.from(JSON.stringify({ url: MCP })).toString('base64'))],
   ['vscode', 'VS Code', `code --add-mcp '${JSON.stringify({ name: 'regent-assets', type: 'http', url: MCP })}'`, 'Run it in a terminal.', 'vscode:mcp/install?' + encodeURIComponent(JSON.stringify({ name: 'regent-assets', type: 'http', url: MCP }))],
   ['codex', 'Codex', `codex mcp add regent-assets --url ${MCP}`, 'Run it in a terminal.'],
-  ['shadcn', 'shadcn', `npx shadcn@latest add ${ORIGIN}${BASE}/r/goal-ring.json`, 'Swap goal-ring for any piece.']
+  ['shadcn', 'shadcn', `npx shadcn@latest add ${ORIGIN}${BASE}/r/icon-bell.json`, 'Swap icon-bell for any piece.']
 ];
 const EAGER = 8; // tiles whose code ships inside the first HTML response
 
@@ -41,11 +41,13 @@ const ROOMS = {
     share: 'share-studio-assets.png', shareAlt: 'The sentence “Add a glass stack to my site, in cobalt” beside a floating glass stack, a glass bakery and a glass music player.'
   },
   flat: {
-    path: BASE + '/flat', name: 'Flat', files: 'flat-', hero: ['goal-ring'], strip: 4,
-    title: 'Flat animated cards and moving icons | Regent Studio',
-    describe: n => `${n} flat animated cards and moving icons you can recolor and copy as a prompt or as code. Free, from Regent Studio.`,
-    intro: n => `${n} flat cards and moving icons. Swipe to one you like, change the words, copy, and paste into the AI tool you build with. Free, no account.`,
-    share: 'share-studio-assets-flat.png', shareAlt: 'The sentence “Add a goal ring to my site, in violet” beside a wall of flat cards: a goal ring at 63%, a shift timer and today’s sales.'
+    path: BASE + '/flat', name: 'Flat', files: 'flat-', strip: 2,
+    // The line of pieces the room opens on. It starts with the first and goes on into the rest.
+    hero: ['slab-sales', 'signal-stay', 'bright-ask', 'slab-menu', 'signal-sales', 'bright-stay', 'slab-stay', 'bright-menu', 'signal-ask'],
+    title: 'Three flat UI kits and moving icons | Regent Studio',
+    describe: n => `Three flat UI kits and a set of moving icons: ${n} working components you can recolor and copy as a prompt or as code. Free, from Regent Studio.`,
+    intro: n => `Three UI kits and a set of moving icons, ${n} pieces in all. Swipe to one you like, change the words, copy, and paste into the AI tool you build with. Free, no account.`,
+    share: 'share-studio-assets-flat.png', shareAlt: 'The sentence “Add a sales chart to my site” above three flat components: a sales chart, a stay picker and a chat box.'
   }
 };
 
@@ -85,7 +87,7 @@ function parsePiece(source, id, shelf, plan = {}) {
   return {
     id, shelf, name: meta.name, about: meta.about, motion: meta.motion, notes: meta.notes || [],
     tags: meta.tags || [], size: SIZES.includes(meta.size) ? meta.size : 's',
-    frame: meta.fill ? null : meta.frame, fill: !!meta.fill, webgl: !!meta.webgl,
+    frame: meta.fill ? null : meta.frame, phone: meta.phone || undefined, fill: !!meta.fill, webgl: !!meta.webgl,
     ground: GROUNDS[meta.ground] || meta.ground || GROUNDS.paper,
     controls, demo: meta.demo || null, credit: meta.credit || null,
     css: css.trim(), html, js: js.trim(), props,
@@ -112,9 +114,15 @@ function readLibrary({ log = console.warn } = {}) {
       try { pieces.push(parsePiece(fs.readFileSync(path.join(dir, id + '.html'), 'utf8'), id, shelf.id, shelf)); }
       catch (error) { log(`[studio-assets] skipped ${shelf.id}/${id}: ${error.message}`); }
     }
-    if (pieces.length) shelves.push({ id: shelf.id, room: ROOMS[shelf.room] ? shelf.room : 'glass', layout: shelf.layout || 'quilt', title: shelf.title, short: shelf.short || shelf.title, add: shelf.add || shelf.title, ground: GROUNDS[shelf.ground] || GROUNDS.card, blurb: shelf.blurb, find: [shelf.title, shelf.find].filter(Boolean).join(' '), pieces });
+    if (pieces.length) shelves.push({ id: shelf.id, room: ROOMS[shelf.room] ? shelf.room : 'glass', layout: shelf.layout || 'quilt', kit: shelf.kit ? { ...shelf.kit, rules: guideOf(shelf.id, log) } : null, title: shelf.title, short: shelf.short || shelf.title, add: shelf.add || shelf.title, ground: GROUNDS[shelf.ground] || shelf.ground || GROUNDS.paper, blurb: shelf.blurb, find: [shelf.title, shelf.find].filter(Boolean).join(' '), pieces });
   }
   return shelves;
+}
+
+/** The written rules of a UI kit: what an AI needs to build more in the same style. */
+function guideOf(id, log) {
+  try { return fs.readFileSync(path.join(__dirname, 'kits', id + '.md'), 'utf8').trim(); }
+  catch (error) { log(`[studio-assets] no rules for ${id}: ${error.message}`); return ''; }
 }
 
 const MARK = '<svg class="brand-mark" viewBox="12 6 84 88" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M14 22A14 14 0 0 1 28 8H52A30 30 0 0 1 77.5 53.8C80 70 85 84 93 92C76 92 62 82 55 68H36V81A11 11 0 0 1 14 81Z M36 27H52A11 11 0 0 1 52 49H36Z"/></svg>';
@@ -122,14 +130,14 @@ const MARK = '<svg class="brand-mark" viewBox="12 6 84 88" aria-hidden="true" fo
 function shadowTemplate(piece, shadowCss) {
   return `<template shadowrootmode="open"><style>${shadowCss}</style><style>${piece.css}</style>${piece.html}</template>`;
 }
-const host = (piece, inner) => `<div class="host${piece.fill ? ' fill' : ''}"${piece.frame ? ` style="--w:${piece.frame[0]};--h:${piece.frame[1]}"` : ''} aria-hidden="true">${inner}</div>`;
+const host = (piece, inner) => `<div class="host${piece.fill ? ' fill' : ''}"${piece.frame ? ` style="${words.frameCss(piece)}"` : ''} aria-hidden="true">${inner}</div>`;
 /** A ground and the text colors that belong on it. */
 const tone = ground => { const { ink, soft, pill } = words.inkOf(ground.toLowerCase()); return `--g:${ground};--i:${ink};--s:${soft};--p:${pill}`; };
 const COPY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path class="sheets" d="M7.5 7.5h8v8h-8zM12.5 7.5v-3h-8v8h3"/><path class="tick" d="M4.5 10.5l3.8 3.8 7.2-8"/></svg>';
-function tile(piece, layout, eager, shadowCss, small) {
-  // Icon tiles are narrow, and people look for the noun: icon-coffee reads "Coffee".
-  const name = small ? piece.id.replace(/^icon-(.)/, (_, c) => c.toUpperCase()).replace(/-/g, ' ') : piece.name;
-  return `<article class="tile" data-id="${piece.id}" data-c4="${layout.c4}" data-c3="${layout.c3}" data-c2="${layout.c2}" style="${tone(piece.ground)}">` +
+function tile(piece, layout, eager, shadowCss, small, kit) {
+  // Icon tiles are narrow, and people look for the noun: icon-coffee reads "Coffee". Under a kit's own heading its name need not be said again.
+  const name = small ? piece.id.replace(/^icon-(.)/, (_, c) => c.toUpperCase()).replace(/-/g, ' ') : kit ? piece.name.replace(`${kit} `, '').replace(/^./, c => c.toUpperCase()) : piece.name;
+  return `<article class="tile" data-id="${piece.id}" data-c4="${layout.c4}" data-c3="${layout.c3}" data-c2="${layout.c2}" style="${tone(piece.ground)}${piece.phone ? `;--ph:${piece.phone[1]}` : ''}">` +
     `<div class="stage">${host(piece, eager ? shadowTemplate(piece, shadowCss) : '')}</div>` +
     `<div class="cap"><h3><a href="${BASE}/${piece.id}">${esc(name)}</a></h3>` +
     `<button class="copy" type="button" aria-label="Copy the sentence for ${esc(piece.name)}">${small ? COPY : '<span class="txt">Copy</span>'}</button></div></article>`;
@@ -149,10 +157,10 @@ function build({ only, quick } = {}) {
     'app.css': { type: 'text/css; charset=utf-8', body: read('app.css') },
     'app.js': { type: 'text/javascript; charset=utf-8', body: read('prompt.js') + '\n' + read('app.js') }
   };
-  for (const font of ['schibsted', 'funnelsans', 'jakarta']) files[font + '.woff2'] = { type: 'font/woff2', body: fs.readFileSync(path.join(SITE, font + '.woff2')), raw: true };
+  for (const font of ['schibsted', 'funnelsans', 'monasans', 'gsflex']) files[font + '.woff2'] = { type: 'font/woff2', body: fs.readFileSync(path.join(SITE, font + '.woff2')), raw: true };
   for (const [key, room] of Object.entries(ROOMS)) {
     const own = shelves.filter(s => s.room === key).flatMap(s => s.pieces);
-    files[room.files + 'catalog.json'] = { type: 'application/json; charset=utf-8', body: JSON.stringify({ pieces: own.map(({ props, js, ...p }) => ({ ...p, js })) }) };
+    files[room.files + 'catalog.json'] = { type: 'application/json; charset=utf-8', body: JSON.stringify({ pieces: own.map(({ props, js, ...p }) => ({ ...p, js })), styles: Object.fromEntries(shelves.filter(s => s.room === key && s.kit).map(s => [s.id, words.style(s, ORIGIN + BASE)])) }) };
     files[room.files + 'pieces.js'] = { type: 'text/javascript; charset=utf-8', body: '// Runs each piece’s own script against its preview instead of the page.\nself.RSA_PIECES={\n' +
       own.filter(p => p.js).map(p => `${JSON.stringify(p.id)}:function(document,requestAnimationFrame,cancelAnimationFrame,setTimeout,clearTimeout,setInterval,clearInterval){\n${p.js}\n}`).join(',\n') + '\n};\n' };
   }
@@ -179,19 +187,21 @@ function build({ only, quick } = {}) {
     const wall = own.map(shelf => {
       const base = shelf.pieces.map(p => p.size), fit = cols => shelf.layout === 'quilt' ? words.fitSizes(base, cols) : base;
       const c4 = fit(4), c3 = fit(3), c2 = fit(2);
-      return `<section class="shelf ${shelf.layout}" id="${shelf.id}" aria-labelledby="h-${shelf.id}" data-find="${esc(shelf.find)}"><header class="shelf-head" style="${tone(shelf.ground)}"><h2 id="h-${shelf.id}">${esc(shelf.add)}</h2><p>${esc(shelf.blurb)}</p></header><div class="grid">` +
-        shelf.pieces.map((p, i) => tile(p, { c4: c4[i], c3: c3[i], c2: c2[i] }, seen++ < (plan.strip ? 0 : EAGER), shadowCss, shelf.layout === 'icons')).join('') + '</div></section>';
+      return `<section class="shelf ${shelf.layout}"${shelf.layout === 'quilt' ? '' : ` style="${tone(shelf.ground)}"`} id="${shelf.id}" aria-labelledby="h-${shelf.id}" data-find="${esc(shelf.find)}"><header class="shelf-head" style="${tone(shelf.ground)}"><h2 id="h-${shelf.id}">${esc(shelf.add)}</h2><div><p>${esc(shelf.blurb)}</p>${shelf.kit ? `<button class="copy" type="button" data-style="${shelf.id}"><span class="txt">Copy the style</span></button>` : ''}</div></header><div class="grid">` +
+        shelf.pieces.map((p, i) => tile(p, { c4: c4[i], c3: c3[i], c2: c2[i] }, seen++ < (plan.strip ? 0 : EAGER), shadowCss, shelf.layout === 'icons', shelf.kit && shelf.title)).join('') + '</div></section>';
     }).join('\n');
     rooms[key] = { ...plan, key, wall, pieces, shelves: own, count: pieces.length, props: pieces.map(p => p.props).filter(Boolean).join('\n'), hero: plan.hero.map(id => byId.get(id)).find(Boolean) || pieces[0] };
+    if (plan.strip) { const first = plan.hero.map(id => byId.get(id)).filter(Boolean); const ends = first.slice(-plan.strip); // the line has no ends, so these stand to the left of the first
+      rooms[key].line = [...first.slice(0, -plan.strip), ...pieces.filter(p => !first.includes(p)), ...ends]; }
   }
   const page = read('page.html');
   const count = all.length;
-  /** The flat room opens on a strip of cards. The nearest few are drawn before any script runs. */
+  /** The flat room opens on a line of pieces. The nearest few are drawn before any script runs. */
   function strip(room) {
-    const line = room.pieces.filter(p => p.shelf === room.hero.shelf), start = line.indexOf(room.hero), n = line.length;
-    return `<div class="strip" id="strip" aria-hidden="true">` + Array.from({ length: Math.min(n, 2 * room.strip + 1) }, (_, i) => i - Math.min(room.strip, (n - 1) >> 1)).map(at => {
-      const p = line[((start + at) % n + n) % n];
-      return `<div class="slot" data-id="${p.id}" style="--at:${at}">${host(p, shadowTemplate(p, shadowCss))}</div>`;
+    const line = room.line, n = line.length, at = words.along(line, false), small = words.along(line, true);
+    return `<div class="strip" id="strip" aria-hidden="true">` + Array.from({ length: Math.min(n, 2 * room.strip + 1) }, (_, i) => i - Math.min(room.strip, (n - 1) >> 1)).map(k => {
+      const p = line[(k % n + n) % n];
+      return `<div class="slot${p.id.startsWith('icon-') ? ' icon' : ''}" data-id="${p.id}" data-at="${k}" style="--x:${at(k)};--px:${small(k)};${words.slotCss(p)}">${host(p, shadowTemplate(p, shadowCss))}</div>`;
     }).join('') + '</div>';
   }
 
@@ -210,7 +220,7 @@ function build({ only, quick } = {}) {
     const slots = {
       title: esc(title), description: esc(summary), canonical, robots: missing ? '<meta name="robots" content="noindex">' : '',
       css: url('app.css'), js: url('app.js'), pieces: url(room.files + 'pieces.js'), catalog: url(room.files + 'catalog.json'),
-      fonts: ['schibsted', ...(room.key === 'flat' ? ['jakarta'] : [])].map(f => `<link rel="preload" href="${url(f + '.woff2')}" as="font" type="font/woff2" crossorigin>`).join('\n'), ld: inlineJson(ld), props: room.props, share: `${ORIGIN}/images/studio/${room.share}`, sharealt: esc(room.shareAlt),
+      fonts: ['schibsted', ...(room.key === 'flat' ? ['monasans'] : [])].map(f => `<link rel="preload" href="${url(f + '.woff2')}" as="font" type="font/woff2" crossorigin>`).join('\n'), ld: inlineJson(ld), props: room.props, share: `${ORIGIN}/images/studio/${room.share}`, sharealt: esc(room.shareAlt),
       mark: MARK, wall: room.wall, home: room.path, intro: esc(room.intro(room.count)),
       rooms: Object.values(rooms).map(r => `<a href="${r.path}"${r === room ? ' aria-current="page"' : ''}>${r.name}</a>`).join(''),
       cats: room.shelves.map(s => `<a href="${room.path}#${s.id}" data-shelf="${s.id}" data-g="${s.ground}">${esc(s.short)}</a>`).join(''),
@@ -222,7 +232,7 @@ function build({ only, quick } = {}) {
       ailines: TOOLS.map(([id, name, line, note, link]) => `<div data-for="${id}"><pre tabindex="0"><code>${esc(line)}</code></pre><p>${esc(note)}${link ? ` Or <a href="${esc(link)}"${/^https/.test(link) ? ' target="_blank" rel="noopener"' : ''}>add it to ${esc(name)} in one press</a>.` : ''}</p></div>`).join(''),
       themecolor: (piece || hero).ground, benchtone: piece ? tone(piece.ground) : '',
       benchopen: piece ? ' open' : '', bodyclass: `in-${room.key}${piece ? ' benched' : ''}`, bench,
-      boot: inlineJson({ v: version, base: BASE, room: room.key, home: room.path, title: room.title, origin: ORIGIN, catalog: url(room.files + 'catalog.json'), words: url('words.json'), others: others.map(r => ({ key: r.key, name: r.name, path: r.path, tone: tone(r.hero.ground) })), shadow: shadowCss, piece: piece ? { ...piece, props: undefined } : null, hero: { ...hero, props: undefined }, grounds: Object.values(GROUNDS).map(g => g.toLowerCase()), missing: !!missing })
+      boot: inlineJson({ v: version, base: BASE, room: room.key, home: room.path, title: room.title, origin: ORIGIN, catalog: url(room.files + 'catalog.json'), words: url('words.json'), others: others.map(r => ({ key: r.key, name: r.name, path: r.path, tone: tone(r.hero.ground) })), shadow: shadowCss, piece: piece ? { ...piece, props: undefined } : null, hero: { ...hero, props: undefined }, line: room.line && room.line.map(p => p.id), grounds: Object.values(GROUNDS).map(g => g.toLowerCase()), missing: !!missing })
     };
     return page.replace(/\{\{(\w+)\}\}/g, (_, key) => slots[key] ?? '');
   }
@@ -236,7 +246,7 @@ function licenses(library) {
     borrowed.map(p => `- ${p.name} (${BASE}/${p.id}): ${p.credit.by}, ${p.credit.url}, ${p.credit.license || 'MIT'} License${p.credit.copyright ? ', ' + p.credit.copyright : ''}`).join('\n') +
     '\n\n' + fs.readFileSync(path.join(__dirname, 'MIT.txt'), 'utf8') +
     '\n\nISC License\n\nCopyright (c) 2026 Lucide Icons and Contributors\n\n' + words.NOTICE.ISC +
-    '\n\nThe three typefaces on the page keep their own license:\n\n' + fs.readFileSync(path.join(SITE, 'OFL.txt'), 'utf8');
+    '\n\nThe typefaces on the page keep their own license:\n\n' + fs.readFileSync(path.join(SITE, 'OFL.txt'), 'utf8');
 }
 
 const HEADERS = {

@@ -4,7 +4,8 @@
 //   /studio/assets/<id>.md          one piece: what it is, its settings, HTML and React
 //   /studio/assets/r/<id>.json      a shadcn registry item: npx shadcn@latest add <that address>
 //   /studio/assets/r/registry.json  the registry's index
-//   /studio/assets/mcp              an MCP server with two read-only tools
+//   /studio/assets/mcp              an MCP server with three read-only tools
+//   /studio/assets/flat/<kit>.md    a whole UI kit: its rules, then every piece in it
 //   /studio/assets/SKILL.md         a skill file for coding assistants
 // A page address answers in markdown too, when the caller asks for that ahead of HTML.
 // Settings travel in the address (?c1=0f62fe&speed=1.5), the same way the editor's share links do.
@@ -40,6 +41,7 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
       '- Change a setting in the address: `' + home + '/glass-stack.md?c1=0f62fe&speed=1.5`',
       '- Install one in a shadcn project: `npx shadcn@latest add ' + home + '/r/glass-stack.json`',
       '- Search and fetch pieces as tools: MCP server at `' + home + '/mcp` (streamable HTTP, no sign-in)',
+      ...lib.shelves.filter(s => s.kit).map(s => `- Build a whole site in the ${s.title} style: ${home}/flat/${s.id}.md`),
       '- Free on any site. Pieces adapted from open-source work say so in their code: ' + home + '/licenses.txt', ''];
     for (const room of Object.values(lib.rooms)) for (const shelf of room.shelves) out.push(`## ${shelf.title}`, '', shelf.blurb, '', ...shelf.pieces.map(p => `- [${p.name}](${home}/${p.id}.md): ${p.about}`), '');
     return out.join('\n');
@@ -60,9 +62,9 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
     };
   }
 
-  const skill = () => ['---', 'name: regent-studio-assets', 'description: Find and add free animated website components (buttons, cards, icons, backgrounds, loaders, filters, illustrations) written in plain HTML, CSS and JavaScript. Use when someone wants a polished animated piece on a web page.', '---', '',
+  const skill = lib => ['---', 'name: regent-studio-assets', 'description: Find and add free animated website components (buttons, cards, icons, backgrounds, loaders, filters, illustrations) and whole flat UI kits written in plain HTML, CSS and JavaScript. Use when someone wants a polished animated piece on a web page.', '---', '',
     `1. Read ${home}/llms.txt and pick one piece.`, `2. Open its .md link. Add settings to the address to have them applied, for example ?c1=0f62fe&speed=1.5.`, '3. Copy the code as it is: HTML for a plain page, React for a React project.',
-    '4. To change it later, change only the CSS variables on the outer class.', '5. Keep the credit comment and the prefers-reduced-motion rule.', ''].join('\n');
+    '4. To change it later, change only the CSS variables on the outer class.', '5. Keep the credit comment and the prefers-reduced-motion rule.', `6. To build a whole page in one style, read a kit first: ${lib.shelves.filter(s => s.kit).map(s => `${home}/flat/${s.id}.md`).join(', ')}.`, ''].join('\n');
 
   // Coding assistants ask for markdown first. Browsers never do.
   app.get([base, ...Object.values(ROOM_PATHS), `${base}/:id([a-z0-9-]+)`], (req, res, next) => {
@@ -71,7 +73,7 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
     if (req.params.id && !piece) return next();
     return plain(req, res, piece ? sheet(piece, fromQuery(piece, req.query)) : list(lib), MD);
   });
-  app.get(`${base}/SKILL.md`, (req, res) => plain(req, res, skill(), MD));
+  app.get(`${base}/SKILL.md`, (req, res) => plain(req, res, skill(fresh(req)), MD));
   app.get(`${base}/llms.txt`, (req, res) => plain(req, res, list(fresh(req)), 'text/plain; charset=utf-8'));
   app.get(`${base}/r/registry.json`, (req, res) => {
     const lib = fresh(req);
@@ -81,23 +83,27 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
     const piece = fresh(req).byId.get(req.params.id);
     return piece ? plain(req, res, JSON.stringify(item(piece, fromQuery(piece, req.query))), JSON_TYPE) : plain(req, res, JSON.stringify({ error: 'Not found', message: none(req.params.id).trim() }), JSON_TYPE, 404);
   });
+  app.get(`${base}/flat/:kit([a-z0-9-]+).md`, (req, res) => {
+    const kit = fresh(req).shelves.find(s => s.kit && s.id === req.params.kit);
+    return plain(req, res, kit ? words.style(kit, home) + '\n' : none(req.params.kit), MD, kit ? 200 : 404);
+  });
   app.get(`${base}/:id([a-z0-9-]+).md`, (req, res) => {
     const piece = fresh(req).byId.get(req.params.id);
     return plain(req, res, piece ? sheet(piece, fromQuery(piece, req.query)) : none(req.params.id), MD, piece ? 200 : 404);
   });
 
   // ── MCP ──────────────────────────────────────────────────────────────────
-  // Two read-only tools over public data: no sign-in, no session, nothing kept between calls.
+  // Three read-only tools over public data: no sign-in, no session, nothing kept between calls.
   // It answers the stateless 2026-07-28 protocol and the older ones that begin with "initialize".
   const NOW = '2026-07-28', OLD = ['2025-11-25', '2025-06-18', '2025-03-26'], META = 'io.modelcontextprotocol/', LIMIT = 64 * 1024;
-  const guide = 'Regent Studio Assets is a free library of animated web components, backgrounds, glass illustrations, flat cards and moving icons. Call search_assets to find a piece, then get_asset for its code. Settings such as colors and speed can be passed to get_asset. Keep the credit comment in the code.';
+  const guide = 'Regent Studio Assets is a free library of animated web components, backgrounds, glass illustrations, flat UI kits and moving icons. Call search_assets to find a piece, then get_asset for its code. To build several things that match, call get_style first: it returns the rules of a whole kit. Settings such as colors and speed can be passed to get_asset. Keep the credit comment in the code.';
   const serverInfo = { name: 'regent-studio-assets', title: 'Regent Studio Assets', version: '1.0.0', websiteUrl: home };
   const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
   const tools = lib => [{
     name: 'search_assets', title: 'Search the library', annotations: readOnly,
     description: 'Find animated web components, backgrounds, illustrations, cards and icons by what they are or what they are for. Returns ids, descriptions and links. An empty query lists a shelf.',
     inputSchema: { type: 'object', additionalProperties: false, properties: {
-      query: { type: 'string', maxLength: 120, description: 'Plain words, for example "progress ring", "date filter" or "glass background".' },
+      query: { type: 'string', maxLength: 120, description: 'Plain words, for example "sales chart", "date filter" or "glass background".' },
       shelf: { type: 'string', enum: lib.shelves.map(s => s.id), description: 'Only look on this shelf.' },
       limit: { type: 'integer', minimum: 1, maximum: 50, default: 12 }
     } }
@@ -105,10 +111,14 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
     name: 'get_asset', title: 'Get a piece', annotations: readOnly,
     description: 'Get the code of one piece, with your settings already applied. HTML is self-contained. React is one component file with no dependencies.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['id'], properties: {
-      id: { type: 'string', maxLength: 60, description: 'An id from search_assets, for example "goal-ring".' },
+      id: { type: 'string', maxLength: 60, description: 'An id from search_assets, for example "slab-sales".' },
       format: { type: 'string', enum: ['html', 'react'], default: 'html' },
       settings: { type: 'object', additionalProperties: { type: ['string', 'number'] }, description: 'Setting names and values, for example {"c1": "#0f62fe", "speed": 1.5}. get_asset lists the settings each piece has.' }
     } }
+  }, {
+    name: 'get_style', title: 'Get a UI kit', annotations: readOnly,
+    description: 'Get the rules of one flat UI kit (color, type, shape, motion) and the list of its ready-made pieces, so that everything you build next matches. Use it when someone wants a whole page or app in one style.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['kit'], properties: { kit: { type: 'string', enum: lib.shelves.filter(s => s.kit).map(s => s.id), description: lib.shelves.filter(s => s.kit).map(s => `${s.id}: ${s.blurb}`).join(' ') } } }
   }];
   function search(lib, { query = '', shelf, limit = 12 }) {
     const terms = String(query).toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 1).slice(0, 12).map(t => t.replace(/(ies|s)$/, m => m === 'ies' ? 'y' : ''));
@@ -126,6 +136,7 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
       const found = search(lib, args);
       return text(found.length ? found.map(f => `${f.id}: ${f.name}. ${f.about} (${f.page})`).join('\n') : 'Nothing matches that. Try one plain word, or leave the query empty and pass a shelf.', { structuredContent: { results: found } });
     }
+    if (name === 'get_style') { const kits = lib.shelves.filter(s => s.kit), kit = kits.find(s => s.id === args.kit); return kit ? text(words.style(kit, home)) : text('No kit by that name. There are: ' + kits.map(s => s.id).join(', ') + '.', { isError: true }); }
     const piece = lib.byId.get(String(args.id || ''));
     if (!piece) { const close = search(lib, { query: String(args.id || '').replace(/-/g, ' '), limit: 5 }); return text(`No piece has the id "${String(args.id || '').slice(0, 60)}".${close.length ? ' Close ones: ' + close.map(c => c.id).join(', ') + '.' : ' Call search_assets to find one.'}`, { isError: true }); }
     const values = fromQuery(piece, args.settings && typeof args.settings === 'object' ? args.settings : {}), react = args.format === 'react';
@@ -152,7 +163,7 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
     if (!modern && method === 'initialize') return done({ protocolVersion: OLD.includes(params.protocolVersion) ? params.protocolVersion : OLD[0], capabilities: { tools: {} }, serverInfo, instructions: guide });
     if (!modern && method === 'ping') return done({});
     if (method === 'tools/list') return done({ tools: tools(lib) }, true);
-    if (method === 'tools/call') return ['search_assets', 'get_asset'].includes(params.name) ? done(call(lib, params.name, params.arguments && typeof params.arguments === 'object' ? params.arguments : {})) : fail(200, -32602, 'Unknown tool: ' + String(params.name).slice(0, 60));
+    if (method === 'tools/call') return ['search_assets', 'get_asset', 'get_style'].includes(params.name) ? done(call(lib, params.name, params.arguments && typeof params.arguments === 'object' ? params.arguments : {})) : fail(200, -32602, 'Unknown tool: ' + String(params.name).slice(0, 60));
     return fail(modern ? 404 : 200, -32601, 'Method not found');
   }
   const body = req => new Promise((ok, no) => {
