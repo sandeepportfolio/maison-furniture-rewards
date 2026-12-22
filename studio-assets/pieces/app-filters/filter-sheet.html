@@ -1,0 +1,299 @@
+<!--
+{
+  "name": "Filter sheet",
+  "about": "A phone filter sheet in frosted glass over a guest house with eighteen windows. Each window is a room, and the ones that fit are lit.",
+  "motion": "Curtains draw and lamps go out in rooms that do not fit, then the sheet drops away and the house steps forward.",
+  "notes": [
+    "Every window is a room with its features in data-has. The numbers on the chips and on the main button are counted from the windows.",
+    "The sheet closes by its button, the cross, the handle, a swipe down, a press on the house or Escape, and always keeps the choices."
+  ],
+  "tags": [
+    "bottom sheet",
+    "phone",
+    "filter",
+    "rooms",
+    "booking",
+    "mobile",
+    "isometric",
+    "glass"
+  ],
+  "size": "t",
+  "frame": [
+    296,
+    500
+  ],
+  "ground": "night",
+  "controls": [
+    {
+      "var": "--c1",
+      "label": "House",
+      "type": "color",
+      "role": "main"
+    },
+    {
+      "var": "--c2",
+      "label": "Lamps",
+      "type": "color",
+      "role": "accent"
+    },
+    {
+      "var": "--c3",
+      "label": "Garden",
+      "type": "color"
+    },
+    {
+      "var": "--frost",
+      "label": "Frost",
+      "type": "range",
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "var": "--speed",
+      "label": "Speed",
+      "type": "range",
+      "min": 0.25,
+      "max": 2.5,
+      "step": 0.05
+    },
+    {
+      "key": "title",
+      "label": "Title",
+      "type": "text",
+      "max": 14
+    }
+  ],
+  "demo": {
+    "click": ".filter-sheet-chip input[value=\"2bed\"], .filter-sheet-chip input[value=\"sea\"], .filter-sheet-show, .filter-sheet-all, .filter-sheet-open",
+    "every": 2500
+  }
+}
+-->
+<style>
+.filter-sheet {
+  --c1: #2034cb;
+  --c2: #ffdf8e;
+  --c3: #f3cfc6;
+  --frost: 14px;
+  --speed: 1;
+  --ink: #121211;
+  position: relative;
+  width: 296px;
+  height: 500px;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 44px;
+  background: #0b0d1c;
+  box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .28), 0 24px 40px -16px rgb(4 6 24 / .8);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.filter-sheet-screen { position: relative; width: 280px; height: 484px; border-radius: 36px; overflow: hidden; background: var(--c3); }
+.filter-sheet-art { position: absolute; left: 0; top: 0; width: 280px; height: 484px; overflow: visible; transform-origin: 140px 160px; transition: transform calc(.6s / var(--speed)) cubic-bezier(.32, .72, 0, 1); }
+.filter-sheet[data-shut] .filter-sheet-art { transform: translateY(80px) scale(1.4); }
+.filter-sheet-lamp { transition: opacity calc(.2s / var(--speed)) linear calc(var(--n) * 18ms / var(--speed)); }
+.filter-sheet-drape { transform: scaleX(.22); transform-origin: -9px 0; transition: transform calc(.42s / var(--speed)) cubic-bezier(.65, 0, .35, 1) calc(var(--n) * 18ms / var(--speed)); }
+.filter-sheet-far { transform-origin: 9px 0; }
+.filter-sheet-room[data-out] .filter-sheet-lamp { opacity: 0; transition-delay: calc((var(--n) * 18ms + .2s) / var(--speed)); }
+.filter-sheet-room[data-out] .filter-sheet-drape { transform: none; }
+.filter-sheet-sheet { position: absolute; left: 8px; right: 8px; bottom: 8px; box-sizing: border-box; padding: 12px; border-radius: 28px; background: color-mix(in oklab, #fff 74%, transparent); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.5); backdrop-filter: blur(var(--frost)) saturate(1.5); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .8), 0 -8px 24px -8px rgb(10 14 60 / .3); transform: translateY(var(--drag, 0px)); transition: transform calc(.5s / var(--speed)) cubic-bezier(.32, .72, 0, 1), visibility 0s; touch-action: none; }
+.filter-sheet[data-shut] .filter-sheet-sheet { transform: translateY(calc(100% + 16px)); visibility: hidden; transition: transform calc(.5s / var(--speed)) cubic-bezier(.32, .72, 0, 1), visibility 0s linear calc(.5s / var(--speed)); }
+.filter-sheet-sheet[data-held] { transition: none; }
+.filter-sheet button { margin: 0; padding: 0; border: 0; height: 44px; border-radius: 16px; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: background-color .15s, transform .15s; }
+.filter-sheet button[hidden] { display: none; }
+.filter-sheet button:active { transform: scale(.97); }
+.filter-sheet button:focus-visible, .filter-sheet-chip:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.filter-sheet-say { position: absolute; left: 20px; top: 20px; opacity: 0; }
+.filter-sheet-head { display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; height: 44px; margin-bottom: 6px; }
+.filter-sheet-title { text-align: center; white-space: nowrap; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.filter-sheet .filter-sheet-grip { position: absolute; left: 108px; top: 0; width: 48px; cursor: grab; }
+.filter-sheet-grip::before { content: ""; position: absolute; left: 6px; top: 7px; width: 36px; height: 4px; border-radius: 2px; background: color-mix(in oklab, var(--ink) 34%, transparent); }
+.filter-sheet .filter-sheet-shut { display: grid; place-items: center; width: 44px; background: color-mix(in oklab, var(--ink) 9%, transparent); }
+.filter-sheet-shut svg { width: 14px; height: 14px; stroke-width: 1.7; }
+.filter-sheet .filter-sheet-reset { width: 64px; background: color-mix(in oklab, var(--ink) 9%, transparent); }
+.filter-sheet button[aria-disabled="true"] { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 18%, transparent); color: color-mix(in oklab, var(--ink) 72%, transparent); font-weight: 400; cursor: default; transform: none; }
+.filter-sheet-group { display: grid; grid-template-columns: repeat(3, 76px); gap: 4px 6px; margin: 0 0 8px; padding: 0; border: 0; }
+.filter-sheet-group legend { height: 20px; margin-bottom: 4px; padding: 0 4px; font-size: 14px; line-height: 20px; }
+.filter-sheet-chip { position: relative; display: grid; align-content: center; justify-items: center; height: 48px; border-radius: 16px; background: color-mix(in oklab, #fff 78%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 10%, transparent); font-size: 15px; line-height: 19px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s; }
+.filter-sheet-chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.filter-sheet-chip small { display: grid; place-items: center; height: 16px; font-size: 14px; line-height: 16px; font-weight: 400; }
+.filter-sheet-chip small > * { grid-area: 1 / 1; font-weight: 400; }
+.filter-sheet svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.filter-sheet .filter-sheet-art { stroke: none; }
+.filter-sheet-chip svg { width: 14px; height: 12px; opacity: 0; }
+.filter-sheet-chip:has(:checked) { background: var(--c1); color: #fff; color: oklch(from var(--c1) calc((.62 - l) * 100) 0 0); }
+.filter-sheet-chip:has(:checked) b { opacity: 0; }
+.filter-sheet-chip:has(:checked) svg { opacity: 1; }
+.filter-sheet-chip[data-none] { background: none; font-weight: 400; cursor: not-allowed; }
+.filter-sheet-chip[data-none] span { text-decoration: line-through; }
+.filter-sheet .filter-sheet-show { display: block; width: 100%; height: 48px; margin-top: 12px; background: var(--c2); color: #121211; color: oklch(from var(--c2) calc((.62 - l) * 100) 0 0); font-size: 18px; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c2) 70%, #8a5a00); }
+.filter-sheet-after { position: absolute; left: 8px; right: 8px; bottom: 8px; visibility: hidden; opacity: 0; transition: opacity .15s, visibility 0s linear .15s; }
+.filter-sheet[data-shut] .filter-sheet-after { visibility: visible; opacity: 1; transition: opacity .25s linear calc(.2s / var(--speed)); }
+.filter-sheet-on { display: flex; gap: 6px; height: 44px; margin-bottom: 8px; }
+.filter-sheet-list { flex: 1; min-width: 0; margin: -6px; padding: 6px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.filter-sheet-list::-webkit-scrollbar { display: none; }
+.filter-sheet .filter-sheet-on button { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px; background: #fff; font-size: 15px; white-space: nowrap; }
+.filter-sheet-on svg { width: 10px; height: 10px; stroke-width: 2; }
+.filter-sheet-bar { display: flex; align-items: center; justify-content: space-between; height: 60px; box-sizing: border-box; padding: 8px 8px 8px 20px; border-radius: 28px; background: #fff; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.filter-sheet .filter-sheet-open { display: flex; align-items: center; justify-content: center; gap: 8px; width: 108px; border-radius: 20px; background: var(--c1); color: #fff; color: oklch(from var(--c1) calc((.62 - l) * 100) 0 0); font-size: 16px; letter-spacing: 0; }
+.filter-sheet-open svg { width: 18px; height: 14px; stroke-width: 2; }
+@media (prefers-reduced-transparency: reduce) {
+  .filter-sheet-sheet { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-sheet * { transition: none !important; }
+}
+</style>
+
+<div class="filter-sheet" role="group" aria-label="Find a room">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <rect id="filter-sheet-dark" x="-9" y="-9" width="18" height="18" fill="color-mix(in oklab,var(--c1) 44%,#000)"/>
+    <g id="filter-sheet-light"><rect x="-9" y="-9" width="18" height="18" fill="var(--c2)"/><rect x="-9" y="-9" width="18" height="7" fill="#fff" fill-opacity=".5"/></g>
+    <rect id="filter-sheet-cloth" y="-9" width="9" height="18" fill="color-mix(in oklab,var(--c1) 56%,#000)"/>
+    <path id="filter-sheet-frame" d="M-9.7-9.700H9.700V9.700H-9.700ZM0-9V9" fill="none" stroke="#fff" stroke-width="1.4"/>
+    <g id="filter-sheet-rail"><path d="M-13 9H13V11.500H-13Z" fill="#fff"/><path d="M-13 2H13M-13 2V10M-6.5 2V10M0 2V10M6.5 2V10M13 2V10" fill="none" stroke="#fff" stroke-width="1.3"/></g>
+  </defs></svg>
+  <div class="filter-sheet-screen">
+    <span class="filter-sheet-say" role="status"></span>
+    <svg class="filter-sheet-art" viewBox="0 0 280 484" aria-hidden="true">
+      <path fill="color-mix(in oklab,var(--c1) 36%,#fff)" d="M-277.4 5L415.4 405L-119.8 714L-812.6 314Z"/><path fill="none" stroke="#fff" stroke-width="4" stroke-opacity=".9" d="M-277.4 5L415.4 405"/>
+      <path fill="none" stroke="#fff" stroke-width="2" stroke-opacity=".6" stroke-linecap="round" d="M-10.7 181L24 201M51.7 225L81.1 242M114 249L157.3 274M-2 216L41.3 241M56.9 262L91.5 282M131.3 289L169.4 311M-76.5 189L-50.5 204M131.3 319L166 339M62.1 299L101.9 322M-3.8 257L22.2 272"/>
+      <path fill="#000" fill-opacity=".12" d="M228.3 164L282 195L193.7 246L140 215Z"/>
+      <path fill="#fff" d="M44.7 160L140 215L140 219L44.7 164Z"/><path fill="color-mix(in oklab,var(--c1) 30%,#fff)" d="M140 215L235.3 160L235.3 164L140 219Z"/>
+      <path fill="color-mix(in oklab,var(--c1) 86%,#fff)" d="M51.7 160L140 211L140 125L51.7 74Z"/><path fill="color-mix(in oklab,var(--c1) 82%,#000)" d="M140 211L228.3 160L228.3 74L140 125Z"/>
+      <path fill="none" stroke="#fff" stroke-opacity=".3" d="M51.7 133L140 184L228.3 133M51.7 106L140 157L228.3 106"/>
+      <g class="filter-sheet-room" data-has="1bed sea" style="--n:0" transform="matrix(.866 .5 0 1 66.4 154)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="2bed sea bath" style="--n:1" transform="matrix(.866 .5 0 1 95.8 171)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="1bed sea bath" style="--n:2" transform="matrix(.866 .5 0 1 125.3 188)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="2bed sea" style="--n:3" transform="matrix(.866 .5 0 1 66.4 127)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="1bed sea balcony" style="--n:4" transform="matrix(.866 .5 0 1 95.8 144)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/><use href="#filter-sheet-rail"/></g>
+      <g class="filter-sheet-room" data-has="2bed sea balcony bath" style="--n:5" transform="matrix(.866 .5 0 1 125.3 161)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/><use href="#filter-sheet-rail"/></g>
+      <g class="filter-sheet-room" data-has="1bed sea balcony bath" style="--n:6" transform="matrix(.866 .5 0 1 66.4 100)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/><use href="#filter-sheet-rail"/></g>
+      <g class="filter-sheet-room" data-has="3bed sea bath" style="--n:7" transform="matrix(.866 .5 0 1 95.8 117)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="2bed sea balcony bath" style="--n:8" transform="matrix(.866 .5 0 1 125.3 134)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/><use href="#filter-sheet-rail"/></g>
+      <g class="filter-sheet-room" data-has="2bed" style="--n:0" transform="matrix(.866 -.5 0 1 154.7 188)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="3bed bath" style="--n:1" transform="matrix(.866 -.5 0 1 184.2 171)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="1bed" style="--n:2" transform="matrix(.866 -.5 0 1 213.6 154)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="1bed bath" style="--n:3" transform="matrix(.866 -.5 0 1 154.7 161)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="1bed" style="--n:4" transform="matrix(.866 -.5 0 1 184.2 144)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="2bed bath" style="--n:5" transform="matrix(.866 -.5 0 1 213.6 127)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="3bed bath" style="--n:6" transform="matrix(.866 -.5 0 1 154.7 134)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="1bed" style="--n:7" transform="matrix(.866 -.5 0 1 184.2 117)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/></g>
+      <g class="filter-sheet-room" data-has="2bed balcony bath" style="--n:8" transform="matrix(.866 -.5 0 1 213.6 100)"><use href="#filter-sheet-dark"/><use class="filter-sheet-lamp" href="#filter-sheet-light"/><use class="filter-sheet-drape" href="#filter-sheet-cloth" x="-9"/><use class="filter-sheet-drape filter-sheet-far" href="#filter-sheet-cloth"/><use href="#filter-sheet-frame"/><use href="#filter-sheet-rail"/></g>
+      <path fill="#fff" d="M46.5 74L140 128L140 121L46.5 67Z"/><path fill="color-mix(in oklab,var(--c1) 34%,#fff)" d="M140 128L233.5 74L233.5 67L140 121Z"/><path fill="color-mix(in oklab,var(--c1) 8%,#fff)" d="M140 13L233.5 67L140 121L46.5 67Z"/><path fill="color-mix(in oklab,var(--c1) 30%,#fff)" d="M140 19L223.1 67L140 115L56.9 67Z"/><path fill="none" stroke="#fff" stroke-opacity=".45" d="M127.9 26L211 74M113.2 34.5L196.3 82.5M98.4 43L181.6 91M83.7 51.5L166.8 99.5M69 60L152.1 108"/><path fill="color-mix(in oklab,var(--c1) 70%,#fff)" d="M117.5 43L145.2 59L145.2 37L117.5 21Z"/><path fill="color-mix(in oklab,var(--c1) 80%,#000)" d="M145.2 59L167.7 46L167.7 24L145.2 37Z"/><path fill="color-mix(in oklab,var(--c1) 44%,#fff)" d="M140 8L167.7 24L145.2 37L117.5 21Z"/><path stroke="#fff" stroke-width="2" d="M178.1 74L178.1 44"/><path fill="var(--c2)" d="M178.1 43L161.7 44.5L178.1 40.6Z"/><path fill="#fff" d="M178.1 43L154.8 54L161.7 44.5Z"/><path fill="#fff" d="M178.1 43L178.1 40.6L194.6 44.5Z"/><path fill="var(--c2)" d="M178.1 43L194.6 44.5L201.4 54Z"/><path fill="var(--c2)" d="M178.1 43L161.7 63.5L154.8 54Z"/><path fill="#fff" d="M178.1 43L201.4 54L194.6 63.5Z"/><path fill="#000" fill-opacity=".14" d="M178.1 43L201.4 54L194.6 63.5Z"/><path fill="#fff" d="M178.1 43L178.1 67.4L161.7 63.5Z"/><path fill="#000" fill-opacity=".14" d="M178.1 43L178.1 67.4L161.7 63.5Z"/><path fill="var(--c2)" d="M178.1 43L194.6 63.5L178.1 67.4Z"/><path fill="#000" fill-opacity=".14" d="M178.1 43L194.6 63.5L178.1 67.4Z"/><path fill="#fff" d="M132.2 83.5L154.7 96.5L154.7 91.5L132.2 78.5Z"/><path fill="color-mix(in oklab,var(--c1) 34%,#fff)" d="M154.7 96.5L162.5 92L162.5 87L154.7 91.5Z"/><path fill="color-mix(in oklab,var(--c1) 8%,#fff)" d="M140 74L162.5 87L154.7 91.5L132.2 78.5Z"/><path stroke="#fff" stroke-width="2" d="M101.9 72L101.9 42"/><path fill="var(--c2)" d="M101.9 41L85.4 42.5L101.9 38.6Z"/><path fill="#fff" d="M101.9 41L78.6 52L85.4 42.5Z"/><path fill="#fff" d="M101.9 41L101.9 38.6L118.3 42.5Z"/><path fill="var(--c2)" d="M101.9 41L118.3 42.5L125.2 52Z"/><path fill="var(--c2)" d="M101.9 41L85.4 61.5L78.6 52Z"/><path fill="#fff" d="M101.9 41L125.2 52L118.3 61.5Z"/><path fill="#000" fill-opacity=".14" d="M101.9 41L125.2 52L118.3 61.5Z"/><path fill="#fff" d="M101.9 41L101.9 65.4L85.4 61.5Z"/><path fill="#000" fill-opacity=".14" d="M101.9 41L101.9 65.4L85.4 61.5Z"/><path fill="var(--c2)" d="M101.9 41L118.3 61.5L101.9 65.4Z"/><path fill="#000" fill-opacity=".14" d="M101.9 41L118.3 61.5L101.9 65.4Z"/><path fill="#fff" d="M118.3 91.5L140.9 104.5L140.9 99.5L118.3 86.5Z"/><path fill="color-mix(in oklab,var(--c1) 34%,#fff)" d="M140.9 104.5L148.7 100L148.7 95L140.9 99.5Z"/><path fill="color-mix(in oklab,var(--c1) 8%,#fff)" d="M126.1 82L148.7 95L140.9 99.5L118.3 86.5Z"/>
+      <path d="M243.9 196V183" stroke="color-mix(in oklab,var(--c1) 60%,#06140e)" stroke-width="3"/><path fill="#000" fill-opacity=".1" d="M246.5 194.5L271.3 208.8L266.1 211.8L241.3 197.5Z"/><circle fill="color-mix(in oklab,var(--c1) 64%,#0f3324)" cx="243.9" cy="170" r="13"/><path fill="color-mix(in oklab,var(--c1) 60%,#06140e)" d="M253.3 161A13 13 0 1 1 235 179.4Q251.7 177.2 253.3 161Z"/><path d="M193.7 217V207" stroke="color-mix(in oklab,var(--c1) 60%,#06140e)" stroke-width="3"/><path fill="#000" fill-opacity=".1" d="M196.3 215.5L215.3 226.5L210.1 229.5L191.1 218.5Z"/><circle fill="color-mix(in oklab,var(--c1) 64%,#0f3324)" cx="193.7" cy="197" r="10"/><path fill="color-mix(in oklab,var(--c1) 60%,#06140e)" d="M200.9 190.1A10 10 0 1 1 186.8 204.2Q199.7 202.5 200.9 190.1Z"/><path d="M237 226V211" stroke="color-mix(in oklab,var(--c1) 60%,#06140e)" stroke-width="3"/><path fill="#000" fill-opacity=".1" d="M239.6 224.5L268.2 241L263 244L234.4 227.5Z"/><circle fill="color-mix(in oklab,var(--c1) 64%,#0f3324)" cx="237" cy="196" r="15"/><path fill="color-mix(in oklab,var(--c1) 60%,#06140e)" d="M247.8 185.7A15 15 0 1 1 226.6 206.8Q246 204.3 247.8 185.7Z"/>
+    </svg>
+    <div class="filter-sheet-sheet" role="dialog" aria-label="Filter rooms">
+      <div class="filter-sheet-head"><button class="filter-sheet-shut" type="button" aria-label="Close the filters"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1 9 9M9 1 1 9"/></svg></button><span class="filter-sheet-title" data-edit="title">Your stay</span><button class="filter-sheet-grip" type="button" aria-label="Lower the filters"></button><button class="filter-sheet-reset" type="button" aria-disabled="true">Reset</button></div>
+      <fieldset class="filter-sheet-group"><legend>Beds</legend><label class="filter-sheet-chip"><input type="checkbox" name="filter-sheet-beds" value="1bed"><span>1 bed</span><small><b></b><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M2 6.5 5.5 10 12 2"/></svg></small></label><label class="filter-sheet-chip"><input type="checkbox" name="filter-sheet-beds" value="2bed"><span>2 beds</span><small><b></b><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M2 6.5 5.5 10 12 2"/></svg></small></label><label class="filter-sheet-chip"><input type="checkbox" name="filter-sheet-beds" value="3bed"><span>3 beds</span><small><b></b><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M2 6.5 5.5 10 12 2"/></svg></small></label></fieldset>
+      <fieldset class="filter-sheet-group"><legend>Must have</legend><label class="filter-sheet-chip"><input type="checkbox" name="filter-sheet-must" value="sea"><span>Sea view</span><small><b></b><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M2 6.5 5.5 10 12 2"/></svg></small></label><label class="filter-sheet-chip"><input type="checkbox" name="filter-sheet-must" value="balcony"><span>Balcony</span><small><b></b><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M2 6.5 5.5 10 12 2"/></svg></small></label><label class="filter-sheet-chip"><input type="checkbox" name="filter-sheet-must" value="bath"><span>Bath</span><small><b></b><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M2 6.5 5.5 10 12 2"/></svg></small></label></fieldset>
+      <button class="filter-sheet-show" type="button">Show 18 rooms</button>
+    </div>
+    <div class="filter-sheet-after">
+      <div class="filter-sheet-on"><div class="filter-sheet-list"></div><button class="filter-sheet-all" type="button" hidden>Clear</button></div>
+      <div class="filter-sheet-bar"><span class="filter-sheet-count">18 rooms</span><button class="filter-sheet-open" type="button"><svg viewBox="0 0 18 14" aria-hidden="true"><path d="M1 3.500H10M15 3.500H17M1 10.500H3M8 10.500H17"/><circle cx="12.5" cy="3.5" r="2.3"/><circle cx="5.5" cy="10.5" r="2.3"/></svg>Filters</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.filter-sheet').forEach(root => {
+  const $ = name => root.querySelector('.filter-sheet-' + name), all = name => [...root.querySelectorAll('.filter-sheet-' + name)];
+  const rooms = all('room'), chips = all('chip'), picks = chips.map(chip => chip.querySelector('input'));
+  const sheet = $('sheet'), after = $('after'), applied = $('list'), wipe = $('all'), reset = $('reset'), openUp = $('open');
+  const say = n => n + (n === 1 ? ' room' : ' rooms');
+  let before = null;
+  // Beds add up. Must haves narrow down.
+  const fits = (room, on) => {
+    const has = room.dataset.has.split(' '), beds = on.filter(v => /bed$/.test(v));
+    return (!beds.length || beds.some(v => has.includes(v))) && on.every(v => beds.includes(v) || has.includes(v));
+  };
+  const count = on => rooms.filter(room => fits(room, on)).length;
+  const chosen = () => picks.filter(pick => pick.checked).map(pick => pick.value);
+  // Read the count aloud once the choices settle, and only to someone who is using it.
+  let used = false, later;
+  for (const type of ['click', 'keydown']) root.addEventListener(type, event => { used ||= event.isTrusted; }, true);
+  const tell = n => {
+    $('show').textContent = n ? 'Show ' + say(n) : 'No rooms fit'; $('count').textContent = say(n);
+    clearTimeout(later); if (used) later = setTimeout(() => { $('say').textContent = say(n); }, 500);
+  };
+  const cross = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1 9 9M9 1 1 9"/></svg>';
+  const show = () => {
+    const on = chosen();
+    rooms.forEach(room => room.toggleAttribute('data-out', !fits(room, on)));
+    chips.forEach((chip, i) => {
+      const v = picks[i].value, beds = /bed$/.test(v), n = count(beds ? [v, ...on.filter(o => !/bed$/.test(o))] : [...new Set([...on, v])]);
+      chip.querySelector('b').textContent = n;
+      chip.toggleAttribute('data-none', !n && !picks[i].checked);
+      picks[i].setAttribute('aria-disabled', !n && !picks[i].checked);
+    });
+    tell(count(on));
+    reset.textContent = !on.length && before ? 'Undo' : 'Reset';
+    reset.setAttribute('aria-disabled', !on.length && !before);
+    applied.innerHTML = picks.filter(pick => pick.checked).map(({ value, nextElementSibling: { textContent: name } }) => `<button type="button" value="${value}" aria-label="Remove ${name}">${name}${cross}</button>`).join('');
+    wipe.hidden = !on.length && !before;
+    wipe.textContent = on.length ? 'Clear' : 'Undo';
+  };
+  const clear = () => {
+    const was = picks.map(pick => pick.checked);
+    if (was.includes(true)) { before = was; picks.forEach(pick => { pick.checked = false; }); }
+    else if (before) { picks.forEach((pick, i) => { pick.checked = before[i]; }); before = null; }
+    show();
+  };
+  const shut = yes => {
+    const inside = root.matches(':focus-within');
+    root.toggleAttribute('data-shut', yes); sheet.inert = yes; after.inert = !yes;
+    if (inside) (yes ? openUp : picks[0]).focus({ preventScroll: true });
+  };
+  picks.forEach(pick => {
+    pick.addEventListener('click', event => { if (pick.getAttribute('aria-disabled') === 'true') event.preventDefault(); });
+    pick.addEventListener('change', () => { before = null; show(); });
+  });
+  reset.addEventListener('click', clear);
+  wipe.addEventListener('click', clear);
+  applied.addEventListener('click', event => {
+    const button = event.target.closest('button'), pick = button && picks.find(p => p.value === button.value);
+    if (!pick) return;
+    before = null; pick.checked = false; show();
+    (applied.querySelector('button') || openUp).focus({ preventScroll: true });
+  });
+  $('show').addEventListener('click', () => shut(true));
+  $('shut').addEventListener('click', () => shut(true));
+  $('art').addEventListener('click', () => shut(true)); // a press beside the sheet
+  openUp.addEventListener('click', () => shut(false));
+  sheet.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); shut(true); } });
+  // Pull the sheet down by its top strip. A short tap on the handle closes it too.
+  let from = null, pull = 0, dragged = false;
+  sheet.addEventListener('pointerdown', event => {
+    const scale = sheet.getBoundingClientRect().width / sheet.offsetWidth;
+    if (event.target.closest('.filter-sheet-reset, .filter-sheet-shut') || (event.clientY - sheet.getBoundingClientRect().top) / scale > 56) return;
+    from = { y: event.clientY, scale, trail: [[event.timeStamp, event.clientY]] }; pull = 0; dragged = false;
+  });
+  sheet.addEventListener('pointermove', event => {
+    if (!from) return;
+    pull = Math.max(-6, (event.clientY - from.y) / from.scale);
+    from.trail.push([event.timeStamp, event.clientY]);
+    if (Math.abs(pull) > 4 && !dragged) { dragged = true; sheet.setPointerCapture(event.pointerId); sheet.setAttribute('data-held', ''); }
+    if (dragged) sheet.style.setProperty('--drag', pull + 'px');
+  });
+  const drop = event => {
+    if (!from) return;
+    // Only the last tenth of a second counts, so a pause before a flick does not slow it down.
+    const [at, y] = from.trail.find(([time]) => event.timeStamp - time < 100) || [0, event.clientY];
+    const speed = (event.clientY - y) / from.scale / Math.max(16, event.timeStamp - at);
+    from = null; sheet.removeAttribute('data-held'); sheet.style.removeProperty('--drag');
+    if (dragged && event.type === 'pointerup' && (pull > 90 || pull > 10 && speed > .2)) shut(true);
+  };
+  sheet.addEventListener('pointerup', drop); sheet.addEventListener('pointercancel', drop);
+  $('grip').addEventListener('click', event => { if (!dragged || !event.detail) shut(true); dragged = false; });
+  // Arrow keys walk through the choices.
+  root.addEventListener('keydown', event => {
+    const i = picks.indexOf(event.target), by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 }[event.key];
+    if (i >= 0 && by) { event.preventDefault(); picks[i + by]?.focus(); }
+  });
+  after.inert = true;
+  show();
+});
+</script>

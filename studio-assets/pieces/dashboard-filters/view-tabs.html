@@ -1,0 +1,164 @@
+<!--
+{
+  "name": "View tabs",
+  "about": "Saved views for a dentist's week as glass cards standing in a tray, with the filters each one holds listed below.",
+  "motion": "The chosen card rises and turns solid, the cards in front of it sink until only their names show, and its filters change underneath.",
+  "notes": [
+    "The cards are real radio buttons on a tilted plane, so arrow keys move between views.",
+    "The small squares on a card are the visits themselves. The ones that fit are filled in.",
+    "Change a filter and its card gets a dot. Save keeps the change, and the arrow puts the saved view back."
+  ],
+  "tags": ["filter", "saved views", "tabs", "segments", "dashboard", "chips", "isometric", "glass", "cards"],
+  "size": "t",
+  "frame": [256,444],
+  "ground": "pine",
+  "controls": [
+    {"var": "--c1", "label": "Tray", "type": "color", "role": "main"},
+    {"var": "--c2", "label": "Chosen card", "type": "color", "role": "accent"},
+    {"var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 14, "step": 1, "unit": "px"},
+    {"var": "--round", "label": "Card corners", "type": "range", "min": 2, "max": 24, "step": 1, "unit": "px"},
+    {"key": "noun", "label": "Unit", "type": "text", "max": 10}
+  ],
+  "demo": {"toggle": ".view-tabs-box", "every": 2400}
+}
+-->
+<style>
+.view-tabs {
+  --c1: #1b7a55;
+  --c2: #ffdf8e;
+  --frost: 5px;
+  --round: 12px;
+  --deep: color-mix(in oklab, var(--c1) 45%, #000);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  position: relative;
+  width: 256px;
+  height: 444px;
+  color: #fff;
+  font-size: 16px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.view-tabs-layer { position: absolute; }
+.view-tabs-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.view-tabs-shadow { left: -28px; top: 103px; width: 299px; height: 194px; }
+.view-tabs-tray { left: -7px; top: 106px; width: 257px; height: 162px; }
+.view-tabs-slots { left: 0px; top: 0px; width: 256px; height: 290px; }
+.view-tabs-views { position: absolute; left: 0; top: 0; width: 100%; height: 444px; margin: 0; padding: 0; border: 0; }
+.view-tabs-views legend, .view-tabs-box { position: absolute; opacity: 0; pointer-events: none; }
+.view-tabs-card { position: absolute; box-sizing: border-box; width: 128px; height: 108px; padding: 0 10px; overflow: hidden; border: 1px solid #ffffff8c; border-bottom: 0; border-radius: var(--round) var(--round) 0 0; background: linear-gradient(115deg, #ffffff5c, #ffffff14 42%, #ffffff2e) color-mix(in oklab, var(--deep) 50%, transparent); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.4); backdrop-filter: blur(var(--frost)) saturate(1.4); box-shadow: -.5px -.5px 0 #ffffff80, -1px -1px 0 #ffffff80, -1.5px -1.5px 0 #ffffff80, -2px -2px 0 #ffffff80, -2.5px -2.5px 0 #ffffffa6, -3px -3px 0 #fffc; transform-origin: 0 100%; transform: matrix(.866, -.5, 0, 1, 0, 0); cursor: pointer; transition: height .55s var(--out), background-color .25s, color .2s, border-color .25s; }
+.view-tabs-top { display: flex; justify-content: space-between; height: 28px; line-height: 28px; font-weight: 600; }
+.view-tabs-dots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 4px 0 0; }
+.view-tabs-dots i { height: 12px; border-radius: 4px; background: color-mix(in oklab, currentColor 20%, transparent); transition: background-color .3s calc(var(--n) * 14ms); }
+.view-tabs-dots i.is-in { background: var(--c1); }
+.view-tabs-card:has(:checked) { background-color: color-mix(in oklab, var(--c2) 86%, transparent); color: #17171c; border-color: #fff; }
+.view-tabs-card:not(:has(:checked)):hover { background-color: color-mix(in oklab, var(--deep) 36%, transparent); }
+.view-tabs-dots { transition: opacity .25s; }
+.view-tabs-card:not(:has(:checked)) .view-tabs-dots { opacity: 0; }
+.view-tabs-card:has(:focus-visible) { outline: 3px solid var(--c2); outline-offset: 3px; }
+.view-tabs-panel { position: absolute; left: 0; right: 0; bottom: 0; }
+.view-tabs-sum { display: flex; align-items: baseline; gap: 6px; margin: 0; height: 48px; }
+.view-tabs-sum strong { font-size: 48px; line-height: 48px; font-weight: 600; letter-spacing: -.04em; }
+.view-tabs-rows { display: grid; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.view-tabs-row { position: relative; display: grid; grid-template-columns: 80px 1fr 40px; align-items: center; height: 40px; border-radius: 12px; box-shadow: inset 0 0 0 1px #ffffff3d; transition: background-color .3s, color .3s, transform .45s var(--out); }
+.view-tabs-row.is-set { background: #ffffff24; }
+.view-tabs-row > span { padding-left: 14px; }
+.view-tabs-row > b { font-weight: 600; white-space: nowrap; }
+.view-tabs-row:not(.is-set) > b { font-weight: 400; }
+.view-tabs-row select { position: absolute; left: 0; top: -4px; width: 100%; height: 48px; opacity: 0; font: inherit; color: #17171c; cursor: pointer; }
+.view-tabs-row:hover { background: #ffffff33; }
+.view-tabs-off { position: relative; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; }
+.view-tabs-off::after { content: ""; position: absolute; inset: -4px; }
+.view-tabs-row.is-set .view-tabs-off { cursor: pointer; }
+.view-tabs-row:not(.is-set) .view-tabs-off { pointer-events: none; }
+.view-tabs-off svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.view-tabs-off path { transition: d .3s var(--out); }
+.view-tabs-row.is-set .view-tabs-off:hover { background: #ffffff2e; }
+.view-tabs-row:has(select:focus-visible) { outline: 3px solid var(--c2); outline-offset: 1px; }
+.view-tabs-edit { position: absolute; right: 0; top: 10px; display: flex; gap: 4px; transition: opacity .2s; }
+.view-tabs-edit[hidden] { visibility: hidden; opacity: 0; }
+.view-tabs-edit button::after { content: ""; position: absolute; inset: -2px; }
+.view-tabs-edit button { position: relative; display: grid; place-items: center; height: 40px; min-width: 40px; padding: 0; border: 0; border-radius: 12px; background: #ffffff24; color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: background-color .2s; }
+.view-tabs-edit button:hover { background: #ffffff3d; }
+.view-tabs-edit .view-tabs-save { padding: 0 12px; background: #fff; color: #17171c; }
+.view-tabs-edit .view-tabs-save:hover { background: #ffffffd9; }
+.view-tabs-edit svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.view-tabs-mark { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 4px; background: currentColor; vertical-align: 1px; } /* changed and not saved */
+.view-tabs-mark[hidden] { display: none; }
+.view-tabs-off:focus-visible, .view-tabs-edit button:focus-visible { outline: 3px solid var(--c2); outline-offset: 1px; }
+@supports (color: oklch(from red l c h)) {
+  .view-tabs-card:has(:checked) { color: oklch(from var(--c2) clamp(.16, (.62 - l) * 1000, 1) 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .view-tabs *, .view-tabs-dots i { transition: none; }
+}
+</style>
+
+<div class="view-tabs" role="group" aria-label="Saved views">
+  <div class="view-tabs-layer view-tabs-shadow"><svg viewBox="-28 103 299 194" aria-hidden="true"><defs><filter id="view-tabs-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="8"/></filter></defs><path d="M102.7 131c3.7-2.1 8.6-3.3 13.8-3.3c5.2 0 10.2 1.2 13.9 3.3l110.8 64c3.7 2.1 5.8 5 5.8 8c0 3-2.1 5.9-5.8 8l-100.4 58c-3.7 2.1-8.7 3.3-13.9 3.3c-5.2 0-10.2-1.2-13.8-3.3l-110.9-64c-3.7-2.1-5.7-5-5.7-8c0-3 2-5.9 5.7-8Z" fill="#000" fill-opacity="0.5" filter="url(#view-tabs-g1)"/></svg></div>
+  <div class="view-tabs-layer view-tabs-tray"><svg viewBox="-7 106 257 162" aria-hidden="true"><defs><linearGradient id="view-tabs-g2" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 86%, #fff)"/></linearGradient><linearGradient id="view-tabs-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 94%, var(--deep))"/><stop offset="0.44" stop-color="var(--c1)"/><stop offset="0.52" stop-color="color-mix(in oklab, var(--c1) 80%, #fff)"/><stop offset="0.62" stop-color="color-mix(in oklab, var(--c1) 82%, var(--deep))"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 66%, var(--deep))"/></linearGradient></defs><path d="M-4.5 178c0-2.6 1.8-5.1 5-7l103.9-60c3.2-1.9 7.6-2.9 12.1-2.9c4.6 0 8.9 1 12.2 2.9l114.3 66c3.2 1.9 5 4.4 5 7l0 12c0 2.6-1.8 5.1-5 7l-103.9 60c-3.3 1.9-7.6 2.9-12.2 2.9c-4.5 0-8.9-1-12.1-2.9l-114.3-66c-3.2-1.9-5-4.4-5-7Z" fill="url(#view-tabs-g3)"/><path d="M104.4 111c3.2-1.9 7.6-2.9 12.1-2.9c4.6 0 8.9 1 12.2 2.9l114.3 66c3.2 1.9 5 4.4 5 7c0 2.6-1.8 5.1-5 7l-103.9 60c-3.3 1.9-7.6 2.9-12.2 2.9c-4.5 0-8.9-1-12.1-2.9l-114.3-66c-3.2-1.9-5-4.4-5-7c0-2.6 1.8-5.1 5-7Z" fill="url(#view-tabs-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></svg></div>
+  <div class="view-tabs-layer view-tabs-slots"><svg viewBox="0 0 256 290" aria-hidden="true"><path d="M4.8 179.5l114.3-66l5.2 3l-114.3 66ZM41.2 200.5l114.3-66l5.2 3l-114.3 66ZM77.6 221.5l114.3-66l5.2 3l-114.3 66ZM113.9 242.5l114.4-66l5.1 3l-114.3 66Z" fill="var(--deep)" fill-opacity=".6"/></svg></div>
+  <fieldset class="view-tabs-views"><legend>View</legend></fieldset>
+  <div class="view-tabs-panel">
+    <p class="view-tabs-sum" role="status"><strong></strong> <span></span> <span data-edit="noun">visits</span></p>
+    <div class="view-tabs-edit" hidden><button class="view-tabs-back" type="button" aria-label="Reset view" title="Reset view"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6M6 3.5l-3 3 3 3"/></svg></button><button class="view-tabs-save" type="button">Save</button></div>
+    <ul class="view-tabs-rows" aria-label="Filters in this view"></ul>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.view-tabs').forEach(root => {
+  // A dentist's week, one visit each: day, new or returning, then what is left to do.
+  const visits = 'MND MRD MRB MRA TRD TNA TRD TRB TNB WRD WRA WND WRD WRB HRD HND HRA HRD HRB FRD FRA FND FRB FRD'.split(' ');
+  const facets = [
+    ['Day', 0, { M: 'Monday', T: 'Tuesday', W: 'Wednesday', H: 'Thursday', F: 'Friday' }],
+    ['Patient', 1, { N: 'New', R: 'Returning' }],
+    ['To do', 2, { B: 'Send bill', A: 'Book again', D: 'Nothing' }]
+  ];
+  const views = [['Today', ['T', '', '']], ['New', ['', 'N', '']], ['To bill', ['', '', 'B']], ['Recall', ['', 'R', 'A']]];
+  const $ = name => root.querySelector('.view-tabs-' + name);
+  const sum = $('sum'), fits = (visit, set) => set.every((want, i) => !want || visit[i] === want), count = set => visits.filter(v => fits(v, set)).length;
+  let at = 1, sets = views.map(view => [...view[1]]);
+
+  // Farthest card first, so the near ones are painted over it.
+  $('views').insertAdjacentHTML('beforeend', views.map(([name], i) => `<label class="view-tabs-card" style="left: ${(9.1 + (3 - i) * 36.4).toFixed(1)}px; bottom: ${264 - (3 - i) * 21}px"><input class="view-tabs-box" type="radio" name="view-tabs" value="${i}"${i === at ? ' checked' : ''}><span class="view-tabs-top"><span>${name}<u class="view-tabs-mark" role="img" aria-label="changed" hidden></u></span><b></b></span><span class="view-tabs-dots" aria-hidden="true">${visits.map((_, n) => `<i style="--n: ${n}"></i>`).join('')}</span></label>`).reverse().join(''));
+  $('rows').innerHTML = facets.map(([name, , options]) => `<li class="view-tabs-row"><span>${name}</span><b></b><select aria-label="${name}"><option value="">Any</option>${Object.keys(options).map(key => `<option value="${key}"></option>`).join('')}</select><button class="view-tabs-off" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg></button></li>`).join('');
+  const cards = [...root.querySelectorAll('.view-tabs-card')].reverse(), rows = [...$('rows').children];
+
+  const show = () => {
+    const set = sets[at];
+    sum.firstChild.textContent = count(set);
+    sum.querySelector('span').textContent = 'of ' + visits.length;
+    // Cards in front of the chosen one sink into the tray until only their names show.
+    cards.forEach((card, i) => { card.style.height = (i < at ? 34 : i === at ? 120 : 108) + 'px'; card.querySelector('b').textContent = count(sets[i]); });
+    [...cards[at].querySelectorAll('i')].forEach((dot, n) => dot.classList.toggle('is-in', fits(visits[n], set)));
+    rows.forEach((row, i) => {
+      const [name, , options] = facets[i], off = row.querySelector('button'), text = options[set[i]] || 'Any';
+      row.classList.toggle('is-set', !!set[i]);
+      row.querySelector('b').textContent = text;
+      off.disabled = !set[i]; off.setAttribute('aria-label', `Remove ${name}, ${text}`);
+      off.querySelector('path').setAttribute('d', set[i] ? 'M4 4L12 12M12 4L4 12' : 'M4 6L8 10M12 6L8 10');
+      // Every option says what it would leave, with the other two rows as they are.
+      [...row.querySelectorAll('option')].forEach(option => {
+        const n = count(set.map((want, k) => k === i ? option.value : want));
+        option.textContent = `${options[option.value] || 'Any'} (${n})`; option.disabled = !n && option.value !== set[i];
+      });
+      row.querySelector('select').value = set[i];
+    });
+    const changed = i => sets[i].some((want, k) => want !== views[i][1][k]);
+    cards.forEach((card, i) => { card.querySelector('u').hidden = !changed(i); });
+    $('edit').hidden = !changed(at);
+  };
+  $('views').addEventListener('change', e => { at = +e.target.value; show(); });
+  $('rows').addEventListener('change', e => { sets[at][rows.indexOf(e.target.parentNode)] = e.target.value; show(); });
+  $('rows').addEventListener('click', e => {
+    const off = e.target.closest('button'); if (!off) return;
+    const i = rows.indexOf(off.parentNode); sets[at][i] = ''; show();
+    const next = [...rows.slice(i + 1), ...rows.slice(0, i).reverse()].find(row => row.classList.contains('is-set'));
+    (next ? next.querySelector('button') : rows[i].querySelector('select')).focus();
+  });
+  const settle = () => { show(); cards[at].firstChild.focus(); };
+  $('back').addEventListener('click', () => { sets[at] = [...views[at][1]]; settle(); });
+  $('save').addEventListener('click', () => { views[at][1] = [...sets[at]]; settle(); }); // keep it on your side here
+  show();
+});
+</script>

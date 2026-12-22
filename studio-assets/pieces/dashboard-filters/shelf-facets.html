@@ -1,0 +1,152 @@
+<!--
+{
+  "name": "Seed drawers",
+  "about": "A filter panel for a garden center under a cabinet of seed drawers with glass fronts.",
+  "motion": "Every drawer that fits slides out along the cabinet's own axis, top left to bottom right, and the rest close flush.",
+  "notes": [
+    "Each checkbox shows what it would give with the other group left on, and goes quiet when that is nothing.",
+    "Put your own items in \"seeds\". The drawers, the counts and the total are worked out from it.",
+    "A drawer slides inside a fixed clip, so it seems to come out of the cabinet."
+  ],
+  "tags": ["filter", "facets", "checkbox", "panel", "sidebar", "garden", "drawers", "isometric", "glass", "shop"],
+  "size": "t",
+  "frame": [256,456],
+  "ground": "leaf",
+  "controls": [
+    {"var": "--c1", "label": "Cabinet", "type": "color", "role": "main"},
+    {"var": "--c2", "label": "Summer seeds", "type": "color", "role": "accent"},
+    {"var": "--c3", "label": "Spring seeds", "type": "color"},
+    {"var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 8, "step": 1, "unit": "px"},
+    {"var": "--round", "label": "Panel corners", "type": "range", "min": 12, "max": 26, "step": 1, "unit": "px"},
+    {"key": "noun", "label": "Unit", "type": "text", "max": 10}
+  ],
+  "demo": {"toggle": ".shelf-facets-box[value=sun], .shelf-facets-box[value=shade], .shelf-facets-box[value=spring]", "every": 2300}
+}
+-->
+<style>
+.shelf-facets {
+  --c1: #1b7a55;
+  --c2: #ff5a36;
+  --c3: #ffd257;
+  --frost: 3px;
+  --round: 20px;
+  --deep: color-mix(in oklab, var(--c1) 55%, #000);
+  --ink: #0f2418;
+  --out: cubic-bezier(.22, 1, .36, 1);
+  position: relative;
+  width: 256px;
+  height: 456px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.shelf-facets-layer { position: absolute; }
+.shelf-facets-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.shelf-facets-shadow { left: -12px; top: 112px; width: 239px; height: 159px; }
+.shelf-facets-case { left: 22px; top: 7px; width: 186px; height: 230px; }
+.shelf-facets-rim { left: 51px; top: 11px; width: 31px; height: 34px; }
+.shelf-facets-leaf { left: 42px; top: -13px; width: 49px; height: 42px; }
+.shelf-facets-rack { position: absolute; left: 0; top: -8px; z-index: 0; margin: 0; padding: 0; list-style: none; }
+.shelf-facets-drawer { position: absolute; width: 0; height: 0; }
+.shelf-facets-well { position: absolute; left: -44px; top: 0; width: 100px; height: 100px; clip-path: polygon(44px 0, 87.3px 25px, 87.3px 57px, 45.3px 81.2px, 2px 56.2px, 2px 24.2px); }
+.shelf-facets-well svg { position: absolute; left: 0; top: 0; width: 100px; height: 100px; overflow: visible; color: var(--p); transform: translate(0, 0); opacity: 0; transition: transform .55s var(--out) var(--wait), opacity .1s calc(var(--wait) + .36s); }
+.shelf-facets-front { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 50px; height: 32px; padding-left: 6px; border: 1px solid #ffffff3d; border-radius: 6px; background: linear-gradient(100deg, #ffffff24, #ffffff00) var(--c1); color: #fff; font-size: 14px; line-height: 31px; font-weight: 600; transform-origin: 0 0; transform: translate(0, 0) matrix(.866, .5, 0, 1, 0, 0); transition: transform .55s var(--out) var(--wait), background-color .3s var(--wait), color .2s var(--wait), border-color .3s var(--wait), box-shadow .3s var(--wait); }
+.shelf-facets-drawer { --wait: calc(var(--n) * 32ms); }
+.shelf-facets-drawer.is-out svg { transform: translate(-15.6px, 9px); opacity: 1; transition: transform .55s var(--out) var(--wait), opacity 0s var(--wait); }
+.shelf-facets-drawer.is-out .shelf-facets-front { --rim: color-mix(in oklab, var(--p) 45%, #fff); transform: translate(-15.6px, 9px) matrix(.866, .5, 0, 1, 0, 0); color: var(--ink); background-color: #ffffffa8; border-color: #fff; box-shadow: .5px -.5px 0 var(--rim), 1px -1px 0 var(--rim), 1.5px -1.5px 0 var(--rim), 2px -2px 0 var(--rim); -webkit-backdrop-filter: blur(var(--frost)); backdrop-filter: blur(var(--frost)); }
+.shelf-facets-sum { position: absolute; right: 0; top: 0; margin: 0; text-align: right; }
+.shelf-facets-sum strong { display: block; font-size: 52px; line-height: 44px; font-weight: 600; letter-spacing: -.04em; }
+.shelf-facets-panel { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; height: 214px; padding: 8px 12px 10px; display: grid; grid-template: 156px 36px / 1fr 1fr; gap: 4px 12px; border-radius: var(--round); background: linear-gradient(160deg, #ffffffeb, #ffffffbf); box-shadow: inset 0 0 0 1px #fff, 0 12px 24px -10px color-mix(in oklab, var(--deep) 60%, transparent); -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
+.shelf-facets-set { margin: 0; padding: 0; border: 0; min-width: 0; }
+.shelf-facets-set legend { padding: 0; height: 24px; line-height: 28px; font-weight: 600; }
+.shelf-facets-row { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; border-radius: 8px; cursor: pointer; }
+.shelf-facets-row b { margin-left: auto; font-weight: 500; }
+.shelf-facets-box { position: absolute; opacity: 0; pointer-events: none; }
+.shelf-facets-tick { width: 20px; height: 20px; flex: none; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--deep) 62%, #fff); transition: background-color .15s, box-shadow .15s; }
+.shelf-facets-tick path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset .28s var(--out); }
+.shelf-facets-row:hover .shelf-facets-tick { box-shadow: inset 0 0 0 2px var(--deep); }
+.shelf-facets-row:has(:checked) { font-weight: 600; }
+.shelf-facets-row:has(:checked) .shelf-facets-tick { background: var(--deep); box-shadow: inset 0 0 0 2px var(--deep); }
+.shelf-facets-row:has(:checked) path { stroke-dashoffset: 0; }
+.shelf-facets-row:has(:disabled) { opacity: .6; cursor: not-allowed; }
+.shelf-facets-row:has(:focus-visible), .shelf-facets-clear:focus-visible { outline: 3px solid var(--deep); outline-offset: 1px; }
+.shelf-facets-clear::after { content: ""; position: absolute; inset: -4px; }
+.shelf-facets-clear { position: relative; grid-column: 1 / -1; height: 36px; padding: 0; border: 0; border-radius: calc(var(--round) - 12px); background: color-mix(in oklab, var(--c1) 18%, #fff); color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: background-color .2s, opacity .2s; }
+.shelf-facets-clear:hover { background: color-mix(in oklab, var(--c1) 30%, #fff); }
+.shelf-facets-clear:disabled { opacity: .6; cursor: default; }
+@supports (color: oklch(from red l c h)) {
+  .shelf-facets-drawer:not(.is-out) .shelf-facets-front { color: oklch(from var(--c1) clamp(.2, (.62 - l) * 1000, 1) 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelf-facets *, .shelf-facets-well svg, .shelf-facets-tick path { transition: none; }
+}
+</style>
+
+<div class="shelf-facets" role="group" aria-label="Filter seeds">
+  <svg width="0" height="0" aria-hidden="true"><defs><g id="shelf-facets-tray"><g transform="matrix(.866 .5 0 1 1.7 -1)"><rect x="3" y="2" width="44" height="28" rx="2" fill="currentColor"/></g><path d="M42.4 24.5l20.8-12v28l-20.8 12Z" fill="currentColor"/><path d="M42.4 24.5l20.8-12v28l-20.8 12Z" fill="#000" fill-opacity=".3"/><path d="M4.3 2.5L25.1-9.5l38.1 22-20.8 12Z" fill="color-mix(in oklab, currentColor 62%, #fff)"/><path d="M8.2 2.8L27.3-8.2l33.7 19.5-19 11Z" fill="color-mix(in oklab, currentColor 20%, #21140c)"/><path d="M8.2 2.8L27.3-8.2l2.600 1.5-19.1 11Z" fill="color-mix(in oklab, currentColor 72%, #000)"/><g fill="color-mix(in oklab, currentColor 70%, #fff)"><ellipse cx="19.1" cy="6.0" rx="2.1" ry="1.3"/><ellipse cx="26.8" cy="10.5" rx="2.1" ry="1.3"/><ellipse cx="34.6" cy="15.0" rx="2.1" ry="1.3"/><ellipse cx="42.4" cy="19.5" rx="2.1" ry="1.3"/><ellipse cx="21.2" cy="0.8" rx="2.1" ry="1.3"/><ellipse cx="29.0" cy="5.2" rx="2.1" ry="1.3"/><ellipse cx="36.8" cy="9.8" rx="2.1" ry="1.3"/><ellipse cx="44.6" cy="14.2" rx="2.1" ry="1.3"/></g></g></defs></svg>
+  <div class="shelf-facets-layer shelf-facets-shadow"><svg viewBox="-12 120 239 159" aria-hidden="true"><defs><filter id="shelf-facets-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="8"/></filter></defs><path d="M45.9 147c2.7-1.6 6.5-2.5 10.4-2.5c3.9 0 7.6 .9 10.4 2.5l131.6 76c2.8 1.6 4.3 3.7 4.3 6c0 2.3-1.5 4.4-4.3 6l-29.4 17c-2.8 1.6-6.5 2.5-10.4 2.5c-3.9 0-7.7-.9-10.4-2.5l-131.7-76c-2.7-1.6-4.3-3.7-4.3-6c0-2.3 1.6-4.4 4.3-6Z" fill="color-mix(in oklab, var(--c1) 40%, var(--deep))" fill-opacity="0.45" filter="url(#shelf-facets-g1)"/></svg></div>
+  <div class="shelf-facets-layer shelf-facets-case"><svg viewBox="22 15 186 230" aria-hidden="true"><defs><linearGradient id="shelf-facets-g2" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 86%, #fff)"/></linearGradient><linearGradient id="shelf-facets-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 94%, var(--deep))"/><stop offset="0.72" stop-color="var(--c1)"/><stop offset="0.8" stop-color="color-mix(in oklab, var(--c1) 80%, #fff)"/><stop offset="0.9" stop-color="color-mix(in oklab, var(--c1) 82%, var(--deep))"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 66%, var(--deep))"/></linearGradient></defs><path d="M24.5 36c0-1.7 1.1-3.3 3.2-4.5l22.5-13c2.1-1.2 4.9-1.9 7.8-1.9c2.9 0 5.7 .7 7.8 1.9l136.8 79c2.1 1.2 3.3 2.8 3.3 4.5l0 122c0 1.7-1.2 3.3-3.3 4.5l-22.5 13c-2.1 1.2-4.9 1.9-7.8 1.9c-2.9 0-5.7-.7-7.8-1.9l-136.8-79c-2.1-1.2-3.2-2.8-3.2-4.5Z" fill="url(#shelf-facets-g3)"/><path d="M50.2 18.5c2.1-1.2 4.9-1.9 7.8-1.9c2.9 0 5.7 .7 7.8 1.9l136.8 79c2.1 1.2 3.3 2.8 3.3 4.5c0 1.7-1.2 3.3-3.3 4.5l-22.5 13c-2.1 1.2-4.9 1.9-7.8 1.9c-2.9 0-5.7-.7-7.8-1.9l-136.8-79c-2.1-1.2-3.2-2.8-3.2-4.5c0-1.7 1.1-3.3 3.2-4.5Z" fill="url(#shelf-facets-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></svg></div>
+  <div class="shelf-facets-layer shelf-facets-rim"><svg viewBox="51 19 31 34" aria-hidden="true"><defs><linearGradient id="shelf-facets-g4" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--c2) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c2) 86%, #fff)"/></linearGradient><linearGradient id="shelf-facets-g5" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c2) 94%, var(--deep))"/><stop offset="0.42" stop-color="var(--c2)"/><stop offset="0.5" stop-color="color-mix(in oklab, var(--c2) 80%, #fff)"/><stop offset="0.6" stop-color="color-mix(in oklab, var(--c2) 82%, var(--deep))"/><stop offset="1" stop-color="color-mix(in oklab, var(--c2) 66%, var(--deep))"/></linearGradient></defs><path d="M53.2 29c0-2.1 1.4-4 3.9-5.5c2.6-1.5 6-2.3 9.6-2.3c3.5 0 7 .8 9.5 2.3c2.5 1.5 3.9 3.4 3.9 5.5l0 14c0 2.1-1.4 4-3.9 5.5c-2.5 1.5-6 2.3-9.5 2.3c-3.6 0-7-.8-9.6-2.3c-2.5-1.5-3.9-3.4-3.9-5.5Z" fill="url(#shelf-facets-g5)"/><path d="M57.1 23.5c2.6-1.5 6-2.3 9.6-2.3c3.5 0 7 .8 9.5 2.3c2.5 1.5 3.9 3.4 3.9 5.5c0 2.1-1.4 4-3.9 5.5c-2.5 1.5-6 2.3-9.5 2.3c-3.6 0-7-.8-9.6-2.3c-2.5-1.5-3.9-3.4-3.9-5.5c0-2.1 1.4-4 3.9-5.5Z" fill="url(#shelf-facets-g4)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></svg></div>
+  <div class="shelf-facets-layer shelf-facets-leaf"><svg viewBox="42 -5 49 42" aria-hidden="true"><ellipse cx="66.7" cy="29" rx="10" ry="5.6" fill="#4a2a1a"/><g fill="var(--deep)"><path d="M66.7 31c-2-12-8-16-18-16c0 10 10 12 18 16Z" fill="color-mix(in oklab, var(--c1) 70%, #fff)"/><path d="M66.7 31c0-16 6-24 19-26c1 16-9 22-19 26Z" fill="var(--c1)"/></g></svg></div>
+  <ul class="shelf-facets-rack" aria-label="Matching seeds"></ul>
+  <p class="shelf-facets-sum" role="status"><strong></strong> <span></span> <span data-edit="noun">seeds</span></p>
+  <div class="shelf-facets-panel">
+    <fieldset class="shelf-facets-set"><legend>Light</legend>
+      <label class="shelf-facets-row"><input class="shelf-facets-box" type="checkbox" name="light" value="sun" checked><svg class="shelf-facets-tick" viewBox="-3 -3 20 20" aria-hidden="true"><path d="M2 7.5l3.6 3.5l6.4-7.5"/></svg>Sun<b></b></label>
+      <label class="shelf-facets-row"><input class="shelf-facets-box" type="checkbox" name="light" value="part"><svg class="shelf-facets-tick" viewBox="-3 -3 20 20" aria-hidden="true"><path d="M2 7.5l3.6 3.5l6.4-7.5"/></svg>Part sun<b></b></label>
+      <label class="shelf-facets-row"><input class="shelf-facets-box" type="checkbox" name="light" value="shade"><svg class="shelf-facets-tick" viewBox="-3 -3 20 20" aria-hidden="true"><path d="M2 7.5l3.6 3.5l6.4-7.5"/></svg>Shade<b></b></label>
+    </fieldset>
+    <fieldset class="shelf-facets-set"><legend>Sow in</legend>
+      <label class="shelf-facets-row"><input class="shelf-facets-box" type="checkbox" name="sow" value="spring"><svg class="shelf-facets-tick" viewBox="-3 -3 20 20" aria-hidden="true"><path d="M2 7.5l3.6 3.5l6.4-7.5"/></svg>Spring<b></b></label>
+      <label class="shelf-facets-row"><input class="shelf-facets-box" type="checkbox" name="sow" value="summer"><svg class="shelf-facets-tick" viewBox="-3 -3 20 20" aria-hidden="true"><path d="M2 7.5l3.6 3.5l6.4-7.5"/></svg>Summer<b></b></label>
+      <label class="shelf-facets-row"><input class="shelf-facets-box" type="checkbox" name="sow" value="fall"><svg class="shelf-facets-tick" viewBox="-3 -3 20 20" aria-hidden="true"><path d="M2 7.5l3.6 3.5l6.4-7.5"/></svg>Fall<b></b></label>
+    </fieldset>
+    <button class="shelf-facets-clear" type="button">Clear</button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.shelf-facets').forEach(root => {
+  // One drawer each, left to right and top to bottom: name, light, when to sow. Longer names
+  // go on the right, where no open drawer reaches over them.
+  const seeds = [
+    ['Mint', 'part', 'spring'], ['Kale', 'part', 'fall'], ['Cress', 'shade', 'spring'],
+    ['Peas', 'sun', 'spring'], ['Leek', 'sun', 'fall'], ['Chard', 'part', 'fall'],
+    ['Corn', 'sun', 'summer'], ['Dill', 'sun', 'spring'], ['Basil', 'sun', 'summer']
+  ].map(([name, light, sow]) => ({ name, light, sow }));
+  const paint = { spring: 'var(--c3)', summer: 'var(--c2)', fall: 'color-mix(in oklab, var(--c2) 45%, #5a1238)' };
+  const $ = name => root.querySelector('.shelf-facets-' + name);
+  const boxes = [...root.querySelectorAll('.shelf-facets-box')], clear = $('clear'), rack = $('rack');
+  // The lower drawers go in first, so an open drawer always covers the one below it.
+  rack.innerHTML = seeds.map((seed, i) => {
+    const col = i % 3, row = Math.floor(i / 3), x = 26.8 + col * 47.6, y = 48 + col * 27.5 + row * 37;
+    return `<li class="shelf-facets-drawer" style="left: ${x.toFixed(1)}px; top: ${y}px; z-index: ${(3 - row) * 3 + col}; --n: ${col + row}; --p: ${paint[seed.sow]}"><span class="shelf-facets-well"><svg viewBox="-44 0 100 100" aria-hidden="true"><use href="#shelf-facets-tray"/></svg></span><span class="shelf-facets-front">${seed.name}</span></li>`;
+  }).join('');
+  const drawers = [...rack.children];
+  const picked = () => { const now = { light: [], sow: [] }; boxes.forEach(box => { if (box.checked) now[box.name].push(box.value); }); return now; };
+  const fits = (seed, now) => ['light', 'sow'].every(key => !now[key].length || now[key].includes(seed[key]));
+  let undo = null;
+  const show = () => {
+    const now = picked(), active = boxes.some(box => box.checked);
+    $('sum').firstChild.textContent = seeds.filter(seed => fits(seed, now)).length;
+    $('sum').querySelector('span').textContent = 'of ' + seeds.length;
+    drawers.forEach((drawer, i) => { const yes = fits(seeds[i], now); drawer.classList.toggle('is-out', yes); drawer.setAttribute('aria-hidden', !yes); });
+    // A choice counts what it would add, with the other group left on.
+    boxes.forEach(box => {
+      const n = seeds.filter(seed => fits(seed, { ...now, [box.name]: [box.value] })).length;
+      box.parentNode.querySelector('b').textContent = n;
+      box.disabled = !n && !box.checked;
+    });
+    clear.textContent = active || !undo ? 'Clear' : 'Undo';
+    clear.disabled = !active && !undo;
+  };
+  root.addEventListener('change', () => { undo = null; show(); });
+  clear.addEventListener('click', () => {
+    const back = undo; undo = back ? null : boxes.filter(box => box.checked);
+    boxes.forEach(box => { box.checked = !!back && back.includes(box); });
+    show();
+  });
+  show();
+});
+</script>

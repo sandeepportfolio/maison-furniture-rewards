@@ -1,0 +1,181 @@
+<!--
+{
+  "name": "Seats and homes",
+  "about": "A team filter where each person sits on a glass seat, and choosing them lights the homes they clean that day.",
+  "motion": "A chosen seat floats up over its lamp, then windows come on along the street, nearest home first.",
+  "notes": ["Letters under each home show who is going, so a lit home never relies on color.", "A person with no homes that day leaves the seat, and the choice cannot be pressed.", "With nobody chosen, every home stays lit."],
+  "tags": ["filter", "team", "people", "multi select", "schedule", "isometric", "glass", "night"],
+  "size": "w",
+  "frame": [520, 212],
+  "ground": "night",
+  "controls": [
+    { "var": "--c1", "label": "Window light", "type": "color", "role": "accent" },
+    { "var": "--c2", "label": "Roofs and suits", "type": "color", "role": "main" },
+    { "var": "--glass", "label": "Glass", "type": "color" },
+    { "var": "--ink", "label": "Text", "type": "color" },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 14, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "click": ".team-seats-day:not(:checked), .team-seats-seat:not(:last-child) input",
+    "every": 2400
+  }
+}
+-->
+<style>
+.team-seats {
+  --c1: #ffdf8e;
+  --c2: #ff5a36;
+  --glass: #8fa6ff;
+  --ink: #fff6e2;
+  --lit: var(--c1);
+  --frost: 5px;
+  --speed: 1;
+  --move: calc(.42s / var(--speed)) cubic-bezier(.22, 1, .36, 1);
+  position: relative;
+  width: 520px;
+  height: 212px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 20px;
+}
+.team-seats-layer { position: absolute; }
+.team-seats-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.team-seats-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.team-seats-glass { left: 11px; top: 18px; width: 76px; height: 55px; }
+.team-seats-glass i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 76 55'%3E%3Cpath d='M2.2 23C2.2 21.5 3.3 20.1 5.1 19L31.1 4C32.9 2.9 35.4 2.3 38 2.3L38 2.3C40.6 2.3 43.1 2.9 44.9 4L70.9 19C72.7 20.1 73.8 21.5 73.8 23L73.8 32C73.8 33.5 72.7 34.9 70.9 36L44.9 51C43.1 52.1 40.6 52.7 38 52.7L38 52.7C35.4 52.7 32.9 52.1 31.1 51L5.1 36C3.3 34.9 2.2 33.5 2.2 32Z'/%3E%3C/svg%3E"); }
+.team-seats-street { position: absolute; left: 128px; top: 0; width: 392px; height: 72px; overflow: visible; }
+.team-seats-lot { --k: color-mix(in oklab, var(--glass) 30%, #1c2148); }
+.team-seats-home { --w: color-mix(in oklab, var(--glass) 42%, #1c2148); --v: color-mix(in oklab, color-mix(in oklab, var(--glass) 42%, #1c2148) 82%, #0d1030); --r: color-mix(in oklab, color-mix(in oklab, var(--glass) 42%, #1c2148) 74%, #0d1030); --q: color-mix(in oklab, color-mix(in oklab, var(--glass) 42%, #1c2148) 60%, #0d1030); --e: color-mix(in oklab, color-mix(in oklab, var(--glass) 42%, #1c2148) 88%, #fff); --l: #151938; }
+.team-seats-lights { --w: #fff8ec; --v: color-mix(in oklab, #fff8ec 84%, #5a4a78); --r: var(--c2); --q: color-mix(in oklab, var(--c2) 82%, #4a0d1c); --e: color-mix(in oklab, var(--c2) 74%, #fff); --l: var(--c1); }
+.team-seats-home, .team-seats-lights { transition: transform var(--move), opacity var(--move); transition-delay: calc(var(--far, 0) * 40ms); }
+.team-seats-home.is-on { transform: translateY(-6px); }
+.team-seats-lights { opacity: 0; }
+.team-seats-home.is-on .team-seats-lights { opacity: 1; }
+.team-seats-spill { fill: var(--c1); opacity: .8; }
+.team-seats-wlit { fill: var(--w); }
+.team-seats-wdim { fill: var(--v); }
+.team-seats-rlit { fill: var(--r); }
+.team-seats-rdim { fill: var(--q); }
+.team-seats-edge { fill: var(--e); }
+.team-seats-win { fill: var(--l); }
+.team-seats-team, .team-seats-days { margin: 0; padding: 0; border: 0; }
+.team-seats-who { position: absolute; left: 128px; top: 69px; display: grid; grid-template-columns: repeat(8, 49px); font-weight: 600; text-align: center; }
+.team-seats-who u { text-decoration: none; opacity: .68; }
+.team-seats-who u + u { margin-left: 4px; }
+.team-seats-who .is-on { color: var(--lit); opacity: 1; }
+.team-seats-team { position: absolute; left: 128px; top: 96px; display: flex; }
+.team-seats-seat { position: relative; box-sizing: border-box; width: 98px; height: 116px; border-radius: 18px; cursor: pointer; }
+.team-seats-seat input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.team-seats-foot, .team-seats-person { position: absolute; left: 0; top: 0; width: 98px; height: 112px; overflow: visible; pointer-events: none; }
+.team-seats-base { fill: #0f1230; opacity: .7; }
+.team-seats-lamp { fill: var(--c1); opacity: 0; transition: opacity var(--move); }
+.team-seats-lift { position: absolute; inset: 0; pointer-events: none; transform: translateY(6px); transition: transform var(--move); }
+.team-seats-glass i { -webkit-backdrop-filter: blur(var(--frost)); backdrop-filter: blur(var(--frost)); }
+.team-seats-person { transition: opacity var(--move), transform var(--move); }
+.team-seats-suit { fill: var(--c2); }
+.team-seats-skin { fill: var(--skin); }
+.team-seats-seat:hover .team-seats-lift { transform: translateY(3px); }
+.team-seats-seat:has(:checked) .team-seats-lift { transform: translateY(-4px); }
+.team-seats-seat:has(:checked) .team-seats-lamp { opacity: 1; }
+.team-seats-seat.is-away .team-seats-person { opacity: 0; transform: translateY(-10px); }
+.team-seats-seat.is-away, .team-seats-seat.is-away input { cursor: default; }
+.team-seats-name { position: absolute; left: 13px; right: 13px; bottom: 6px; display: flex; align-items: center; height: 24px; font-weight: 600; pointer-events: none; }
+.team-seats-name i { box-sizing: border-box; display: grid; place-items: center; width: 16px; height: 16px; margin-right: 5px; border: 2px solid currentColor; border-radius: 5px; }
+.team-seats-name svg { width: 12px; fill: none; stroke: #1c2148; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.team-seats-name b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.team-seats-seat:has(:checked) i { border-color: var(--lit); background: var(--lit); }
+.team-seats-seat:has(:checked) .team-seats-name svg { opacity: 1; }
+.team-seats-seat.is-away .team-seats-name { opacity: .68; }
+.team-seats-side { position: absolute; left: 0; top: 0; bottom: 0; width: 100px; display: flex; flex-direction: column; }
+.team-seats-sum { margin: 0; font-weight: 600; }
+.team-seats-sum b { display: block; font-size: 92px; line-height: 69px; font-weight: 700; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.team-seats-sum span { display: block; }
+.team-seats-days { display: flex; margin-top: auto; padding: 3px; border-radius: 12px; background: color-mix(in oklab, var(--glass) 26%, transparent); }
+.team-seats-days label { position: relative; flex: 1; display: grid; place-items: center; height: 30px; border-radius: 9px; font-weight: 600; cursor: pointer; }
+.team-seats-days label:has(:checked) { color: #1c2148; background: var(--ink); }
+.team-seats-day { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.team-seats-clear { height: 36px; margin-top: 8px; padding: 0; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: inherit; background: color-mix(in oklab, var(--glass) 26%, transparent); cursor: pointer; }
+.team-seats-clear:hover { background: color-mix(in oklab, var(--glass) 42%, transparent); }
+.team-seats-clear[hidden] { display: block; visibility: hidden; }
+.team-seats-clear:focus-visible, .team-seats-seat:has(:focus-visible), .team-seats-days label:has(:focus-visible) { outline: 3px solid var(--c1); outline-offset: 2px; }
+.team-seats-say { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+@supports (color: oklch(from red l c h)) { /* readable on any color you choose */
+  .team-seats { --lit: oklch(from var(--c1) max(l, .78) c h); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-seats * { transition: none; }
+}
+</style>
+
+<div class="team-seats" role="group" aria-label="Homes by cleaner">
+  <svg class="team-seats-street" viewBox="0 0 392 72" aria-hidden="true"><defs><linearGradient id="team-seats-w"><stop stop-color="#000" stop-opacity=".05"/><stop offset=".41" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".26"/><stop offset=".6" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient><linearGradient id="team-seats-d" x1=".1" y1="0" x2=".85" y2="1"><stop stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></linearGradient><linearGradient id="team-seats-b"><stop stop-color="#fff" stop-opacity=".1"/><stop offset=".3" stop-color="#fff" stop-opacity=".32"/><stop offset=".62" stop-color="#000" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient><radialGradient id="team-seats-f" cx=".35" cy=".3" r=".8"><stop stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></radialGradient><g id="team-seats-tile"><g fill="var(--k)"><path id="team-seats-h1" d="M-20.5 0A4.9 2.8 0 0 1 -19.1 -2L-3.5 -11A4.9 2.8 0 0 1 3.5 -11L19.1 -2A4.9 2.8 0 0 1 20.5 0L20.5 6A4.9 2.8 0 0 1 19.1 8L3.5 17A4.9 2.8 0 0 1 -3.5 17L-19.1 8A4.9 2.8 0 0 1 -20.5 6Z"/></g><use href="#team-seats-h1" fill="url(#team-seats-w)"/><g fill="var(--k)"><path id="team-seats-h2" d="M3.5 -11L19.1 -2A4.9 2.8 0 0 1 19.1 2L3.5 11A4.9 2.8 0 0 1 -3.5 11L-19.1 2A4.9 2.8 0 0 1 -19.1 -2L-3.5 -11A4.9 2.8 0 0 1 3.5 -11Z"/></g><use href="#team-seats-h2" fill="url(#team-seats-d)" stroke="#fff" stroke-opacity=".18" stroke-width=".9"/></g><g id="team-seats-house0"><path class="team-seats-wdim" d="M16.5 0L0 9.5L0 -7.5L16.5 -17Z"/><path class="team-seats-win" d="M13.9 -4.5L9.5 -2L9.5 -8.5L13.9 -11Z"/><path class="team-seats-win" d="M6.9 -0.5L2.6 2L2.6 -4.5L6.9 -7Z"/><path class="team-seats-wlit" d="M-16.5 0L0 9.5L0 -7.5L-8.2 -21.2L-16.5 -17Z"/><path class="team-seats-win" d="M-10.3 3.6L-6.1 6L-6.1 -4L-10.3 -6.4Z"/><path class="team-seats-win" d="M-14.8 -5L-11.7 -3.2L-11.7 -9.2L-14.8 -11Z"/><path class="team-seats-win" d="M-4.8 0.8L-1.6 2.6L-1.6 -3.4L-4.8 -5.2Z"/><path class="team-seats-edge" d="M-9.6 -20.4L-19.2 -15.5L-19.2 -17.9L-9.6 -22.8L0 -6.8L0 -4.4Z"/><path class="team-seats-rdim" d="M9.6 -33.9L-9.6 -22.8L0 -6.8L19.2 -17.9Z"/></g><g id="team-seats-house1"><path class="team-seats-wlit" d="M-16.5 0L0 9.5L0 -7.5L-16.5 -17Z"/><path class="team-seats-win" d="M-13.9 -4.5L-9.5 -2L-9.5 -8.5L-13.9 -11Z"/><path class="team-seats-win" d="M-6.9 -0.5L-2.6 2L-2.6 -4.5L-6.9 -7Z"/><path class="team-seats-wdim" d="M16.5 0L0 9.5L0 -7.5L8.2 -21.2L16.5 -17Z"/><path class="team-seats-win" d="M10.3 3.6L6.1 6L6.1 -4L10.3 -6.4Z"/><path class="team-seats-win" d="M14.8 -5L11.7 -3.2L11.7 -9.2L14.8 -11Z"/><path class="team-seats-win" d="M4.8 0.8L1.6 2.6L1.6 -3.4L4.8 -5.2Z"/><path class="team-seats-edge" d="M9.6 -20.4L19.2 -15.5L19.2 -17.9L9.6 -22.8L0 -6.8L0 -4.4Z"/><path class="team-seats-rlit" d="M-9.6 -33.9L9.6 -22.8L0 -6.8L-19.2 -17.9Z"/></g></defs>
+    <g transform="translate(24.5 48)"><g class="team-seats-home"><use class="team-seats-lot" href="#team-seats-tile"/><use href="#team-seats-house0"/><g class="team-seats-lights"><path class="team-seats-spill" d="M-10.3 3.6L-14.7 4.5L-7.8 8.5L-6.1 6Z"/><use href="#team-seats-house0"/></g></g></g>
+    <g transform="translate(73.5 48)"><g class="team-seats-home"><use class="team-seats-lot" href="#team-seats-tile"/><use href="#team-seats-house1"/><g class="team-seats-lights"><path class="team-seats-spill" d="M10.3 3.6L14.7 4.5L7.8 8.5L6.1 6Z"/><use href="#team-seats-house1"/></g></g></g>
+    <g transform="translate(122.5 48)"><g class="team-seats-home"><use class="team-seats-lot" href="#team-seats-tile"/><use href="#team-seats-house0"/><g class="team-seats-lights"><path class="team-seats-spill" d="M-10.3 3.6L-14.7 4.5L-7.8 8.5L-6.1 6Z"/><use href="#team-seats-house0"/></g></g></g>
+    <g transform="translate(171.5 48)"><g class="team-seats-home"><use class="team-seats-lot" href="#team-seats-tile"/><use href="#team-seats-house1"/><g class="team-seats-lights"><path class="team-seats-spill" d="M10.3 3.6L14.7 4.5L7.8 8.5L6.1 6Z"/><use href="#team-seats-house1"/></g></g></g>
+    <g transform="translate(220.5 48)"><g class="team-seats-home"><use class="team-seats-lot" href="#team-seats-tile"/><use href="#team-seats-house0"/><g class="team-seats-lights"><path class="team-seats-spill" d="M-10.3 3.6L-14.7 4.5L-7.8 8.5L-6.1 6Z"/><use href="#team-seats-house0"/></g></g></g>
+    <g transform="translate(269.5 48)"><g class="team-seats-home"><use class="team-seats-lot" href="#team-seats-tile"/><use href="#team-seats-house1"/><g class="team-seats-lights"><path class="team-seats-spill" d="M10.3 3.6L14.7 4.5L7.8 8.5L6.1 6Z"/><use href="#team-seats-house1"/></g></g></g>
+    <g transform="translate(318.5 48)"><g class="team-seats-home"><use class="team-seats-lot" href="#team-seats-tile"/><use href="#team-seats-house0"/><g class="team-seats-lights"><path class="team-seats-spill" d="M-10.3 3.6L-14.7 4.5L-7.8 8.5L-6.1 6Z"/><use href="#team-seats-house0"/></g></g></g>
+    <g transform="translate(367.5 48)"><g class="team-seats-home"><use class="team-seats-lot" href="#team-seats-tile"/><use href="#team-seats-house1"/><g class="team-seats-lights"><path class="team-seats-spill" d="M10.3 3.6L14.7 4.5L7.8 8.5L6.1 6Z"/><use href="#team-seats-house1"/></g></g></g>
+  </svg>
+  <div class="team-seats-who" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+  <div class="team-seats-side">
+    <p class="team-seats-sum"><b>8</b><span>of 8 homes</span></p>
+    <fieldset class="team-seats-days"><legend class="team-seats-say">Day</legend><label><input class="team-seats-day" type="radio" name="team-seats" value="0" checked>Mon</label><label><input class="team-seats-day" type="radio" name="team-seats" value="1">Tue</label></fieldset>
+    <button class="team-seats-clear" type="button">Clear</button>
+  </div>
+  <fieldset class="team-seats-team"><legend class="team-seats-say">Cleaners</legend>
+    <label class="team-seats-seat" style="--skin: #e9b48f"><input class="team-seats-pick" type="checkbox" checked><svg class="team-seats-foot" viewBox="0 0 98 112" aria-hidden="true"><path class="team-seats-base" d="M56.8 39.5L82.8 54.5A11 6.4 0 0 1 82.8 63.5L56.8 78.5A11 6.4 0 0 1 41.2 78.5L15.2 63.5A11 6.4 0 0 1 15.2 54.5L41.2 39.5A11 6.4 0 0 1 56.8 39.5Z"/><path class="team-seats-lamp" d="M54.2 42L78.4 56A7.3 4.2 0 0 1 78.4 62L54.2 76A7.3 4.2 0 0 1 43.8 76L19.6 62A7.3 4.2 0 0 1 19.6 56L43.8 42A7.3 4.2 0 0 1 54.2 42Z"/></svg><span class="team-seats-lift"><div class="team-seats-layer team-seats-glass"><i></i><svg viewBox="11 18 76 55" aria-hidden="true"><defs><linearGradient id="team-seats-g2" x1=".12" y1="0" x2=".82" y2="1"><stop stop-color="#fff" stop-opacity=".7"/><stop offset=".45" stop-color="color-mix(in oklab, var(--glass) 22%, #fff)" stop-opacity=".28"/><stop offset="1" stop-color="color-mix(in oklab, var(--glass) 70%, #fff)" stop-opacity=".34"/></linearGradient><linearGradient id="team-seats-g3" x1="0" y1="0" x2="1" y2="0"><stop stop-color="color-mix(in oklab, var(--glass) 46%, #fff)" stop-opacity=".6"/><stop offset=".4" stop-color="color-mix(in oklab, var(--glass) 58%, #fff)" stop-opacity=".66"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset=".58" stop-color="color-mix(in oklab, var(--glass) 92%, #fff)" stop-opacity=".6"/><stop offset="1" stop-color="color-mix(in oklab, var(--glass) 84%, #000)" stop-opacity=".55"/></linearGradient><linearGradient id="team-seats-g4" x1="0" y1="0" x2="1" y2=".7"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient><linearGradient id="team-seats-g5" x1="0" y1="0" x2="1" y2="0"><stop stop-color="var(--glass)" stop-opacity=".15"/><stop offset=".5" stop-color="color-mix(in oklab, var(--glass) 78%, #000)" stop-opacity=".5"/><stop offset="1" stop-color="var(--glass)" stop-opacity=".2"/></linearGradient></defs><g id="team-seats-pane"><path d="M84.8 41C84.8 42.5 83.7 43.9 81.9 45L55.9 60C54.1 61.1 51.6 61.7 49 61.7L49 61.7C46.4 61.7 43.9 61.1 42.1 60L16.1 45C14.3 43.9 13.2 42.5 13.2 41L13.2 50C13.2 51.5 14.3 52.9 16.1 54L42.1 69C43.9 70.1 46.4 70.7 49 70.7L49 70.7C51.6 70.7 54.1 70.1 55.9 69L81.9 54C83.7 52.9 84.8 51.5 84.8 50Z" fill="url(#team-seats-g3)"/><path d="M42.1 22C43.9 20.9 46.4 20.3 49 20.3L49 20.3C51.6 20.3 54.1 20.9 55.9 22L81.9 37C83.7 38.1 84.8 39.5 84.8 41L84.8 41C84.8 42.5 83.7 43.9 81.9 45L55.9 60C54.1 61.1 51.6 61.7 49 61.7L49 61.7C46.4 61.7 43.9 61.1 42.1 60L16.1 45C14.3 43.9 13.2 42.5 13.2 41L13.2 41C13.2 39.5 14.3 38.1 16.1 37Z" fill="url(#team-seats-g2)"/><g fill="none"><path d="M84.8 50C84.8 51.5 83.7 52.9 81.9 54L55.9 69C54.1 70.1 51.6 70.7 49 70.7L49 70.7C46.4 70.7 43.9 70.1 42.1 69L16.1 54C14.3 52.9 13.2 51.5 13.2 50" stroke="url(#team-seats-g5)"/><path d="M84.8 41C84.8 42.5 83.7 43.9 81.9 45L55.9 60C54.1 61.1 51.6 61.7 49 61.7L49 61.7C46.4 61.7 43.9 61.1 42.1 60L16.1 45C14.3 43.9 13.2 42.5 13.2 41" stroke="#fff" stroke-opacity=".8"/><path d="M42.1 22C43.9 20.9 46.4 20.3 49 20.3L49 20.3C51.6 20.3 54.1 20.9 55.9 22L81.9 37C83.7 38.1 84.8 39.5 84.8 41L84.8 41C84.8 42.5 83.7 43.9 81.9 45L55.9 60C54.1 61.1 51.6 61.7 49 61.7L49 61.7C46.4 61.7 43.9 61.1 42.1 60L16.1 45C14.3 43.9 13.2 42.5 13.2 41L13.2 41C13.2 39.5 14.3 38.1 16.1 37Z" stroke="url(#team-seats-g4)" stroke-width="1.3"/></g></g></svg></div><svg class="team-seats-person" viewBox="0 0 98 112" aria-hidden="true"><g transform="translate(49 47) scale(.94)"><ellipse cx="2" cy="1" rx="14" ry="7.5" fill="#000" fill-opacity=".25"/><path class="team-seats-suit" d="M-13 0C-13-14-9-25 0-25S13-14 13 0A13 7 0 0 1-13 0z"/><path fill="url(#team-seats-b)" d="M-13 0C-13-14-9-25 0-25S13-14 13 0A13 7 0 0 1-13 0z"/><path fill="#fff" fill-opacity=".9" d="M-10.5 2.5C-10-8-8-16-5-17c2-.6 4 .8 4 4L-.6 6.9A13 7 0 0 1-10.5 2.5z"/><circle class="team-seats-skin" cy="-32" r="10"/><circle cy="-32" r="10" fill="url(#team-seats-f)"/><path fill="#3a2118" d="M-7-37c4 1 10-1 12-5 5 2 6 7 5 13-2-3-4-5-5-6-4 2-9 2-12 2-1 1-2 3-2 5-3-6-2-11 2-14 5-4 11-3 14 1"/><circle cx="4" cy="-45" r="5" fill="#3a2118"/></g></svg></span><span class="team-seats-name"><i><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5L5 9l4.5-5.5"/></svg></i><span>Ana</span> <b>3</b></span></label>
+    <label class="team-seats-seat" style="--skin: #f3cdb0"><input class="team-seats-pick" type="checkbox"><svg class="team-seats-foot" viewBox="0 0 98 112" aria-hidden="true"><path class="team-seats-base" d="M56.8 39.5L82.8 54.5A11 6.4 0 0 1 82.8 63.5L56.8 78.5A11 6.4 0 0 1 41.2 78.5L15.2 63.5A11 6.4 0 0 1 15.2 54.5L41.2 39.5A11 6.4 0 0 1 56.8 39.5Z"/><path class="team-seats-lamp" d="M54.2 42L78.4 56A7.3 4.2 0 0 1 78.4 62L54.2 76A7.3 4.2 0 0 1 43.8 76L19.6 62A7.3 4.2 0 0 1 19.6 56L43.8 42A7.3 4.2 0 0 1 54.2 42Z"/></svg><span class="team-seats-lift"><div class="team-seats-layer team-seats-glass"><i></i><svg viewBox="11 18 76 55" aria-hidden="true"><use href="#team-seats-pane"/></svg></div><svg class="team-seats-person" viewBox="0 0 98 112" aria-hidden="true"><g transform="translate(49 47) scale(.94)"><ellipse cx="2" cy="1" rx="14" ry="7.5" fill="#000" fill-opacity=".25"/><path class="team-seats-suit" d="M-13 0C-13-14-9-25 0-25S13-14 13 0A13 7 0 0 1-13 0z"/><path fill="url(#team-seats-b)" d="M-13 0C-13-14-9-25 0-25S13-14 13 0A13 7 0 0 1-13 0z"/><path fill="#fff" fill-opacity=".9" d="M-10.5 2.5C-10-8-8-16-5-17c2-.6 4 .8 4 4L-.6 6.9A13 7 0 0 1-10.5 2.5z"/><circle class="team-seats-skin" cy="-32" r="10"/><circle cy="-32" r="10" fill="url(#team-seats-f)"/><path fill="#b5672b" d="M-10-32c-1-7 4-12 10-12s11 5 10 13c-2-1-3-3-3-5-6 1-11 0-14-2-1 2-2 4-3 6z"/></g></svg></span><span class="team-seats-name"><i><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5L5 9l4.5-5.5"/></svg></i><span>Ben</span> <b>3</b></span></label>
+    <label class="team-seats-seat" style="--skin: #8a5636"><input class="team-seats-pick" type="checkbox" checked><svg class="team-seats-foot" viewBox="0 0 98 112" aria-hidden="true"><path class="team-seats-base" d="M56.8 39.5L82.8 54.5A11 6.4 0 0 1 82.8 63.5L56.8 78.5A11 6.4 0 0 1 41.2 78.5L15.2 63.5A11 6.4 0 0 1 15.2 54.5L41.2 39.5A11 6.4 0 0 1 56.8 39.5Z"/><path class="team-seats-lamp" d="M54.2 42L78.4 56A7.3 4.2 0 0 1 78.4 62L54.2 76A7.3 4.2 0 0 1 43.8 76L19.6 62A7.3 4.2 0 0 1 19.6 56L43.8 42A7.3 4.2 0 0 1 54.2 42Z"/></svg><span class="team-seats-lift"><div class="team-seats-layer team-seats-glass"><i></i><svg viewBox="11 18 76 55" aria-hidden="true"><use href="#team-seats-pane"/></svg></div><svg class="team-seats-person" viewBox="0 0 98 112" aria-hidden="true"><g transform="translate(49 47) scale(.94)"><ellipse cx="2" cy="1" rx="14" ry="7.5" fill="#000" fill-opacity=".25"/><path class="team-seats-suit" d="M-13 0C-13-14-9-25 0-25S13-14 13 0A13 7 0 0 1-13 0z"/><path fill="url(#team-seats-b)" d="M-13 0C-13-14-9-25 0-25S13-14 13 0A13 7 0 0 1-13 0z"/><path fill="#fff" fill-opacity=".9" d="M-10.5 2.5C-10-8-8-16-5-17c2-.6 4 .8 4 4L-.6 6.9A13 7 0 0 1-10.5 2.5z"/><circle class="team-seats-skin" cy="-32" r="10"/><circle cy="-32" r="10" fill="url(#team-seats-f)"/><g fill="#1d1412"><circle cx="-6" cy="-39" r="5"/><circle cy="-42" r="5.5"/><circle cx="7" cy="-39" r="5.5"/><circle cx="10" cy="-33" r="4.5"/><circle cx="9" cy="-28" r="3"/><circle cx="-10" cy="-35" r="3"/></g></g></svg></span><span class="team-seats-name"><i><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5L5 9l4.5-5.5"/></svg></i><span>Cleo</span> <b>3</b></span></label>
+    <label class="team-seats-seat" style="--skin: #b97a52"><input class="team-seats-pick" type="checkbox"><svg class="team-seats-foot" viewBox="0 0 98 112" aria-hidden="true"><path class="team-seats-base" d="M56.8 39.5L82.8 54.5A11 6.4 0 0 1 82.8 63.5L56.8 78.5A11 6.4 0 0 1 41.2 78.5L15.2 63.5A11 6.4 0 0 1 15.2 54.5L41.2 39.5A11 6.4 0 0 1 56.8 39.5Z"/><path class="team-seats-lamp" d="M54.2 42L78.4 56A7.3 4.2 0 0 1 78.4 62L54.2 76A7.3 4.2 0 0 1 43.8 76L19.6 62A7.3 4.2 0 0 1 19.6 56L43.8 42A7.3 4.2 0 0 1 54.2 42Z"/></svg><span class="team-seats-lift"><div class="team-seats-layer team-seats-glass"><i></i><svg viewBox="11 18 76 55" aria-hidden="true"><use href="#team-seats-pane"/></svg></div><svg class="team-seats-person" viewBox="0 0 98 112" aria-hidden="true"><g transform="translate(49 47) scale(.94)"><ellipse cx="2" cy="1" rx="14" ry="7.5" fill="#000" fill-opacity=".25"/><path class="team-seats-suit" d="M-13 0C-13-14-9-25 0-25S13-14 13 0A13 7 0 0 1-13 0z"/><path fill="url(#team-seats-b)" d="M-13 0C-13-14-9-25 0-25S13-14 13 0A13 7 0 0 1-13 0z"/><path fill="#fff" fill-opacity=".9" d="M-10.5 2.5C-10-8-8-16-5-17c2-.6 4 .8 4 4L-.6 6.9A13 7 0 0 1-10.5 2.5z"/><circle class="team-seats-skin" cy="-32" r="10"/><circle cy="-32" r="10" fill="url(#team-seats-f)"/><path class="team-seats-suit" d="M-9-36c0-5 4-9 9-9s10 4 10 10z"/><path fill="#fff" fill-opacity=".25" d="M-9-36c0-5 4-9 9-9-3 2-5 5-5 9z"/><path fill="#7d2210" d="M-15-34c2-3 14-4 25-1l0 2C1-36-8-35-14-32z"/></g></svg></span><span class="team-seats-name"><i><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5L5 9l4.5-5.5"/></svg></i><span>Dev</span> <b>3</b></span></label>
+  </fieldset>
+  <p class="team-seats-say" role="status"></p>
+</div>
+
+<script>
+document.querySelectorAll('.team-seats').forEach(root => {
+  // Who cleans each of the eight homes, as positions in the row of seats: Monday, then Tuesday.
+  const jobs = [[[0],[0,1],[1],[2],[0,2],[1,2],[2],[1]],[[3],[0],[0,3],[1],[2],[3],[1,2],[2]]];
+  const $$ = name => [...root.querySelectorAll('.team-seats-' + name)], homes = $$('home'), picks = $$('pick'), seats = $$('seat'), days = $$('day'), who = [...$$('who')[0].children], [clear] = $$('clear'), [sum] = $$('sum'), say = $$('say').pop();
+  const names = seats.map(seat => seat.querySelector('.team-seats-name span').textContent);
+  let before = null;
+  const show = first => {
+    const day = jobs[days.findIndex(input => input.checked)], chosen = picks.flatMap((input, i) => input.checked ? [i] : []);
+    let shown = 0;
+    day.forEach((team, i) => {
+      const on = !chosen.length || team.some(n => chosen.includes(n));
+      shown += on;
+      // Lights come on nearest the chosen person first.
+      homes[i].style.setProperty('--far', Math.min(9, ...team.filter(n => chosen.includes(n)).map(n => Math.abs(n * 2 + .5 - i))) % 9);
+      homes[i].classList.toggle('is-on', on);
+      who[i].replaceChildren(...team.map(n => { const mark = document.createElement('u'); mark.textContent = names[n][0]; mark.classList.toggle('is-on', chosen.includes(n) || !chosen.length); return mark; }));
+    });
+    picks.forEach((input, i) => {
+      const count = day.filter(team => team.includes(i)).length;
+      seats[i].querySelector('b').textContent = count;
+      seats[i].classList.toggle('is-away', !count);
+      input.disabled = !count && !input.checked;
+    });
+    sum.firstChild.textContent = shown;
+    clear.textContent = !chosen.length && before ? 'Undo' : 'Clear'; clear.hidden = !chosen.length && !before;
+    if (!first) say.textContent = `${shown} of ${day.length} homes, ${chosen.map(n => names[n]).join(' and ') || 'everyone'}`;
+  };
+  picks.forEach((input, i) => {
+    input.addEventListener('change', () => { before = null; show(); });
+    input.addEventListener('keydown', event => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key], open = picks.filter(pick => !pick.disabled);
+      if (step) { event.preventDefault(); open[(open.indexOf(input) + step + open.length) % open.length].focus(); }
+    });
+  });
+  days.forEach(input => input.addEventListener('change', () => show()));
+  clear.addEventListener('click', () => {
+    if (before) { picks.forEach((input, i) => { input.checked = before[i]; }); before = null; }
+    else { before = picks.map(input => input.checked); picks.forEach(input => { input.checked = false; }); }
+    show();
+  });
+  show(true);
+});
+</script>

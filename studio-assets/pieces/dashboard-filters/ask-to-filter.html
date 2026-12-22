@@ -1,0 +1,204 @@
+<!--
+{
+  "name": "Ask to filter",
+  "about": "A search field for a tailor that turns a plain sentence into filters you can change, over a glass floor of this week's jobs.",
+  "motion": "Each word it understands is marked and becomes a chip, and every job that does not fit drops through the frosted floor onto the tray below.",
+  "notes": [
+    "The sentence and the chips are one thing: changing or removing a chip rewrites its own words in the field.",
+    "Each chip is a real select, and each choice says how many jobs it would leave. The outlined words are one press away.",
+    "The words it knows are in LANGUAGE. Swap in your own fields there, or let a language model write the sentence."
+  ],
+  "tags": ["filter", "search", "natural language", "chips", "dashboard", "isometric", "glass", "tailor", "ask"],
+  "size": "w",
+  "frame": [500,184],
+  "ground": "plum",
+  "controls": [
+    {"var": "--c1", "label": "Blocks", "type": "color", "role": "main"},
+    {"var": "--c2", "label": "Tray", "type": "color", "role": "accent"},
+    {"var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 12, "step": 1, "unit": "px"},
+    {"var": "--round", "label": "Corners", "type": "range", "min": 6, "max": 18, "step": 1, "unit": "px"},
+    {"key": "noun", "label": "Unit", "type": "text", "max": 10}
+  ],
+  "demo": {"type": ".ask-to-filter-input", "within": ".ask-to-filter-field", "text": ["suits over $100", "ready by friday", "dresses and coats under $80"]}
+}
+-->
+<style>
+.ask-to-filter {
+  --c1: #ffdf8e;
+  --c2: #ff5a36;
+  --frost: 4px;
+  --round: 12px;
+  --out: cubic-bezier(.22, 1, .36, 1);
+  position: relative;
+  width: 500px;
+  height: 184px;
+  color: #fff;
+  font-size: 17px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.ask-to-filter-layer { position: absolute; }
+.ask-to-filter-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ask-to-filter-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.ask-to-filter-shadow { left: 286px; top: 58px; width: 234px; height: 153px; }
+.ask-to-filter-tray { left: 304px; top: 61px; width: 198px; height: 123px; }
+.ask-to-filter-pane { left: 304px; top: 31px; width: 198px; height: 120px; }
+.ask-to-filter-pane i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 198 120'%3E%3Cpath d='M2.3 57.5c0-3 2.1-5.9 5.8-8l77-44.5c3.7-2.1 8.7-3.3 13.9-3.3c5.2 0 10.2 1.2 13.9 3.3l77 44.5c3.7 2.1 5.8 5 5.8 8l0 5c0 3-2.1 5.9-5.8 8l-77 44.5c-3.7 2.1-8.7 3.3-13.9 3.3c-5.2 0-10.2-1.2-13.9-3.3l-77-44.5c-3.7-2.1-5.8-5-5.8-8Z'/%3E%3C/svg%3E"); }
+
+.ask-to-filter-low, .ask-to-filter-top { inset: 0; pointer-events: none; }
+.ask-to-filter-up { color: var(--c1); transition: transform .5s var(--out) calc(var(--n) * 24ms); }
+.ask-to-filter-down { color: color-mix(in oklab, var(--c1) 55%, #fff); transition: transform .5s cubic-bezier(.65, 0, .35, 1) calc(var(--n) * 24ms), opacity .2s calc(var(--n) * 24ms + .1s); }
+.ask-to-filter-field { position: absolute; left: 0; top: 0; width: 320px; height: 44px; border-radius: var(--round); background: #fff; color: #17171c; box-shadow: 0 6px 14px -6px #0008; }
+.ask-to-filter-field:focus-within { outline: 3px solid var(--c1); outline-offset: 2px; }
+.ask-to-filter-input, .ask-to-filter-echo { position: absolute; left: 12px; top: 0; box-sizing: border-box; width: 264px; height: 44px; margin: 0; padding: 0 2px; border: 0; outline: 0; background: none; color: inherit; font: inherit; line-height: 44px; }
+.ask-to-filter-input { left: 14px; width: 260px; padding: 0; }
+.ask-to-filter-echo { overflow: hidden; white-space: pre; color: transparent; }
+.ask-to-filter-echo mark { color: transparent; border-radius: 5px; background: color-mix(in oklab, var(--c1) 38%, #fff); box-shadow: 0 2px 0 var(--c1); padding: 3px 0; animation: ask-to-filter-mark .3s var(--out); }
+.ask-to-filter-input::placeholder { color: #5f5f68; opacity: 1; }
+.ask-to-filter-clear { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: calc(var(--round) - 6px); background: #ececf0; color: #17171c; cursor: pointer; }
+.ask-to-filter-clear::after { content: ""; position: absolute; inset: -6px; }
+.ask-to-filter-clear:hover { background: #dcdce2; }
+.ask-to-filter-clear[hidden] { display: none; }
+.ask-to-filter svg.ask-to-filter-icon { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ask-to-filter-chips { position: absolute; left: -6px; top: 50px; box-sizing: border-box; width: 312px; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 6px; list-style: none; }
+.ask-to-filter-chips.is-long { max-height: 96px; overflow-y: auto; scrollbar-width: none; -webkit-mask: linear-gradient(#000 calc(100% - 12px), #0000); mask: linear-gradient(#000 calc(100% - 12px), #0000); } /* a third row scrolls */
+.ask-to-filter-chip { position: relative; display: flex; align-items: center; height: 36px; box-sizing: border-box; padding-left: 14px; border-radius: var(--round); background: #ffffff24; box-shadow: inset 0 0 0 1px #ffffff2e, inset 0 1px 0 #ffffff3d; font-size: 16px; font-weight: 500; animation: ask-to-filter-pop .36s var(--out); }
+.ask-to-filter-chip:hover { background: #ffffff38; }
+.ask-to-filter-chip select { position: absolute; left: 0; top: -4px; width: calc(100% - 32px); height: 44px; margin: 0; opacity: 0; cursor: pointer; font: inherit; }
+.ask-to-filter-chip:has(select:focus-visible), .ask-to-filter-off:focus-visible, .ask-to-filter-fix:focus-visible, .ask-to-filter-add:focus-visible, .ask-to-filter-clear:focus-visible { outline: 3px solid var(--c1); outline-offset: 2px; }
+.ask-to-filter-off::after { content: ""; position: absolute; inset: -4px -4px -4px 0; }
+.ask-to-filter-off { position: relative; display: grid; place-items: center; width: 32px; height: 36px; padding: 0; border: 0; border-radius: var(--round); background: none; color: inherit; cursor: pointer; }
+.ask-to-filter-more { position: absolute; left: 0; top: 100px; display: flex; gap: 8px; transition: transform .4s var(--out); }
+.ask-to-filter-more.is-up { transform: translateY(-44px); }
+.ask-to-filter-more[hidden] { display: none; }
+.ask-to-filter-add { position: relative; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; border: 0; border-radius: var(--round); background: none; box-shadow: inset 0 0 0 1px #ffffff40; color: #ffffffd9; font: inherit; font-size: 16px; white-space: nowrap; cursor: pointer; transition: background-color .2s, color .2s; }
+.ask-to-filter-add::after { content: ""; position: absolute; inset: -4px; }
+.ask-to-filter-add:hover { background: #ffffff24; color: #fff; }
+.ask-to-filter-sum { position: absolute; left: 0; bottom: 0; margin: 0; white-space: nowrap; }
+.ask-to-filter-sum strong { font-size: 44px; line-height: 36px; font-weight: 600; letter-spacing: -.04em; }
+.ask-to-filter-note { position: absolute; right: 212px; bottom: 0; display: flex; align-items: flex-end; white-space: nowrap; font-size: 15px; }
+.ask-to-filter-fix { height: 36px; padding: 0 10px; border: 0; border-radius: var(--round); background: #fff; color: #17171c; font: inherit; font-weight: 500; cursor: pointer; }
+.ask-to-filter-note span { animation: ask-to-filter-mark .2s .8s backwards; } /* waits until the typing stops */
+@keyframes ask-to-filter-pop { from { transform: translateY(-14px) scale(.9); opacity: 0; } }
+@keyframes ask-to-filter-mark { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ask-to-filter * { transition: none; animation: none; }
+  .ask-to-filter .ask-to-filter-note span { animation: ask-to-filter-mark .01s .8s backwards; }
+}
+</style>
+
+<div class="ask-to-filter" role="search" aria-label="Find jobs">
+  <svg width="0" height="0" aria-hidden="true"><defs><linearGradient id="ask-to-filter-sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.08"/><stop offset="0.4" stop-color="#000" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.3"/><stop offset="0.6" stop-color="#000" stop-opacity="0.2"/><stop offset="1" stop-color="#000" stop-opacity="0.38"/></linearGradient><linearGradient id="ask-to-filter-sl" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.5"/><stop offset="1" stop-color="#fff" stop-opacity="0.12"/></linearGradient><clipPath id="ask-to-filter-foot"><path d="M11 0c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2V-400H11z"/></clipPath><g id="ask-to-filter-block"><path d="M-11 0c0-.8 .6-1.5 1.5-2l6-3.5c1-.5 2.2-.8 3.5-.8c1.3 0 2.5 .3 3.5 .8l6 3.5c.9 .5 1.5 1.2 1.5 2l0 50c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2Z" fill="currentColor"/><path d="M11 0c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2l0 50c0 .8 .6 1.5 1.5 2l6 3.5c1 .5 2.2 .8 3.5 .8c1.3 0 2.5-.3 3.5-.8l6-3.5c.9-.5 1.5-1.2 1.5-2Z" fill="url(#ask-to-filter-sw)"/><path d="M-3.5-5.5c1-.5 2.2-.8 3.5-.8c1.3 0 2.5 .3 3.5 .8l6 3.5c.9 .5 1.5 1.2 1.5 2c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2c0-.8 .6-1.5 1.5-2Z" fill="url(#ask-to-filter-sl)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></g><g id="ask-to-filter-slab"><path d="M-11 0c0-.8 .6-1.5 1.5-2l6-3.5c1-.5 2.2-.8 3.5-.8c1.3 0 2.5 .3 3.5 .8l6 3.5c.9 .5 1.5 1.2 1.5 2l0 8c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2Z" fill="currentColor"/><path d="M11 0c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2l0 8c0 .8 .6 1.5 1.5 2l6 3.5c1 .5 2.2 .8 3.5 .8c1.3 0 2.5-.3 3.5-.8l6-3.5c.9-.5 1.5-1.2 1.5-2Z" fill="url(#ask-to-filter-sw)"/><path d="M-3.5-5.5c1-.5 2.2-.8 3.5-.8c1.3 0 2.5 .3 3.5 .8l6 3.5c.9 .5 1.5 1.2 1.5 2c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2c0-.8 .6-1.5 1.5-2Z" fill="url(#ask-to-filter-sl)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></g></defs></svg>
+  <div class="ask-to-filter-layer ask-to-filter-shadow"><svg viewBox="286 58 234 153" aria-hidden="true"><defs><filter id="ask-to-filter-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="7"/></filter></defs><path d="M387.4 83c4.1-2.4 9.8-3.7 15.6-3.7c5.8 0 11.5 1.3 15.6 3.7l73.6 42.5c4.1 2.4 6.5 5.6 6.5 9c0 3.4-2.4 6.6-6.5 9l-73.6 42.5c-4.1 2.4-9.8 3.7-15.6 3.7c-5.8 0-11.5-1.3-15.6-3.7l-73.6-42.5c-4.1-2.4-6.5-5.6-6.5-9c0-3.4 2.4-6.6 6.5-9Z" fill="#000" fill-opacity="0.5" filter="url(#ask-to-filter-g1)"/></svg></div>
+  <div class="ask-to-filter-layer ask-to-filter-tray"><svg viewBox="304 61 198 123" aria-hidden="true"><defs><linearGradient id="ask-to-filter-g2" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--c2) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c2) 86%, #fff)"/></linearGradient><linearGradient id="ask-to-filter-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c2) 94%, #000)"/><stop offset="0.42" stop-color="var(--c2)"/><stop offset="0.5" stop-color="color-mix(in oklab, var(--c2) 80%, #fff)"/><stop offset="0.6" stop-color="color-mix(in oklab, var(--c2) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c2) 66%, #000)"/></linearGradient></defs><path d="M306.3 118.5c0-3 2.1-5.9 5.8-8l77-44.5c3.7-2.1 8.7-3.3 13.9-3.3c5.2 0 10.2 1.2 13.9 3.3l77 44.5c3.7 2.1 5.8 5 5.8 8l0 8c0 3-2.1 5.9-5.8 8l-77 44.5c-3.7 2.1-8.7 3.3-13.9 3.3c-5.2 0-10.2-1.2-13.9-3.3l-77-44.5c-3.7-2.1-5.8-5-5.8-8Z" fill="url(#ask-to-filter-g3)"/><path d="M389.1 66c3.7-2.1 8.7-3.3 13.9-3.3c5.2 0 10.2 1.2 13.9 3.3l77 44.5c3.7 2.1 5.8 5 5.8 8c0 3-2.1 5.9-5.8 8l-77 44.5c-3.7 2.1-8.7 3.3-13.9 3.3c-5.2 0-10.2-1.2-13.9-3.3l-77-44.5c-3.7-2.1-5.8-5-5.8-8c0-3 2.1-5.9 5.8-8Z" fill="url(#ask-to-filter-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></svg></div>
+  <div class="ask-to-filter-layer ask-to-filter-low"><svg viewBox="0 0 500 184" aria-hidden="true"></svg></div>
+  <div class="ask-to-filter-layer ask-to-filter-pane"><i></i><svg viewBox="304 31 198 120" aria-hidden="true"><defs><linearGradient id="ask-to-filter-g5" x1="0.12" y1="0" x2="0.82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.45" stop-color="color-mix(in oklab, #ffffff 22%, #fff)" stop-opacity="0.28"/><stop offset="1" stop-color="color-mix(in oklab, #ffffff 70%, #fff)" stop-opacity="0.16"/></linearGradient><linearGradient id="ask-to-filter-g6" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, #ffffff 46%, #fff)" stop-opacity="0.6"/><stop offset="0.4" stop-color="color-mix(in oklab, #ffffff 58%, #fff)" stop-opacity="0.66"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.58" stop-color="color-mix(in oklab, #ffffff 92%, #fff)" stop-opacity="0.6"/><stop offset="1" stop-color="color-mix(in oklab, #ffffff 84%, #000)" stop-opacity="0.55"/></linearGradient><linearGradient id="ask-to-filter-g7" x1="0" y1="0" x2="1" y2="0.7"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.4"/><stop offset="1" stop-color="#fff" stop-opacity="0.95"/></linearGradient><linearGradient id="ask-to-filter-g8" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0.15"/><stop offset="0.5" stop-color="color-mix(in oklab, #ffffff 78%, #000)" stop-opacity="0.5"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.2"/></linearGradient><clipPath id="ask-to-filter-g4"><path d="M389.1 36c3.7-2.1 8.7-3.3 13.9-3.3c5.2 0 10.2 1.2 13.9 3.3l77 44.5c3.7 2.1 5.8 5 5.8 8c0 3-2.1 5.9-5.8 8l-77 44.5c-3.7 2.1-8.7 3.3-13.9 3.3c-5.2 0-10.2-1.2-13.9-3.3l-77-44.5c-3.7-2.1-5.8-5-5.8-8c0-3 2.1-5.9 5.8-8Z"/></clipPath></defs><path d="M499.7 88.5c0 3-2.1 5.9-5.8 8l-77 44.5c-3.7 2.1-8.7 3.3-13.9 3.3c-5.2 0-10.2-1.2-13.9-3.3l-77-44.5c-3.7-2.1-5.8-5-5.8-8l0 5c0 3 2.1 5.9 5.8 8l77 44.5c3.7 2.1 8.7 3.3 13.9 3.3c5.2 0 10.2-1.2 13.9-3.3l77-44.5c3.7-2.1 5.8-5 5.8-8Z" fill="url(#ask-to-filter-g6)"/><path d="M389.1 36c3.7-2.1 8.7-3.3 13.9-3.3c5.2 0 10.2 1.2 13.9 3.3l77 44.5c3.7 2.1 5.8 5 5.8 8c0 3-2.1 5.9-5.8 8l-77 44.5c-3.7 2.1-8.7 3.3-13.9 3.3c-5.2 0-10.2-1.2-13.9-3.3l-77-44.5c-3.7-2.1-5.8-5-5.8-8c0-3 2.1-5.9 5.8-8Z" fill="url(#ask-to-filter-g5)"/><g clip-path="url(#ask-to-filter-g4)"><path class="ask-to-filter-sheen" d="M363.7 31.2l39.3 0l-35.3 119.6l-39.3 0Z" fill="#fff" fill-opacity=".2"/></g><g fill="none"><path d="M499.7 93.5c0 3-2.1 5.9-5.8 8l-77 44.5c-3.7 2.1-8.7 3.3-13.9 3.3c-5.2 0-10.2-1.2-13.9-3.3l-77-44.5c-3.7-2.1-5.8-5-5.8-8" stroke="url(#ask-to-filter-g8)"/><path d="M499.7 88.5c0 3-2.1 5.9-5.8 8l-77 44.5c-3.7 2.1-8.7 3.3-13.9 3.3c-5.2 0-10.2-1.2-13.9-3.3l-77-44.5c-3.7-2.1-5.8-5-5.8-8" stroke="#fff" stroke-opacity=".8"/><path d="M389.1 36c3.7-2.1 8.7-3.3 13.9-3.3c5.2 0 10.2 1.2 13.9 3.3l77 44.5c3.7 2.1 5.8 5 5.8 8c0 3-2.1 5.9-5.8 8l-77 44.5c-3.7 2.1-8.7 3.3-13.9 3.3c-5.2 0-10.2-1.2-13.9-3.3l-77-44.5c-3.7-2.1-5.8-5-5.8-8c0-3 2.1-5.9 5.8-8Z" stroke="url(#ask-to-filter-g7)" stroke-width="1.3"/></g></svg></div>
+  <div class="ask-to-filter-layer ask-to-filter-top"><svg viewBox="0 0 500 184" aria-hidden="true"></svg></div>
+  <div class="ask-to-filter-field"><div class="ask-to-filter-echo" aria-hidden="true"></div><input class="ask-to-filter-input" type="text" value="suits and coats over $60" placeholder="Say what you need" aria-label="Describe the jobs you want" autocomplete="off" spellcheck="false"><button class="ask-to-filter-clear" type="button"></button></div>
+  <ul class="ask-to-filter-chips" aria-label="Filters in use"></ul>
+  <div class="ask-to-filter-more" role="group" aria-label="Narrow it down"></div>
+  <p class="ask-to-filter-sum" role="status"><strong></strong> <span></span> <span data-edit="noun">jobs</span></p>
+  <div class="ask-to-filter-note"></div>
+</div>
+
+<script>
+document.querySelectorAll('.ask-to-filter').forEach(root => {
+  // One job for each garment (down) and day (across): [price, state]. r is ready, u is unpaid.
+  const kinds = ['suits', 'coats', 'dresses', 'skirts', 'shirts'], days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+  const table = [['95u', '140', '80r', '120u', '110'], ['60r', '85', '130u', '70', '90r'], ['75', '45r', '100u', '65r', '125'], ['30', '40u', '25r', '55', '35r'], ['20r', '15', '30u', '20', '25r']];
+  const jobs = table.flatMap((row, kind) => row.map((cell, day) => ({ kind, day, price: parseInt(cell), ready: /r/.test(cell), unpaid: /u/.test(cell) })));
+  // The words it understands, and the words it may skip without saying so.
+  const LANGUAGE = /\b(suit|coat|dress|skirt|shirt)(?:e?s)?\b|\b(?:(?:due|by|on)\s+)?(mon|tue|wed|thu|fri)[a-z]*\b|\b(over|above|more than|under|below|less than)\s+\$?(\d+)|\b(not ready|ready|not paid|unpaid|paid)\b/gi;
+  const SMALL = /^(a|all|and|any|are|by|cost|costing|due|find|for|in|is|jobs?|me|need|of|on|or|show|that|the|with)$/i;
+  const $ = name => root.querySelector('.ask-to-filter-' + name);
+  const input = $('input'), echo = $('echo'), list = $('chips'), clear = $('clear'), note = $('note'), more = $('more'), number = root.querySelector('strong');
+  const icon = d => `<svg class="ask-to-filter-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${d}"/></svg>`, CROSS = icon('M4 4l8 8M12 4l-8 8'), PLUS = icon('M8 3v10M3 8h10'), BACK = icon('M3 6.5h6.500a3.500 3.500 0 0 1 0 7H6M6 3.500l-3 3 3 3');
+  const safe = text => text.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), title = text => text[0].toUpperCase() + text.slice(1);
+
+  const read = text => [...text.matchAll(LANGUAGE)].map(m => {
+    const [whole, kind, day, side, price, state] = m, at = m.index, end = at + whole.length;
+    if (kind) return { at, end, field: 'kind', say: kinds.find(k => k.startsWith(kind.toLowerCase())) };
+    if (day) return { at, end, field: 'day', say: 'due ' + days.find(d => d.startsWith(day.toLowerCase())) };
+    if (side) return { at, end, field: 'price', say: (/over|above|more/i.test(side) ? 'over $' : 'under $') + price };
+    return { at, end, field: 'state', say: state.toLowerCase().replace('not paid', 'unpaid') };
+  });
+  const passes = (job, say) => say.startsWith('due') ? 'due ' + days[job.day] === say : say.startsWith('over') ? job.price > +say.slice(6) : say.startsWith('under') ? job.price < +say.slice(7) : kinds.includes(say) ? kinds[job.kind] === say : say === 'not ready' ? !job.ready : say === 'paid' ? !job.unpaid : job[say];
+  // Two garments or two days widen the search. Everything else narrows it.
+  const fits = (job, parts) => ['kind', 'day'].every(field => { const own = parts.filter(p => p.field === field); return !own.length || own.some(p => passes(job, p.say)); }) && parts.every(p => ['kind', 'day'].includes(p.field) || passes(job, p.say));
+  const count = parts => jobs.filter(job => fits(job, parts)).length;
+  const choices = part => part.field === 'kind' ? kinds : part.field === 'day' ? days.map(d => 'due ' + d) : part.field === 'state' ? ['ready', 'not ready', 'unpaid', 'paid'] : [...new Set([part.say, 'over $40', 'over $60', 'over $80', 'over $100', 'under $40', 'under $80'])];
+
+  // Blocks: one set above the glass, one set on the tray below it.
+  const at = job => `translate(${(403 + (job.kind - 4 + job.day) * 18.2).toFixed(1)} ${36 + (job.kind + 5 - job.day) * 10.5})`;
+  jobs.sort((a, b) => (a.kind - a.day) - (b.kind - b.day)); // back to front
+  const layer = (name, inner) => { $(name).querySelector('svg').innerHTML = jobs.map(job => `<g transform="${at(job)}">${inner(job.day + job.kind)}</g>`).join(''); };
+  layer('top', n => `<g clip-path="url(#ask-to-filter-foot)"><use class="ask-to-filter-up" href="#ask-to-filter-block" style="--n: ${n}"/></g>`);
+  layer('low', n => `<use class="ask-to-filter-down" href="#ask-to-filter-slab" style="--n: ${n}"/>`);
+  const ups = [...root.querySelectorAll('.ask-to-filter-up')], downs = [...root.querySelectorAll('.ask-to-filter-down')];
+
+  // Markup is only replaced when it changes, so leaving the field never swaps a button out from under the pointer.
+  const was = new Map(), put = (el, html) => { if (was.get(el) !== html) { was.set(el, html); el.innerHTML = html; } };
+  let parts = [], undo = '';
+  const show = () => {
+    const text = input.value;
+    parts = read(text);
+    let html = '', from = 0;
+    for (const p of parts) { html += safe(text.slice(from, p.at)) + `<mark>${safe(text.slice(p.at, p.end))}</mark>`; from = p.end; }
+    put(echo, html + safe(text.slice(from)));
+    echo.scrollLeft = input.scrollLeft;
+    const had = list.children.length;
+    while (list.children.length > parts.length) list.lastChild.remove();
+    parts.forEach((p, i) => {
+      let chip = list.children[i];
+      if (!chip) {
+        list.insertAdjacentHTML('beforeend', `<li class="ask-to-filter-chip"><span></span><select></select><button class="ask-to-filter-off" type="button">${CROSS}</button></li>`);
+        chip = list.lastChild;
+      }
+      const [label, select, off] = chip.children, name = title(p.say.replace('due ', ''));
+      label.textContent = name;
+      put(select, choices(p).map(say => { const n = count(parts.map((q, k) => k === i ? { ...q, say } : q)); return `<option value="${say}"${say === p.say ? ' selected' : n ? '' : ' disabled'}>${title(say)} (${n})</option>`; }).join('')); select.value = p.say;
+      select.setAttribute('aria-label', 'Change ' + name);
+      off.setAttribute('aria-label', 'Remove ' + name);
+    });
+    if (parts.length > had) list.scrollTop = list.scrollHeight;
+    const found = count(parts);
+    number.textContent = found;
+    $('sum').querySelector('span').textContent = 'of ' + jobs.length;
+    jobs.forEach((job, i) => {
+      const yes = fits(job, parts);
+      ups[i].style.transform = `translateY(${yes ? -6 - job.price * .2 : 16}px)`;
+      downs[i].style.transform = `translateY(${yes ? 0 : 22}px)`;
+      downs[i].style.opacity = yes ? 0 : 1;
+    });
+    // Two words worth adding, each with what it would leave. They wait while the chips need two rows.
+    const next = ['ready', 'unpaid', 'over $80', 'due friday', 'under $40'].filter(say => !parts.some(p => p.field === read(say)[0].field)).map(say => [say, count([...parts, read(say)[0]])]).filter(([, n]) => n && n < found).slice(0, 2);
+    put(more, next.map(([say, n]) => `<button class="ask-to-filter-add" type="button" data-say="${say}">${PLUS}${title(say.replace('due ', ''))} ${n}</button>`).join(''));
+    more.classList.toggle('is-up', !parts.length);
+    more.hidden = list.scrollHeight > 52;
+    list.classList.toggle('is-long', list.scrollHeight > 96);
+    // Nothing fits: offer to drop the one part that gets the most back. Otherwise name any word it could not use.
+    const rest = parts.map((p, i) => ({ i, n: count(parts.filter(q => q !== p)) })).sort((a, b) => b.n - a.n)[0];
+    const lost = text.replace(LANGUAGE, ' ').split(/[\s,.]+/).filter(word => word.length > 1 && !SMALL.test(word));
+    put(note, !found && rest && rest.n ? `<button class="ask-to-filter-fix" type="button" data-i="${rest.i}">Drop ${title(parts[rest.i].say.replace('due ', ''))}</button>` : lost.length ? '<span>Not used: ' + safe(lost[0]) + '</span>' : '');
+    clear.hidden = !text && !undo;
+    put(clear, text ? CROSS : BACK);
+    clear.setAttribute('aria-label', text ? 'Clear all' : 'Undo clear');
+  };
+  const write = (part, say) => { // a chip edits its own words in the sentence
+    input.value = (input.value.slice(0, part.at) + say + input.value.slice(part.end)).replace(/\s+/g, ' ').replace(/^( |and )+|( and| )+$/g, '');
+    undo = ''; show();
+  };
+  input.addEventListener('input', () => { undo = ''; show(); });
+  input.addEventListener('scroll', () => { echo.scrollLeft = input.scrollLeft; });
+  list.addEventListener('change', e => write(parts[[...list.children].indexOf(e.target.parentNode)], e.target.value));
+  const drop = i => { write(parts[i], ''); const next = list.children[Math.min(i, list.children.length - 1)]; (next ? next.querySelector('button') : input).focus(); };
+  root.addEventListener('click', e => {
+    const off = e.target.closest('.ask-to-filter-off'), fix = e.target.closest('.ask-to-filter-fix'), add = e.target.closest('.ask-to-filter-add');
+    if (add) { input.value = (input.value.trim() + ' ' + add.dataset.say).trim(); undo = ''; show(); (list.lastChild.querySelector('button')).focus(); }
+    if (off) drop([...list.children].indexOf(off.parentNode));
+    if (fix) drop(+fix.dataset.i);
+  });
+  clear.addEventListener('click', () => { const text = input.value; input.value = text ? '' : undo; undo = text; show(); });
+  show();
+});
+</script>

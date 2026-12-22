@@ -1,0 +1,169 @@
+<!--
+{
+ "name": "Open now",
+ "about": "Three quick switches for a high street guide, with a tiny glass street that lights the shops that fit.",
+ "motion": "Shops that fit light up from the inside and put their sign on the roof. Near me spreads a ring over the ground from where you stand.",
+ "notes": [
+  "Near me is measured from the pin to each shop on the drawing, so the ring and the count always agree.",
+  "The time is fixed at 6:40 pm in the script. Swap in the visitor's clock and your own opening hours.",
+  "Clear turns into Undo, so one press brings the old choices back."
+ ],
+ "tags": [
+  "switch",
+  "toggle",
+  "open now",
+  "near me",
+  "accessible",
+  "shops",
+  "map",
+  "isometric",
+  "glass"
+ ],
+ "size": "w",
+ "frame": [
+  540,
+  200
+ ],
+ "ground": "night",
+ "controls": [
+  { "var": "--c1", "label": "Glass", "type": "color", "role": "main"
+  },
+  { "var": "--c2", "label": "Light", "type": "color", "role": "accent"
+  },
+  { "var": "--c3", "label": "Pin", "type": "color"
+  },
+  { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 8, "step": 1, "unit": "px"
+  },
+  { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05
+  },
+  { "key": "what", "label": "Results", "type": "text", "max": 10
+  }
+ ],
+ "demo": {
+  "toggle": ".open-now-pick",
+  "every": 2300
+ }
+}
+-->
+<style>
+.open-now {
+  --c1: #8fb3e8;
+  --c2: #ffcf5c;
+  --c3: #ff5a36;
+  --frost: 3px;
+  --speed: 1;
+  --ink: #fff;
+  --on: #121211;
+  --t: calc(.5s / var(--speed));
+  --c3-l70: color-mix(in oklab, var(--c3) 70%, #fff);
+  position: relative;
+  box-sizing: border-box;
+  width: 540px;
+  height: 200px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+.open-now-layer { position: absolute; }
+.open-now-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.open-now-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.open-now-shadow { left: 251px; top: 39px; width: 296px; height: 188px; }
+.open-now-ground { left: 274px; top: 48px; width: 253px; height: 156px; }
+.open-now-ring { left: 345px; top: 87px; width: 261px; height: 148px; }
+.open-now-you { left: 459.3px; top: 121px; width: 32px; height: 50px; }
+.open-now-say { margin: 0; font-size: 17px; line-height: 40px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.open-now-say b { margin-right: 4px; font-size: 40px; font-weight: 700; letter-spacing: -.03em; }
+@supports (color: oklch(from red l c h)) { .open-now { --on: oklch(from var(--c2) clamp(0, (.64 - l) * 1000, 1) 0 0); } } /* dark or light text, whichever reads on your color */
+.open-now-top { display: flex; justify-content: space-between; align-items: baseline; width: 232px; height: 40px; }
+.open-now-time { font-size: 16px; font-variant-numeric: tabular-nums; color: color-mix(in oklab, var(--c1) 50%, #fff); }
+.open-now-legend, .open-now-pick { position: absolute; opacity: 0; pointer-events: none; }
+.open-now-row { position: relative; box-sizing: border-box; display: grid; grid-template-columns: 22px 1fr auto 40px; align-items: center; gap: 10px; width: 232px; height: 44px; margin-top: 8px; padding: 0 12px; border-radius: 14px; font-size: 16px; line-height: 20px; font-weight: 500; cursor: pointer; background: color-mix(in oklab, var(--c1) 20%, #ffffff0a); box-shadow: inset 0 1px 0 #ffffff59, inset 0 0 0 1px #ffffff1f, 0 6px 10px -6px #0009; transition: background-color .2s; }
+.open-now-top + .open-now-row { margin-top: 12px; }
+.open-now-row:hover { background-color: color-mix(in oklab, var(--c1) 30%, #ffffff0a); }
+.open-now-row:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+.open-now-clear { position: absolute; right: 0; top: 2px; width: 76px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 14px; font: inherit; font-size: 16px; font-weight: 600; color: inherit; background: color-mix(in oklab, var(--c1) 20%, #ffffff0a); box-shadow: inset 0 1px 0 #ffffff59, inset 0 0 0 1px #ffffff1f; cursor: pointer; transition: background-color .15s, transform .15s; }
+.open-now-clear:hover:enabled { background-color: color-mix(in oklab, var(--c1) 30%, #ffffff0a); }
+.open-now-clear:active:enabled { transform: scale(.97); }
+.open-now-clear:disabled { color: #ffffffc4; background: none; box-shadow: inset 0 0 0 1px #ffffff40; font-weight: 400; cursor: default; }
+.open-now-clear:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.open-now-row svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.open-now-row:has(:disabled) { color: #b9c0dc; background: none; cursor: default; }
+.open-now-count { font-variant-numeric: tabular-nums; }
+.open-now-knob { height: 24px; border-radius: 12px; background: #ffffff33; box-shadow: inset 0 0 0 1.5px #ffffff80; transition: background-color .2s; }
+.open-now-knob::after { content: ""; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: #fff; transition: transform .3s cubic-bezier(.34, 1.4, .5, 1), background-color .2s; }
+.open-now-pick:checked ~ .open-now-knob { background: var(--c2); box-shadow: none; }
+.open-now-pick:checked ~ .open-now-knob::after { background: var(--on); transform: translateX(16px); }
+.open-now-scene { pointer-events: none; }
+.open-now-kit { position: absolute; width: 0; height: 0; }
+.open-now-shop { position: absolute; width: 94px; height: 128px; }
+.open-now-shop svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.open-now-shop i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 94 128'%3E%3Cpath d='M17.9 52C17.9 51.2 18.4 50.5 19.3 50L43.5 36C44.5 35.5 45.7 35.2 47 35.2L47 35.2C48.3 35.2 49.5 35.5 50.5 36L86.8 57C87.8 57.5 88.3 58.2 88.3 59L88.3 99C88.3 99.8 87.8 100.5 86.8 101L62.6 115C61.7 115.5 60.4 115.8 59.1 115.8L59.1 115.8C57.8 115.8 56.6 115.5 55.7 115L19.3 94C18.4 93.5 17.9 92.8 17.9 92Z'/%3E%3C/svg%3E"); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.open-now-pool, .open-now-lamp, .open-now-dim, .open-now-sign { transition: opacity var(--t) calc(var(--d) * 45ms), transform var(--t) calc(var(--d) * 45ms) cubic-bezier(.22, 1, .36, 1); }
+.open-now-dim { opacity: 0; }
+.open-now-shop.is-out .open-now-lamp, .open-now-shop.is-out .open-now-pool { opacity: 0; }
+.open-now-shop.is-out .open-now-dim { opacity: .42; }
+.open-now-shop.is-out .open-now-roll { opacity: .56; }
+.open-now-shop.is-out .open-now-sign { opacity: 0; transform: translateY(16px); }
+.open-now-reach { transform: scale(0); opacity: 0; transition: transform calc(var(--t) * 1.4) cubic-bezier(.22, 1, .36, 1), opacity var(--t); }
+.open-now-reach.is-on { transform: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .open-now *, .open-now *::before, .open-now *::after { animation: none; transition-duration: .01s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<fieldset class="open-now">
+  <legend class="open-now-legend">Show shops that are</legend>
+  <div class="open-now-top"><p class="open-now-say"><b class="open-now-num">4</b> of 6 <span data-edit="what">shops</span></p><time class="open-now-time" datetime="18:40">6:40 pm</time></div>
+  <label class="open-now-row"><input class="open-now-pick" type="checkbox" role="switch" checked><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.4V12l3.2 2.2"/></svg><span>Open now</span><span class="open-now-count">4</span><span class="open-now-knob"></span></label>
+  <label class="open-now-row"><input class="open-now-pick" type="checkbox" role="switch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6c-3-4-6.4-6.4-6.4-10.8a6.4 6.4 0 0 1 12.8 0c0 4.4-3.4 6.8-6.4 10.8z"/><circle cx="12" cy="9.8" r="2.2"/></svg><span>Near me</span><span class="open-now-count">3</span><span class="open-now-knob"></span></label>
+  <label class="open-now-row"><input class="open-now-pick" type="checkbox" role="switch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 18.4h16.8L20.4 8.6zM3.6 18.4h16.8"/></svg><span>Step-free</span><span class="open-now-count">2</span><span class="open-now-knob"></span></label>
+  <button class="open-now-clear" type="button">Clear</button>
+  <div class="open-now-scene" aria-hidden="true">
+    <svg class="open-now-kit"><defs><filter id="open-now-soft" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="3"/></filter><g id="open-now-glow"><path d="M354 73L390.4 94L382.6 101.5L341 77.5Z" fill="var(--c2)" filter="url(#open-now-soft)"/></g><g id="open-now-core"><defs><linearGradient id="open-now-g4" x1="0" y1=".3" x2="1" y2=".8"><stop offset="0" stop-color="color-mix(in oklab, var(--c2) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c2) 86%, #fff)"/></linearGradient><linearGradient id="open-now-g5" x1="0" y1="0" x2="1" y2="0"><stop offset=".5" stop-color="var(--c2)"/><stop offset=".6" stop-color="color-mix(in oklab, var(--c2) 80%, #fff)"/><stop offset=".7" stop-color="color-mix(in oklab, var(--c2) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c2) 66%, #000)"/></linearGradient></defs><path d="M357.3 34c0-.6 .4-1.1 1-1.5l19.1-11c.7-.4 1.6-.6 2.6-.6 1 0 1.9 .2 2.6 .6l31.2 18c.7 .4 1.1 .9 1.1 1.5l0 36c0 .6-.4 1.1-1.1 1.5l-19.1 11c-.7 .4-1.6 .6-2.6 .6-1 0-1.9-.2-2.6-.6l-31.2-18c-.6-.4-1-.9-1-1.5z" fill="url(#open-now-g5)"/><rect class="open-now-plane" x="10" y="10" width="42" height="28" rx="3" fill="url(#open-now-g4)" transform="matrix(.866 .5-.866 .5 380 10)"/></g><g id="open-now-shell"><defs><linearGradient id="open-now-g7" x1=".12" y1="0" x2=".82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity=".16"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity=".12"/></linearGradient><linearGradient id="open-now-g8" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity=".3"/><stop offset=".48" stop-color="color-mix(in oklab, var(--c1) 58%, #fff)" stop-opacity=".22"/><stop offset=".58" stop-color="#fff" stop-opacity=".85"/><stop offset=".66" stop-color="color-mix(in oklab, var(--c1) 92%, #fff)" stop-opacity=".22"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 84%, #000)" stop-opacity=".3"/></linearGradient><linearGradient id="open-now-g9" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient><linearGradient id="open-now-g10" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1)" stop-opacity=".15"/><stop offset=".58" stop-color="color-mix(in oklab, var(--c1) 78%, #000)" stop-opacity=".5"/><stop offset="1" stop-color="var(--c1)" stop-opacity=".2"/></linearGradient></defs><path d="M421.3 37c0 .8-.5 1.5-1.5 2l-24.2 14c-.9 .5-2.2 .8-3.5 .8-1.3 0-2.5-.3-3.4-.8l-36.4-21c-.9-.5-1.4-1.2-1.4-2l0 40c0 .8 .5 1.5 1.4 2l36.4 21c.9 .5 2.1 .8 3.4 .8 1.3 0 2.6-.3 3.5-.8l24.2-14c1-.5 1.5-1.2 1.5-2z" fill="url(#open-now-g8)"/><path d="M376.5 14c1-.5 2.2-.8 3.5-.8 1.3 0 2.5 .3 3.5 .8l36.3 21c1 .5 1.5 1.2 1.5 2 0 .8-.5 1.5-1.5 2l-24.2 14c-.9 .5-2.2 .8-3.5 .8-1.3 0-2.5-.3-3.4-.8l-36.4-21c-.9-.5-1.4-1.2-1.4-2 0-.8 .5-1.5 1.4-2z" fill="url(#open-now-g7)"/><g fill="none"><path d="M421.3 77c0 .8-.5 1.5-1.5 2l-24.2 14c-.9 .5-2.2 .8-3.5 .8-1.3 0-2.5-.3-3.4-.8l-36.4-21c-.9-.5-1.4-1.2-1.4-2" stroke="url(#open-now-g10)"/><path d="M421.3 37c0 .8-.5 1.5-1.5 2l-24.2 14c-.9 .5-2.2 .8-3.5 .8-1.3 0-2.5-.3-3.4-.8l-36.4-21c-.9-.5-1.4-1.2-1.4-2" stroke="#fff" stroke-opacity=".8"/><path d="M376.5 14c1-.5 2.2-.8 3.5-.8 1.3 0 2.5 .3 3.5 .8l36.3 21c1 .5 1.5 1.2 1.5 2 0 .8-.5 1.5-1.5 2l-24.2 14c-.9 .5-2.2 .8-3.5 .8-1.3 0-2.5-.3-3.4-.8l-36.4-21c-.9-.5-1.4-1.2-1.4-2 0-.8 .5-1.5 1.4-2z" stroke="url(#open-now-g9)" stroke-width="1.3"/></g></g><path id="open-now-hull" d="M350.9 30c0-.8 .5-1.5 1.4-2l24.2-14c1-.5 2.2-.8 3.5-.8 1.3 0 2.5 .3 3.5 .8l36.3 21c1 .5 1.5 1.2 1.5 2l0 40c0 .8-.5 1.5-1.5 2l-24.2 14c-.9 .5-2.2 .8-3.5 .8-1.3 0-2.5-.3-3.4-.8l-36.4-21c-.9-.5-1.4-1.2-1.4-2z" fill="#0a0e2a"/><g id="open-now-face"><g transform="matrix(.866 .5 0 1 348.8 30)"><path d="M5 13H30V29H5zM17.5 13V29M36 13H47V40H36z" fill="none" stroke="#fff" stroke-opacity=".86" stroke-width="1.7" stroke-linejoin="round"/><path d="M44 27V30" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g><g transform="matrix(.866 -.5 0 1 392.1 55)"><path d="M6 13H30V29H6zM18 13V29" fill="none" stroke="#fff" stroke-opacity=".86" stroke-width="1.7" stroke-linejoin="round"/></g></g><g id="open-now-awn"><path d="M350.6 40L357.5 44L348 57.5L341 53.5ZM341 53.5L348 57.5L348 61.5L341 57.5ZM364.4 48L371.3 52L361.8 65.5L354.9 61.5ZM354.9 61.5L361.8 65.5L361.8 69.5L354.9 65.5ZM378.3 56L385.2 60L375.7 73.5L368.7 69.5ZM368.7 69.5L375.7 73.5L375.7 77.5L368.7 73.5Z" fill="var(--c3)"/><path d="M357.5 44L364.4 48L354.9 61.5L348 57.5ZM348 57.5L354.9 61.5L354.9 65.5L348 61.5ZM371.3 52L378.3 56L368.7 69.5L361.8 65.5ZM361.8 65.5L368.7 69.5L368.7 73.5L361.8 69.5ZM385.2 60L392.1 64L382.6 77.5L375.7 73.5ZM375.7 73.5L382.6 77.5L382.6 81.5L375.7 77.5Z" fill="#fbf1dc"/></g><path id="open-now-shade" d="M350.6 40L392.1 64L382.6 77.5L382.6 81.5L341 57.5L341 53.5Z" fill="#0a0e2a"/><g id="open-now-stairs"><defs><linearGradient id="open-now-g11" x1="0" y1=".3" x2="1" y2=".8"><stop offset="0" stop-color="color-mix(in oklab, #e9edf6 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, #e9edf6 86%, #fff)"/></linearGradient><linearGradient id="open-now-g12" x1="0" y1="0" x2="1" y2="0"><stop offset=".5" stop-color="#e9edf6"/><stop offset=".6" stop-color="color-mix(in oklab, #e9edf6 80%, #fff)"/><stop offset=".7" stop-color="color-mix(in oklab, #e9edf6 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, #e9edf6 66%, #000)"/></linearGradient></defs><path d="M371 88.5c0-.2 .1-.4 .3-.5l6.1-3.5c.2-.1 .5-.2 .9-.2 .3 0 .6 .1 .8 .2l11.3 6.5c.2 .1 .4 .3 .4 .5l0 3c0 .2-.2 .4-.4 .5l-6.1 3.5c-.2 .1-.5 .2-.8 .2-.4 0-.7-.1-.9-.2l-11.3-6.5c-.2-.1-.3-.3-.3-.5z" fill="url(#open-now-g12)"/><rect class="open-now-plane" x="40" y="42" width="15" height="9" rx="1" fill="url(#open-now-g11)" transform="matrix(.866 .5-.866 .5 380 43)"/><defs><linearGradient id="open-now-g13" x1="0" y1="0" x2="1" y2="0"><stop offset=".6" stop-color="#e9edf6"/><stop offset=".7" stop-color="color-mix(in oklab, #e9edf6 80%, #fff)"/><stop offset=".8" stop-color="color-mix(in oklab, #e9edf6 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, #e9edf6 66%, #000)"/></linearGradient></defs><path d="M374.4 83.5c0-.2 .2-.4 .4-.5l2.6-1.5c.2-.1 .5-.2 .9-.2 .3 0 .6 .1 .8 .2l11.3 6.5c.2 .1 .4 .3 .4 .5l0 3c0 .2-.2 .4-.4 .5l-2.6 1.5c-.2 .1-.5 .2-.9 .2-.3 0-.6-.1-.8-.2l-11.3-6.5c-.2-.1-.4-.3-.4-.5z" fill="url(#open-now-g13)"/><rect class="open-now-plane" x="40" y="42" width="15" height="5" rx="1" fill="url(#open-now-g11)" transform="matrix(.866 .5-.866 .5 380 40)"/></g></defs></svg>
+    <div class="open-now-layer open-now-shadow"><svg viewBox="251 39 296 188" aria-hidden="true"><defs><filter id="open-now-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="7"/></filter></defs><path d="M367.9 63c3.2-1.9 7.6-2.9 12.1-2.9 4.5 0 8.9 1 12.1 2.9l128.2 74c3.2 1.9 5 4.4 5 7 0 2.6-1.8 5.1-5 7l-90.1 52c-3.2 1.9-7.5 2.9-12.1 2.9-4.5 0-8.9-1-12.1-2.9l-128.2-74c-3.2-1.9-5-4.4-5-7 0-2.6 1.8-5.1 5-7z" fill="#000" fill-opacity=".8" filter="url(#open-now-g1)"/></svg></div>
+    <div class="open-now-layer open-now-ground"><svg viewBox="274 48 253 156" aria-hidden="true"><defs><linearGradient id="open-now-g2" x1=".1" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 34%, #1c2350) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 34%, #1c2350) 86%, #fff)"/></linearGradient><linearGradient id="open-now-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 34%, #1c2350) 94%, #000)"/><stop offset=".5" stop-color="color-mix(in oklab, var(--c1) 34%, #1c2350)"/><stop offset=".58" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 34%, #1c2350) 80%, #fff)"/><stop offset=".68" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 34%, #1c2350) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 34%, #1c2350) 66%, #000)"/></linearGradient></defs><path d="M276.3 110c0-2.6 1.8-5.1 5-7l86.6-50c3.2-1.9 7.6-2.9 12.1-2.9 4.5 0 8.9 1 12.1 2.9l128.2 74c3.2 1.9 5 4.4 5 7l0 8c0 2.6-1.8 5.1-5 7l-86.6 50c-3.2 1.9-7.6 2.9-12.1 2.9-4.6 0-8.9-1-12.2-2.9l-128.1-74c-3.2-1.9-5-4.4-5-7z" fill="url(#open-now-g3)"/><path d="M367.9 53c3.2-1.9 7.6-2.9 12.1-2.9 4.5 0 8.9 1 12.1 2.9l128.2 74c3.2 1.9 5 4.4 5 7 0 2.6-1.8 5.1-5 7l-86.6 50c-3.2 1.9-7.6 2.9-12.1 2.9-4.6 0-8.9-1-12.2-2.9l-128.1-74c-3.2-1.9-5-4.4-5-7 0-2.6 1.8-5.1 5-7z" fill="url(#open-now-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/><clipPath id="open-now-lot"><path d="M367.9 53c3.2-1.9 7.6-2.9 12.1-2.9 4.5 0 8.9 1 12.1 2.9l128.2 74c3.2 1.9 5 4.4 5 7 0 2.6-1.8 5.1-5 7l-86.6 50c-3.2 1.9-7.6 2.9-12.1 2.9-4.6 0-8.9-1-12.2-2.9l-128.1-74c-3.2-1.9-5-4.4-5-7 0-2.6 1.8-5.1 5-7z"/></clipPath><g transform="matrix(.866 .5 -.866 .5 380 46)"><path d="M0 50H176V70H0z" fill="#0b0f2c" fill-opacity=".5"/><path d="M8 60H168" stroke="#fff" stroke-opacity=".5" stroke-width="1.6" stroke-dasharray="8 8"/><path d="M0 50H176M0 70H176" stroke="#fff" stroke-opacity=".28" stroke-width="1.2"/></g></svg></div>
+    <div class="open-now-layer open-now-ring"><svg viewBox="345 87 261 148" aria-hidden="true"><g clip-path="url(#open-now-lot)"><g transform="matrix(.866 .5 -.866 .5 475.3 161)"><g class="open-now-reach"><circle r="100" fill="var(--c3)" fill-opacity=".4" stroke="#fff" stroke-width="2.4"/></g></g></g></svg></div>
+    <div class="open-now-shop is-out" style="left: 333px; top: -22px; --d: 0"><svg viewBox="333 -22 94 128"><use class="open-now-pool" href="#open-now-glow"/><use class="open-now-lamp" href="#open-now-core"/></svg><i></i><svg viewBox="333 -22 94 128"><use href="#open-now-shell"/><use class="open-now-dim" href="#open-now-hull"/><use href="#open-now-face"/><use href="#open-now-awn"/><use class="open-now-dim open-now-roll" href="#open-now-shade"/><g class="open-now-sign"><defs><linearGradient id="open-now-g14" x1="0" y1=".3" x2="1" y2=".8"><stop offset="0" stop-color="color-mix(in oklab, #c98242 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, #c98242 86%, #fff)"/></linearGradient><linearGradient id="open-now-g15" x1="0" y1="0" x2="1" y2="0"><stop offset=".6" stop-color="#c98242"/><stop offset=".7" stop-color="color-mix(in oklab, #c98242 80%, #fff)"/><stop offset=".8" stop-color="color-mix(in oklab, #c98242 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, #c98242 66%, #000)"/></linearGradient></defs><path d="M373.2 20c0-1.3 .9-2.6 2.5-3.5 1.6-.9 3.8-1.4 6-1.4 2.3 0 4.5 .5 6.1 1.4l10.4 6c1.6 .9 2.5 2.2 2.5 3.5l0 11c0 1.3-.9 2.6-2.5 3.5-1.6 .9-3.8 1.4-6.1 1.4-2.2 0-4.4-.5-6-1.4l-10.4-6c-1.6-.9-2.5-2.2-2.5-3.5z" fill="url(#open-now-g15)"/><rect class="open-now-plane" x="19" y="17" width="26" height="14" rx="7" fill="url(#open-now-g14)" transform="matrix(.866 .5-.866 .5 380 -5)"/><path d="M373.9 21.5L387.8 17.5M380 25L393.9 21M386.1 28.5L399.9 24.5" stroke="#fbf1dc" stroke-width="2" stroke-linecap="round"/></g></svg></div>
+    <div class="open-now-shop" style="left: 381.5px; top: 6px; --d: 1"><svg viewBox="333 -22 94 128"><use class="open-now-pool" href="#open-now-glow"/><use class="open-now-lamp" href="#open-now-core"/></svg><i></i><svg viewBox="333 -22 94 128"><use href="#open-now-shell"/><use class="open-now-dim" href="#open-now-hull"/><use href="#open-now-face"/><use href="#open-now-awn"/><use class="open-now-dim open-now-roll" href="#open-now-shade"/><use href="#open-now-stairs"/><g class="open-now-sign"><g transform="translate(386.9 34)"><path d="M-6 0V-22H6V0A6 3.4 0 0 1 -6 0z" fill="#fbf1dc"/><path d="M-6 -3L6 -10V-5L-6 2zM-6 -12L6 -19V-14L-6 -7zM-6 -21L-2 -23.4H4L-6 -16z" fill="var(--c3)"/><ellipse cy="-22" rx="7.4" ry="4.2" fill="#fff"/><circle cy="-25" r="4.4" fill="#fff"/><path d="M2 -22V3A6 3.4 0 0 0 6 0V-22z" fill="#000" fill-opacity=".14"/></g></g></svg></div>
+    <div class="open-now-shop" style="left: 430px; top: 34px; --d: 2"><svg viewBox="333 -22 94 128"><use class="open-now-pool" href="#open-now-glow"/><use class="open-now-lamp" href="#open-now-core"/></svg><i></i><svg viewBox="333 -22 94 128"><use href="#open-now-shell"/><use class="open-now-dim" href="#open-now-hull"/><use href="#open-now-face"/><use href="#open-now-awn"/><use class="open-now-dim open-now-roll" href="#open-now-shade"/><g class="open-now-sign"><defs><linearGradient id="open-now-g16" x1="0" y1=".3" x2="1" y2=".8"><stop offset="0" stop-color="color-mix(in oklab, #fbf1dc 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, #fbf1dc 86%, #fff)"/></linearGradient><linearGradient id="open-now-g17" x1="0" y1="0" x2="1" y2="0"><stop offset=".4" stop-color="#fbf1dc"/><stop offset=".5" stop-color="color-mix(in oklab, #fbf1dc 80%, #fff)"/><stop offset=".6" stop-color="color-mix(in oklab, #fbf1dc 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, #fbf1dc 66%, #000)"/></linearGradient></defs><path d="M377.1 25c0-1.5 1.1-2.9 2.9-4 1.8-1.1 4.3-1.7 6.9-1.7 2.6 0 5.1 .6 7 1.7 1.8 1.1 2.8 2.5 2.8 4l0 9c0 1.5-1 2.9-2.8 4-1.9 1.1-4.4 1.7-7 1.7-2.6 0-5.1-.6-6.9-1.7-1.8-1.1-2.9-2.5-2.9-4z" fill="url(#open-now-g17)"/><rect class="open-now-plane" x="24" y="16" width="16" height="16" rx="8" fill="url(#open-now-g16)" transform="matrix(.866 .5-.866 .5 380 -3)"/><g transform="translate(386.9 25)"><circle cx="-7" cy="-8" r="6.4" fill="var(--c3-l70)"/><circle cx="-7" cy="-8" r="2.2" fill="#fff"/><circle cx="7" cy="-8" r="6.4" fill="var(--c3-l70)"/><circle cx="7" cy="-8" r="2.2" fill="#fff"/><circle cx="0" cy="-15" r="6.4" fill="var(--c3)"/><circle cx="0" cy="-15" r="2.2" fill="#fff"/><circle cx="0" cy="-4" r="6.4" fill="var(--c2)"/><circle cx="0" cy="-4" r="2.2" fill="#fff"/></g></g></svg></div>
+    <div class="open-now-layer open-now-you"><svg viewBox="459.3 121 32 50"><ellipse cx="475.3" cy="161" rx="7" ry="4" fill="#000" fill-opacity=".45"/><path transform="translate(475.3 161)" d="M0 0C-3 -9 -12 -13 -12 -23A12 12 0 0 1 12 -23C12 -13 3 -9 0 0z" fill="var(--c3)" stroke="#fff" stroke-width="1.6"/><circle cx="475.3" cy="138" r="4.6" fill="#fff"/></svg></div>
+    <div class="open-now-shop" style="left: 270.6px; top: 14px; --d: 1"><svg viewBox="333 -22 94 128"><use class="open-now-pool" href="#open-now-glow"/><use class="open-now-lamp" href="#open-now-core"/></svg><i></i><svg viewBox="333 -22 94 128"><use href="#open-now-shell"/><use class="open-now-dim" href="#open-now-hull"/><use href="#open-now-face"/><use href="#open-now-awn"/><use class="open-now-dim open-now-roll" href="#open-now-shade"/><g class="open-now-sign"><defs><linearGradient id="open-now-g18" x1="0" y1=".3" x2="1" y2=".8"><stop offset="0" stop-color="color-mix(in oklab, var(--c3) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c3) 86%, #fff)"/></linearGradient><linearGradient id="open-now-g19" x1="0" y1="0" x2="1" y2="0"><stop offset=".5" stop-color="var(--c3)"/><stop offset=".6" stop-color="color-mix(in oklab, var(--c3) 80%, #fff)"/><stop offset=".7" stop-color="color-mix(in oklab, var(--c3) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c3) 66%, #000)"/></linearGradient></defs><path d="M369.8 26.5c0-.4 .2-.7 .7-1l12.1-7c.5-.3 1.1-.4 1.7-.4 .7 0 1.3 .1 1.8 .4l17.3 10c.4 .3 .7 .6 .7 1l0 6c0 .4-.3 .7-.7 1l-12.1 7c-.5 .3-1.1 .4-1.8 .4-.6 0-1.2-.1-1.7-.4l-17.3-10c-.5-.3-.7-.6-.7-1z" fill="url(#open-now-g19)"/><rect class="open-now-plane" x="20" y="15" width="24" height="18" rx="2" fill="url(#open-now-g18)" transform="matrix(.866 .5-.866 .5 380 0)"/><defs><linearGradient id="open-now-g20" x1="0" y1="0" x2="1" y2="0"><stop offset=".5" stop-color="#fbf1dc"/><stop offset=".6" stop-color="color-mix(in oklab, #fbf1dc 80%, #fff)"/><stop offset=".7" stop-color="color-mix(in oklab, #fbf1dc 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, #fbf1dc 66%, #000)"/></linearGradient></defs><path d="M372.4 22c0-.4 .2-.7 .7-1l10.4-6c.4-.3 1-.4 1.7-.4 .6 0 1.3 .1 1.7 .4l15.6 9c.5 .3 .7 .6 .7 1l0 5c0 .4-.2 .7-.7 1l-10.4 6c-.4 .3-1.1 .4-1.7 .4-.7 0-1.3-.1-1.7-.4l-15.6-9c-.5-.3-.7-.6-.7-1z" fill="url(#open-now-g20)"/><rect class="open-now-plane" x="22" y="16" width="22" height="16" rx="2" fill="url(#open-now-g16)" transform="matrix(.866 .5-.866 .5 380 -5)"/><defs><linearGradient id="open-now-g21" x1="0" y1=".3" x2="1" y2=".8"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 86%, #fff)"/></linearGradient><linearGradient id="open-now-g22" x1="0" y1="0" x2="1" y2="0"><stop offset=".5" stop-color="var(--c1)"/><stop offset=".6" stop-color="color-mix(in oklab, var(--c1) 80%, #fff)"/><stop offset=".7" stop-color="color-mix(in oklab, var(--c1) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 66%, #000)"/></linearGradient></defs><path d="M370.6 15c0-.4 .3-.7 .7-1l10.4-6c.5-.3 1.1-.4 1.8-.4 .6 0 1.2 .1 1.7 .4l15.6 9c.4 .3 .7 .6 .7 1l0 6c0 .4-.3 .7-.7 1l-10.4 6c-.5 .3-1.1 .4-1.7 .4-.7 0-1.3-.1-1.8-.4l-15.6-9c-.4-.3-.7-.6-.7-1z" fill="url(#open-now-g22)"/><rect class="open-now-plane" x="20" y="16" width="22" height="16" rx="2" fill="url(#open-now-g21)" transform="matrix(.866 .5-.866 .5 380 -11)"/></g></svg></div>
+    <div class="open-now-shop" style="left: 319.1px; top: 42px; --d: 2"><svg viewBox="333 -22 94 128"><use class="open-now-pool" href="#open-now-glow"/><use class="open-now-lamp" href="#open-now-core"/></svg><i></i><svg viewBox="333 -22 94 128"><use href="#open-now-shell"/><use class="open-now-dim" href="#open-now-hull"/><use href="#open-now-face"/><use href="#open-now-awn"/><use class="open-now-dim open-now-roll" href="#open-now-shade"/><use href="#open-now-stairs"/><g class="open-now-sign"><g transform="translate(386.9 34)"><path d="M9 -13a6 5 0 0 1 0 9" fill="none" stroke="#fbf1dc" stroke-width="3"/><path d="M-10 -17V-3A10 5.8 0 0 0 10 -3V-17z" fill="#fbf1dc"/><path d="M3 -12V2.4A10 5.8 0 0 0 10 -3V-17z" fill="#000" fill-opacity=".1"/><ellipse cy="-17" rx="10" ry="5.8" fill="#fff"/><ellipse cy="-16.6" rx="7.6" ry="4" fill="#7a4224"/></g></g></svg></div>
+    <div class="open-now-shop is-out" style="left: 367.6px; top: 70px; --d: 3"><svg viewBox="333 -22 94 128"><use class="open-now-pool" href="#open-now-glow"/><use class="open-now-lamp" href="#open-now-core"/></svg><i></i><svg viewBox="333 -22 94 128"><use href="#open-now-shell"/><use class="open-now-dim" href="#open-now-hull"/><use href="#open-now-face"/><use href="#open-now-awn"/><use class="open-now-dim open-now-roll" href="#open-now-shade"/><g class="open-now-sign"><g transform="matrix(.866 .5 0 1 375.7 1.5)"><g fill="none" stroke="#fbf1dc"><circle cx="13" cy="13" r="11" stroke-width="3"/><path d="M13 2V24M2 13H24M5.2 5.2L20.8 20.8M20.8 5.2L5.2 20.8" stroke-width="1.1"/></g><circle cx="13" cy="13" r="2.6" fill="var(--c3)"/></g></g></svg></div>
+  </div>
+</fieldset>
+
+<script>
+document.querySelectorAll('.open-now').forEach(root => {
+  const now = 18.67; // 6:40 pm
+  // Opens, closes, walk from the pin, step-free. In the same order as the street.
+  const shops = [[6, 16, 139, 1], [9, 19, 84, 0], [8, 19, 32, 1], [10, 20, 148, 1], [7, 22, 98, 0], [9, 18, 60, 1]];
+  const tests = [shop => shop[0] <= now && now < shop[1], shop => shop[2] <= 100, shop => shop[3]];
+  const all = name => [...root.querySelectorAll('.open-now-' + name)];
+  const picks = all('pick'), counts = all('count'), lots = all('shop'), [num] = all('num'), [reach] = all('reach'), [say] = all('say'), [clear] = all('clear');
+  let undo = null;
+  const fits = set => shops.map(shop => tests.every((test, i) => !set[i] || test(shop)));
+  const show = () => {
+    const set = picks.map(pick => pick.checked), kept = fits(set);
+    lots.forEach((lot, i) => lot.classList.toggle('is-out', !kept[i]));
+    num.textContent = kept.filter(Boolean).length;
+    reach.classList.toggle('is-on', set[1]);
+    picks.forEach((pick, i) => {
+      const next = fits(set.map((on, j) => on || i === j)).filter(Boolean).length;
+      counts[i].textContent = next;
+      pick.disabled = !next && !pick.checked;
+    });
+    clear.textContent = undo ? 'Undo' : 'Clear';
+    clear.disabled = !undo && !set.includes(true);
+  };
+  root.addEventListener('change', () => { undo = null; show(); });
+  clear.addEventListener('click', () => {
+    const old = undo; undo = old ? null : picks.map(pick => pick.checked);
+    picks.forEach((pick, i) => { pick.checked = !!old && old[i]; }); show();
+  });
+  // Read the count aloud only once a person is using it, not while it plays by itself.
+  for (const kind of ['click', 'keydown']) root.addEventListener(kind, event => event.isTrusted && say.setAttribute('role', 'status'), true);
+  show();
+});
+</script>

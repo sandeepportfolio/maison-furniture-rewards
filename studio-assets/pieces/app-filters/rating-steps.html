@@ -1,0 +1,177 @@
+<!--
+{
+ "name": "Rating steps",
+ "about": "A lowest rating picked by climbing glass steps, with the number of cafes written on every step.",
+ "motion": "The pawn hops up one step at a time, the steps you keep fill with color and the ones below drain.",
+ "notes": [
+  "Each step is one label: the top is the box itself, the front is a child folded over its edge with a 45 degree skew.",
+  "The pawn runs on a single registered number, so a new choice picks up from wherever it is.",
+  "Replace the list of ratings in the script with your own."
+ ],
+ "tags": [
+  "rating",
+  "stars",
+  "reviews",
+  "minimum",
+  "radio",
+  "steps",
+  "isometric",
+  "glass",
+  "cafe"
+ ],
+ "size": "t",
+ "frame": [
+  288,
+  478
+ ],
+ "ground": "pine",
+ "controls": [
+  { "var": "--c1", "label": "Glass", "type": "color", "role": "main"
+  },
+  { "var": "--c2", "label": "Fill", "type": "color", "role": "accent"
+  },
+  { "var": "--c3", "label": "Pawn", "type": "color"
+  },
+  { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 10, "step": 1, "unit": "px"
+  },
+  { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05
+  },
+  { "key": "what", "label": "Results", "type": "text", "max": 10
+  }
+ ],
+ "demo": {
+  "toggle": ".rating-steps-pick",
+  "every": 2400
+ }
+}
+-->
+<style>
+.rating-steps {
+  --c1: #a9e3c6;
+  --c2: #f0b429;
+  --c3: #ff5a36;
+  --frost: 3px;
+  --speed: 1;
+  --deep: color-mix(in oklab, var(--c1) 30%, #06251a);
+  --ink: #fff;
+  --on: #121211;
+  --t: calc(.6s / var(--speed));
+  --c3-l80: color-mix(in oklab, var(--c3) 80%, #fff);
+  --c3-l70: color-mix(in oklab, var(--c3) 70%, #fff);
+  --c3-d62: color-mix(in oklab, var(--c3) 62%, #000);
+  --c3-l40: color-mix(in oklab, var(--c3) 40%, #fff);
+  --c2-l45: color-mix(in oklab, var(--c2) 45%, #fff);
+  position: relative;
+  box-sizing: border-box;
+  width: 288px;
+  height: 478px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+@property --rating-steps-p { syntax: "<number>"; inherits: false; initial-value: 0; }
+.rating-steps-layer { position: absolute; }
+.rating-steps-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rating-steps-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.rating-steps-shadow { left: -22px; top: 278px; width: 328px; height: 212px; }
+.rating-steps-base { left: 7px; top: 289px; width: 274px; height: 170px; }
+.rating-steps-c3 { left: 154px; top: 122px; width: 105px; height: 242px; }
+.rating-steps-g3 { left: 142px; top: 103px; width: 129px; height: 268px; }
+.rating-steps-c2 { left: 112px; top: 194px; width: 105px; height: 194px; }
+.rating-steps-g2 { left: 100px; top: 175px; width: 129px; height: 220px; }
+.rating-steps-c1 { left: 70px; top: 266px; width: 106px; height: 146px; }
+.rating-steps-g1 { left: 59px; top: 247px; width: 129px; height: 172px; }
+.rating-steps-c0 { left: 29px; top: 338px; width: 105px; height: 98px; }
+.rating-steps-g0 { left: 17px; top: 319px; width: 129px; height: 124px; }
+.rating-steps-pawn { left: 32px; top: 294px; width: 41px; height: 58px; }
+.rating-steps-g3 i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 129 268'%3E%3Cpath d='M1.8 21c0-1.9 1.3-3.7 3.6-5l20.8-12c2.2-1.3 5.4-2.1 8.6-2.1 3.3 0 6.4 .8 8.7 2.1l79.6 46c2.3 1.3 3.6 3.1 3.6 5l0 192c0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5z'/%3E%3C/svg%3E"); }
+.rating-steps-g2 i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 129 220'%3E%3Cpath d='M2.2 21c0-1.9 1.3-3.7 3.6-5l20.8-12c2.3-1.3 5.4-2.1 8.6-2.1 3.3 0 6.4 .8 8.7 2.1l79.7 46c2.3 1.3 3.6 3.1 3.6 5l0 144c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5z'/%3E%3C/svg%3E"); }
+.rating-steps-g1 i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 129 172'%3E%3Cpath d='M1.6 21c0-1.9 1.3-3.7 3.6-5l20.8-12c2.3-1.3 5.4-2.1 8.7-2.1 3.2 0 6.3 .8 8.6 2.1l79.7 46c2.3 1.3 3.6 3.1 3.6 5l0 96c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5z'/%3E%3C/svg%3E"); }
+.rating-steps-g0 i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 129 124'%3E%3Cpath d='M2.1 21c0-1.9 1.3-3.7 3.6-5l20.7-12c2.3-1.3 5.5-2.1 8.7-2.1 3.3 0 6.4 .8 8.7 2.1l79.6 46c2.3 1.3 3.6 3.1 3.6 5l0 48c0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.5 2.1-8.7 2.1-3.3 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5z'/%3E%3C/svg%3E"); }
+.rating-steps-say { margin: 0; font-size: 17px; line-height: 40px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rating-steps-say b { margin-right: 4px; font-size: 40px; font-weight: 700; letter-spacing: -.03em; }
+@supports (color: oklch(from red l c h)) { .rating-steps { --on: oklch(from var(--c2) clamp(0, (.64 - l) * 1000, 1) 0 0); } } /* dark or light text, whichever reads on your color */
+.rating-steps-note { margin: 0; font-size: 15px; line-height: 20px; color: color-mix(in oklab, var(--c1) 40%, #fff); }
+.rating-steps-legend, .rating-steps-pick { position: absolute; opacity: 0; pointer-events: none; }
+.rating-steps-step { position: absolute; left: 0; top: 0; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 112px; height: 44px; padding-left: 42px; border-radius: 10px; font-size: 20px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; transform-origin: 0 0; transform: translate(calc(var(--i) * 41.6px), calc(var(--i) * -72px)) matrix(.866, .5, -.866, .5, 52.1, 318); transition: color .2s; }
+.rating-steps-step::before { content: ""; position: absolute; left: 9px; top: 9px; box-sizing: border-box; width: 26px; height: 26px; border: 2.5px solid; border-radius: 50%; opacity: .7; }
+.rating-steps-step::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(120deg, #fff, var(--c2-l45)); opacity: 0; transition: opacity .25s; }
+.rating-steps-step.is-in { color: #121211; }
+.rating-steps-step.is-in::after { opacity: .88; }
+.rating-steps-step:hover::before { opacity: 1; }
+.rating-steps-step:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 1px; }
+.rating-steps-star { width: 15px; fill: currentColor; }
+.rating-steps-count { position: absolute; left: 0; top: 100%; box-sizing: border-box; width: 100%; height: 48px; padding: 10px 12px; font-size: 19px; text-align: right; color: #fff; transform-origin: 0 0; transform: skewX(45deg); transition: color .2s; }
+.rating-steps-step.is-in .rating-steps-count { color: var(--on); }
+.rating-steps-c0-in { --h: 44px; }
+.rating-steps-c1-in { --h: 92px; }
+.rating-steps-c2-in { --h: 140px; }
+.rating-steps-c3-in { --h: 188px; }
+.rating-steps-scene g[class] { transition: transform var(--t) calc(var(--d, 0) * 40ms) cubic-bezier(.65, 0, .35, 1), opacity calc(var(--t) * .3) calc(var(--t) * .7); }
+.rating-steps-scene g.is-out { transform: translateY(var(--h)); opacity: 0; }
+.rating-steps-dim { fill-opacity: 0; transition: fill-opacity var(--t); }
+.rating-steps-dim.is-on { fill-opacity: .62; }
+.rating-steps-pawn { --rating-steps-p: 2; z-index: 1; pointer-events: none; transform: translate(calc(var(--rating-steps-p) * 41.6px), calc(var(--rating-steps-p) * -72px - max(sin(var(--rating-steps-p) * 180deg), sin(var(--rating-steps-p) * -180deg)) * 22px)); transition: --rating-steps-p calc(var(--t) * 1.2) cubic-bezier(.45, 0, .3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .rating-steps *, .rating-steps *::before, .rating-steps *::after { animation: none; transition-duration: .01s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<fieldset class="rating-steps">
+  <legend class="rating-steps-legend">Lowest rating</legend>
+  <p class="rating-steps-say"><b class="rating-steps-num">14</b> of 24 <span data-edit="what">cafes</span></p>
+  <p class="rating-steps-note">Rated 4 and up</p>
+  <div class="rating-steps-scene" aria-hidden="true">
+    <div class="rating-steps-layer rating-steps-shadow"><svg viewBox="-22 278 328 212" aria-hidden="true"><defs><filter id="rating-steps-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="9"/></filter></defs><path d="M161.2 309c4.2-2.4 9.8-3.7 15.6-3.7 5.9 0 11.5 1.3 15.6 3.7l79.7 46c4.1 2.4 6.4 5.6 6.4 9 0 3.4-2.3 6.6-6.4 9l-149 86c-4.1 2.4-9.7 3.7-15.6 3.7-5.8 0-11.4-1.3-15.6-3.7l-79.6-46c-4.2-2.4-6.5-5.6-6.5-9 0-3.4 2.3-6.6 6.5-9z" fill="#000" fill-opacity=".7" filter="url(#rating-steps-g1)"/></svg></div>
+    <div class="rating-steps-layer rating-steps-base"><svg viewBox="7 289 274 170" aria-hidden="true"><defs><linearGradient id="rating-steps-g2" x1=".1" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #0b3324) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #0b3324) 86%, #fff)"/></linearGradient><linearGradient id="rating-steps-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #0b3324) 94%, #000)"/><stop offset=".3" stop-color="color-mix(in oklab, var(--c1) 46%, #0b3324)"/><stop offset=".38" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #0b3324) 80%, #fff)"/><stop offset=".48" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #0b3324) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #0b3324) 66%, #000)"/></linearGradient></defs><path d="M9.3 388c0-3.4 2.3-6.6 6.4-9l145.5-84c4.2-2.4 9.8-3.7 15.6-3.7 5.9 0 11.5 1.3 15.6 3.7l79.7 46c4.1 2.4 6.4 5.6 6.4 9l0 10c0 3.4-2.3 6.6-6.4 9l-145.5 84c-4.2 2.4-9.8 3.7-15.6 3.7-5.9 0-11.5-1.3-15.6-3.7l-79.7-46c-4.1-2.4-6.4-5.6-6.4-9z" fill="url(#rating-steps-g3)"/><path d="M161.2 295c4.2-2.4 9.8-3.7 15.6-3.7 5.9 0 11.5 1.3 15.6 3.7l79.7 46c4.1 2.4 6.4 5.6 6.4 9 0 3.4-2.3 6.6-6.4 9l-145.5 84c-4.2 2.4-9.8 3.7-15.6 3.7-5.9 0-11.5-1.3-15.6-3.7l-79.7-46c-4.1-2.4-6.4-5.6-6.4-9 0-3.4 2.3-6.6 6.4-9z" fill="url(#rating-steps-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></svg></div>
+    <div class="rating-steps-layer rating-steps-c3"><svg viewBox="154 122 105 242" aria-hidden="true"><clipPath id="rating-steps-g6"><path d="M155.6 136c0-1.1 .8-2.2 2.2-3l13.8-8c1.4-.8 3.3-1.2 5.2-1.2 2 0 3.8 .4 5.2 1.2l72.8 42c1.3 .8 2.1 1.9 2.1 3l0 180c0 1.1-.8 2.2-2.1 3l-13.9 8c-1.4 .8-3.2 1.2-5.2 1.2-1.9 0-3.8-.4-5.2-1.2l-72.7-42c-1.4-.8-2.2-1.9-2.2-3z"/></clipPath><g clip-path="url(#rating-steps-g6)"><g class="rating-steps-c3-in"><defs><linearGradient id="rating-steps-g4" x1="0" y1=".3" x2="1" y2=".8"><stop offset="0" stop-color="color-mix(in oklab, var(--c2) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c2) 86%, #fff)"/></linearGradient><linearGradient id="rating-steps-g5" x1="0" y1="0" x2="1" y2="0"><stop offset=".7" stop-color="var(--c2)"/><stop offset=".8" stop-color="color-mix(in oklab, var(--c2) 80%, #fff)"/><stop offset=".9" stop-color="color-mix(in oklab, var(--c2) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c2) 66%, #000)"/></linearGradient></defs><path d="M155.6 136c0-1.1 .8-2.2 2.2-3l13.8-8c1.4-.8 3.3-1.2 5.2-1.2 2 0 3.8 .4 5.2 1.2l72.8 42c1.3 .8 2.1 1.9 2.1 3l0 180c0 1.1-.8 2.2-2.1 3l-13.9 8c-1.4 .8-3.2 1.2-5.2 1.2-1.9 0-3.8-.4-5.2-1.2l-72.7-42c-1.4-.8-2.2-1.9-2.2-3z" fill="url(#rating-steps-g5)"/><rect class="rating-steps-plane" x="8" y="-180" width="96" height="28" rx="6" fill="url(#rating-steps-g4)" transform="matrix(.866 .5-.866 .5 14 208)"/></g></g></svg></div>
+    <div class="rating-steps-layer rating-steps-g3"><i></i><svg viewBox="142 103 129 268" aria-hidden="true"><defs><linearGradient id="rating-steps-g8" x1=".12" y1="0" x2=".82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset=".45" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity=".16"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity=".2"/></linearGradient><linearGradient id="rating-steps-g9" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity=".26"/><stop offset=".64" stop-color="color-mix(in oklab, var(--c1) 58%, #fff)" stop-opacity=".3"/><stop offset=".74" stop-color="#fff" stop-opacity=".8"/><stop offset=".82" stop-color="color-mix(in oklab, var(--c1) 92%, #fff)" stop-opacity=".3"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 84%, #000)" stop-opacity=".34"/></linearGradient><linearGradient id="rating-steps-g10" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient><linearGradient id="rating-steps-g11" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1)" stop-opacity=".15"/><stop offset=".74" stop-color="color-mix(in oklab, var(--c1) 78%, #000)" stop-opacity=".5"/><stop offset="1" stop-color="var(--c1)" stop-opacity=".2"/></linearGradient></defs><path d="M268.7 158c0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5l0 192c0 1.9 1.3 3.7 3.6 5l79.6 46c2.3 1.3 5.5 2.1 8.7 2.1 3.3 0 6.4-.8 8.7-2.1l20.7-12c2.3-1.3 3.6-3.1 3.6-5z" fill="url(#rating-steps-g9)"/><path d="M168.2 107c2.2-1.3 5.4-2.1 8.6-2.1 3.3 0 6.4 .8 8.7 2.1l79.6 46c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" fill="url(#rating-steps-g8)"/><g fill="none"><path d="M268.7 350c0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5" stroke="url(#rating-steps-g11)"/><path d="M268.7 158c0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5" stroke="#fff" stroke-opacity=".8"/><path d="M168.2 107c2.2-1.3 5.4-2.1 8.6-2.1 3.3 0 6.4 .8 8.7 2.1l79.6 46c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" stroke="url(#rating-steps-g10)" stroke-width="1.3"/></g><path class="rating-steps-dim" d="M143.8 124c0-1.9 1.3-3.7 3.6-5l20.8-12c2.2-1.3 5.4-2.1 8.6-2.1 3.3 0 6.4 .8 8.7 2.1l79.6 46c2.3 1.3 3.6 3.1 3.6 5l0 192c0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5z" fill="var(--deep)"/></svg></div>
+    <div class="rating-steps-layer rating-steps-c2"><svg viewBox="112 194 105 194" aria-hidden="true"><clipPath id="rating-steps-g12"><path d="M114 208c0-1.1 .8-2.2 2.2-3l13.8-8c1.4-.8 3.3-1.2 5.2-1.2 2 0 3.9 .4 5.2 1.2l72.8 42c1.4 .8 2.1 1.9 2.1 3l0 132c0 1.1-.7 2.2-2.1 3l-13.9 8c-1.3 .8-3.2 1.2-5.2 1.2-1.9 0-3.8-.4-5.2-1.2l-72.7-42c-1.4-.8-2.2-1.9-2.2-3z"/></clipPath><g clip-path="url(#rating-steps-g12)"><g class="rating-steps-c2-in"><path d="M114 208c0-1.1 .8-2.2 2.2-3l13.8-8c1.4-.8 3.3-1.2 5.2-1.2 2 0 3.9 .4 5.2 1.2l72.8 42c1.4 .8 2.1 1.9 2.1 3l0 132c0 1.1-.7 2.2-2.1 3l-13.9 8c-1.3 .8-3.2 1.2-5.2 1.2-1.9 0-3.8-.4-5.2-1.2l-72.7-42c-1.4-.8-2.2-1.9-2.2-3z" fill="url(#rating-steps-g5)"/><rect class="rating-steps-plane" x="8" y="-132" width="96" height="28" rx="6" fill="url(#rating-steps-g4)" transform="matrix(.866 .5-.866 .5 14 256)"/></g></g></svg></div>
+    <div class="rating-steps-layer rating-steps-g2"><i></i><svg viewBox="100 175 129 220" aria-hidden="true"><path d="M227.2 230c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5l0 144c0 1.9 1.3 3.7 3.6 5l79.7 46c2.3 1.3 5.4 2.1 8.6 2.1 3.3 0 6.4-.8 8.7-2.1l20.8-12c2.3-1.3 3.6-3.1 3.6-5z" fill="url(#rating-steps-g9)"/><path d="M126.6 179c2.3-1.3 5.4-2.1 8.6-2.1 3.3 0 6.4 .8 8.7 2.1l79.7 46c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" fill="url(#rating-steps-g8)"/><g fill="none"><path d="M227.2 374c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5" stroke="url(#rating-steps-g11)"/><path d="M227.2 230c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5" stroke="#fff" stroke-opacity=".8"/><path d="M126.6 179c2.3-1.3 5.4-2.1 8.6-2.1 3.3 0 6.4 .8 8.7 2.1l79.7 46c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" stroke="url(#rating-steps-g10)" stroke-width="1.3"/></g><path class="rating-steps-dim" d="M102.2 196c0-1.9 1.3-3.7 3.6-5l20.8-12c2.3-1.3 5.4-2.1 8.6-2.1 3.3 0 6.4 .8 8.7 2.1l79.7 46c2.3 1.3 3.6 3.1 3.6 5l0 144c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5z" fill="var(--deep)"/></svg></div>
+    <div class="rating-steps-layer rating-steps-c1"><svg viewBox="70 266 106 146" aria-hidden="true"><clipPath id="rating-steps-g14"><path d="M72.5 280c0-1.1 .7-2.2 2.1-3l13.9-8c1.4-.8 3.2-1.2 5.2-1.2 1.9 0 3.8 .4 5.2 1.2l72.7 42c1.4 .8 2.2 1.9 2.2 3l0 84c0 1.1-.8 2.2-2.2 3l-13.8 8c-1.4 .8-3.3 1.2-5.2 1.2-2 0-3.9-.4-5.2-1.2l-72.8-42c-1.4-.8-2.1-1.9-2.1-3z"/></clipPath><g clip-path="url(#rating-steps-g14)"><g class="rating-steps-c1-in"><path d="M72.5 280c0-1.1 .7-2.2 2.1-3l13.9-8c1.4-.8 3.2-1.2 5.2-1.2 1.9 0 3.8 .4 5.2 1.2l72.7 42c1.4 .8 2.2 1.9 2.2 3l0 84c0 1.1-.8 2.2-2.2 3l-13.8 8c-1.4 .8-3.3 1.2-5.2 1.2-2 0-3.9-.4-5.2-1.2l-72.8-42c-1.4-.8-2.1-1.9-2.1-3z" fill="url(#rating-steps-g5)"/><rect class="rating-steps-plane" x="8" y="-84" width="96" height="28" rx="6" fill="url(#rating-steps-g4)" transform="matrix(.866 .5-.866 .5 14 304)"/></g></g></svg></div>
+    <div class="rating-steps-layer rating-steps-g1"><i></i><svg viewBox="59 247 129 172" aria-hidden="true"><path d="M185.6 302c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5l0 96c0 1.9 1.3 3.7 3.6 5l79.7 46c2.3 1.3 5.4 2.1 8.7 2.1 3.2 0 6.3-.8 8.6-2.1l20.8-12c2.3-1.3 3.6-3.1 3.6-5z" fill="url(#rating-steps-g9)"/><path d="M85 251c2.3-1.3 5.4-2.1 8.7-2.1 3.2 0 6.3 .8 8.6 2.1l79.7 46c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" fill="url(#rating-steps-g8)"/><g fill="none"><path d="M185.6 398c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5" stroke="url(#rating-steps-g11)"/><path d="M185.6 302c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5" stroke="#fff" stroke-opacity=".8"/><path d="M85 251c2.3-1.3 5.4-2.1 8.7-2.1 3.2 0 6.3 .8 8.6 2.1l79.7 46c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" stroke="url(#rating-steps-g10)" stroke-width="1.3"/></g><path class="rating-steps-dim" d="M60.6 268c0-1.9 1.3-3.7 3.6-5l20.8-12c2.3-1.3 5.4-2.1 8.7-2.1 3.2 0 6.3 .8 8.6 2.1l79.7 46c2.3 1.3 3.6 3.1 3.6 5l0 96c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-79.7-46c-2.3-1.3-3.6-3.1-3.6-5z" fill="var(--deep)"/></svg></div>
+    <div class="rating-steps-layer rating-steps-c0"><svg viewBox="29 338 105 98" aria-hidden="true"><clipPath id="rating-steps-g16"><path d="M30.9 352c0-1.1 .8-2.2 2.2-3l13.8-8c1.4-.8 3.3-1.2 5.2-1.2 2 0 3.8 .4 5.2 1.2l72.7 42c1.4 .8 2.2 1.9 2.2 3l0 36c0 1.1-.8 2.2-2.2 3l-13.8 8c-1.4 .8-3.3 1.2-5.2 1.2-2 0-3.8-.4-5.2-1.2l-72.7-42c-1.4-.8-2.2-1.9-2.2-3z"/></clipPath><g clip-path="url(#rating-steps-g16)"><g class="rating-steps-c0-in"><path d="M30.9 352c0-1.1 .8-2.2 2.2-3l13.8-8c1.4-.8 3.3-1.2 5.2-1.2 2 0 3.8 .4 5.2 1.2l72.7 42c1.4 .8 2.2 1.9 2.2 3l0 36c0 1.1-.8 2.2-2.2 3l-13.8 8c-1.4 .8-3.3 1.2-5.2 1.2-2 0-3.8-.4-5.2-1.2l-72.7-42c-1.4-.8-2.2-1.9-2.2-3z" fill="url(#rating-steps-g5)"/><rect class="rating-steps-plane" x="8" y="-36" width="96" height="28" rx="6" fill="url(#rating-steps-g4)" transform="matrix(.866 .5-.866 .5 14 352)"/></g></g></svg></div>
+    <div class="rating-steps-layer rating-steps-g0"><i></i><svg viewBox="17 319 129 124" aria-hidden="true"><path d="M144 374c0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.5 2.1-8.7 2.1-3.3 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5l0 48c0 1.9 1.3 3.7 3.6 5l79.6 46c2.3 1.3 5.4 2.1 8.7 2.1 3.2 0 6.4-.8 8.7-2.1l20.7-12c2.3-1.3 3.6-3.1 3.6-5z" fill="url(#rating-steps-g9)"/><path d="M43.4 323c2.3-1.3 5.5-2.1 8.7-2.1 3.3 0 6.4 .8 8.7 2.1l79.6 46c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.5 2.1-8.7 2.1-3.3 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" fill="url(#rating-steps-g8)"/><g fill="none"><path d="M144 422c0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.5 2.1-8.7 2.1-3.3 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5" stroke="url(#rating-steps-g11)"/><path d="M144 374c0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.5 2.1-8.7 2.1-3.3 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5" stroke="#fff" stroke-opacity=".8"/><path d="M43.4 323c2.3-1.3 5.5-2.1 8.7-2.1 3.3 0 6.4 .8 8.7 2.1l79.6 46c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.5 2.1-8.7 2.1-3.3 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" stroke="url(#rating-steps-g10)" stroke-width="1.3"/></g><path class="rating-steps-dim" d="M19.1 340c0-1.9 1.3-3.7 3.6-5l20.7-12c2.3-1.3 5.5-2.1 8.7-2.1 3.3 0 6.4 .8 8.7 2.1l79.6 46c2.3 1.3 3.6 3.1 3.6 5l0 48c0 1.9-1.3 3.7-3.6 5l-20.7 12c-2.3 1.3-5.5 2.1-8.7 2.1-3.3 0-6.4-.8-8.7-2.1l-79.6-46c-2.3-1.3-3.6-3.1-3.6-5z" fill="var(--deep)"/></svg></div>
+    <div class="rating-steps-layer rating-steps-pawn"><svg viewBox="32 294 41 58" aria-hidden="true"><ellipse cx="55.1" cy="342" rx="15" ry="8.6" fill="#000" fill-opacity=".3"/><g transform="translate(52.1 340)"><path d="M-12 -4.6A12 7 0 0 1 12 -4.6V0A12 7 0 0 1 -12 0Z" fill="url(#rating-steps-body)"/><ellipse cy="-4.6" rx="12" ry="7" fill="var(--c3-l80)"/><path d="M-9 -5.4C-5.4 -10 -4.6 -16 -4.4 -23H4.4C4.6 -16 5.4 -10 9 -5.4A9 4.6 0 0 1 -9 -5.4Z" fill="url(#rating-steps-body)"/><ellipse cy="-22.4" rx="7.4" ry="3.8" fill="var(--c3-l80)"/><circle cy="-31.4" r="9.6" fill="url(#rating-steps-head)"/></g><defs><linearGradient id="rating-steps-body" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c3)"/><stop offset=".34" stop-color="var(--c3-l70)"/><stop offset="1" stop-color="var(--c3-d62)"/></linearGradient><radialGradient id="rating-steps-head" cx=".34" cy=".26" r=".85"><stop offset="0" stop-color="var(--c3-l40)"/><stop offset=".45" stop-color="var(--c3)"/><stop offset="1" stop-color="var(--c3-d62)"/></radialGradient></defs></svg></div>
+  </div>
+  <label class="rating-steps-step" style="--i: 0"><input class="rating-steps-pick" type="radio" name="rating-steps" value="0" aria-label="any rating, 24"><span>Any</span><span class="rating-steps-count">24</span></label>
+  <label class="rating-steps-step" style="--i: 1"><input class="rating-steps-pick" type="radio" name="rating-steps" value="3.5" aria-label="3.5 and up, 19"><span>3.5</span><svg class="rating-steps-star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.2l2.7 5.6 6.1.9-4.4 4.3 1 6.1L10 15.2l-5.4 2.9 1-6.1L1.2 7.7l6.1-.9z"/></svg><span class="rating-steps-count">19</span></label>
+  <label class="rating-steps-step is-in" style="--i: 2"><input class="rating-steps-pick" type="radio" name="rating-steps" value="4" aria-label="4 and up, 14" checked><span>4</span><svg class="rating-steps-star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.2l2.7 5.6 6.1.9-4.4 4.3 1 6.1L10 15.2l-5.4 2.9 1-6.1L1.2 7.7l6.1-.9z"/></svg><span class="rating-steps-count">14</span></label>
+  <label class="rating-steps-step is-in" style="--i: 3"><input class="rating-steps-pick" type="radio" name="rating-steps" value="4.5" aria-label="4.5 and up, 6"><span>4.5</span><svg class="rating-steps-star" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.2l2.7 5.6 6.1.9-4.4 4.3 1 6.1L10 15.2l-5.4 2.9 1-6.1L1.2 7.7l6.1-.9z"/></svg><span class="rating-steps-count">6</span></label>
+</fieldset>
+
+<script>
+document.querySelectorAll('.rating-steps').forEach(root => {
+  const ratings = [4.9, 4.8, 4.8, 4.7, 4.6, 4.5, 4.4, 4.4, 4.3, 4.2, 4.2, 4.1, 4.1, 4, 3.9, 3.8, 3.8, 3.7, 3.6, 3.4, 3.3, 3.1, 2.9, 2.6];
+  const all = name => [...root.querySelectorAll('.rating-steps-' + name)];
+  const picks = all('pick'), steps = all('step'), fills = picks.map((_, i) => all('c' + i + '-in')[0]), dims = all('dim').reverse();
+  const [num] = all('num'), [note] = all('note'), [pawn] = all('pawn'), [say] = all('say');
+  const show = () => {
+    const at = picks.findIndex(pick => pick.checked);
+    picks.forEach((pick, i) => {
+      const fits = ratings.filter(rating => rating >= pick.value).length, name = +pick.value ? pick.value + ' and up' : 'any rating';
+      pick.disabled = !fits;
+      pick.setAttribute('aria-label', name + ', ' + fits);
+      steps[i].lastElementChild.textContent = fits;
+      steps[i].classList.toggle('is-in', i >= at);
+      fills[i].classList.toggle('is-out', i < at);
+      dims[i].classList.toggle('is-on', i < at);
+      fills[i].style.setProperty('--d', Math.abs(i - at));
+      if (i === at) { num.textContent = fits; note.textContent = +pick.value ? 'Rated ' + name : 'Any rating'; }
+    });
+    pawn.style.setProperty('--rating-steps-p', at);
+  };
+  root.addEventListener('change', show);
+  // Read the count aloud only once a person is using it, not while it plays by itself.
+  for (const kind of ['click', 'keydown']) root.addEventListener(kind, event => event.isTrusted && say.setAttribute('role', 'status'), true);
+  // Up climbs and Down steps down, the way the steps look.
+  root.addEventListener('keydown', event => {
+    const by = { ArrowUp: 1, ArrowDown: -1 }[event.key]; if (!by) return;
+    event.preventDefault();
+    const next = picks[picks.findIndex(pick => pick.checked) + by];
+    if (next && !next.disabled) { next.checked = true; next.focus(); show(); }
+  });
+  show();
+});
+</script>

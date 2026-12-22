@@ -1,0 +1,259 @@
+<!--
+{
+  "name": "Map pins",
+  "about": "Category chips over a little glass town. Pins stand on the roofs of the shops that fit, and crowded corners gather into one number.",
+  "motion": "Pins drop in from the back of the map to the front, slide together into a count when a corner fills up, and lift away when they no longer fit.",
+  "notes": [
+    "Shops are the buttons in the pins list. Their kind, name and closing hour feed every count.",
+    "A corner with more than two pins gathers. Press its number to open it up."
+  ],
+  "tags": [
+    "map",
+    "pins",
+    "filter",
+    "chips",
+    "places",
+    "town",
+    "isometric",
+    "glass"
+  ],
+  "size": "l",
+  "frame": [
+    600,
+    476
+  ],
+  "ground": "sky",
+  "controls": [
+    {
+      "var": "--c1",
+      "label": "Town",
+      "type": "color",
+      "role": "main"
+    },
+    {
+      "var": "--c2",
+      "label": "Pins",
+      "type": "color",
+      "role": "accent"
+    },
+    {
+      "var": "--c3",
+      "label": "Trees",
+      "type": "color"
+    },
+    {
+      "var": "--pin",
+      "label": "Pin size",
+      "type": "range",
+      "min": 34,
+      "max": 44,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "var": "--speed",
+      "label": "Speed",
+      "type": "range",
+      "min": 0.25,
+      "max": 2.5,
+      "step": 0.05
+    },
+    {
+      "key": "noun",
+      "label": "Item name",
+      "type": "text",
+      "max": 10
+    }
+  ],
+  "demo": {
+    "click": ".map-pins-chip[value=\"coffee\"], .map-pins-chip[value=\"flowers\"], .map-pins-chip[value=\"late\"], .map-pins-clear",
+    "every": 2500
+  }
+}
+-->
+<style>
+.map-pins {
+  --c1: #2f6fb0;
+  --c2: #ff5a36;
+  --c3: #1b7a55;
+  --pin: 38px;
+  --speed: 1;
+  --frost: 6px;
+  --ink: #0d2338;
+  position: relative;
+  width: 600px;
+  height: 476px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.map-pins-layer { position: absolute; }
+.map-pins-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.map-pins-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.map-pins-shadow { left: -31px; top: 104px; width: 662px; height: 408px; }
+.map-pins-slab { left: -2px; top: 105px; width: 604px; height: 364px; }
+.map-pins-slab i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 604 364'%3E%3Cpath d='M2 175C2 169.4 5.9 164 12.7 160L276 8C282.9 4 292.3 1.8 302 1.8L302 1.8C311.7 1.8 321.1 4 328 8L591.3 160C598.1 164 602 169.4 602 175L602 189C602 194.6 598.1 200 591.3 204L328 356C321.1 360 311.7 362.2 302 362.2L302 362.2C292.3 362.2 282.9 360 276 356L12.7 204C5.9 200 2 194.6 2 189Z'/%3E%3C/svg%3E"); }
+.map-pins-town { position: absolute; left: 0; top: 0; width: 600px; height: 476px; overflow: visible; }
+.map-pins-a { fill: color-mix(in oklab, var(--c1) 5%, #fff); }
+.map-pins-b { fill: color-mix(in oklab, var(--c1) 34%, #fff); }
+.map-pins-c { fill: color-mix(in oklab, var(--c1) 22%, #fff); }
+.map-pins-d { fill: color-mix(in oklab, var(--c1) 52%, #fff); }
+.map-pins-w { fill: color-mix(in oklab, var(--c1) 70%, #fff); fill-opacity: .7; }
+.map-pins-t { fill: color-mix(in oklab, var(--c3) 72%, #d9efb0); }
+.map-pins-tt { fill: var(--c3); }
+.map-pins-ra { fill: color-mix(in oklab, var(--c2) 84%, #fff); }
+.map-pins-rb { fill: color-mix(in oklab, var(--c2) 92%, #000); }
+.map-pins-lit { opacity: 0; transition: opacity calc(.25s / var(--speed)); }
+.map-pins-lit[data-on] { opacity: 1; }
+.map-pins-chips { position: absolute; left: 0; right: 0; top: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.map-pins-chip { display: grid; grid-template-columns: 20px 1fr 18px; align-items: center; gap: 6px; height: 48px; margin: 0; padding: 0 12px; border: 0; border-radius: 16px; background: color-mix(in oklab, #fff 62%, transparent); color: inherit; font: inherit; font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s, transform .15s; }
+.map-pins-chip:hover { background: color-mix(in oklab, #fff 84%, transparent); }
+.map-pins-chip:active, .map-pins-clear:active { transform: scale(.97); }
+.map-pins-chip:focus-visible, .map-pins-clear:focus-visible, .map-pins-pin:focus-visible, .map-pins-sum:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.map-pins-chip[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.map-pins-chip[aria-disabled="true"] { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 26%, transparent); font-weight: 400; cursor: not-allowed; transform: none; }
+.map-pins-icon { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.map-pins-chip b { grid-area: 1 / 3; text-align: right; font-weight: 400; }
+.map-pins-chip .map-pins-tick { grid-area: 1 / 3; width: 18px; stroke-width: 2.6; opacity: 0; transform: scale(.3) rotate(-30deg); transition: transform .3s cubic-bezier(.34, 1.6, .5, 1), opacity .1s; }
+.map-pins-chip[aria-pressed="true"] b { opacity: 0; }
+.map-pins-chip[aria-pressed="true"] .map-pins-tick { opacity: 1; transform: none; }
+.map-pins-foot { position: absolute; left: 0; bottom: 0; }
+.map-pins-count { font-size: 28px; line-height: 32px; font-weight: 700; letter-spacing: -.02em; }
+.map-pins-note { margin: 0; width: 190px; font-size: 16px; line-height: 20px; }
+.map-pins-clear { position: absolute; right: 0; bottom: 0; width: 88px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 16px; background: color-mix(in oklab, #fff 62%, transparent); color: inherit; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; transition: background-color .15s, transform .15s; }
+.map-pins-clear:hover { background: color-mix(in oklab, #fff 84%, transparent); }
+.map-pins-clear[aria-disabled="true"] { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 26%, transparent); font-weight: 400; cursor: default; transform: none; }
+.map-pins-pins { position: absolute; left: 0; top: 0; margin: 0; padding: 0; list-style: none; }
+.map-pins-pin, .map-pins-sum { position: absolute; left: -24px; margin: 0; padding: 0; border: 0; background: none; color: #fff; color: oklch(from var(--c2) calc((.74 - l) * 100) 0 0); font: inherit; cursor: pointer; }
+.map-pins-pin { top: -52px; width: 48px; height: 52px; border-radius: 16px; transform-origin: 50% 100%; transform: translate(var(--x), var(--y)); transition: transform calc(.42s / var(--speed)) cubic-bezier(.34, 1.5, .5, 1) var(--d), opacity calc(.12s / var(--speed)) linear var(--d), visibility 0s; }
+.map-pins-pin[data-gone] { transform: translate(var(--x), calc(var(--y) - 26px)) scale(.7); }
+.map-pins-pin[data-in] { transform: translate(var(--gx), var(--gy)) scale(.4); }
+.map-pins-pin[data-gone], .map-pins-pin[data-in] { opacity: 0; visibility: hidden; transition: transform calc(.26s / var(--speed)) cubic-bezier(.5, 0, .8, .5), opacity calc(.14s / var(--speed)) linear calc(.12s / var(--speed)), visibility 0s linear calc(.26s / var(--speed)); }
+.map-pins-pin i { position: absolute; left: 50%; bottom: 9px; width: var(--pin); height: var(--pin); margin-left: calc(var(--pin) / -2); box-sizing: border-box; border-radius: 50%; background: var(--c2); display: grid; place-items: center; box-shadow: 0 0 0 2.5px #fff, 0 8px 12px -2px color-mix(in oklab, var(--c1) 30%, rgb(6 20 40 / .5)); }
+.map-pins-pin i::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 10px; height: 10px; margin-left: -5px; background: #fff; transform: rotate(45deg); border-radius: 0 0 3px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.map-pins-pin[aria-pressed="true"] i { background: #fff; color: #0d2338; box-shadow: 0 0 0 3px var(--ink), 0 8px 12px -2px rgb(6 20 40 / .5); }
+.map-pins-pin[aria-pressed="true"] i::after { background: var(--ink); bottom: -9px; }
+.map-pins-sum { top: -46px; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in oklab, #fff 88%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 0 0 2.5px var(--c2), 0 10px 16px -4px rgb(6 20 40 / .5); color: var(--ink); font-size: 21px; font-weight: 700; transform: translate(var(--x), var(--y)); transition: transform calc(.4s / var(--speed)) cubic-bezier(.34, 1.5, .5, 1) calc(.1s / var(--speed)), visibility 0s; }
+.map-pins-sum[data-gone] { visibility: hidden; transform: translate(var(--x), var(--y)) scale(0); transition: transform calc(.18s / var(--speed)) cubic-bezier(.5, 0, .8, .5), visibility 0s linear calc(.18s / var(--speed)); }
+@media (prefers-reduced-motion: reduce) {
+  .map-pins * { transition: none !important; }
+}
+</style>
+
+<div class="map-pins" role="group" aria-label="Filter places on the map">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="map-pins-g2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.08"/><stop offset="0.42" stop-color="#000" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.26"/><stop offset="0.6" stop-color="#000" stop-opacity="0.2"/><stop offset="1" stop-color="#000" stop-opacity="0.36"/></linearGradient><linearGradient id="map-pins-g3" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.46"/><stop offset="1" stop-color="#fff" stop-opacity="0.14"/></linearGradient>
+    <g id="map-pins-g"><path class="map-pins-a" d="M-31.2 -3L0 15L0 -6L-31.2 -24Z"/><path class="map-pins-b" d="M0 15L31.2 -3L31.2 -24L0 -6ZM0 -6L31.2 -24L15.6 -26Z"/><path class="map-pins-w" d="M-26 -8L-20.8 -5L-20.8 -13L-26 -16ZM-11.3 0.5L-6.1 3.5L-6.1 -4.5L-11.3 -7.5ZM13 -0.5L18.2 -3.5L18.2 -11.5L13 -8.5Z"/><path class="map-pins-c" d="M-34.6 -22.5L0 -2.5L17.3 -26L-17.3 -46Z"/></g><g id="map-pins-gr"><path class="map-pins-ra" d="M-34.6 -22.5L0 -2.5L17.3 -26L-17.3 -46Z"/></g>
+    <g id="map-pins-y"><path class="map-pins-a" d="M-31.2 -3L0 15L0 -10L-31.2 -28ZM-31.2 -28L0 -10L-15.6 -30Z"/><path class="map-pins-b" d="M0 15L31.2 -3L31.2 -28L0 -10Z"/><path class="map-pins-w" d="M-18.2 -6.5L-13 -3.5L-13 -11.5L-18.2 -14.5ZM5.2 1L10.4 -2L10.4 -10L5.2 -7ZM19.9 -7.5L25.1 -10.5L25.1 -18.5L19.9 -15.5Z"/><path class="map-pins-d" d="M0 -6.5L34.6 -26.5L17.3 -50L-17.3 -30Z"/></g><g id="map-pins-yr"><path class="map-pins-rb" d="M0 -6.5L34.6 -26.5L17.3 -50L-17.3 -30Z"/></g>
+    <g id="map-pins-f"><path class="map-pins-a" d="M-31.2 -3L0 15L0 -14L-31.2 -32Z"/><path class="map-pins-b" d="M0 15L31.2 -3L31.2 -32L0 -14Z"/><path class="map-pins-w" d="M-26 -14L-20.8 -11L-20.8 -19L-26 -22ZM-11.3 -5.5L-6.1 -2.5L-6.1 -10.5L-11.3 -13.5ZM5.2 -2L10.4 -5L10.4 -13L5.2 -10ZM19.9 -10.5L25.1 -13.5L25.1 -21.5L19.9 -18.5Z"/><path class="map-pins-c" d="M0 -50L31.2 -32L0 -14L-31.2 -32Z"/></g><g id="map-pins-fr"><path class="map-pins-ra" d="M0 -50L31.2 -32L0 -14L-31.2 -32Z"/></g>
+    <g id="map-pins-T"><path class="map-pins-a" d="M-31.2 -3L0 15L0 -38L-31.2 -56Z"/><path class="map-pins-b" d="M0 15L31.2 -3L31.2 -56L0 -38Z"/><path class="map-pins-w" d="M-26 -11L-20.8 -8L-20.8 -16L-26 -19ZM-11.3 -2.5L-6.1 0.5L-6.1 -7.5L-11.3 -10.5ZM5.2 1L10.4 -2L10.4 -10L5.2 -7ZM19.9 -7.5L25.1 -10.5L25.1 -18.5L19.9 -15.5ZM-26 -25L-20.8 -22L-20.8 -30L-26 -33ZM-11.3 -16.5L-6.1 -13.5L-6.1 -21.5L-11.3 -24.5ZM5.2 -13L10.4 -16L10.4 -24L5.2 -21ZM19.9 -21.5L25.1 -24.5L25.1 -32.5L19.9 -29.5ZM-26 -39L-20.8 -36L-20.8 -44L-26 -47ZM-11.3 -30.5L-6.1 -27.5L-6.1 -35.5L-11.3 -38.5ZM5.2 -27L10.4 -30L10.4 -38L5.2 -35ZM19.9 -35.5L25.1 -38.5L25.1 -46.5L19.9 -43.5Z"/><path class="map-pins-c" d="M0 -74L31.2 -56L0 -38L-31.2 -56Z"/></g><g id="map-pins-Tr"><path class="map-pins-ra" d="M0 -74L31.2 -56L0 -38L-31.2 -56Z"/></g>
+    <g id="map-pins-kerb"><path fill="var(--k)" d="M222.9 277C222.9 274.7 224.5 272.6 227.3 271L289.6 235C292.4 233.4 296.1 232.5 300 232.5L300 232.5C303.9 232.5 307.6 233.4 310.4 235L372.7 271C375.5 272.6 377.1 274.7 377.1 277L377.1 280C377.1 282.3 375.5 284.4 372.7 286L310.4 322C307.6 323.6 303.9 324.5 300 324.5L300 324.5C296.1 324.5 292.4 323.6 289.6 322L227.3 286C224.5 284.4 222.9 282.3 222.9 280Z"/><path fill="url(#map-pins-g2)" d="M222.9 277C222.9 274.7 224.5 272.6 227.3 271L289.6 235C292.4 233.4 296.1 232.5 300 232.5L300 232.5C303.9 232.5 307.6 233.4 310.4 235L372.7 271C375.5 272.6 377.1 274.7 377.1 277L377.1 280C377.1 282.3 375.5 284.4 372.7 286L310.4 322C307.6 323.6 303.9 324.5 300 324.5L300 324.5C296.1 324.5 292.4 323.6 289.6 322L227.3 286C224.5 284.4 222.9 282.3 222.9 280Z"/><path fill="var(--k)" d="M289.6 235C292.4 233.4 296.1 232.5 300 232.5L300 232.5C303.9 232.5 307.6 233.4 310.4 235L372.7 271C375.5 272.6 377.1 274.7 377.1 277L377.1 277C377.1 279.3 375.5 281.4 372.7 283L310.4 319C307.6 320.6 303.9 321.5 300 321.5L300 321.5C296.1 321.5 292.4 320.6 289.6 319L227.3 283C224.5 281.4 222.9 279.3 222.9 277L222.9 277C222.9 274.7 224.5 272.6 227.3 271Z"/><path fill="url(#map-pins-g3)" stroke="#fff" stroke-opacity="0.5" stroke-width=".9" d="M289.6 235C292.4 233.4 296.1 232.5 300 232.5L300 232.5C303.9 232.5 307.6 233.4 310.4 235L372.7 271C375.5 272.6 377.1 274.7 377.1 277L377.1 277C377.1 279.3 375.5 281.4 372.7 283L310.4 319C307.6 320.6 303.9 321.5 300 321.5L300 321.5C296.1 321.5 292.4 320.6 289.6 319L227.3 283C224.5 281.4 222.9 279.3 222.9 277L222.9 277C222.9 274.7 224.5 272.6 227.3 271Z"/></g><g id="map-pins-t"><path d="M0 -11V-22M1.7 5V-4" stroke="#7a4a2e" stroke-width="3"/><circle class="map-pins-t" cx="0" cy="-30" r="11"/><path class="map-pins-tt" d="M7.9 -37.6A11 11 0 1 1 -7.6 -22.1Q6.6 -23.9 7.9 -37.6Z"/><circle class="map-pins-t" cx="1.7" cy="-10" r="9"/><path class="map-pins-tt" d="M8.2 -16.2A9 9 0 1 1 -4.5 -3.5Q7.1 -5 8.2 -16.2Z"/></g><g id="map-pins-c"><path class="map-pins-a" d="M-17.3 -3L0 7L0 -64L-17.3 -74Z"/><path class="map-pins-b" d="M0 7L17.3 -3L17.3 -74L0 -64Z"/><path class="map-pins-c" d="M-20.8 -73L0 -61L0 -98Z"/><path class="map-pins-d" d="M0 -61L20.8 -73L0 -98Z"/><g transform="matrix(.866 .5 0 1 -8.7 -57)"><circle r="6.5" fill="#fff"/><path d="M0-4V0L3 1.5" fill="none" stroke="#17324d" stroke-width="1.6" stroke-linecap="round"/></g></g>
+    <symbol id="map-pins-i-coffee" viewBox="0 0 20 20"><path d="M4 8h10v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM14 9.500h1.200a2.3 2.3 0 0 1 0 4.600H14M7.5 5V3M10.5 5V3"/></symbol>
+    <symbol id="map-pins-i-bakery" viewBox="0 0 20 20"><path d="M5 9.500A3 3 0 0 1 6 4h8a3 3 0 0 1 1 5.500V16H5zM8.5 8.500v2M11.5 8.500v2"/></symbol>
+    <symbol id="map-pins-i-flowers" viewBox="0 0 20 20"><circle cx="10" cy="4.2" r="2.3"/><circle cx="6.8" cy="7.4" r="2.3"/><circle cx="13.2" cy="7.4" r="2.3"/><path d="M10 9v8M10 15.500c-2.5 0-4-.8-4.5-2.800M10 15.500c2.5 0 4-.8 4.5-2.8"/></symbol>
+    <symbol id="map-pins-i-late" viewBox="0 0 20 20"><path d="M16 11.500A6.5 6.5 0 1 1 8.5 4a5 5 0 0 0 7.5 7.500z"/></symbol><symbol id="map-pins-i-tick" viewBox="0 0 20 20"><path d="M4 10.5 8.5 15 17 5.5"/></symbol>
+  </defs></svg>
+  <div class="map-pins-layer map-pins-shadow"><svg viewBox="-31 104 662 408" aria-hidden="true"><defs><filter id="map-pins-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="10"/></filter></defs><path d="M274 141C280.9 137 290.3 134.8 300 134.8L300 134.8C309.7 134.8 319.1 137 326 141L589.3 293C596.1 297 600 302.4 600 308L600 308C600 313.6 596.1 319 589.3 323L326 475C319.1 479 309.7 481.2 300 481.2L300 481.2C290.3 481.2 280.9 479 274 475L10.7 323C3.9 319 0 313.6 0 308L0 308C0 302.4 3.9 297 10.7 293Z" fill="color-mix(in oklab, var(--c1) 70%, #000)" fill-opacity="0.38" filter="url(#map-pins-g1)"/></svg></div>
+  <div class="map-pins-layer map-pins-slab"><i></i><svg viewBox="-2 105 604 364" aria-hidden="true"><defs><linearGradient id="map-pins-g5" x1="0.12" y1="0" x2="0.82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.45" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity="0.28"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity="0.5"/></linearGradient><linearGradient id="map-pins-g6" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity="0.6"/><stop offset="0.4" stop-color="color-mix(in oklab, var(--c1) 58%, #fff)" stop-opacity="0.66"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.58" stop-color="color-mix(in oklab, var(--c1) 92%, #fff)" stop-opacity="0.6"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 84%, #000)" stop-opacity="0.55"/></linearGradient><linearGradient id="map-pins-g7" x1="0" y1="0" x2="1" y2="0.7"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.4"/><stop offset="1" stop-color="#fff" stop-opacity="0.95"/></linearGradient><linearGradient id="map-pins-g8" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1)" stop-opacity="0.15"/><stop offset="0.5" stop-color="color-mix(in oklab, var(--c1) 78%, #000)" stop-opacity="0.5"/><stop offset="1" stop-color="var(--c1)" stop-opacity="0.2"/></linearGradient></defs><path d="M600 280C600 285.6 596.1 291 589.3 295L326 447C319.1 451 309.7 453.2 300 453.2L300 453.2C290.3 453.2 280.9 451 274 447L10.7 295C3.9 291 0 285.6 0 280L0 294C0 299.6 3.9 305 10.7 309L274 461C280.9 465 290.3 467.2 300 467.2L300 467.2C309.7 467.2 319.1 465 326 461L589.3 309C596.1 305 600 299.6 600 294Z" fill="url(#map-pins-g6)"/><path d="M274 113C280.9 109 290.3 106.8 300 106.8L300 106.8C309.7 106.8 319.1 109 326 113L589.3 265C596.1 269 600 274.4 600 280L600 280C600 285.6 596.1 291 589.3 295L326 447C319.1 451 309.7 453.2 300 453.2L300 453.2C290.3 453.2 280.9 451 274 447L10.7 295C3.9 291 0 285.6 0 280L0 280C0 274.4 3.9 269 10.7 265Z" fill="url(#map-pins-g5)"/><g fill="none"><path d="M600 294C600 299.6 596.1 305 589.3 309L326 461C319.1 465 309.7 467.2 300 467.2L300 467.2C290.3 467.2 280.9 465 274 461L10.7 309C3.9 305 0 299.6 0 294" stroke="url(#map-pins-g8)"/><path d="M600 280C600 285.6 596.1 291 589.3 295L326 447C319.1 451 309.7 453.2 300 453.2L300 453.2C290.3 453.2 280.9 451 274 447L10.7 295C3.9 291 0 285.6 0 280" stroke="#fff" stroke-opacity=".8"/><path d="M274 113C280.9 109 290.3 106.8 300 106.8L300 106.8C309.7 106.8 319.1 109 326 113L589.3 265C596.1 269 600 274.4 600 280L600 280C600 285.6 596.1 291 589.3 295L326 447C319.1 451 309.7 453.2 300 453.2L300 453.2C290.3 453.2 280.9 451 274 447L10.7 295C3.9 291 0 285.6 0 280L0 280C0 274.4 3.9 269 10.7 265Z" stroke="url(#map-pins-g7)" stroke-width="1.3"/></g><clipPath id="map-pins-edge"><path d="M274 113C280.9 109 290.3 106.8 300 106.8L300 106.8C309.7 106.8 319.1 109 326 113L589.3 265C596.1 269 600 274.4 600 280L600 280C600 285.6 596.1 291 589.3 295L326 447C319.1 451 309.7 453.2 300 453.2L300 453.2C290.3 453.2 280.9 451 274 447L10.7 295C3.9 291 0 285.6 0 280L0 280C0 274.4 3.9 269 10.7 265Z"/></clipPath><g clip-path="url(#map-pins-edge)"><path d="M395.3 153L416 165L100.8 347L80 335Z" fill="var(--c1)" fill-opacity=".85"/><path d="M373.6 170.5L358 179.5M383.6 170.5l-9 5M322.5 203L306.9 212M332.5 203l-9 5M214.3 262.5L198.7 271.5M224.3 262.5l-9 5M175.3 288L159.7 297M185.3 288l-9 5M120.7 316.5L105.1 325.5M130.7 316.5l-9 5" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round"/><path d="M294.8 206L320.8 221L305.2 230L279.2 215ZM190.9 266L216.9 281L201.3 290L175.3 275Z" fill="color-mix(in oklab, var(--c1) 8%, #fff)"/></g><g style="--k:color-mix(in oklab,var(--c1) 8%,#fff)"><use href="#map-pins-kerb" x="0" y="-120"/><use href="#map-pins-kerb" x="-103.9" y="-60"/><use href="#map-pins-kerb" x="-207.8" y="0"/><use href="#map-pins-kerb" x="103.9" y="-60"/><use href="#map-pins-kerb" style="--k:color-mix(in oklab,var(--c3) 60%,#fff)" x="0" y="0"/><use href="#map-pins-kerb" x="-103.9" y="60"/><use href="#map-pins-kerb" x="207.8" y="0"/><use href="#map-pins-kerb" x="103.9" y="60"/><use href="#map-pins-kerb" x="0" y="120"/></g></svg></div>
+  <svg class="map-pins-town" viewBox="0 0 600 476" aria-hidden="true"><use href="#map-pins-T" x="300" y="136"/><use href="#map-pins-g" x="258.4" y="160"/><use class="map-pins-lit" data-at="1" href="#map-pins-gr" x="258.4" y="160"/><use href="#map-pins-g" x="341.6" y="160"/><use class="map-pins-lit" data-at="0" href="#map-pins-gr" x="341.6" y="160"/><use href="#map-pins-g" x="196.1" y="196"/><use href="#map-pins-f" x="300" y="184"/><use href="#map-pins-f" x="403.9" y="196"/><use href="#map-pins-f" x="154.5" y="220"/><use class="map-pins-lit" data-at="7" href="#map-pins-fr" x="154.5" y="220"/><use href="#map-pins-y" x="237.6" y="220"/><use href="#map-pins-g" x="362.4" y="220"/><use class="map-pins-lit" data-at="2" href="#map-pins-gr" x="362.4" y="220"/><use href="#map-pins-y" x="445.5" y="220"/><use href="#map-pins-y" x="92.2" y="256"/><use class="map-pins-lit" data-at="8" href="#map-pins-yr" x="92.2" y="256"/><use href="#map-pins-t" x="196.1" y="244"/><use href="#map-pins-t" x="300" y="256"/><use href="#map-pins-t" x="403.9" y="244"/><use href="#map-pins-T" x="507.8" y="256"/><use class="map-pins-lit" data-at="3" href="#map-pins-Tr" x="507.8" y="256"/><use href="#map-pins-t" x="50.6" y="280"/><use href="#map-pins-g" x="133.7" y="280"/><use href="#map-pins-t" x="258.4" y="280"/><use href="#map-pins-t" x="341.6" y="280"/><use href="#map-pins-y" x="466.3" y="280"/><use href="#map-pins-g" x="549.4" y="280"/><use href="#map-pins-g" x="92.2" y="304"/><use class="map-pins-lit" data-at="9" href="#map-pins-gr" x="92.2" y="304"/><use href="#map-pins-f" x="196.1" y="316"/><use href="#map-pins-c" x="300" y="304"/><use href="#map-pins-f" x="403.9" y="316"/><use class="map-pins-lit" data-at="5" href="#map-pins-fr" x="403.9" y="316"/><use href="#map-pins-f" x="507.8" y="304"/><use class="map-pins-lit" data-at="4" href="#map-pins-fr" x="507.8" y="304"/><use href="#map-pins-f" x="154.5" y="340"/><use href="#map-pins-y" x="237.6" y="340"/><use class="map-pins-lit" data-at="12" href="#map-pins-yr" x="237.6" y="340"/><use href="#map-pins-y" x="362.4" y="340"/><use href="#map-pins-g" x="445.5" y="340"/><use class="map-pins-lit" data-at="6" href="#map-pins-gr" x="445.5" y="340"/><use href="#map-pins-g" x="196.1" y="364"/><use class="map-pins-lit" data-at="11" href="#map-pins-gr" x="196.1" y="364"/><use href="#map-pins-g" x="300" y="376"/><use href="#map-pins-t" x="403.9" y="364"/><use href="#map-pins-t" x="258.4" y="400"/><use href="#map-pins-f" x="341.6" y="400"/><use class="map-pins-lit" data-at="10" href="#map-pins-fr" x="341.6" y="400"/><use href="#map-pins-y" x="300" y="424"/></svg>
+  <div class="map-pins-pins">
+    <button class="map-pins-pin" type="button" data-kind="coffee" data-shuts="5" data-corner="0" aria-pressed="false" aria-label="Dot Coffee" style="--x:341.6px;--y:126px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-coffee"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="bakery" data-shuts="3" data-corner="0" aria-pressed="false" aria-label="Marrow Bread" style="--x:258.4px;--y:126px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-bakery"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="flowers" data-shuts="6" data-corner="0" aria-pressed="false" aria-label="Stem and Co" style="--x:362.4px;--y:186px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-flowers"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="coffee" data-shuts="4" data-corner="1" aria-pressed="false" aria-label="North Cup" style="--x:507.8px;--y:200px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-coffee"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="bakery" data-shuts="2" data-corner="1" aria-pressed="false" aria-label="Early Loaf" style="--x:507.8px;--y:272px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-bakery"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="coffee" data-shuts="9" data-corner="1" aria-pressed="false" aria-label="Late Bean" style="--x:403.9px;--y:284px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-coffee"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="flowers" data-shuts="5" data-corner="1" aria-pressed="false" aria-label="Petal Yard" style="--x:445.5px;--y:306px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-flowers"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="coffee" data-shuts="10" data-corner="2" aria-pressed="false" aria-label="Canal Cafe" style="--x:154.5px;--y:188px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-coffee"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="flowers" data-shuts="6" data-corner="2" aria-pressed="false" aria-label="Wild Bunch" style="--x:92.2px;--y:218px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-flowers"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="bakery" data-shuts="4" data-corner="2" aria-pressed="false" aria-label="Rye House" style="--x:92.2px;--y:270px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-bakery"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="coffee" data-shuts="5" data-corner="3" aria-pressed="false" aria-label="Corner Cup" style="--x:341.6px;--y:368px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-coffee"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="bakery" data-shuts="3" data-corner="3" aria-pressed="false" aria-label="Crumb Shop" style="--x:196.1px;--y:330px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-bakery"/></svg></i></button>
+    <button class="map-pins-pin" type="button" data-kind="flowers" data-shuts="9" data-corner="3" aria-pressed="false" aria-label="Night Garden" style="--x:237.6px;--y:302px"><i><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-flowers"/></svg></i></button>
+    <button class="map-pins-sum" type="button" data-gone></button><button class="map-pins-sum" type="button" data-gone></button><button class="map-pins-sum" type="button" data-gone></button><button class="map-pins-sum" type="button" data-gone></button>
+  </div>
+  <div class="map-pins-chips">
+    <button class="map-pins-chip" type="button" value="coffee" aria-pressed="false"><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-coffee"/></svg>Coffee<b></b><svg class="map-pins-icon map-pins-tick" aria-hidden="true"><use href="#map-pins-i-tick"/></svg></button>
+    <button class="map-pins-chip" type="button" value="bakery" aria-pressed="false"><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-bakery"/></svg>Bakery<b></b><svg class="map-pins-icon map-pins-tick" aria-hidden="true"><use href="#map-pins-i-tick"/></svg></button>
+    <button class="map-pins-chip" type="button" value="flowers" aria-pressed="false"><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-flowers"/></svg>Flowers<b></b><svg class="map-pins-icon map-pins-tick" aria-hidden="true"><use href="#map-pins-i-tick"/></svg></button>
+    <button class="map-pins-chip" type="button" value="late" aria-pressed="false"><svg class="map-pins-icon" aria-hidden="true"><use href="#map-pins-i-late"/></svg>Open late<b></b><svg class="map-pins-icon map-pins-tick" aria-hidden="true"><use href="#map-pins-i-tick"/></svg></button>
+  </div>
+  <div class="map-pins-foot"><div class="map-pins-count"><span class="map-pins-number">13</span> <span data-edit="noun">places</span></div><p class="map-pins-note">in town</p></div>
+  <button class="map-pins-clear" type="button" aria-disabled="true">Clear</button>
+</div>
+
+<script>
+document.querySelectorAll('.map-pins').forEach(root => {
+  const $ = name => root.querySelector('.map-pins-' + name), all = name => [...root.querySelectorAll('.map-pins-' + name)];
+  const pins = all('pin'), sums = all('sum'), chips = all('chip'), roofs = all('lit'), clear = $('clear'), note = $('note');
+  root.addEventListener('click', event => event.isTrusted && $('foot').setAttribute('role', 'status'), true);
+  const GATHER = 3, LATE = 8;
+  let on = [], open = -1, before = null;
+  const spot = (pin, axis) => parseFloat(pin.style.getPropertyValue('--' + axis));
+  const fits = (pin, tags) => {
+    const kinds = tags.filter(tag => tag !== 'late');
+    return (!kinds.length || kinds.includes(pin.dataset.kind)) && (!tags.includes('late') || pin.dataset.shuts >= LATE);
+  };
+  const count = tags => pins.filter(pin => fits(pin, tags)).length;
+  // Each corner's number stands amid its shops.
+  sums.forEach((sum, corner) => {
+    const mine = pins.filter(pin => pin.dataset.corner == corner);
+    for (const axis of ['x', 'y']) {
+      const middle = mine.reduce((total, pin) => total + spot(pin, axis), 0) / mine.length;
+      sum.style.setProperty('--' + axis, middle + 'px');
+      mine.forEach(pin => pin.style.setProperty('--g' + axis, middle + 'px'));
+    }
+  });
+  const show = () => {
+    sums.forEach((sum, corner) => {
+      const n = pins.filter(pin => pin.dataset.corner == corner && fits(pin, on)).length, gather = n >= GATHER && open !== corner;
+      sum.toggleAttribute('data-gone', !gather);
+      if (gather) { sum.textContent = n; sum.setAttribute('aria-label', n + ' places here, open them up'); }
+      pins.filter(pin => pin.dataset.corner == corner).forEach(pin => pin.toggleAttribute('data-in', gather));
+    });
+    pins.forEach((pin, i) => {
+      const fit = fits(pin, on);
+      pin.toggleAttribute('data-gone', !fit);
+      pin.style.setProperty('--d', (spot(pin, 'y') - 110) * 1.1 + 'ms');
+      pin.style.zIndex = Math.round(spot(pin, 'y'));
+      pin.setAttribute('aria-pressed', false);
+      roofs.find(roof => roof.dataset.at == i).toggleAttribute('data-on', fit);
+    });
+    chips.forEach(chip => {
+      const pressed = on.includes(chip.value), n = count(chip.value === 'late' ? [...on, 'late'] : [chip.value, ...on.filter(tag => tag === 'late')]);
+      chip.setAttribute('aria-pressed', pressed);
+      chip.setAttribute('aria-disabled', !pressed && !n);
+      chip.querySelector('b').textContent = n;
+    });
+    $('number').textContent = count(on);
+    note.textContent = on.includes('late') ? 'open past ' + LATE : 'in town';
+    clear.textContent = !on.length && before ? 'Undo' : 'Clear';
+    clear.setAttribute('aria-disabled', !on.length && !before);
+  };
+  chips.forEach(chip => chip.addEventListener('click', () => {
+    if (chip.getAttribute('aria-disabled') === 'true') return;
+    before = null; open = -1;
+    on = on.includes(chip.value) ? on.filter(tag => tag !== chip.value) : [...on, chip.value];
+    show();
+  }));
+  // Clear becomes Undo until the next choice.
+  clear.addEventListener('click', () => {
+    if (on.length) { before = on; on = []; } else if (before) { on = before; before = null; } else return;
+    open = -1; show();
+  });
+  sums.forEach((sum, corner) => sum.addEventListener('click', () => {
+    open = corner; show();
+    const first = pins.find(pin => pin.dataset.corner == corner && fits(pin, on));
+    first.focus({ preventScroll: true });
+  }));
+  pins.forEach(pin => pin.addEventListener('click', () => {
+    const was = pin.getAttribute('aria-pressed') === 'true';
+    pins.forEach(other => other.setAttribute('aria-pressed', other === pin && !was));
+    note.textContent = was ? 'in town' : pin.getAttribute('aria-label') + ', open until ' + pin.dataset.shuts;
+  }));
+  // Arrow keys walk through the choices.
+  root.addEventListener('keydown', event => {
+    const i = chips.indexOf(event.target), by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (i >= 0 && by) { event.preventDefault(); chips[i + by]?.focus(); }
+  });
+  show();
+});
+</script>

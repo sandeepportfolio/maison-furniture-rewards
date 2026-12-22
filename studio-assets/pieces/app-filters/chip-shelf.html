@@ -1,0 +1,223 @@
+<!--
+{
+  "name": "Chip shelf",
+  "about": "A row of filter chips over a garden center shelf. Twelve plants stand on glass pads, and the ones that fit your chips stay.",
+  "motion": "Plants that do not fit sink into the glass, the rest slide up to close the gaps, and the pads they leave go clear.",
+  "notes": [
+    "Each plant is a list item with its tags in data-tags, and every number is counted from that list.",
+    "Shade and sun add up, the rest narrow down. A chip that would leave nothing says 0 and will not press."
+  ],
+  "tags": [
+    "chips",
+    "filter",
+    "shop",
+    "plants",
+    "tags",
+    "scroll",
+    "isometric",
+    "glass"
+  ],
+  "size": "w",
+  "frame": [
+    600,
+    232
+  ],
+  "ground": "butter",
+  "controls": [
+    {
+      "var": "--c1",
+      "label": "Leaves",
+      "type": "color",
+      "role": "main"
+    },
+    {
+      "var": "--c2",
+      "label": "Pots",
+      "type": "color",
+      "role": "accent"
+    },
+    {
+      "var": "--ink",
+      "label": "Text",
+      "type": "color"
+    },
+    {
+      "var": "--round",
+      "label": "Chip corners",
+      "type": "range",
+      "min": 6,
+      "max": 22,
+      "step": 1,
+      "unit": "px"
+    },
+    {
+      "var": "--speed",
+      "label": "Speed",
+      "type": "range",
+      "min": 0.25,
+      "max": 2.5,
+      "step": 0.05
+    },
+    {
+      "key": "noun",
+      "label": "Item name",
+      "type": "text",
+      "max": 10
+    }
+  ],
+  "demo": {
+    "click": ".chip-shelf-chip[value=\"shade\"], .chip-shelf-chip[value=\"pet\"], .chip-shelf-clear",
+    "every": 2600
+  }
+}
+-->
+<style>
+.chip-shelf {
+  --c1: #1b7a55;
+  --c2: #ff5a36;
+  --ink: #1f2a12;
+  --round: 12px;
+  --speed: 1;
+  --pale: color-mix(in oklab, var(--c2) 6%, #fffaf0);
+  position: relative;
+  width: 600px;
+  height: 232px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.chip-shelf-bar { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; }
+.chip-shelf-row { flex: none; box-sizing: border-box; width: 400px; height: 60px; margin: 0 0 0 -8px; padding: 8px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-padding: 0 40px; overscroll-behavior-x: contain; touch-action: pan-x pan-y; cursor: grab;
+  --l: 0px; --r: 44px; -webkit-mask: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); mask: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
+.chip-shelf-row::-webkit-scrollbar { display: none; }
+.chip-shelf-chip, .chip-shelf-clear { flex: none; display: grid; grid-auto-flow: column; gap: 6px; place-items: center; height: 44px; box-sizing: border-box; margin: 0; padding: 0 16px; border: 0; border-radius: var(--round); background: color-mix(in oklab, var(--ink) 9%, transparent); color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s, transform .15s, border-radius .35s cubic-bezier(.34, 1.4, .5, 1); }
+.chip-shelf-chip:hover, .chip-shelf-clear:hover { background: color-mix(in oklab, var(--ink) 15%, transparent); }
+.chip-shelf-chip:active, .chip-shelf-clear:active { transform: scale(.96); }
+.chip-shelf-chip:focus-visible, .chip-shelf-clear:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.chip-shelf-chip span, .chip-shelf-chip svg { grid-area: 1 / 2; width: 18px; text-align: right; font-weight: 400; transition: opacity .15s, transform .3s cubic-bezier(.34, 1.6, .5, 1); }
+.chip-shelf-chip svg { height: 14px; opacity: 0; transform: scale(.3) rotate(-30deg); }
+.chip-shelf-chip[aria-pressed="true"] { background: var(--ink); color: #fff; color: oklch(from var(--ink) calc((.6 - l) * 100) 0 0); border-radius: 22px; }
+.chip-shelf-chip[aria-pressed="true"] svg { opacity: 1; transform: none; }
+.chip-shelf-chip[aria-pressed="true"] span { opacity: 0; transform: scale(.3); }
+.chip-shelf-count { flex: 1; font-size: 24px; line-height: 44px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; text-align: right; }
+.chip-shelf-clear { width: 72px; margin-left: 16px; padding: 0; }
+.chip-shelf-bar [aria-disabled="true"] { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 22%, transparent); color: color-mix(in oklab, var(--ink) 78%, transparent); font-weight: 400; cursor: default; transform: none; }
+.chip-shelf-shelf { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.chip-shelf-shelf svg { scale: 1.16; transform-origin: 0 0; }
+.chip-shelf-shelf svg, .chip-shelf-pads { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; }
+.chip-shelf-pad { transition: transform calc(.4s / var(--speed)) cubic-bezier(.65, 0, .35, 1); transition-delay: inherit; transform: translateY(4px); }
+.chip-shelf-tint { opacity: 0; transition: opacity calc(.4s / var(--speed)); }
+.chip-shelf-pad[data-on] { transform: none; }
+.chip-shelf-pad[data-on] .chip-shelf-tint { opacity: 1; }
+.chip-shelf-item { position: absolute; left: 36px; top: 0; transform: translate(calc(var(--s) * 48px), var(--y)); transition: transform calc(.6s / var(--speed)) cubic-bezier(.65, 0, .35, 1) calc(var(--s) * 18ms / var(--speed)); }
+.chip-shelf-item g { --g: var(--c1); --f: var(--c2); --gd: color-mix(in oklab, var(--c1) 66%, #06140e); --gl: color-mix(in oklab, var(--c1) 62%, #cfe88a); transform-origin: 0 0; transition: transform calc(.45s / var(--speed)) cubic-bezier(.3, 1.35, .5, 1) calc((var(--s) * 18ms + .12s) / var(--speed)), opacity calc(.15s / var(--speed)) linear calc((var(--s) * 18ms + .12s) / var(--speed)); }
+.chip-shelf-item[data-out] { transition-delay: 1s; transition-duration: 0s; }
+.chip-shelf-item[data-out] g { transform: translateY(12px) scale(.3, .1); opacity: 0; transition: transform calc(.28s / var(--speed)) cubic-bezier(.6, 0, .9, .4), opacity calc(.08s / var(--speed)) linear calc(.2s / var(--speed)); }
+@media (prefers-reduced-motion: reduce) {
+  .chip-shelf * { transition: none !important; }
+}
+</style>
+
+<div class="chip-shelf" role="group" aria-label="Filter plants">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="chip-shelf-g5" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.1"/><stop offset="0.3" stop-color="#fff" stop-opacity="0.24"/><stop offset="0.62" stop-color="#000" stop-opacity="0.08"/><stop offset="1" stop-color="#000" stop-opacity="0.36"/></linearGradient><linearGradient id="chip-shelf-g1" x1="0.12" y1="0" x2="0.82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.45" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity="0.28"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity="0.22"/></linearGradient><linearGradient id="chip-shelf-g2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity="0.6"/><stop offset="0.4" stop-color="color-mix(in oklab, var(--c1) 58%, #fff)" stop-opacity="0.66"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.58" stop-color="color-mix(in oklab, var(--c1) 92%, #fff)" stop-opacity="0.6"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 84%, #000)" stop-opacity="0.55"/></linearGradient><linearGradient id="chip-shelf-g3" x1="0" y1="0" x2="1" y2="0.7"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.4"/><stop offset="1" stop-color="#fff" stop-opacity="0.95"/></linearGradient><linearGradient id="chip-shelf-g4" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1)" stop-opacity="0.15"/><stop offset="0.5" stop-color="color-mix(in oklab, var(--c1) 78%, #000)" stop-opacity="0.5"/><stop offset="1" stop-color="var(--c1)" stop-opacity="0.2"/></linearGradient>
+    <g id="chip-shelf-glass"><ellipse cx="6" cy="10" rx="42" ry="19" fill="var(--ink)" fill-opacity=".1"/><path fill="#fff" fill-opacity=".25" d="M-37.2 0C-37.2 -2.3 -35.7 -4.4 -32.9 -6L-10.4 -19C-7.6 -20.6 -3.9 -21.5 0 -21.5L0 -21.5C3.9 -21.5 7.6 -20.6 10.4 -19L32.9 -6C35.7 -4.4 37.2 -2.3 37.2 0L37.2 9C37.2 11.3 35.7 13.4 32.9 15L10.4 28C7.6 29.6 3.9 30.5 0 30.5L0 30.5C-3.9 30.5 -7.6 29.6 -10.4 28L-32.9 15C-35.7 13.4 -37.2 11.3 -37.2 9Z"/><path fill="url(#chip-shelf-g2)" d="M37.2 0C37.2 2.3 35.7 4.4 32.9 6L10.4 19C7.6 20.6 3.9 21.5 0 21.5L0 21.5C-3.9 21.5 -7.6 20.6 -10.4 19L-32.9 6C-35.7 4.4 -37.2 2.3 -37.2 0L-37.2 9C-37.2 11.3 -35.7 13.4 -32.9 15L-10.4 28C-7.6 29.6 -3.9 30.5 0 30.5L0 30.5C3.9 30.5 7.6 29.6 10.4 28L32.9 15C35.7 13.4 37.2 11.3 37.2 9Z"/><path fill="url(#chip-shelf-g1)" stroke="url(#chip-shelf-g3)" stroke-width="1.3" d="M-10.4 -19C-7.6 -20.6 -3.9 -21.5 0 -21.5L0 -21.5C3.9 -21.5 7.6 -20.6 10.4 -19L32.9 -6C35.7 -4.4 37.2 -2.3 37.2 0L37.2 0C37.2 2.3 35.7 4.4 32.9 6L10.4 19C7.6 20.6 3.9 21.5 0 21.5L0 21.5C-3.9 21.5 -7.6 20.6 -10.4 19L-32.9 6C-35.7 4.4 -37.2 2.3 -37.2 0L-37.2 0C-37.2 -2.3 -35.7 -4.4 -32.9 -6Z"/><path fill="none" stroke="url(#chip-shelf-g4)" d="M37.2 9C37.2 11.3 35.7 13.4 32.9 15L10.4 28C7.6 29.6 3.9 30.5 0 30.5L0 30.5C-3.9 30.5 -7.6 29.6 -10.4 28L-32.9 15C-35.7 13.4 -37.2 11.3 -37.2 9"/></g>
+    <path id="chip-shelf-fill" fill="var(--c1)" fill-opacity=".5" d="M-37.2 0C-37.2 -2.3 -35.7 -4.4 -32.9 -6L-10.4 -19C-7.6 -20.6 -3.9 -21.5 0 -21.5L0 -21.5C3.9 -21.5 7.6 -20.6 10.4 -19L32.9 -6C35.7 -4.4 37.2 -2.3 37.2 0L37.2 9C37.2 11.3 35.7 13.4 32.9 15L10.4 28C7.6 29.6 3.9 30.5 0 30.5L0 30.5C-3.9 30.5 -7.6 29.6 -10.4 28L-32.9 15C-35.7 13.4 -37.2 11.3 -37.2 9Z"/>
+    <g id="chip-shelf-pot"><path fill="var(--k)" d="M-16.5-21L-12.5-1A12.5 7.2 0 0 0 12.5-1L16.5-21Z"/><path fill="url(#chip-shelf-g5)" d="M-16.5-21L-12.5-1A12.5 7.2 0 0 0 12.5-1L16.5-21Z"/><path fill="var(--k)" d="M-19-25V-19.500A19 11 0 0 0 19-19.500V-25Z"/><path fill="url(#chip-shelf-g5)" d="M-19-25V-19.500A19 11 0 0 0 19-19.500V-25Z"/><ellipse cy="-25" rx="19" ry="11" fill="var(--k)"/><ellipse cy="-25" rx="19" ry="11" fill="#fff" fill-opacity=".36"/><ellipse cy="-24.5" rx="15.5" ry="8.8" fill="#3a2418"/></g>
+    <g id="chip-shelf-snake"><path fill="var(--g)" d="M-8 -27Q-7 -45 -17 -64Q-15 -43 -8 -27Z"/><path fill="var(--gd)" d="M-8 -27Q-23 -41 -17 -64Q-15 -43 -8 -27Z"/><path fill="var(--gl)" d="M8 -27Q23 -38 17 -59Q15 -41 8 -27Z"/><path fill="var(--gd)" d="M8 -27Q7 -43 17 -59Q15 -41 8 -27Z"/><path fill="var(--g)" d="M-2 -29Q8 -53 -5 -82Q-1 -53 -2 -29Z"/><path fill="var(--gd)" d="M-2 -29Q-10 -52 -5 -82Q-1 -53 -2 -29Z"/><path fill="var(--gl)" d="M4 -26Q11 -45 7 -70Q2 -46 4 -26Z"/><path fill="var(--gd)" d="M4 -26Q-6 -47 7 -70Q2 -46 4 -26Z"/><path fill="var(--g)" d="M-5 -23Q2 -36 -10 -47Q-5 -34 -5 -23Z"/><path fill="var(--gd)" d="M-5 -23Q-13 -33 -10 -47Q-5 -34 -5 -23Z"/><path fill="var(--gl)" d="M2 -22Q10 -30 10 -44Q4 -33 2 -22Z"/><path fill="var(--gd)" d="M2 -22Q-3 -35 10 -44Q4 -33 2 -22Z"/></g>
+    <g id="chip-shelf-cactus"><path fill="var(--g)" d="M-10-22V-66A10 10 0 0 1 10-66V-22A10 5 0 0 1-10-22Z"/><path fill="var(--gd)" d="M3-75.500A10 10 0 0 1 10-66V-22A10 5 0 0 1 3-17.500Z"/><path fill="none" stroke="var(--g)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" d="M-9-40H-13Q-19-40-19-46V-54"/><path fill="none" stroke="var(--gd)" stroke-width="9" stroke-linecap="round" d="M9-48H14Q20-48 20-54V-61"/><path fill="none" stroke="var(--gl)" stroke-width="1.6" stroke-linecap="round" d="M-5.5-67V-24M0-71V-22M-20.5-54V-46"/><path fill="var(--f)" d="M0-75Q-9-78-7-84Q-3-83-2-80Q-2-86 1-88Q5-85 4-80Q6-83 10-82Q10-76 0-75Z"/></g>
+    <g id="chip-shelf-ball"><path d="M0-24V-50" fill="none" stroke="#7a4a2e" stroke-width="3.4" stroke-linecap="round"/><circle cy="-64" r="21" fill="var(--g)"/><path fill="var(--gd)" d="M16-77.500A21 21 0 0 1-17-51.500Q8-50 16-77.500Z"/><path fill="var(--gl)" d="M-11 -73Q-6 -74 -4 -80Q-8 -76 -11 -73Z"/><path fill="var(--gl)" d="M-11 -73Q-10 -78 -4 -80Q-8 -76 -11 -73Z"/><path fill="var(--gl)" d="M-17 -63Q-12 -64 -10 -70Q-14 -66 -17 -63Z"/><path fill="var(--gl)" d="M-17 -63Q-16 -68 -10 -70Q-14 -66 -17 -63Z"/><path fill="var(--gl)" d="M-2 -68Q3 -69 5 -75Q1 -71 -2 -68Z"/><path fill="var(--gl)" d="M-2 -68Q-1 -73 5 -75Q1 -71 -2 -68Z"/><path fill="var(--gl)" d="M-7 -58Q-2 -59 0 -65Q-4 -61 -7 -58Z"/><path fill="var(--gl)" d="M-7 -58Q-6 -63 0 -65Q-4 -61 -7 -58Z"/><path fill="var(--gl)" d="M4 -59Q9 -60 11 -66Q7 -62 4 -59Z"/><path fill="var(--gl)" d="M4 -59Q5 -64 11 -66Q7 -62 4 -59Z"/><path fill="var(--g)" d="M-13 -50Q-8 -51 -6 -57Q-10 -53 -13 -50Z"/><path fill="var(--g)" d="M-13 -50Q-12 -55 -6 -57Q-10 -53 -13 -50Z"/><path fill="var(--g)" d="M1 -48Q6 -49 8 -55Q4 -51 1 -48Z"/><path fill="var(--g)" d="M1 -48Q2 -53 8 -55Q4 -51 1 -48Z"/><path fill="var(--g)" d="M11 -53Q16 -54 18 -60Q14 -56 11 -53Z"/><path fill="var(--g)" d="M11 -53Q12 -58 18 -60Q14 -56 11 -53Z"/><path fill="var(--g)" d="M6 -72Q11 -73 13 -79Q9 -75 6 -72Z"/><path fill="var(--g)" d="M6 -72Q7 -77 13 -79Q9 -75 6 -72Z"/></g>
+    <g id="chip-shelf-fern"><path fill="var(--gl)" d="M0 -26Q-6 -50 -34 -47Q-10 -45 0 -26Z"/><path fill="var(--gd)" d="M0 -26Q-13 -39 -34 -47Q-10 -45 0 -26Z"/><path fill="var(--g)" d="M0 -26Q13 -38 34 -45Q10 -44 0 -26Z"/><path fill="var(--gd)" d="M0 -26Q7 -50 34 -45Q10 -44 0 -26Z"/><path fill="var(--gl)" d="M0 -26Q2 -52 -24 -66Q-3 -49 0 -26Z"/><path fill="var(--gd)" d="M0 -26Q-9 -45 -24 -66Q-3 -49 0 -26Z"/><path fill="var(--g)" d="M0 -26Q9 -44 25 -64Q4 -48 0 -26Z"/><path fill="var(--gd)" d="M0 -26Q-2 -52 25 -64Q4 -48 0 -26Z"/><path fill="var(--gl)" d="M0 -26Q6 -51 -9 -78Q0 -50 0 -26Z"/><path fill="var(--gd)" d="M0 -26Q-7 -49 -9 -78Q0 -50 0 -26Z"/><path fill="var(--g)" d="M0 -26Q7 -48 11 -76Q1 -49 0 -26Z"/><path fill="var(--gd)" d="M0 -26Q-5 -51 11 -76Q1 -49 0 -26Z"/><path fill="var(--gl)" d="M0 -26Q-11 -44 -30 -31Q-12 -37 0 -26Z"/><path fill="var(--gd)" d="M0 -26Q-13 -31 -30 -31Q-12 -37 0 -26Z"/><path fill="var(--g)" d="M0 -26Q13 -30 30 -30Q12 -37 0 -26Z"/><path fill="var(--gd)" d="M0 -26Q11 -43 30 -30Q12 -37 0 -26Z"/><path fill="var(--gl)" d="M0 -25Q6 -39 -1 -56Q0 -39 0 -25Z"/><path fill="var(--g)" d="M0 -25Q-6 -39 -1 -56Q0 -39 0 -25Z"/></g>
+    <g id="chip-shelf-aloe"><path fill="var(--gl)" d="M-3 -24Q-7 -41 -27 -40Q-11 -35 -3 -24Z"/><path fill="var(--gd)" d="M-3 -24Q-15 -30 -27 -40Q-11 -35 -3 -24Z"/><path fill="var(--g)" d="M3 -24Q15 -29 27 -39Q11 -35 3 -24Z"/><path fill="var(--gd)" d="M3 -24Q8 -41 27 -39Q11 -35 3 -24Z"/><path fill="var(--g)" d="M-2 -24Q-1 -44 -20 -56Q-7 -40 -2 -24Z"/><path fill="var(--gd)" d="M-2 -24Q-13 -37 -20 -56Q-7 -40 -2 -24Z"/><path fill="var(--gl)" d="M3 -24Q13 -36 21 -55Q7 -40 3 -24Z"/><path fill="var(--gd)" d="M3 -24Q1 -44 21 -55Q7 -40 3 -24Z"/><path fill="var(--g)" d="M-1 -24Q5 -44 -8 -66Q-2 -43 -1 -24Z"/><path fill="var(--gd)" d="M-1 -24Q-9 -42 -8 -66Q-2 -43 -1 -24Z"/><path fill="var(--g)" d="M1 -24Q10 -42 9 -65Q3 -43 1 -24Z"/><path fill="var(--gd)" d="M1 -24Q-4 -44 9 -65Q3 -43 1 -24Z"/><path fill="var(--gl)" d="M-2 -24Q-3 -37 -16 -31Q-6 -31 -2 -24Z"/><path fill="var(--gd)" d="M-2 -24Q-10 -24 -16 -31Q-6 -31 -2 -24Z"/><path fill="var(--g)" d="M2 -24Q10 -24 17 -30Q7 -30 2 -24Z"/><path fill="var(--gd)" d="M2 -24Q5 -37 17 -30Q7 -30 2 -24Z"/><path fill="var(--g)" d="M0 -24Q7 -37 0 -52Q0 -37 0 -24Z"/><path fill="var(--gd)" d="M0 -24Q-7 -37 0 -52Q0 -37 0 -24Z"/></g>
+    <g id="chip-shelf-bush"><path d="M0-24V-40" fill="none" stroke="var(--gd)" stroke-width="2.4" stroke-linecap="round"/><path fill="var(--g)" d="M-15 -26Q-11 -36 -22 -39Q-18 -32 -15 -26Z"/><path fill="var(--gd)" d="M-15 -26Q-26 -28 -22 -39Q-18 -32 -15 -26Z"/><path fill="var(--g)" d="M-14 -26Q-3 -30 -8 -42Q-11 -33 -14 -26Z"/><path fill="var(--gd)" d="M-14 -26Q-19 -36 -8 -42Q-11 -33 -14 -26Z"/><path fill="var(--g)" d="M13 -26Q24 -27 22 -39Q17 -32 13 -26Z"/><path fill="var(--gd)" d="M13 -26Q10 -37 22 -39Q17 -32 13 -26Z"/><path fill="var(--g)" d="M14 -26Q19 -36 8 -42Q11 -33 14 -26Z"/><path fill="var(--gd)" d="M14 -26Q3 -30 8 -42Q11 -33 14 -26Z"/><path fill="var(--g)" d="M-20 -37Q-16 -47 -27 -50Q-23 -43 -20 -37Z"/><path fill="var(--gd)" d="M-20 -37Q-31 -39 -27 -50Q-23 -43 -20 -37Z"/><path fill="var(--g)" d="M-19 -37Q-8 -41 -13 -53Q-16 -44 -19 -37Z"/><path fill="var(--gd)" d="M-19 -37Q-24 -47 -13 -53Q-16 -44 -19 -37Z"/><path fill="var(--g)" d="M18 -37Q29 -38 27 -50Q22 -43 18 -37Z"/><path fill="var(--gd)" d="M18 -37Q15 -48 27 -50Q22 -43 18 -37Z"/><path fill="var(--g)" d="M19 -37Q24 -47 13 -53Q16 -44 19 -37Z"/><path fill="var(--gd)" d="M19 -37Q8 -41 13 -53Q16 -44 19 -37Z"/><path fill="var(--g)" d="M-12 -48Q-8 -58 -19 -61Q-15 -54 -12 -48Z"/><path fill="var(--gd)" d="M-12 -48Q-23 -50 -19 -61Q-15 -54 -12 -48Z"/><path fill="var(--g)" d="M-11 -48Q0 -52 -5 -64Q-8 -55 -11 -48Z"/><path fill="var(--gd)" d="M-11 -48Q-16 -58 -5 -64Q-8 -55 -11 -48Z"/><path fill="var(--g)" d="M10 -48Q21 -49 19 -61Q14 -54 10 -48Z"/><path fill="var(--gd)" d="M10 -48Q7 -59 19 -61Q14 -54 10 -48Z"/><path fill="var(--g)" d="M11 -48Q16 -58 5 -64Q8 -55 11 -48Z"/><path fill="var(--gd)" d="M11 -48Q0 -52 5 -64Q8 -55 11 -48Z"/><path fill="var(--g)" d="M-1 -55Q10 -56 8 -68Q3 -61 -1 -55Z"/><path fill="var(--gd)" d="M-1 -55Q-4 -66 8 -68Q3 -61 -1 -55Z"/><path fill="var(--g)" d="M0 -55Q5 -65 -6 -71Q-3 -62 0 -55Z"/><path fill="var(--gd)" d="M0 -55Q-11 -59 -6 -71Q-3 -62 0 -55Z"/><path fill="var(--gl)" d="M-8 -37Q-4 -47 -15 -50Q-11 -43 -8 -37Z"/><path fill="var(--g)" d="M-8 -37Q-19 -39 -15 -50Q-11 -43 -8 -37Z"/><path fill="var(--gl)" d="M-7 -37Q4 -41 -1 -53Q-4 -44 -7 -37Z"/><path fill="var(--gd)" d="M-7 -37Q-12 -47 -1 -53Q-4 -44 -7 -37Z"/><path fill="var(--gl)" d="M6 -37Q17 -38 15 -50Q10 -43 6 -37Z"/><path fill="var(--g)" d="M6 -37Q3 -48 15 -50Q10 -43 6 -37Z"/><path fill="var(--gl)" d="M7 -37Q12 -47 1 -53Q4 -44 7 -37Z"/><path fill="var(--gd)" d="M7 -37Q-4 -41 1 -53Q4 -44 7 -37Z"/><path fill="var(--gl)" d="M-1 -44Q10 -45 8 -57Q3 -50 -1 -44Z"/><path fill="var(--g)" d="M-1 -44Q-4 -55 8 -57Q3 -50 -1 -44Z"/><path fill="var(--gl)" d="M0 -44Q5 -54 -6 -60Q-3 -51 0 -44Z"/><path fill="var(--gd)" d="M0 -44Q-11 -48 -6 -60Q-3 -51 0 -44Z"/></g>
+    <g id="chip-shelf-bloom"><path d="M0-24Q-4 -38 -15 -55" fill="none" stroke="var(--gd)" stroke-width="2" stroke-linecap="round"/><path d="M0-24Q1 -48 2 -69" fill="none" stroke="var(--gd)" stroke-width="2" stroke-linecap="round"/><path d="M0-24Q5 -40 17 -57" fill="none" stroke="var(--gd)" stroke-width="2" stroke-linecap="round"/><path d="M0-24Q-1 -34 -3 -48" fill="none" stroke="var(--gd)" stroke-width="2" stroke-linecap="round"/><path fill="var(--g)" d="M0 -25Q-6 -37 -22 -34Q-9 -32 0 -25Z"/><path fill="var(--gd)" d="M0 -25Q-11 -26 -22 -34Q-9 -32 0 -25Z"/><path fill="var(--g)" d="M0 -25Q11 -26 22 -33Q9 -31 0 -25Z"/><path fill="var(--gd)" d="M0 -25Q7 -37 22 -33Q9 -31 0 -25Z"/><path fill="var(--gl)" d="M0 -25Q0 -35 -10 -42Q-4 -33 0 -25Z"/><path fill="var(--g)" d="M0 -25Q-9 -30 -10 -42Q-4 -33 0 -25Z"/><path fill="var(--g)" d="M0 -25Q9 -30 11 -42Q5 -33 0 -25Z"/><path fill="var(--gd)" d="M0 -25Q1 -35 11 -42Q5 -33 0 -25Z"/><g fill="var(--f)" transform="translate(-15 -55)"><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(0)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(72)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(144)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(216)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(288)"/><circle r="3.6" fill="#ffdf8e"/></g><g fill="var(--f)" transform="translate(2 -69)"><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(20)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(92)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(164)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(236)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(308)"/><circle r="3.6" fill="#ffdf8e"/></g><g fill="var(--f)" transform="translate(17 -57)"><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(40)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(112)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(184)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(256)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(328)"/><circle r="3.6" fill="#ffdf8e"/></g><g fill="var(--f)" transform="translate(-3 -48)"><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(60)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(132)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(204)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(276)"/><ellipse rx="4.6" ry="5.6" cy="-6" transform="rotate(348)"/><circle r="3.6" fill="#ffdf8e"/></g></g>
+    <g id="chip-shelf-rubber"><path d="M0-24V-70" fill="none" stroke="var(--gd)" stroke-width="2.4" stroke-linecap="round"/><path fill="var(--gl)" d="M0 -28Q-5 -48 -27 -42Q-10 -38 0 -28Z"/><path fill="var(--g)" d="M0 -28Q-16 -28 -27 -42Q-10 -38 0 -28Z"/><path fill="var(--g)" d="M0 -35Q16 -35 27 -49Q10 -45 0 -35Z"/><path fill="var(--gd)" d="M0 -35Q5 -55 27 -49Q10 -45 0 -35Z"/><path fill="var(--gl)" d="M0 -47Q-4 -67 -25 -61Q-9 -57 0 -47Z"/><path fill="var(--g)" d="M0 -47Q-15 -47 -25 -61Q-9 -57 0 -47Z"/><path fill="var(--g)" d="M0 -54Q15 -54 24 -68Q9 -64 0 -54Z"/><path fill="var(--gd)" d="M0 -54Q3 -74 24 -68Q9 -64 0 -54Z"/><path fill="var(--gl)" d="M0 -64Q11 -76 -1 -90Q0 -76 0 -64Z"/><path fill="var(--g)" d="M0 -64Q-12 -75 -1 -90Q0 -76 0 -64Z"/></g>
+  </defs></svg>
+  <div class="chip-shelf-bar">
+    <div class="chip-shelf-row">
+      <button class="chip-shelf-chip" type="button" value="shade" aria-pressed="false"><svg viewBox="0 0 18 14" aria-hidden="true"><path d="M3.5 7.5 8 12 16 2.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Shade<span>5</span></button>
+      <button class="chip-shelf-chip" type="button" value="sun" aria-pressed="false"><svg viewBox="0 0 18 14" aria-hidden="true"><path d="M3.5 7.5 8 12 16 2.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Sun<span>7</span></button>
+      <button class="chip-shelf-chip" type="button" value="pet" aria-pressed="false"><svg viewBox="0 0 18 14" aria-hidden="true"><path d="M3.5 7.5 8 12 16 2.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Pet safe<span>7</span></button>
+      <button class="chip-shelf-chip" type="button" value="easy" aria-pressed="false"><svg viewBox="0 0 18 14" aria-hidden="true"><path d="M3.5 7.5 8 12 16 2.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Easy care<span>6</span></button>
+      <button class="chip-shelf-chip" type="button" value="bloom" aria-pressed="false"><svg viewBox="0 0 18 14" aria-hidden="true"><path d="M3.5 7.5 8 12 16 2.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Flowers<span>3</span></button>
+      <button class="chip-shelf-chip" type="button" value="edible" aria-pressed="false"><svg viewBox="0 0 18 14" aria-hidden="true"><path d="M3.5 7.5 8 12 16 2.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Edible<span>4</span></button>
+    </div>
+    <div class="chip-shelf-count"><span class="chip-shelf-number">12</span> <span data-edit="noun">plants</span></div>
+    <button class="chip-shelf-clear" type="button" aria-disabled="true">Clear</button>
+  </div>
+  <svg class="chip-shelf-pads" aria-hidden="true"><g transform="translate(36 172)"><g class="chip-shelf-pad" data-pad="0" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g><g transform="translate(132 172)"><g class="chip-shelf-pad" data-pad="2" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g><g transform="translate(228 172)"><g class="chip-shelf-pad" data-pad="4" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g><g transform="translate(324 172)"><g class="chip-shelf-pad" data-pad="6" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g><g transform="translate(420 172)"><g class="chip-shelf-pad" data-pad="8" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g><g transform="translate(516 172)"><g class="chip-shelf-pad" data-pad="10" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g><g transform="translate(84 200)"><g class="chip-shelf-pad" data-pad="1" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g><g transform="translate(180 200)"><g class="chip-shelf-pad" data-pad="3" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g><g transform="translate(276 200)"><g class="chip-shelf-pad" data-pad="5" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g><g transform="translate(372 200)"><g class="chip-shelf-pad" data-pad="7" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g><g transform="translate(468 200)"><g class="chip-shelf-pad" data-pad="9" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g><g transform="translate(564 200)"><g class="chip-shelf-pad" data-pad="11" data-on><use class="chip-shelf-tint" href="#chip-shelf-fill"/><use href="#chip-shelf-glass"/></g></g></svg>
+  <ul class="chip-shelf-shelf" aria-label="Plants that fit">
+    <li class="chip-shelf-item" data-tags="shade easy" style="--s:0;--y:172px"><svg role="img" aria-label="Snake plant"><g style="--k:var(--c2)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-snake"/></g></svg></li>
+    <li class="chip-shelf-item" data-tags="sun pet easy bloom" style="--s:1;--y:200px"><svg role="img" aria-label="Cactus"><g style="--k:var(--pale)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-cactus"/></g></svg></li>
+    <li class="chip-shelf-item" data-tags="sun edible" style="--s:2;--y:172px"><svg role="img" aria-label="Bay tree"><g style="--k:var(--c2)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-ball"/></g></svg></li>
+    <li class="chip-shelf-item" data-tags="shade pet" style="--s:3;--y:200px"><svg role="img" aria-label="Fern"><g style="--k:var(--pale)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-fern"/></g></svg></li>
+    <li class="chip-shelf-item" data-tags="sun easy" style="--s:4;--y:172px"><svg role="img" aria-label="Aloe"><g style="--k:var(--c2);--g:color-mix(in oklab,var(--c1) 76%,#d6f2ee)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-aloe"/></g></svg></li>
+    <li class="chip-shelf-item" data-tags="sun pet edible" style="--s:5;--y:200px"><svg role="img" aria-label="Basil"><g style="--k:var(--pale)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-bush"/></g></svg></li>
+    <li class="chip-shelf-item" data-tags="sun bloom" style="--s:6;--y:172px"><svg role="img" aria-label="Geranium"><g style="--k:var(--c2)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-bloom"/></g></svg></li>
+    <li class="chip-shelf-item" data-tags="shade easy" style="--s:7;--y:200px"><svg role="img" aria-label="Rubber plant"><g style="--k:var(--pale)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-rubber"/></g></svg></li>
+    <li class="chip-shelf-item" data-tags="sun pet edible" style="--s:8;--y:172px"><svg role="img" aria-label="Olive tree"><g style="--k:var(--c2);--g:color-mix(in oklab,var(--c1) 72%,#cfe08a)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-ball"/></g></svg></li>
+    <li class="chip-shelf-item" data-tags="shade pet bloom" style="--s:9;--y:200px"><svg role="img" aria-label="Violet"><g style="--k:var(--pale);--f:color-mix(in oklab,var(--c2) 24%,#fff)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-bloom"/></g></svg></li>
+    <li class="chip-shelf-item" data-tags="sun pet easy edible" style="--s:10;--y:172px"><svg role="img" aria-label="Thyme"><g style="--k:var(--c2);--g:color-mix(in oklab,var(--c1) 72%,#cfe08a)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-bush"/></g></svg></li>
+    <li class="chip-shelf-item" data-tags="shade pet easy" style="--s:11;--y:200px"><svg role="img" aria-label="Parlor palm"><g style="--k:var(--c2);--g:color-mix(in oklab,var(--c1) 72%,#cfe08a)"><use href="#chip-shelf-pot"/><use href="#chip-shelf-fern"/></g></svg></li>
+  </ul>
+</div>
+
+<script>
+document.querySelectorAll('.chip-shelf').forEach(root => {
+  const $ = name => root.querySelector('.chip-shelf-' + name), all = name => [...root.querySelectorAll('.chip-shelf-' + name)];
+  root.addEventListener('click', event => event.isTrusted && $('count').setAttribute('role', 'status'), true);
+  const row = $('row'), chips = all('chip'), clear = $('clear'), items = all('item'), pads = all('pad');
+  const has = (item, tag) => item.dataset.tags.split(' ').includes(tag);
+  let on = [], before = null;
+  // Shade and sun add up. Everything else narrows down.
+  const light = tag => /shade|sun/.test(tag);
+  const fits = set => items.filter(item => set.every(tag => has(item, tag) || light(tag) && set.some(other => light(other) && has(item, other))));
+
+  const show = next => {
+    on = next;
+    const left = fits(on);
+    items.forEach(item => { item.toggleAttribute('data-out', !left.includes(item)); item.setAttribute('aria-hidden', !left.includes(item)); });
+    // The plants that stay take the first pads.
+    left.forEach((item, i) => { item.style.setProperty('--s', i); item.style.setProperty('--y', (i % 2 ? 200 : 172) + 'px'); item.style.zIndex = i % 2; });
+    pads.forEach(pad => pad.toggleAttribute('data-on', pad.dataset.pad < left.length));
+    chips.forEach(chip => {
+      const pressed = on.includes(chip.value), n = fits([...on.filter(tag => !light(tag) || !light(chip.value)), chip.value]).length;
+      chip.setAttribute('aria-pressed', pressed);
+      chip.setAttribute('aria-disabled', !pressed && n === 0);
+      chip.querySelector('span').textContent = n;
+    });
+    $('number').textContent = left.length;
+    clear.textContent = !on.length && before ? 'Undo' : 'Clear';
+    clear.setAttribute('aria-disabled', !on.length && !before);
+  };
+  chips.forEach(chip => chip.addEventListener('click', () => {
+    if (chip.getAttribute('aria-disabled') === 'true') return;
+    before = null;
+    show(on.includes(chip.value) ? on.filter(tag => tag !== chip.value) : [...on, chip.value]);
+  }));
+  // Clear becomes Undo until the next choice.
+  clear.addEventListener('click', () => {
+    if (on.length) { before = on; show([]); } else if (before) { const back = before; before = null; show(back); }
+  });
+
+  // The row fades only on a side that still hides chips.
+  const fade = () => {
+    row.style.setProperty('--l', Math.min(44, row.scrollLeft) + 'px');
+    row.style.setProperty('--r', Math.min(44, row.scrollWidth - row.clientWidth - row.scrollLeft) + 'px');
+  };
+  row.addEventListener('scroll', fade, { passive: true });
+  // A mouse can drag the row too, without pressing a chip.
+  let from = null, moved = false;
+  row.addEventListener('pointerdown', event => { moved = false; if (event.pointerType === 'mouse') from = event.clientX + row.scrollLeft; });
+  row.addEventListener('pointermove', event => {
+    if (from === null || !event.buttons) { from = null; return; }
+    if (Math.abs(from - event.clientX - row.scrollLeft) > 4) moved = true;
+    if (moved) row.scrollLeft = from - event.clientX;
+  });
+  row.addEventListener('click', event => { if (moved && event.isTrusted) { event.stopPropagation(); event.preventDefault(); } moved = false; }, true);
+  // Arrow keys walk through the choices.
+  root.addEventListener('keydown', event => {
+    const i = chips.indexOf(event.target), by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (i >= 0 && by) { event.preventDefault(); chips[i + by]?.focus(); }
+  });
+  show([]); fade();
+});
+</script>

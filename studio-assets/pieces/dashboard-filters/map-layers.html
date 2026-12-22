@@ -1,0 +1,159 @@
+<!--
+{
+  "name": "Lifted map",
+  "about": "Map filters where each kind of place sits on its own sheet of glass above the town.",
+  "motion": "Sheets lift apart as they are switched on and settle back as they go, and the chosen one can be faded with a slider.",
+  "notes": ["Each row is a radio that chooses a layer and a switch that shows it. The slider belongs to the chosen layer and moves on when that layer is hidden."],
+  "tags": ["filter", "map", "layers", "switches", "opacity", "isometric", "glass", "travel"],
+  "size": "t",
+  "frame": [248, 464],
+  "ground": "sky",
+  "controls": [
+    { "var": "--c1", "label": "Land", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Pins", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Water", "type": "color" },
+    { "var": "--ink", "label": "Text", "type": "color" },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 14, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "click": ".map-layers-all, .map-layers-on[value=\"0\"], .map-layers-radio[value=\"2\"], .map-layers-on[value=\"2\"]",
+    "every": 2400
+  }
+}
+-->
+<style>
+.map-layers {
+  --c1: #1b7a55;
+  --c2: #ff5a36;
+  --c3: #d3ecff;
+  --ink: #0f2a1f;
+  --frost: 5px;
+  --speed: 1;
+  position: relative;
+  width: 248px;
+  height: 464px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 20px;
+}
+.map-layers-defs { position: absolute; width: 0; height: 0; }
+.map-layers-layer { position: absolute; }
+.map-layers-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.map-layers-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.map-layers-shadow { left: -16px; top: 124px; width: 280px; height: 186px; }
+.map-layers-land { left: 0px; top: 122px; width: 248px; height: 162px; }
+.map-layers-town { left: 0px; top: 96px; width: 248px; height: 172px; }
+.map-layers-sheet { left: 8px; top: 141px; width: 232px; height: 142px; }
+.map-layers-sheet i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 232 142'%3E%3Cpath d='M2.2 68C2.2 64.6 4.5 61.4 8.6 59L100.4 6C104.5 3.6 110.2 2.3 116 2.3L116 2.3C121.8 2.3 127.5 3.6 131.6 6L223.4 59C227.5 61.4 229.8 64.6 229.8 68L229.8 74C229.8 77.4 227.5 80.6 223.4 83L131.6 136C127.5 138.4 121.8 139.7 116 139.7L116 139.7C110.2 139.7 104.5 138.4 100.4 136L8.6 83C4.5 80.6 2.2 77.4 2.2 74Z'/%3E%3C/svg%3E"); }
+.map-layers-plate { position: absolute; inset: -18px 0 18px; pointer-events: none; transform: translateY(calc(var(--at, 0) * -36px)); transition: transform calc(.75s / var(--speed)) cubic-bezier(.3, 1.3, .5, 1); }
+.map-layers-marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linecap: round; }
+.map-layers-trail { stroke: var(--c2); stroke-width: 5; stroke-dasharray: 1 9; }
+.map-layers-rim { stroke: var(--c2); stroke-width: 2.4; opacity: 0; transition: opacity .2s; }
+.map-layers-plate.is-picked .map-layers-rim { opacity: 1; }
+.map-layers-plate .map-layers-sheet svg { opacity: var(--a, 1); transition: opacity .3s; }
+.map-layers-plate .map-layers-sheet i { opacity: var(--a, 1); transition: opacity .3s; }
+.map-layers-marks { opacity: var(--a, 1); transition: opacity .3s; }
+.map-layers-panel { position: absolute; left: 0; right: 0; bottom: 0; }
+.map-layers-sum { position: absolute; left: 0; top: 0; margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.map-layers-sum b { display: block; font-size: 44px; line-height: 40px; font-weight: 700; letter-spacing: -.03em; }
+.map-layers-all { position: absolute; right: 0; top: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: inherit; background: #ffffff80; cursor: pointer; }
+.map-layers-row { box-sizing: border-box; display: flex; align-items: center; height: 44px; padding: 0 10px; border: solid #0000; border-width: 3px 0; border-radius: 15px; background-clip: padding-box; }
+.map-layers-row:has(.map-layers-radio:checked) { background: #ffffffa6; }
+.map-layers-pick { flex: 1; display: flex; align-items: center; gap: 8px; height: 44px; font-weight: 600; cursor: pointer; }
+.map-layers-pick svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.map-layers-pick b { margin-left: auto; padding-right: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.map-layers-switch { display: grid; align-items: center; height: 44px; margin: 0 -4px; padding: 0 4px; cursor: pointer; }
+.map-layers-switch i { width: 40px; height: 24px; border-radius: 12px; background: color-mix(in oklab, var(--ink) 42%, transparent); transition: background-color .2s; }
+.map-layers-switch i::after { content: ""; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px #0006; transition: transform .3s cubic-bezier(.3, 1.5, .5, 1); }
+.map-layers-on:checked + i { background: var(--ink); }
+.map-layers-on:checked + i::after { transform: translateX(16px); }
+.map-layers-radio, .map-layers-on { position: absolute; opacity: 0; pointer-events: none; }
+.map-layers-fade { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 10px; font-weight: 500; }
+.map-layers-fade svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; }
+.map-layers-fade path { fill: currentColor; stroke: none; }
+.map-layers-fade output { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+.map-layers-range { flex: 1; min-width: 0; height: 44px; margin: 0; -webkit-appearance: none; appearance: none; background: linear-gradient(90deg, var(--ink) var(--p), color-mix(in oklab, var(--ink) 28%, transparent) var(--p)) 0 50% / 100% 6px no-repeat; border-radius: 4px; cursor: ew-resize; }
+.map-layers-range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.map-layers-range::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.map-layers-range:disabled { opacity: .45; cursor: default; }
+.map-layers :focus-visible, .map-layers-row:has(.map-layers-radio:focus-visible), .map-layers-switch:has(:focus-visible) i { outline: 3px solid var(--ink); outline-offset: 2px; }
+.map-layers [hidden] { display: none; }
+.map-layers-say { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) {
+  .map-layers *, .map-layers-switch i::after { transition: none; }
+}
+</style>
+
+<div class="map-layers" role="group" aria-label="Map layers">
+  <svg class="map-layers-defs" aria-hidden="true"><defs><g id="map-layers-pin0"><ellipse cx="2" cy="1" rx="6" ry="3" fill="#000" fill-opacity=".22"/><path fill="var(--c2)" d="M0 0C-3-6-10-9-10-17a10 10 0 0 1 20 0C10-9 3-6 0 0z"/><path fill="#fff" fill-opacity=".28" d="M-10-17a10 10 0 0 1 20 0c0 1 0 1.700-.3 2.500C8-21-6-22-9.700-14.500-10-15.300-10-16-10-17z"/><g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -17) scale(.86)"><path d="M-5-3.5h8v4a4 4 0 0 1-4 4 4 4 0 0 1-4-4zM3-2.5h1.5a2 2 0 0 1 0 4H3" /></g></g><g id="map-layers-pin1"><ellipse cx="2" cy="1" rx="6" ry="3" fill="#000" fill-opacity=".22"/><path fill="var(--c2)" d="M0 0C-3-6-10-9-10-17a10 10 0 0 1 20 0C10-9 3-6 0 0z"/><path fill="#fff" fill-opacity=".28" d="M-10-17a10 10 0 0 1 20 0c0 1 0 1.700-.3 2.500C8-21-6-22-9.700-14.500-10-15.300-10-16-10-17z"/><g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -17) scale(.86)"><path d="M-2.7 5a1.8 1.8 0 1 1-3.6 0a1.8 1.8 0 1 1 3.6 0H1.5a2.5 2.5 0 0 0 0-5h-3a2.5 2.5 0 0 1 0-5H2.7a1.8 1.8 0 1 1 3.6 0a1.8 1.8 0 1 1-3.6 0"/></g></g><g id="map-layers-pin2"><ellipse cx="2" cy="1" rx="6" ry="3" fill="#000" fill-opacity=".22"/><path fill="var(--c2)" d="M0 0C-3-6-10-9-10-17a10 10 0 0 1 20 0C10-9 3-6 0 0z"/><path fill="#fff" fill-opacity=".28" d="M-10-17a10 10 0 0 1 20 0c0 1 0 1.700-.3 2.500C8-21-6-22-9.700-14.500-10-15.300-10-16-10-17z"/><g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -17) scale(.86)"><path d="M-3 6V-6H.5a3.5 3.5 0 0 1 0 7H-3"/></g></g></defs></svg>
+  <div class="map-layers-layer map-layers-shadow"><svg viewBox="-16 142 280 186" aria-hidden="true"><defs><filter id="map-layers-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="9"/></filter></defs><path d="M106.7 174C111.3 171.3 117.5 169.9 124 169.9L124 169.9C130.5 169.9 136.7 171.3 141.3 174L229.7 225C234.2 227.7 236.8 231.2 236.8 235L236.8 235C236.8 238.8 234.2 242.3 229.7 245L141.3 296C136.7 298.7 130.5 300.1 124 300.1L124 300.1C117.5 300.1 111.3 298.7 106.7 296L18.3 245C13.8 242.3 11.2 238.8 11.2 235L11.2 235C11.2 231.2 13.8 227.7 18.3 225Z" fill="color-mix(in oklab, var(--c1) 50%, #000)" fill-opacity=".5" filter="url(#map-layers-g1)"/></svg></div>
+  <div class="map-layers-layer map-layers-land"><svg viewBox="0 140 248 162" aria-hidden="true"><defs><linearGradient id="map-layers-w"><stop stop-color="#000" stop-opacity=".05"/><stop offset=".41" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".26"/><stop offset=".6" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient><linearGradient id="map-layers-l" x1=".1" y1="0" x2=".85" y2="1"><stop stop-color="#fff" stop-opacity=".46"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient></defs><g style="--k: var(--c1)"><g fill="var(--k)"><path id="map-layers-g2" d="M10.2 215A22 12.7 0 0 1 16.6 206L108.4 153A22 12.7 0 0 1 139.6 153L231.4 206A22 12.7 0 0 1 237.8 215L237.8 227A22 12.7 0 0 1 231.4 236L139.6 289A22 12.7 0 0 1 108.4 289L16.6 236A22 12.7 0 0 1 10.2 227Z"/></g><use href="#map-layers-g2" fill="url(#map-layers-w)"/><g fill="var(--k)"><path id="map-layers-g3" d="M139.6 153L231.4 206A22 12.7 0 0 1 231.4 224L139.6 277A22 12.7 0 0 1 108.4 277L16.6 224A22 12.7 0 0 1 16.6 206L108.4 153A22 12.7 0 0 1 139.6 153Z"/></g><use href="#map-layers-g3" fill="url(#map-layers-l)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></g><g transform="matrix(.866 .5 -.866 .5 124 144)"><clipPath id="map-layers-land"><rect width="142" height="142" rx="18"/></clipPath><g clip-path="url(#map-layers-land)"><path d="M0 92C22 84 26 108 48 112S88 122 98 136H0z" fill="var(--c3)"/><path d="M34 0V136M98 0V44M0 50H136M58 50V136M58 96H136" stroke="color-mix(in oklab, var(--c1) 30%, #fff)" stroke-width="7" fill="none"/></g></g></svg></div>
+  <div class="map-layers-layer map-layers-town"><svg viewBox="0 114 248 172" aria-hidden="true"><g style="--k: color-mix(in oklab, var(--c1) 34%, #fff)"><g fill="var(--k)"><path id="map-layers-g4" d="M104.7 148A3.7 2.1 0 0 1 105.8 146.5L119.7 138.5A3.7 2.1 0 0 1 124.9 138.5L138.7 146.5A3.7 2.1 0 0 1 139.8 148L139.8 164A3.7 2.1 0 0 1 138.7 165.5L124.9 173.5A3.7 2.1 0 0 1 119.7 173.5L105.8 165.5A3.7 2.1 0 0 1 104.7 164Z"/></g><use href="#map-layers-g4" fill="url(#map-layers-w)"/><g fill="var(--k)"><path id="map-layers-g5" d="M124.9 138.5L138.7 146.5A3.7 2.1 0 0 1 138.7 149.5L124.9 157.5A3.7 2.1 0 0 1 119.7 157.5L105.8 149.5A3.7 2.1 0 0 1 105.8 146.5L119.7 138.5A3.7 2.1 0 0 1 124.9 138.5Z"/></g><use href="#map-layers-g5" fill="url(#map-layers-l)" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/><g fill="var(--k)"><path id="map-layers-g6" d="M63.2 174A3.7 2.1 0 0 1 64.2 172.5L78.1 164.5A3.7 2.1 0 0 1 83.3 164.5L97.2 172.5A3.7 2.1 0 0 1 98.2 174L98.2 188A3.7 2.1 0 0 1 97.2 189.5L83.3 197.5A3.7 2.1 0 0 1 78.1 197.5L64.2 189.5A3.7 2.1 0 0 1 63.2 188Z"/></g><use href="#map-layers-g6" fill="url(#map-layers-w)"/><g fill="var(--k)"><path id="map-layers-g7" d="M83.3 164.5L97.2 172.5A3.7 2.1 0 0 1 97.2 175.5L83.3 183.5A3.7 2.1 0 0 1 78.1 183.5L64.2 175.5A3.7 2.1 0 0 1 64.2 172.5L78.1 164.5A3.7 2.1 0 0 1 83.3 164.5Z"/></g><use href="#map-layers-g7" fill="url(#map-layers-l)" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/><g fill="var(--k)"><path id="map-layers-g8" d="M160.2 174A3.7 2.1 0 0 1 161.2 172.5L175.1 164.5A3.7 2.1 0 0 1 180.3 164.5L194.1 172.5A3.7 2.1 0 0 1 195.2 174L195.2 194A3.7 2.1 0 0 1 194.1 195.5L180.3 203.5A3.7 2.1 0 0 1 175.1 203.5L161.2 195.5A3.7 2.1 0 0 1 160.2 194Z"/></g><use href="#map-layers-g8" fill="url(#map-layers-w)"/><g fill="var(--k)"><path id="map-layers-g9" d="M180.3 164.5L194.1 172.5A3.7 2.1 0 0 1 194.1 175.5L180.3 183.5A3.7 2.1 0 0 1 175.1 183.5L161.2 175.5A3.7 2.1 0 0 1 161.2 172.5L175.1 164.5A3.7 2.1 0 0 1 180.3 164.5Z"/></g><use href="#map-layers-g9" fill="url(#map-layers-l)" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/><g fill="var(--k)"><path id="map-layers-g10" d="M184.4 200A3.7 2.1 0 0 1 185.5 198.5L199.3 190.5A3.7 2.1 0 0 1 204.5 190.5L218.4 198.5A3.7 2.1 0 0 1 219.5 200L219.5 214A3.7 2.1 0 0 1 218.4 215.5L204.5 223.5A3.7 2.1 0 0 1 199.3 223.5L185.5 215.5A3.7 2.1 0 0 1 184.4 214Z"/></g><use href="#map-layers-g10" fill="url(#map-layers-w)"/><g fill="var(--k)"><path id="map-layers-g11" d="M204.5 190.5L218.4 198.5A3.7 2.1 0 0 1 218.4 201.5L204.5 209.5A3.7 2.1 0 0 1 199.3 209.5L185.5 201.5A3.7 2.1 0 0 1 185.5 198.5L199.3 190.5A3.7 2.1 0 0 1 204.5 190.5Z"/></g><use href="#map-layers-g11" fill="url(#map-layers-l)" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/><g fill="var(--k)"><path id="map-layers-g12" d="M116.9 205A3.7 2.1 0 0 1 117.9 203.5L131.8 195.5A3.7 2.1 0 0 1 137 195.5L150.8 203.5A3.7 2.1 0 0 1 151.9 205L151.9 219A3.7 2.1 0 0 1 150.8 220.5L137 228.5A3.7 2.1 0 0 1 131.8 228.5L117.9 220.5A3.7 2.1 0 0 1 116.9 219Z"/></g><use href="#map-layers-g12" fill="url(#map-layers-w)"/><g fill="var(--k)"><path id="map-layers-g13" d="M137 195.5L150.8 203.5A3.7 2.1 0 0 1 150.8 206.5L137 214.5A3.7 2.1 0 0 1 131.8 214.5L117.9 206.5A3.7 2.1 0 0 1 117.9 203.5L131.8 195.5A3.7 2.1 0 0 1 137 195.5Z"/></g><use href="#map-layers-g13" fill="url(#map-layers-l)" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/><g fill="var(--k)"><path id="map-layers-g14" d="M146.3 220A3.7 2.1 0 0 1 147.4 218.5L161.2 210.5A3.7 2.1 0 0 1 166.4 210.5L180.3 218.5A3.7 2.1 0 0 1 181.4 220L181.4 238A3.7 2.1 0 0 1 180.3 239.5L166.4 247.5A3.7 2.1 0 0 1 161.2 247.5L147.4 239.5A3.7 2.1 0 0 1 146.3 238Z"/></g><use href="#map-layers-g14" fill="url(#map-layers-w)"/><g fill="var(--k)"><path id="map-layers-g15" d="M166.4 210.5L180.3 218.5A3.7 2.1 0 0 1 180.3 221.5L166.4 229.5A3.7 2.1 0 0 1 161.2 229.5L147.4 221.5A3.7 2.1 0 0 1 147.4 218.5L161.2 210.5A3.7 2.1 0 0 1 166.4 210.5Z"/></g><use href="#map-layers-g15" fill="url(#map-layers-l)" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/><g fill="var(--k)"><path id="map-layers-g16" d="M77 226A3.7 2.1 0 0 1 78.1 224.5L92 216.5A3.7 2.1 0 0 1 97.2 216.5L111 224.5A3.7 2.1 0 0 1 112.1 226L112.1 242A3.7 2.1 0 0 1 111 243.5L97.2 251.5A3.7 2.1 0 0 1 92 251.5L78.1 243.5A3.7 2.1 0 0 1 77 242Z"/></g><use href="#map-layers-g16" fill="url(#map-layers-w)"/><g fill="var(--k)"><path id="map-layers-g17" d="M97.2 216.5L111 224.5A3.7 2.1 0 0 1 111 227.5L97.2 235.5A3.7 2.1 0 0 1 92 235.5L78.1 227.5A3.7 2.1 0 0 1 78.1 224.5L92 216.5A3.7 2.1 0 0 1 97.2 216.5Z"/></g><use href="#map-layers-g17" fill="url(#map-layers-l)" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/><g fill="var(--k)"><path id="map-layers-g18" d="M104.7 248A3.7 2.1 0 0 1 105.8 246.5L119.7 238.5A3.7 2.1 0 0 1 124.9 238.5L138.7 246.5A3.7 2.1 0 0 1 139.8 248L139.8 260A3.7 2.1 0 0 1 138.7 261.5L124.9 269.5A3.7 2.1 0 0 1 119.7 269.5L105.8 261.5A3.7 2.1 0 0 1 104.7 260Z"/></g><use href="#map-layers-g18" fill="url(#map-layers-w)"/><g fill="var(--k)"><path id="map-layers-g19" d="M124.9 238.5L138.7 246.5A3.7 2.1 0 0 1 138.7 249.5L124.9 257.5A3.7 2.1 0 0 1 119.7 257.5L105.8 249.5A3.7 2.1 0 0 1 105.8 246.5L119.7 238.5A3.7 2.1 0 0 1 124.9 238.5Z"/></g><use href="#map-layers-g19" fill="url(#map-layers-l)" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/></g></svg></div>
+  <div class="map-layers-plate" data-n="2"><div class="map-layers-layer map-layers-sheet"><i></i><svg viewBox="8 141 232 142" aria-hidden="true"><defs><linearGradient id="map-layers-g21" x1=".12" y1="0" x2=".82" y2="1"><stop stop-color="#fff" stop-opacity=".7"/><stop offset=".45" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 16%, #fff) 22%, #fff)" stop-opacity=".28"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 16%, #fff) 70%, #fff)" stop-opacity=".42"/></linearGradient><linearGradient id="map-layers-g22" x1="0" y1="0" x2="1" y2="0"><stop stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 16%, #fff) 46%, #fff)" stop-opacity=".6"/><stop offset=".4" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 16%, #fff) 58%, #fff)" stop-opacity=".66"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset=".58" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 16%, #fff) 92%, #fff)" stop-opacity=".6"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 16%, #fff) 84%, #000)" stop-opacity=".55"/></linearGradient><linearGradient id="map-layers-g23" x1="0" y1="0" x2="1" y2=".7"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient><linearGradient id="map-layers-g24" x1="0" y1="0" x2="1" y2="0"><stop stop-color="color-mix(in oklab, var(--c1) 16%, #fff)" stop-opacity=".15"/><stop offset=".5" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 16%, #fff) 78%, #000)" stop-opacity=".5"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 16%, #fff)" stop-opacity=".2"/></linearGradient></defs><g id="map-layers-pane"><path d="M237.8 209C237.8 212.4 235.5 215.6 231.4 218L139.6 271C135.5 273.4 129.8 274.7 124 274.7L124 274.7C118.2 274.7 112.5 273.4 108.4 271L16.6 218C12.5 215.6 10.2 212.4 10.2 209L10.2 215C10.2 218.4 12.5 221.6 16.6 224L108.4 277C112.5 279.4 118.2 280.7 124 280.7L124 280.7C129.8 280.7 135.5 279.4 139.6 277L231.4 224C235.5 221.6 237.8 218.4 237.8 215Z" fill="url(#map-layers-g22)"/><path d="M108.4 147C112.5 144.6 118.2 143.3 124 143.3L124 143.3C129.8 143.3 135.5 144.6 139.6 147L231.4 200C235.5 202.4 237.8 205.6 237.8 209L237.8 209C237.8 212.4 235.5 215.6 231.4 218L139.6 271C135.5 273.4 129.8 274.7 124 274.7L124 274.7C118.2 274.7 112.5 273.4 108.4 271L16.6 218C12.5 215.6 10.2 212.4 10.2 209L10.2 209C10.2 205.6 12.5 202.4 16.6 200Z" fill="url(#map-layers-g21)"/><g fill="none"><path d="M237.8 215C237.8 218.4 235.5 221.6 231.4 224L139.6 277C135.5 279.4 129.8 280.7 124 280.7L124 280.7C118.2 280.7 112.5 279.4 108.4 277L16.6 224C12.5 221.6 10.2 218.4 10.2 215" stroke="url(#map-layers-g24)"/><path d="M237.8 209C237.8 212.4 235.5 215.6 231.4 218L139.6 271C135.5 273.4 129.8 274.7 124 274.7L124 274.7C118.2 274.7 112.5 273.4 108.4 271L16.6 218C12.5 215.6 10.2 212.4 10.2 209" stroke="#fff" stroke-opacity=".8"/><path d="M108.4 147C112.5 144.6 118.2 143.3 124 143.3L124 143.3C129.8 143.3 135.5 144.6 139.6 147L231.4 200C235.5 202.4 237.8 205.6 237.8 209L237.8 209C237.8 212.4 235.5 215.6 231.4 218L139.6 271C135.5 273.4 129.8 274.7 124 274.7L124 274.7C118.2 274.7 112.5 273.4 108.4 271L16.6 218C12.5 215.6 10.2 212.4 10.2 209L10.2 209C10.2 205.6 12.5 202.4 16.6 200Z" stroke="url(#map-layers-g23)" stroke-width="1.3"/></g></g></svg></div><svg class="map-layers-marks" viewBox="0 0 248 464" aria-hidden="true"><path class="map-layers-rim" d="M139.6 147L231.4 200A22 12.7 0 0 1 231.4 218L139.6 271A22 12.7 0 0 1 108.4 271L16.6 218A22 12.7 0 0 1 16.6 200L108.4 147A22 12.7 0 0 1 139.6 147Z"/><use href="#map-layers-pin2" transform="translate(203.7 210) scale(1.12)"/><use href="#map-layers-pin2" transform="translate(44.3 214) scale(1.12)"/><use href="#map-layers-pin2" transform="translate(92.8 240) scale(1.12)"/><use href="#map-layers-pin2" transform="translate(150 245) scale(1.12)"/></svg></div>
+  <div class="map-layers-plate" data-n="1"><div class="map-layers-layer map-layers-sheet"><i></i><svg viewBox="8 141 232 142" aria-hidden="true"><use href="#map-layers-pane"/></svg></div><svg class="map-layers-marks" viewBox="0 0 248 464" aria-hidden="true"><g transform="matrix(.866 .5 -.866 .5 124 138)"><path class="map-layers-trail" d="M20 112C34 128 52 128 70 120S108 118 114 96 116 74 120 62"/></g><path class="map-layers-rim" d="M139.6 147L231.4 200A22 12.7 0 0 1 231.4 218L139.6 271A22 12.7 0 0 1 108.4 271L16.6 218A22 12.7 0 0 1 16.6 200L108.4 147A22 12.7 0 0 1 139.6 147Z"/><use href="#map-layers-pin1" transform="translate(44.3 204) scale(1.12)"/><use href="#map-layers-pin1" transform="translate(174.2 229) scale(1.12)"/><use href="#map-layers-pin1" transform="translate(80.7 233) scale(1.12)"/></svg></div>
+  <div class="map-layers-plate" data-n="0"><div class="map-layers-layer map-layers-sheet"><i></i><svg viewBox="8 141 232 142" aria-hidden="true"><use href="#map-layers-pane"/></svg></div><svg class="map-layers-marks" viewBox="0 0 248 464" aria-hidden="true"><path class="map-layers-rim" d="M139.6 147L231.4 200A22 12.7 0 0 1 231.4 218L139.6 271A22 12.7 0 0 1 108.4 271L16.6 218A22 12.7 0 0 1 16.6 200L108.4 147A22 12.7 0 0 1 139.6 147Z"/><use href="#map-layers-pin0" transform="translate(129.2 171) scale(1.12)"/><use href="#map-layers-pin0" transform="translate(75.5 202) scale(1.12)"/><use href="#map-layers-pin0" transform="translate(153.4 203) scale(1.12)"/><use href="#map-layers-pin0" transform="translate(195 213) scale(1.12)"/><use href="#map-layers-pin0" transform="translate(127.5 244) scale(1.12)"/></svg></div>
+  <p class="map-layers-sum"><b>12</b> of 12</p>
+  <button class="map-layers-all" type="button" hidden>Reset</button>
+  <div class="map-layers-panel">
+    <div class="map-layers-row">
+      <label class="map-layers-pick"><input class="map-layers-radio" type="radio" name="map-layers" value="0" checked><svg viewBox="-9 -9 18 18" aria-hidden="true"><path d="M-5-3.5h8v4a4 4 0 0 1-4 4 4 4 0 0 1-4-4zM3-2.5h1.5a2 2 0 0 1 0 4H3" /></svg><span>Food</span><b>5</b></label>
+      <label class="map-layers-switch"><input class="map-layers-on" type="checkbox" value="0" checked aria-label="Show food"><i></i></label>
+    </div>
+    <div class="map-layers-row">
+      <label class="map-layers-pick"><input class="map-layers-radio" type="radio" name="map-layers" value="1"><svg viewBox="-9 -9 18 18" aria-hidden="true"><path d="M-2.7 5a1.8 1.8 0 1 1-3.6 0a1.8 1.8 0 1 1 3.6 0H1.5a2.5 2.5 0 0 0 0-5h-3a2.5 2.5 0 0 1 0-5H2.7a1.8 1.8 0 1 1 3.6 0a1.8 1.8 0 1 1-3.6 0"/></svg><span>Walks</span><b>3</b></label>
+      <label class="map-layers-switch"><input class="map-layers-on" type="checkbox" value="1" checked aria-label="Show walks"><i></i></label>
+    </div>
+    <div class="map-layers-row">
+      <label class="map-layers-pick"><input class="map-layers-radio" type="radio" name="map-layers" value="2"><svg viewBox="-9 -9 18 18" aria-hidden="true"><path d="M-3 6V-6H.5a3.5 3.5 0 0 1 0 7H-3"/></svg><span>Parking</span><b>4</b></label>
+      <label class="map-layers-switch"><input class="map-layers-on" type="checkbox" value="2" checked aria-label="Show parking"><i></i></label>
+    </div>
+    <label class="map-layers-fade"><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="6.5"/><path d="M0-6.5a6.5 6.5 0 0 1 0 13z"/></svg><input class="map-layers-range" type="range" min="10" max="100" step="5" value="100" style="--p: 100%"><output>100%</output></label>
+  </div>
+  <p class="map-layers-say" role="status"></p>
+</div>
+
+<script>
+document.querySelectorAll('.map-layers').forEach(root => {
+  // How many places each layer of your map holds.
+  const places = [5, 3, 4];
+  const $$ = name => [...root.querySelectorAll('.map-layers-' + name)], switches = $$('on'), radios = $$('radio'), plates = $$('plate').reverse(), [all] = $$('all'), [sum] = $$('sum'), [range] = $$('range'), [say] = $$('say'), [fade] = $$('fade');
+  const names = $$('pick').map(label => label.querySelector('span').textContent), clear = [100, 80, 60], start = [...clear];
+  let before = null;
+  const show = () => {
+    let floor = 0, shown = 0;
+    // The slider always belongs to a layer that is showing.
+    const next = switches.findIndex(box => box.checked);
+    if (next > -1 && !switches[radios.findIndex(radio => radio.checked)].checked) radios[next].checked = true;
+    const pick = radios.findIndex(radio => radio.checked);
+    // From the lowest sheet up, so the list and the stack run in the same order.
+    [...plates.keys()].reverse().forEach(i => {
+      const on = switches[i].checked, plate = plates[i];
+      if (on) { floor++; shown += places[i]; }
+      plate.classList.toggle('is-picked', on && i === pick);
+      plate.style.setProperty('--at', floor);
+      plate.style.setProperty('--a', on ? clear[i] / 100 : 0);
+    });
+    const total = places.reduce((a, b) => a + b), full = switches.every(box => box.checked) && clear.every((value, i) => value === start[i]);
+    sum.firstChild.textContent = shown; sum.lastChild.textContent = ` of ${total}`;
+    all.hidden = full && !before; all.textContent = before ? 'Undo' : 'Reset';
+    range.value = clear[pick]; range.style.setProperty('--p', (clear[pick] - 10) / .9 + '%'); range.disabled = !switches[pick].checked;
+    range.setAttribute('aria-label', names[pick] + ' opacity'); fade.lastChild.textContent = clear[pick] + '%';
+    const words = `${shown} of ${total} places`;
+    if (say.textContent !== words) say.textContent = words;
+  };
+  switches.forEach((box, i) => box.addEventListener('change', () => { before = null; if (box.checked) radios[i].checked = true; show(); }));
+  radios.forEach(radio => radio.addEventListener('change', show));
+  range.addEventListener('input', () => { before = null; clear[radios.findIndex(radio => radio.checked)] = +range.value; show(); });
+  all.addEventListener('click', () => {
+    const pick = radios.findIndex(radio => radio.checked), now = [switches.map(box => box.checked), [...clear], pick], [on, seen, chosen] = before || [places.map(() => true), start, 0];
+    if (all.hidden) return;
+    before = before ? null : now;
+    switches.forEach((box, i) => { box.checked = on[i]; clear[i] = seen[i]; });
+    radios[chosen].checked = true;
+    show();
+  });
+  show();
+});
+</script>

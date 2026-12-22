@@ -1,0 +1,247 @@
+<!--
+{
+  "name": "Price tide",
+  "about": "A two-handle price filter for a used bike shop. Every bike is one block in a glass column, standing right above its price.",
+  "motion": "Color sinks out of the columns you leave behind, one after the next from the handle outward, and rises again when you come back.",
+  "notes": [
+    "The columns, the counts and the quick buttons are all worked out from the bikes array in the script. Put your own prices there.",
+    "The handles are two real range inputs. The two price boxes do the same job for people who would rather type."
+  ],
+  "tags": [
+    "price",
+    "range",
+    "slider",
+    "histogram",
+    "shop",
+    "filter",
+    "isometric",
+    "glass"
+  ],
+  "size": "w",
+  "frame": [
+    600,
+    232
+  ],
+  "ground": "cobalt",
+  "controls": [
+    {
+      "var": "--c2",
+      "label": "Bikes",
+      "type": "color",
+      "role": "main"
+    },
+    {
+      "var": "--c1",
+      "label": "Glass",
+      "type": "color",
+      "role": "accent"
+    },
+    {
+      "var": "--ink",
+      "label": "Text",
+      "type": "color"
+    },
+    {
+      "var": "--frost",
+      "label": "Frost",
+      "type": "range",
+      "min": 0,
+      "max": 8,
+      "step": 0.5,
+      "unit": "px"
+    },
+    {
+      "var": "--speed",
+      "label": "Speed",
+      "type": "range",
+      "min": 0.25,
+      "max": 2.5,
+      "step": 0.05
+    },
+    {
+      "key": "noun",
+      "label": "Item name",
+      "type": "text",
+      "max": 10
+    }
+  ],
+  "demo": {
+    "click": ".price-tide-quick",
+    "every": 2500
+  }
+}
+-->
+<style>
+.price-tide {
+  --c1: #bfd9ee;
+  --c2: #ff5a36;
+  --ink: #ffffff;
+  --frost: 1px;
+  --speed: 1;
+  position: relative;
+  width: 600px;
+  height: 232px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.price-tide-top { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.price-tide-field { position: relative; display: flex; align-items: center; width: 80px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 14px; background: color-mix(in oklab, var(--ink) 14%, transparent); font-size: 17px; font-weight: 600; cursor: text; }
+.price-tide-field input { width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; outline: 0; }
+.price-tide-field:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+.price-tide-top > span { width: 16px; text-align: center; }
+.price-tide-quicks { display: flex; gap: 4px; margin-left: auto; }
+.price-tide-quick { display: grid; align-content: center; justify-items: center; height: 44px; min-width: 88px; margin: 0; padding: 0 9px; border: 0; border-radius: 14px; background: color-mix(in oklab, var(--ink) 14%, transparent); color: inherit; font: inherit; font-size: 15px; line-height: 19px; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s, transform .15s; }
+.price-tide-quick em { font-style: normal; }
+.price-tide-quick span { display: flex; align-items: center; font-size: 14px; line-height: 17px; font-weight: 400; }
+.price-tide-quick b { font-weight: 400; }
+.price-tide-quick svg { width: 0; height: 10px; opacity: 0; transition: width .25s cubic-bezier(.22, 1, .36, 1), opacity .15s; }
+.price-tide-quick:hover { background: color-mix(in oklab, var(--ink) 24%, transparent); }
+.price-tide-quick:active { transform: scale(.97); }
+.price-tide-quick[aria-pressed="true"] { background: var(--ink); color: #121211; color: oklch(from var(--ink) calc((.6 - l) * 100) 0 0); }
+.price-tide-quick[aria-pressed="true"] svg { width: 14px; opacity: 1; }
+.price-tide-quick:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.price-tide-count { position: absolute; right: 0; top: 56px; font-size: 32px; line-height: 36px; font-weight: 700; letter-spacing: -.02em; }
+.price-tide-say { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.price-tide-chart { position: absolute; left: 18px; top: 58px; width: 564px; height: 128px; display: flex; }
+.price-tide-col { position: relative; width: 47px; height: 128px; }
+.price-tide-col svg { position: absolute; inset: 0; width: 47px; height: 128px; overflow: visible; }
+.price-tide-col i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.4); backdrop-filter: blur(var(--frost)) saturate(1.4); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.price-tide-ghost { --k: color-mix(in oklab, var(--c1) 60%, #2034cb); opacity: .42; }
+.price-tide-fill { --k: var(--c2); transition: transform calc(.55s / var(--speed)) cubic-bezier(.65, 0, .35, 1) calc(var(--d, 0) * 28ms / var(--speed)); }
+.price-tide-col[data-out] .price-tide-fill { transform: translateY(var(--h)); }
+.price-tide-rail { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; touch-action: pan-y; cursor: pointer; }
+.price-tide-track, .price-tide-span { position: absolute; left: 18px; top: 20px; width: 564px; height: 8px; border-radius: 4px; background: color-mix(in oklab, var(--ink) 26%, transparent); }
+.price-tide-span { background: var(--c2); transform-origin: 0 0; transform: translateX(calc(var(--a) * 47px)) scaleX(calc((var(--b) - var(--a)) / 12)); }
+.price-tide-knob { position: absolute; left: 0; top: 6px; width: 36px; height: 36px; box-sizing: border-box; border-radius: 18px; background: #fff; box-shadow: 0 1px 1px rgb(10 14 60 / .3), 0 6px 14px -2px rgb(10 14 60 / .55); color: #121211; }
+.price-tide-knob::before { content: ""; position: absolute; left: 17px; bottom: 40px; width: 2px; height: 44px; border-radius: 1px; background: linear-gradient(to top, var(--ink), transparent); opacity: .7; }
+.price-tide-knob::after { content: ""; position: absolute; left: 12px; top: 12px; width: 12px; height: 12px; background: linear-gradient(90deg, currentColor 2px, transparent 2px 5px, currentColor 5px 7px, transparent 7px 10px, currentColor 10px); opacity: .55; }
+.price-tide-lo { transform: translateX(calc(var(--a) * 47px)); }
+.price-tide-hi { transform: translateX(calc(var(--b) * 47px)); }
+.price-tide-span, .price-tide-knob { transition: transform calc(.42s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
+.price-tide-rail[data-held] .price-tide-span, .price-tide-rail[data-held] .price-tide-knob { transition-duration: .16s; }
+.price-tide-range { position: absolute; inset: 0; width: 100%; height: 48px; margin: 0; opacity: 0; pointer-events: none; -webkit-appearance: none; appearance: none; background: none; }
+.price-tide-range::-webkit-slider-thumb { -webkit-appearance: none; width: 36px; height: 48px; pointer-events: auto; cursor: grab; }
+.price-tide-range::-moz-range-thumb { width: 36px; height: 48px; border: 0; pointer-events: auto; cursor: grab; }
+.price-tide-min:focus-visible ~ .price-tide-lo, .price-tide-max:focus-visible ~ .price-tide-hi { outline: 3px solid var(--c2); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .price-tide *, .price-tide *::before { transition: none !important; }
+}
+</style>
+
+<fieldset class="price-tide" aria-label="Filter by price">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="price-tide-g1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.08"/><stop offset="0.42" stop-color="#000" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.26"/><stop offset="0.6" stop-color="#000" stop-opacity="0.2"/><stop offset="1" stop-color="#000" stop-opacity="0.36"/></linearGradient><linearGradient id="price-tide-g2" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.46"/><stop offset="1" stop-color="#fff" stop-opacity="0.14"/></linearGradient><linearGradient id="price-tide-g3" x1="0.12" y1="0" x2="0.82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.45" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity="0.28"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity="0.22"/></linearGradient><linearGradient id="price-tide-g4" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity="0.6"/><stop offset="0.4" stop-color="color-mix(in oklab, var(--c1) 58%, #fff)" stop-opacity="0.66"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.58" stop-color="color-mix(in oklab, var(--c1) 92%, #fff)" stop-opacity="0.6"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 84%, #000)" stop-opacity="0.55"/></linearGradient><linearGradient id="price-tide-g5" x1="0" y1="0" x2="1" y2="0.7"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.4"/><stop offset="1" stop-color="#fff" stop-opacity="0.95"/></linearGradient><linearGradient id="price-tide-g6" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1)" stop-opacity="0.15"/><stop offset="0.5" stop-color="color-mix(in oklab, var(--c1) 78%, #000)" stop-opacity="0.5"/><stop offset="1" stop-color="var(--c1)" stop-opacity="0.2"/></linearGradient><g id="price-tide-block"><path fill="var(--k)" d="M5.8 94.5C5.8 93.4 6.5 92.3 7.9 91.5L18.3 85.5C19.7 84.7 21.6 84.3 23.5 84.3L23.5 84.3C25.4 84.3 27.3 84.7 28.7 85.5L39.1 91.5C40.5 92.3 41.2 93.4 41.2 94.5L41.2 112C41.2 113.1 40.5 114.2 39.1 115L28.7 121C27.3 121.8 25.4 122.2 23.5 122.2L23.5 122.2C21.6 122.2 19.7 121.8 18.3 121L7.9 115C6.5 114.2 5.8 113.1 5.8 112Z"/><path fill="url(#price-tide-g1)" d="M5.8 94.5C5.8 93.4 6.5 92.3 7.9 91.5L18.3 85.5C19.7 84.7 21.6 84.3 23.5 84.3L23.5 84.3C25.4 84.3 27.3 84.7 28.7 85.5L39.1 91.5C40.5 92.3 41.2 93.4 41.2 94.5L41.2 112C41.2 113.1 40.5 114.2 39.1 115L28.7 121C27.3 121.8 25.4 122.2 23.5 122.2L23.5 122.2C21.6 122.2 19.7 121.8 18.3 121L7.9 115C6.5 114.2 5.8 113.1 5.8 112Z"/><path fill="var(--k)" d="M18.3 85.5C19.7 84.7 21.6 84.3 23.5 84.3L23.5 84.3C25.4 84.3 27.3 84.7 28.7 85.5L39.1 91.5C40.5 92.3 41.2 93.4 41.2 94.5L41.2 94.5C41.2 95.6 40.5 96.7 39.1 97.5L28.7 103.5C27.3 104.3 25.4 104.7 23.5 104.7L23.5 104.7C21.6 104.7 19.7 104.3 18.3 103.5L7.9 97.5C6.5 96.7 5.8 95.6 5.8 94.5L5.8 94.5C5.8 93.4 6.5 92.3 7.9 91.5Z"/><path fill="url(#price-tide-g2)" stroke="#fff" stroke-opacity="0.5" stroke-width=".9" d="M18.3 85.5C19.7 84.7 21.6 84.3 23.5 84.3L23.5 84.3C25.4 84.3 27.3 84.7 28.7 85.5L39.1 91.5C40.5 92.3 41.2 93.4 41.2 94.5L41.2 94.5C41.2 95.6 40.5 96.7 39.1 97.5L28.7 103.5C27.3 104.3 25.4 104.7 23.5 104.7L23.5 104.7C21.6 104.7 19.7 104.3 18.3 103.5L7.9 97.5C6.5 96.7 5.8 95.6 5.8 94.5L5.8 94.5C5.8 93.4 6.5 92.3 7.9 91.5Z"/></g></defs></svg>
+  <div class="price-tide-top">
+    <label class="price-tide-field"><span aria-hidden="true">$</span><input aria-label="Lowest price in dollars" class="price-tide-type" inputmode="numeric" autocomplete="off" value="100"></label>
+    <span>to</span>
+    <label class="price-tide-field"><span aria-hidden="true">$</span><input aria-label="Highest price in dollars" class="price-tide-type" inputmode="numeric" autocomplete="off" value="1,300"></label>
+    <div class="price-tide-quicks" role="group" aria-label="Quick prices">
+      <button class="price-tide-quick" type="button" aria-pressed="false" data-a="0" data-b="3">Under $400<span><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M1.5 5.2 4.4 8 10 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b></b></span></button>
+      <button class="price-tide-quick" type="button" aria-pressed="false" data-a="3" data-b="7">$400 to $800<span><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M1.5 5.2 4.4 8 10 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b></b></span></button>
+      <button class="price-tide-quick" type="button" aria-pressed="false" data-a="7" data-b="12">Over $800<span><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M1.5 5.2 4.4 8 10 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b></b></span></button>
+      <button class="price-tide-quick" type="button" aria-pressed="true" data-a="0" data-b="12"><em>Any price</em><span><svg viewBox="0 0 14 10" aria-hidden="true"><path d="M1.5 5.2 4.4 8 10 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b></b></span></button>
+    </div>
+  </div>
+  <div class="price-tide-chart" aria-hidden="true"></div>
+  <span class="price-tide-say" role="status"></span>
+  <div class="price-tide-count"><span class="price-tide-number">32</span> <span data-edit="noun">bikes</span></div>
+  <div class="price-tide-rail" style="--a:0;--b:12">
+    <span class="price-tide-track"></span><span class="price-tide-span"></span>
+    <input class="price-tide-range price-tide-min" type="range" min="100" max="1300" step="100" value="100" aria-label="Lowest price">
+    <input class="price-tide-range price-tide-max" type="range" min="100" max="1300" step="100" value="1300" aria-label="Highest price">
+    <span class="price-tide-knob price-tide-lo"></span><span class="price-tide-knob price-tide-hi"></span>
+  </div>
+</fieldset>
+
+<script>
+document.querySelectorAll('.price-tide').forEach(root => {
+  const bikes = [140, 180, 210, 240, 260, 290, 310, 320, 350, 360, 390, 410, 420, 450, 460, 480, 520, 540, 560, 590, 610, 640, 680, 720, 750, 790, 820, 880, 950, 1040, 1150, 1240];
+  const FROM = 100, STEP = 100, COLS = 12, BLOCK = 19;
+  const $ = name => root.querySelector('.price-tide-' + name), all = name => [...root.querySelectorAll('.price-tide-' + name)];
+  const rail = $('rail'), ranges = [$('min'), $('max')], boxes = all('type'), quicks = all('quick'), any = quicks.at(-1);
+  const counts = Array.from({ length: COLS }, (_, i) => bikes.filter(price => Math.floor((price - FROM) / STEP) === i).length);
+  const within = (a, b) => counts.slice(a, b).reduce((sum, n) => sum + n, 0);
+  let now = [0, COLS], before = null, used = false, later;
+  // Read the count aloud once the handles rest, and only to someone who is using it.
+  for (const type of ['click', 'keydown', 'input']) root.addEventListener(type, event => { used ||= event.isTrusted; }, true);
+  const speak = () => { clearTimeout(later); if (used) later = setTimeout(() => { $('say').textContent = $('count').textContent; }, 500); };
+
+  // Draw one glass column for each price step, as tall as the number of bikes in it.
+  const up = (path, by) => path.replace(/([\d.]+) ([\d.]+)/g, (_, x, y) => x + ' ' + (y - by).toFixed(1));
+  const BACK = 'M5.8 112C5.8 110.9 6.5 109.8 7.9 109L18.3 103C19.7 102.2 21.6 101.8 23.5 101.8L23.5 101.8C25.4 101.8 27.3 102.2 28.7 103L39.1 109C40.5 109.8 41.2 110.9 41.2 112', FRONT = 'M41.2 112C41.2 113.1 40.5 114.2 39.1 115L28.7 121C27.3 121.8 25.4 122.2 23.5 122.2L23.5 122.2C21.6 122.2 19.7 121.8 18.3 121L7.9 115C6.5 114.2 5.8 113.1 5.8 112', UNDER = 'L5.8 112C5.8 113.1 6.5 114.2 7.9 115L18.3 121C19.7 121.8 21.6 122.2 23.5 122.2L23.5 122.2C25.4 122.2 27.3 121.8 28.7 121L39.1 115C40.5 114.2 41.2 113.1 41.2 112', LID = 'M18.3 103C19.7 102.2 21.6 101.8 23.5 101.8L23.5 101.8C25.4 101.8 27.3 102.2 28.7 103L39.1 109C40.5 109.8 41.2 110.9 41.2 112L41.2 112C41.2 113.1 40.5 114.2 39.1 115L28.7 121C27.3 121.8 25.4 122.2 23.5 122.2L23.5 122.2C21.6 122.2 19.7 121.8 18.3 121L7.9 115C6.5 114.2 5.8 113.1 5.8 112L5.8 112C5.8 110.9 6.5 109.8 7.9 109Z';
+  $('chart').innerHTML = counts.map((n, i) => {
+    const blocks = Array.from({ length: n }, (_, k) => `<use href="#price-tide-block" y="${-k * BLOCK}"/>`).join(''), h = n * BLOCK + 2, hull = up(BACK, h) + FRONT.replace('M', 'L') + 'Z', mask = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 47 128'><path d='${hull}'/></svg>`;
+    return `<div class="price-tide-col" style="--h:${h + 26}px;--m:url(&quot;data:image/svg+xml,${mask.replace(/</g, '%3C').replace(/>/g, '%3E')}&quot;)">
+      <svg viewBox="0 0 47 128"><clipPath id="price-tide-clip${n}"><path d="${hull}"/></clipPath><path d="M21.8 105C23.1 104.2 25 103.8 27 103.8L27 103.8C28.9 103.8 30.8 104.2 32.2 105L47.7 114C49.1 114.8 49.9 115.9 49.9 117L49.9 117C49.9 118.1 49.1 119.2 47.7 120L37.4 126C36 126.8 34.1 127.2 32.2 127.2L32.2 127.2C30.2 127.2 28.3 126.8 27 126L11.4 117C10 116.2 9.2 115.1 9.2 114L9.2 114C9.2 112.9 10 111.8 11.4 111Z" fill="#04083a" fill-opacity=".3"/><path d="${LID}" fill="var(--c1)" fill-opacity=".22"/><path d="M5.8 112C5.8 110.9 6.5 109.8 7.9 109L18.3 103C19.7 102.2 21.6 101.8 23.5 101.8L23.5 101.8C25.4 101.8 27.3 102.2 28.7 103L39.1 109C40.5 109.8 41.2 110.9 41.2 112M${up('23 101.6', 0)}L${up('23 101.6', h)}" fill="none" stroke="var(--c1)" stroke-opacity=".5"/>
+        <g clip-path="url(#price-tide-clip${n})"><g class="price-tide-ghost">${blocks}</g><g class="price-tide-fill">${blocks}</g></g></svg><i></i>
+      <svg viewBox="0 0 47 128"><path d="${up(FRONT, h) + UNDER}Z" fill="url(#price-tide-g4)" fill-opacity=".3"/><path d="${up(LID, h)}" fill="url(#price-tide-g3)" stroke="url(#price-tide-g5)" stroke-width="1.2"/><path d="${FRONT}" fill="none" stroke="#fff" stroke-opacity=".6"/></svg></div>`;
+  }).join('');
+  const cols = all('col');
+
+  const show = (a, b, from) => {
+    const was = now; now = [a, b];
+    const pivot = from ?? (a !== was[0] ? was[0] : was[1]);
+    cols.forEach((col, i) => {
+      col.style.setProperty('--d', Math.max(0, Math.abs(i + .5 - pivot) - .5));
+      col.toggleAttribute('data-out', i < a || i >= b);
+    });
+    rail.style.setProperty('--a', a); rail.style.setProperty('--b', b);
+    [a, b].forEach((n, i) => {
+      const price = FROM + n * STEP;
+      ranges[i].value = price; ranges[i].setAttribute('aria-valuetext', '$' + price); boxes[i].value = price.toLocaleString('en-US');
+    });
+    ranges[0].style.zIndex = a > COLS / 2 ? 2 : 1; ranges[1].style.zIndex = a > COLS / 2 ? 1 : 2;
+    $('number').textContent = within(a, b); speak();
+    if (b - a < COLS) before = null;
+    quicks.forEach(q => q.setAttribute('aria-pressed', +q.dataset.a === a && +q.dataset.b === b && !(q === any && before)));
+    any.querySelector('em').textContent = before ? 'Undo' : 'Any price';
+    any.querySelector('b').textContent = before ? within(...before) : bikes.length;
+  };
+  // Move one end. The two ends always stay at least one step apart.
+  const move = (end, price) => {
+    const n = Math.round((price - FROM) / STEP) || 0;
+    show(end ? now[0] : Math.max(0, Math.min(now[1] - 1, n)), end ? Math.min(COLS, Math.max(now[0] + 1, n)) : now[1]);
+  };
+  // A typed price is kept: it rounds outward to a whole step, and pushes the other end along if it has to.
+  const type = (end, price) => {
+    const n = Math.max(end ? 1 : 0, Math.min(end ? COLS : COLS - 1, end ? Math.ceil((price - FROM) / STEP) : Math.floor((price - FROM) / STEP)));
+    show(end ? Math.min(now[0], n - 1) : n, end ? n : Math.max(now[1], n + 1));
+  };
+  quicks.forEach(q => {
+    q.querySelector('b').textContent = within(+q.dataset.a, +q.dataset.b);
+    q.addEventListener('click', () => {
+      // Any price turns into Undo until the next choice.
+      if (q === any && before) return show(...before);
+      if (q === any && now[1] - now[0] < COLS) before = now;
+      show(+q.dataset.a, +q.dataset.b);
+    });
+  });
+  ranges.forEach((range, end) => {
+    range.addEventListener('input', () => move(end, +range.value));
+    range.addEventListener('pointerdown', () => rail.setAttribute('data-held', ''));
+    for (const type of ['pointerup', 'pointercancel', 'blur']) range.addEventListener(type, () => rail.removeAttribute('data-held'));
+  });
+  boxes.forEach((box, end) => {
+    box.addEventListener('change', () => type(end, parseFloat(box.value.replace(/[^\d.]/g, '')) || (end ? 1300 : 100)));
+    box.addEventListener('keydown', event => {
+      const by = { ArrowUp: STEP, ArrowDown: -STEP }[event.key];
+      if (by) { event.preventDefault(); move(end, FROM + now[end] * STEP + by); }
+    });
+  });
+  // A press on the line itself brings the nearest handle there, and it can be dragged on from that point.
+  const at = event => { const box = rail.getBoundingClientRect(), k = box.width / rail.offsetWidth; return FROM + ((event.clientX - box.left) / k - 18) / 47 * STEP; };
+  let end = -1;
+  rail.addEventListener('pointerdown', event => {
+    if (ranges.includes(event.target)) return;
+    const price = at(event), n = (price - FROM) / STEP;
+    end = Math.abs(n - now[0]) < Math.abs(n - now[1]) ? 0 : 1;
+    rail.setPointerCapture(event.pointerId); move(end, price); ranges[end].focus({ preventScroll: true }); event.preventDefault();
+  });
+  rail.addEventListener('pointermove', event => { if (end >= 0) move(end, at(event)); });
+  for (const type of ['pointerup', 'pointercancel']) rail.addEventListener(type, () => { end = -1; });
+  show(0, COLS);
+});
+</script>

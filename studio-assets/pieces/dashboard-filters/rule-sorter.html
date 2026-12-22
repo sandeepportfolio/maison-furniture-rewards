@@ -1,0 +1,261 @@
+<!--
+{
+  "name": "Rules for the van",
+  "about": "An and/or rule builder where parcels ride through glass gates to a waiting van.",
+  "motion": "With All, the gates stand one behind the other. With Any, the second hops over beside the first, and parcels run through either.",
+  "notes": ["Parcel color is the area, height is the size and dark tape means fragile, so a rule can be checked by eye.", "A parcel that fails stops at the gate that turned it away.", "The value lists are native selects and show how many parcels each choice would give."],
+  "tags": ["filter", "rules", "query builder", "and or", "dashboard", "isometric", "glass"],
+  "size": "l",
+  "frame": [520, 460],
+  "ground": "butter",
+  "controls": [
+    { "var": "--c1", "label": "Van and gates", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "East parcels", "type": "color", "role": "accent" },
+    { "var": "--ink", "label": "Text", "type": "color" },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 14, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Heading", "type": "text", "max": 20 }
+  ],
+  "demo": {
+    "click": ".rule-sorter-join:not(:checked), .rule-sorter-op",
+    "every": 2800
+  }
+}
+-->
+<style>
+.rule-sorter {
+  --c1: #2034cb;
+  --c2: #ff5a36;
+  --ink: #121533;
+  --frost: 5px;
+  --speed: 1;
+  position: relative;
+  width: 520px;
+  height: 460px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 20px;
+}
+.rule-sorter-defs { position: absolute; width: 0; height: 0; }
+.rule-sorter-layer { position: absolute; }
+.rule-sorter-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rule-sorter-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.rule-sorter-floor { left: 30px; top: 182px; width: 490px; height: 278px; }
+.rule-sorter-cab { left: 299px; top: 282px; width: 221px; height: 178px; }
+.rule-sorter-pane { left: 235px; top: 196px; width: 56px; height: 80px; }
+.rule-sorter-pane i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 80'%3E%3Cpath d='M1.9 29C1.9 28.4 2.3 27.9 3 27.5L46.3 2.5C47 2.1 47.9 1.9 48.9 1.9C49.8 1.9 50.8 2.1 51.5 2.5L53.2 3.5C53.9 3.9 54.3 4.4 54.3 5L54.3 51C54.3 51.6 53.9 52.1 53.2 52.5L9.9 77.5C9.2 77.9 8.3 78.1 7.3 78.1C6.3 78.1 5.4 77.9 4.7 77.5L3 76.5C2.3 76.1 1.9 75.6 1.9 75Z'/%3E%3C/svg%3E"); }
+.rule-sorter-cast { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.rule-sorter-floor { z-index: 0; }
+.rule-sorter-cab { z-index: 9000; }
+.rule-sorter-gate i, .rule-sorter-gate svg { transition: opacity calc(.3s / var(--speed)); }
+.rule-sorter-gate.is-out i, .rule-sorter-gate.is-out svg { opacity: 0; }
+.rule-sorter-gate { --g: color-mix(in oklab, var(--c1) 62%, #fff); }
+.rule-sorter-gate i { -webkit-backdrop-filter: blur(var(--frost)); backdrop-filter: blur(var(--frost)); }
+.rule-sorter-num { font-size: 28px; font-weight: 700; fill: #fff; }
+.rule-sorter-box { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; }
+.rule-sorter-panel { position: absolute; z-index: 9500; left: 0; right: 0; top: 0; box-sizing: border-box; padding: 8px; display: grid; gap: 4px; border-radius: 20px; background: #ffffff9e; box-shadow: inset 0 1px 0 #fff, 0 10px 20px -14px color-mix(in oklab, var(--c1) 60%, #000); -webkit-backdrop-filter: blur(var(--frost)); backdrop-filter: blur(var(--frost)); }
+.rule-sorter-head { display: flex; align-items: center; gap: 10px; height: 40px; padding-left: 8px; font-weight: 600; font-size: 17px; }
+.rule-sorter-joins { display: flex; margin: 0; padding: 3px; border: 0; border-radius: 12px; background: color-mix(in oklab, var(--ink) 12%, transparent); }
+.rule-sorter-joins label { position: relative; display: grid; place-items: center; width: 48px; height: 32px; border-radius: 9px; cursor: pointer; }
+.rule-sorter-joins label:has(:checked) { color: #fff; background: var(--c1); }
+.rule-sorter-join, .rule-sorter-cell select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; font: inherit; }
+.rule-sorter-clear { margin-left: auto; height: 36px; padding: 0 12px; background: #ffffff8c; }
+.rule-sorter-row { display: grid; grid-template-columns: 28px 1fr 84px 1fr 40px 36px; align-items: center; gap: 6px; height: 40px; padding-left: 8px; }
+.rule-sorter-no { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; font-style: normal; font-weight: 700; font-size: 15px; color: #fff; background: var(--c1); }
+.rule-sorter-cell { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 12px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: inherit; background: #fff; cursor: pointer; }
+.rule-sorter-op { justify-content: center; }
+.rule-sorter-cell:hover { background: #ffffffc4; }
+.rule-sorter button { border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+.rule-sorter .rule-sorter-cut, .rule-sorter .rule-sorter-add { background: none; }
+.rule-sorter .rule-sorter-clear:hover, .rule-sorter .rule-sorter-cut:hover, .rule-sorter .rule-sorter-add:hover { background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.rule-sorter-hits { justify-self: end; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rule-sorter-cut { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
+.rule-sorter-panel svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rule-sorter-add { grid-column: 2 / -1; justify-self: start; height: 36px; padding: 0 12px; }
+.rule-sorter-row.is-off > :not(.rule-sorter-add):not(.rule-sorter-no) { display: none; }
+.rule-sorter-row.is-off .rule-sorter-no { opacity: .35; }
+.rule-sorter :focus-visible, .rule-sorter-cell:has(:focus-visible), .rule-sorter-joins label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.rule-sorter [hidden] { display: none; }
+.rule-sorter-sum { position: absolute; left: 0; bottom: 0; margin: 0; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rule-sorter-sum b { display: block; font-size: 88px; line-height: 72px; font-weight: 700; letter-spacing: -.05em; }
+.rule-sorter-say { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+@supports (color: oklch(from red l c h)) {
+  .rule-sorter-no, .rule-sorter-joins label:has(:checked) { color: oklch(from var(--c1) clamp(.16, (.62 - l) * 1000, 1) 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rule-sorter *, .rule-sorter-gate i { transition: none; }
+}
+</style>
+
+<div class="rule-sorter" role="group" aria-label="Rules for the van">
+  <svg class="rule-sorter-defs" aria-hidden="true"><defs><g id="rule-sorter-box0"><ellipse cx="1" cy="2" rx="14.3" ry="8.3" fill="#000" fill-opacity=".22"/><g fill="var(--k)"><path id="rule-sorter-p1" d="M-11.7 -11A3.1 1.8 0 0 1 -10.8 -12.2L-2.2 -17.2A3.1 1.8 0 0 1 2.2 -17.2L10.8 -12.2A3.1 1.8 0 0 1 11.7 -11L11.7 0A3.1 1.8 0 0 1 10.8 1.3L2.2 6.3A3.1 1.8 0 0 1 -2.2 6.3L-10.8 1.3A3.1 1.8 0 0 1 -11.7 0Z"/></g><use href="#rule-sorter-p1" fill="url(#rule-sorter-p)"/><g fill="var(--k)"><path id="rule-sorter-p2" d="M2.2 -17.2L10.8 -12.2A3.1 1.8 0 0 1 10.8 -9.7L2.2 -4.7A3.1 1.8 0 0 1 -2.2 -4.7L-10.8 -9.7A3.1 1.8 0 0 1 -10.8 -12.2L-2.2 -17.2A3.1 1.8 0 0 1 2.2 -17.2Z"/></g><use href="#rule-sorter-p2" fill="url(#rule-sorter-l)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></g><g id="rule-sorter-tape0"><g transform="matrix(.866 .5 -.866 .5 0 -11)"><path d="M0 -7V7.5" stroke="#17171c" stroke-width="4.5"/></g><g transform="matrix(.866 .5 0 1 -6.5 -7.2)"><path d="M0 0V10" stroke="#17171c" stroke-width="4.5"/></g></g><g id="rule-sorter-box1"><ellipse cx="1" cy="2" rx="18.1" ry="10.5" fill="#000" fill-opacity=".22"/><g fill="var(--k)"><path id="rule-sorter-p3" d="M-15.2 -16A3.1 1.8 0 0 1 -14.3 -17.2L-2.2 -24.2A3.1 1.8 0 0 1 2.2 -24.2L14.3 -17.2A3.1 1.8 0 0 1 15.2 -16L15.2 0A3.1 1.8 0 0 1 14.3 1.3L2.2 8.3A3.1 1.8 0 0 1 -2.2 8.3L-14.3 1.3A3.1 1.8 0 0 1 -15.2 0Z"/></g><use href="#rule-sorter-p3" fill="url(#rule-sorter-p)"/><g fill="var(--k)"><path id="rule-sorter-p4" d="M2.2 -24.2L14.3 -17.2A3.1 1.8 0 0 1 14.3 -14.7L2.2 -7.7A3.1 1.8 0 0 1 -2.2 -7.7L-14.3 -14.7A3.1 1.8 0 0 1 -14.3 -17.2L-2.2 -24.2A3.1 1.8 0 0 1 2.2 -24.2Z"/></g><use href="#rule-sorter-p4" fill="url(#rule-sorter-l)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></g><g id="rule-sorter-tape1"><g transform="matrix(.866 .5 -.866 .5 0 -16)"><path d="M0 -9V9.5" stroke="#17171c" stroke-width="4.5"/></g><g transform="matrix(.866 .5 0 1 -8.2 -11.2)"><path d="M0 0V15" stroke="#17171c" stroke-width="4.5"/></g></g><g id="rule-sorter-box2"><ellipse cx="1" cy="2" rx="21.8" ry="12.7" fill="#000" fill-opacity=".22"/><g fill="var(--k)"><path id="rule-sorter-p5" d="M-18.7 -22A3.1 1.8 0 0 1 -17.8 -23.2L-2.2 -32.2A3.1 1.8 0 0 1 2.2 -32.2L17.8 -23.2A3.1 1.8 0 0 1 18.7 -22L18.7 0A3.1 1.8 0 0 1 17.8 1.3L2.2 10.3A3.1 1.8 0 0 1 -2.2 10.3L-17.8 1.3A3.1 1.8 0 0 1 -18.7 0Z"/></g><use href="#rule-sorter-p5" fill="url(#rule-sorter-p)"/><g fill="var(--k)"><path id="rule-sorter-p6" d="M2.2 -32.2L17.8 -23.2A3.1 1.8 0 0 1 17.8 -20.7L2.2 -11.7A3.1 1.8 0 0 1 -2.2 -11.7L-17.8 -20.7A3.1 1.8 0 0 1 -17.8 -23.2L-2.2 -32.2A3.1 1.8 0 0 1 2.2 -32.2Z"/></g><use href="#rule-sorter-p6" fill="url(#rule-sorter-l)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></g><g id="rule-sorter-tape2"><g transform="matrix(.866 .5 -.866 .5 0 -22)"><path d="M0 -11V11.5" stroke="#17171c" stroke-width="4.5"/></g><g transform="matrix(.866 .5 0 1 -10 -16.2)"><path d="M0 0V21" stroke="#17171c" stroke-width="4.5"/></g></g></defs></svg>
+  <svg class="rule-sorter-cast" viewBox="0 0 520 460" aria-hidden="true"><defs><filter id="rule-sorter-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8"/></filter></defs><path fill="color-mix(in oklab, var(--c1) 40%, #3a2a00)" fill-opacity=".42" filter="url(#rule-sorter-soft)" d="M209.4 226L386.1 328A19.6 11.3 0 0 1 386.1 344L306.4 390A19.6 11.3 0 0 1 278.7 390L102 288A19.6 11.3 0 0 1 102 272L181.7 226A19.6 11.3 0 0 1 209.4 226ZM420.7 350L500.4 396A19.6 11.3 0 0 1 500.4 412L422.4 457A19.6 11.3 0 0 1 394.7 457L315 411A19.6 11.3 0 0 1 315 395L393 350A19.6 11.3 0 0 1 420.7 350Z"/></svg>
+  <div class="rule-sorter-layer rule-sorter-floor"><svg viewBox="30 182 490 278" aria-hidden="true"><defs><linearGradient id="rule-sorter-w"><stop stop-color="#000" stop-opacity=".05"/><stop offset=".276" stop-color="#000" stop-opacity="0"/><stop offset=".366" stop-color="#fff" stop-opacity=".26"/><stop offset=".466" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient><linearGradient id="rule-sorter-b"><stop stop-color="#000" stop-opacity=".05"/><stop offset=".533" stop-color="#000" stop-opacity="0"/><stop offset=".623" stop-color="#fff" stop-opacity=".26"/><stop offset=".723" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient><linearGradient id="rule-sorter-c"><stop stop-color="#000" stop-opacity=".05"/><stop offset=".657" stop-color="#000" stop-opacity="0"/><stop offset=".747" stop-color="#fff" stop-opacity=".26"/><stop offset=".847" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient><linearGradient id="rule-sorter-p"><stop stop-color="#000" stop-opacity=".05"/><stop offset=".41" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".26"/><stop offset=".6" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient><linearGradient id="rule-sorter-l" x1=".1" y1="0" x2=".85" y2="1"><stop stop-color="#fff" stop-opacity=".46"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient><linearGradient id="rule-sorter-d" x1=".1" y1="0" x2=".85" y2="1"><stop stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></linearGradient></defs>
+  <g style="--k: color-mix(in oklab, var(--c1) 52%, #0a0d2c)"><g fill="var(--k)"><path id="rule-sorter-g1" d="M90.1 253A17.1 9.9 0 0 1 95.1 246L188.6 192A17.1 9.9 0 0 1 212.9 192L393 296A17.1 9.9 0 0 1 398 303L398 315A17.1 9.9 0 0 1 393 322L299.5 376A17.1 9.9 0 0 1 275.2 376L95.1 272A17.1 9.9 0 0 1 90.1 265Z"/></g><use href="#rule-sorter-g1" fill="url(#rule-sorter-w)"/><g fill="var(--k)"><path id="rule-sorter-g2" d="M212.9 192L393 296A17.1 9.9 0 0 1 393 310L299.5 364A17.1 9.9 0 0 1 275.2 364L95.1 260A17.1 9.9 0 0 1 95.1 246L188.6 192A17.1 9.9 0 0 1 212.9 192Z"/></g><use href="#rule-sorter-g2" fill="url(#rule-sorter-d)" stroke="#fff" stroke-opacity=".35" stroke-width=".9"/></g><g transform="matrix(.866 .5 -.866 .5 199 192)"><path d="M7 0H219M0 30H226M0 60H226M0 90H226M7 120H219M96 -2V122M112 -2V122M214 -2V122M230 -2V122" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.6"/></g>
+  <g style="--k: #26262e"><g fill="var(--k)"><path id="rule-sorter-g3" d="M312.9 380A7.3 4.2 0 0 1 315 377L401.6 327A7.3 4.2 0 0 1 412 327L510.8 384A7.3 4.2 0 0 1 512.9 387L512.9 395A7.3 4.2 0 0 1 510.8 398L424.2 448A7.3 4.2 0 0 1 413.8 448L315 391A7.3 4.2 0 0 1 312.9 388Z"/></g><use href="#rule-sorter-g3" fill="url(#rule-sorter-b)"/><g fill="var(--k)"><path id="rule-sorter-g4" d="M412 327L510.8 384A7.3 4.2 0 0 1 510.8 390L424.2 440A7.3 4.2 0 0 1 413.8 440L315 383A7.3 4.2 0 0 1 315 377L401.6 327A7.3 4.2 0 0 1 412 327Z"/></g><use href="#rule-sorter-g4" fill="url(#rule-sorter-d)"/></g><g transform="matrix(.866 .5 0 1 323.7 398)"><circle r="13" fill="#15151c"/><circle r="6" fill="#fff" fill-opacity=".8"/></g><g transform="matrix(.866 .5 0 1 391.3 437)"><circle r="13" fill="#15151c"/><circle r="6" fill="#fff" fill-opacity=".8"/></g>
+  <g style="--k: var(--c1)"><g fill="var(--k)"><path id="rule-sorter-g5" d="M298.3 373A9.8 5.7 0 0 1 301.2 369L401.6 311A9.8 5.7 0 0 1 415.5 311L484.8 351A9.8 5.7 0 0 1 487.7 355L487.7 363A9.8 5.7 0 0 1 484.8 367L384.3 425A9.8 5.7 0 0 1 370.5 425L301.2 385A9.8 5.7 0 0 1 298.3 381Z"/></g><use href="#rule-sorter-g5" fill="url(#rule-sorter-b)"/><g fill="var(--k)"><path id="rule-sorter-g6" d="M415.5 311L484.8 351A9.8 5.7 0 0 1 484.8 359L384.3 417A9.8 5.7 0 0 1 370.5 417L301.2 377A9.8 5.7 0 0 1 301.2 369L401.6 311A9.8 5.7 0 0 1 415.5 311Z"/></g><use href="#rule-sorter-g6" fill="url(#rule-sorter-l)" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/></g><g transform="matrix(.866 .5 -.866 .5 199 192)"><path d="M240 0H326M240 30H326M240 60H326M240 90H326M240 120H326" stroke="#fff" stroke-opacity=".3" stroke-width="1.6"/></g></svg></div>
+  <div data-gate="0" data-lane="0" class="rule-sorter-layer rule-sorter-gate rule-sorter-pane"><i></i><svg viewBox="235 196 56 80" aria-hidden="true"><defs><linearGradient id="rule-sorter-g10" x1=".12" y1="0" x2=".82" y2="1"><stop stop-color="#fff" stop-opacity=".7"/><stop offset=".45" stop-color="color-mix(in oklab, var(--g) 22%, #fff)" stop-opacity=".28"/><stop offset="1" stop-color="color-mix(in oklab, var(--g) 70%, #fff)" stop-opacity=".7"/></linearGradient><linearGradient id="rule-sorter-g11" x1="0" y1="0" x2="1" y2="0"><stop stop-color="color-mix(in oklab, var(--g) 46%, #fff)" stop-opacity=".82"/><stop offset=".02" stop-color="color-mix(in oklab, var(--g) 58%, #fff)" stop-opacity=".82"/><stop offset=".12" stop-color="#fff" stop-opacity=".95"/><stop offset=".2" stop-color="color-mix(in oklab, var(--g) 92%, #fff)" stop-opacity=".82"/><stop offset="1" stop-color="color-mix(in oklab, var(--g) 84%, #000)" stop-opacity=".82"/></linearGradient><linearGradient id="rule-sorter-g12" x1="0" y1="0" x2="1" y2=".7"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient><linearGradient id="rule-sorter-g13" x1="0" y1="0" x2="1" y2="0"><stop stop-color="var(--g)" stop-opacity=".15"/><stop offset=".12" stop-color="color-mix(in oklab, var(--g) 78%, #000)" stop-opacity=".7"/><stop offset="1" stop-color="var(--g)" stop-opacity=".2"/></linearGradient></defs><g id="rule-sorter-glass"><path d="M289.3 201C289.3 201.6 288.9 202.1 288.2 202.5L244.9 227.5C244.2 227.9 243.3 228.1 242.3 228.1C241.3 228.1 240.4 227.9 239.7 227.5L238 226.5C237.3 226.1 236.9 225.6 236.9 225L236.9 271C236.9 271.6 237.3 272.1 238 272.5L239.7 273.5C240.4 273.9 241.3 274.1 242.3 274.1C243.3 274.1 244.2 273.9 244.9 273.5L288.2 248.5C288.9 248.1 289.3 247.6 289.3 247Z" fill="url(#rule-sorter-g11)"/><path d="M281.3 198.5C282 198.1 282.9 197.9 283.9 197.9C284.8 197.9 285.8 198.1 286.5 198.5L288.2 199.5C288.9 199.9 289.3 200.4 289.3 201C289.3 201.6 288.9 202.1 288.2 202.5L244.9 227.5C244.2 227.9 243.3 228.1 242.3 228.1C241.3 228.1 240.4 227.9 239.7 227.5L238 226.5C237.3 226.1 236.9 225.6 236.9 225C236.9 224.4 237.3 223.9 238 223.5Z" fill="url(#rule-sorter-g10)"/><g fill="none"><path d="M289.3 247C289.3 247.6 288.9 248.1 288.2 248.5L244.9 273.5C244.2 273.9 243.3 274.1 242.3 274.1C241.3 274.1 240.4 273.9 239.7 273.5L238 272.5C237.3 272.1 236.9 271.6 236.9 271" stroke="url(#rule-sorter-g13)"/><path d="M289.3 201C289.3 201.6 288.9 202.1 288.2 202.5L244.9 227.5C244.2 227.9 243.3 228.1 242.3 228.1C241.3 228.1 240.4 227.9 239.7 227.5L238 226.5C237.3 226.1 236.9 225.6 236.9 225" stroke="#fff" stroke-opacity=".8"/><path d="M281.3 198.5C282 198.1 282.9 197.9 283.9 197.9C284.8 197.9 285.8 198.1 286.5 198.5L288.2 199.5C288.9 199.9 289.3 200.4 289.3 201C289.3 201.6 288.9 202.1 288.2 202.5L244.9 227.5C244.2 227.9 243.3 228.1 242.3 228.1C241.3 228.1 240.4 227.9 239.7 227.5L238 226.5C237.3 226.1 236.9 225.6 236.9 225C236.9 224.4 237.3 223.9 238 223.5Z" stroke="url(#rule-sorter-g12)" stroke-width="1.3"/></g></g><g transform="matrix(.866 -.5 0 1 266.5 238)"><text class="rule-sorter-num" text-anchor="middle" dy=".35em">1</text></g></svg></div>
+  <div data-gate="0" data-lane="1" class="rule-sorter-layer rule-sorter-gate rule-sorter-pane"><i></i><svg viewBox="235 196 56 80" aria-hidden="true"><use href="#rule-sorter-glass"/></svg></div>
+  <div data-gate="1" data-lane="0" class="rule-sorter-layer rule-sorter-gate rule-sorter-pane"><i></i><svg viewBox="235 196 56 80" aria-hidden="true"><use href="#rule-sorter-glass"/><g transform="matrix(.866 -.5 0 1 266.5 238)"><text class="rule-sorter-num" text-anchor="middle" dy=".35em">2</text></g></svg></div>
+  <div data-gate="1" data-lane="1" class="rule-sorter-layer rule-sorter-gate rule-sorter-pane"><i></i><svg viewBox="235 196 56 80" aria-hidden="true"><use href="#rule-sorter-glass"/></svg></div>
+  <div class="rule-sorter-layer rule-sorter-cab"><svg viewBox="299 282 221 178" aria-hidden="true"><g style="--k: var(--c1)"><g fill="var(--k)"><path id="rule-sorter-g7" d="M383.7 382A11 6.4 0 0 1 386.9 377.5L482.2 322.5A11 6.4 0 0 1 497.8 322.5L516.8 333.5A11 6.4 0 0 1 520.1 338L520.1 384A11 6.4 0 0 1 516.8 388.5L421.6 443.5A11 6.4 0 0 1 406 443.5L386.9 432.5A11 6.4 0 0 1 383.7 428Z"/></g><use href="#rule-sorter-g7" fill="url(#rule-sorter-c)"/><g fill="var(--k)"><path id="rule-sorter-g8" d="M497.8 322.5L516.8 333.5A11 6.4 0 0 1 516.8 342.5L421.6 397.5A11 6.4 0 0 1 406 397.5L386.9 386.5A11 6.4 0 0 1 386.9 377.5L482.2 322.5A11 6.4 0 0 1 497.8 322.5Z"/></g><use href="#rule-sorter-g8" fill="url(#rule-sorter-l)" stroke="#fff" stroke-opacity=".7" stroke-width=".9"/></g><g transform="matrix(.866 -.5 0 1 422.4 404)"><rect width="108" height="20" rx="6" fill="#dcebfa"/><path d="M20 0h16L16 20H0z" fill="#fff" fill-opacity=".7"/><rect x="2" y="27" width="14" height="7" rx="3.5" fill="#fff3c4"/><rect x="92" y="27" width="14" height="7" rx="3.5" fill="#fff3c4"/></g><g transform="matrix(.866 .5 0 1 386.9 393.5)"><rect width="22" height="17" rx="5" fill="#dcebfa"/></g></svg></div>
+  <div class="rule-sorter-panel">
+    <div class="rule-sorter-head">
+      <span data-edit="title">Load the van if</span>
+      <fieldset class="rule-sorter-joins"><legend class="rule-sorter-say">Match</legend><label><input class="rule-sorter-join" type="radio" name="rule-sorter" value="all" checked>All</label><label><input class="rule-sorter-join" type="radio" name="rule-sorter" value="any">Any</label></fieldset>
+      <span>match</span>
+      <button class="rule-sorter-clear" type="button">Clear</button>
+    </div>
+    <div class="rule-sorter-row" role="group" aria-label="Rule 1">
+      <i class="rule-sorter-no">1</i>
+      <label class="rule-sorter-cell"><span>Area</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg><select class="rule-sorter-field" aria-label="Rule 1, look at"></select></label>
+      <button class="rule-sorter-cell rule-sorter-op" type="button"><span>is</span></button>
+      <label class="rule-sorter-cell"><span>East</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg><select class="rule-sorter-value" aria-label="Rule 1, value"></select></label>
+      <b class="rule-sorter-hits"></b>
+      <button class="rule-sorter-cut" type="button" aria-label="Remove rule 1"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+      <button class="rule-sorter-add" type="button" hidden>Add a rule</button>
+    </div>
+    <div class="rule-sorter-row" role="group" aria-label="Rule 2">
+      <i class="rule-sorter-no">2</i>
+      <label class="rule-sorter-cell"><span>Size</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg><select class="rule-sorter-field" aria-label="Rule 2, look at"></select></label>
+      <button class="rule-sorter-cell rule-sorter-op" type="button"><span>is not</span></button>
+      <label class="rule-sorter-cell"><span>Large</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg><select class="rule-sorter-value" aria-label="Rule 2, value"></select></label>
+      <b class="rule-sorter-hits"></b>
+      <button class="rule-sorter-cut" type="button" aria-label="Remove rule 2"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+      <button class="rule-sorter-add" type="button" hidden>Add a rule</button>
+    </div>
+  </div>
+  <p class="rule-sorter-sum"><b>3</b> of 12 parcels</p>
+  <p class="rule-sorter-say" role="status"></p>
+</div>
+
+<script>
+document.querySelectorAll('.rule-sorter').forEach(root => {
+  // Your parcels, as positions in the lists below: [area, size, care].
+  const parcels = [[0,0,1],[0,1,0],[0,1,1],[0,2,0],[0,2,0],[1,0,0],[1,1,1],[1,2,0],[1,1,0],[2,0,0],[2,2,1],[2,0,1]];
+  const fields = [['Area', 'East', 'West', 'North'], ['Size', 'Small', 'Medium', 'Large'], ['Care', 'Sturdy', 'Fragile']];
+  const paint = ['var(--c2)', '#fff', 'color-mix(in oklab, var(--c1) 48%, #fff)'];
+  const $$ = name => [...root.querySelectorAll('.rule-sorter-' + name)], joins = $$('join'), rows = $$('row'), gates = $$('gate'), [clear] = $$('clear'), [sum] = $$('sum'), say = $$('say').pop();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const at = (x, y, z) => [199 + (x - y) * .866, 192 + (x + y) / 2 - z], start = [{ on: true, field: 0, not: false, value: 0 }, { on: true, field: 1, not: true, value: 2 }];
+  let rules = start.map(rule => ({ ...rule })), any = false, before = null, frame = 0, last = 0, speed = 1;
+
+  const fits = (rule, p) => (p[rule.field] === rule.value) !== rule.not;
+  const passes = (p, set = rules) => { const live = set.filter(rule => rule.on); return !live.length || (any ? live.some(rule => fits(rule, p)) : live.every(rule => fits(rule, p))); };
+  const tally = set => parcels.filter(p => passes(p, set)).length;
+
+  const cab = $$('cab')[0], boxes = parcels.map((p, i) => {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    node.setAttribute('class', 'rule-sorter-box'); node.setAttribute('aria-hidden', 'true'); node.style.setProperty('--k', paint[p[0]]);
+    ['box', ...(p[2] ? ['tape'] : [])].forEach(part => { const use = document.createElementNS('http://www.w3.org/2000/svg', 'use'); use.setAttribute('href', `#rule-sorter-${part}${p[1]}`); node.append(use); });
+    cab.before(node);
+    return { node, p, x: 0, y: 0, path: null, t: 1, wait: 0, zone: 0 };
+  });
+  const panes = gates.map(node => ({ node, gate: +node.dataset.gate, lane: +node.dataset.lane, x: node.dataset.gate * 118, y: node.dataset.lane * 60, z: 0, t: 1, from: [0, 0, 0], to: [0, 0, 0] }));
+
+  // Where a parcel stops: before the gates, between them, or on the van.
+  const stop = p => passes(p) ? 2 : !any && rules.every(rule => rule.on) && fits(rules[0], p) ? 1 : 0;
+  const send = () => {
+    [0, 1, 2].forEach(zone => {
+      const free = [...Array(12).keys()], group = boxes.filter(box => stop(box.p) === zone).sort((a, b) => zone > 1 ? a.x - b.x : b.x - a.x);
+      group.forEach((box, n) => {
+        // Nearest the gate first, or the tail of the van, keeping to its own row when it can.
+        const cost = c => Math.floor(c / 4) * 46 + Math.abs(c % 4 * 30 + 15 - box.y), cell = free.reduce((a, b) => cost(b) < cost(a) ? b : a);
+        free.splice(free.indexOf(cell), 1);
+        const deep = Math.floor(cell / 4) * 30, to = [zone > 1 ? 251 + deep : zone * 118 + 75 - deep, cell % 4 * 30 + 15], moving = box.t < 1, path = [[box.x, box.y]];
+        if (any && Math.max(box.x, to[0]) > 100 && Math.min(box.x, to[0]) < 100) {
+          const lane = rules[0].on && fits(rules[0], box.p) ? 0 : 60, y = Math.min(lane + 45, Math.max(lane + 15, to[1])), ends = [[86, y], [122, y]];
+          path.push(...(to[0] > box.x ? ends : ends.reverse()));
+        }
+        path.push(to);
+        const far = path.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - path[i][0], q[1] - path[i][1]), 0);
+        Object.assign(box, { path, far, t: far > 1 ? 0 : 1, wait: moving ? 0 : n * .035, time: .45 + far / 420 });
+      });
+    });
+    gate();
+  };
+  const gate = () => panes.forEach(pane => {
+    const [one, two] = rules.map(rule => rule.on), beside = any && one && two, out = !(pane.gate ? two : one) || beside && pane.lane === 1, far = pane.gate && !beside;
+    const want = parcels.some(p => stop(p) > (far ? 1 : 0));
+    // A gate waits for parcels on their way back before it shuts.
+    pane.late = !want && boxes.some(box => box.x > (far ? 218 : 100));
+    pane.node.classList.toggle('is-out', out);
+    Object.assign(pane, { from: [pane.x, pane.y, pane.z], to: [beside || !one ? 0 : pane.gate * 118, beside && pane.gate ? 60 : pane.lane * 60, out ? 30 : want || pane.late ? 26 : 0], t: 0 });
+  });
+  const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+  const draw = () => {
+    boxes.forEach(box => {
+      let left = ease(box.t) * box.far, i = 0;
+      const path = box.path;
+      for (; i < path.length - 2; i++) { const d = Math.hypot(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]); if (left <= d) break; left -= d; }
+      const [a, b] = [path[i], path[i + 1]], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = Math.min(1, left / d);
+      box.x = a[0] + (b[0] - a[0]) * k; box.y = a[1] + (b[1] - a[1]) * k;
+      const [sx, sy] = at(box.x, box.y, 0), back = box.x - 11;
+      box.node.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
+      // Painted back to front: a parcel is in front of a gate once it is through.
+      box.node.style.zIndex = Math.round((back > 100 ? 2000 : 0) + (back > 218 ? 2000 : 0) + box.x + box.y);
+    });
+    panes.forEach(pane => {
+      const k = ease(pane.t), hop = Math.abs(pane.to[0] - pane.from[0]) > 1 ? Math.sin(Math.PI * k) * 46 : 0;
+      [pane.x, pane.y, pane.z] = pane.from.map((v, i) => v + (pane.to[i] - v) * k);
+      const z = pane.z + hop;
+      pane.node.style.transform = `translate(${((pane.x - pane.y) * .866).toFixed(1)}px, ${((pane.x + pane.y) / 2 - z).toFixed(1)}px)`;
+      pane.node.style.zIndex = (pane.x > 59 ? 3000 : 1000) + Math.round(pane.y) + (hop > 8 ? 4000 : 0);
+    });
+  };
+  const step = now => {
+    frame = 0;
+    if (!root.isConnected) return;
+    const time = Math.min(.05, (now - last) / 1000) * speed; last = now;
+    let busy = false;
+    boxes.forEach(box => { if (box.wait > 0) box.wait -= time; else box.t = Math.min(1, box.t + time / box.time); if (box.t < 1) busy = true; });
+    if (!busy && panes.some(pane => pane.late)) gate();
+    panes.forEach(pane => { pane.t = Math.min(1, pane.t + time / .6); if (pane.t < 1) busy = true; });
+    draw();
+    if (busy) frame = requestAnimationFrame(step);
+  };
+  const show = first => {
+    rows.forEach((row, i) => {
+      const rule = rules[i], find = name => row.querySelector('.rule-sorter-' + name);
+      row.classList.toggle('is-off', !rule.on);
+      find('add').hidden = rule.on;
+      const lists = [fields.map(list => list[0]), fields[rule.field].slice(1)];
+      [find('field'), find('value')].forEach((select, k) => {
+        const chosen = k ? rule.value : rule.field;
+        select.replaceChildren(...lists[k].map((name, n) => {
+          const gives = tally(rules.map((r, j) => j === i ? { ...r, on: true, ...(k ? { value: n } : { field: n, value: n === rule.field ? rule.value : 0 }) } : r)), option = document.createElement('option');
+          option.value = n; option.textContent = k ? `${name} (${gives})` : name; option.selected = n === chosen; option.disabled = k > 0 && !gives && n !== chosen;
+          return option;
+        }));
+        select.parentNode.firstChild.textContent = lists[k][chosen];
+      });
+      find('op').firstChild.textContent = rule.not ? 'is not' : 'is';
+      find('op').setAttribute('aria-label', `Rule ${i + 1}: ${rule.not ? 'is not' : 'is'}. Press to change`);
+      find('hits').textContent = parcels.filter(p => fits(rule, p)).length;
+    });
+    const n = tally(rules), live = rules.filter(rule => rule.on);
+    sum.firstChild.textContent = n;
+    clear.textContent = !live.length && before ? 'Undo' : 'Clear'; clear.hidden = !live.length && !before;
+    if (!first) say.textContent = `${n} of ${parcels.length} parcels. ` + (live.map(rule => `${fields[rule.field][0]} ${rule.not ? 'is not' : 'is'} ${fields[rule.field][rule.value + 1]}`).join(any ? ' or ' : ' and ') || 'No rules');
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    send();
+    if (first || calm.matches) { const rest = list => { list.forEach(item => { item.t = 1; item.wait = 0; }); draw(); }; rest(boxes); gate(); rest(panes); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); }
+  };
+  joins.forEach(join => join.addEventListener('change', () => { any = join.value === 'any' && join.checked; show(); }));
+  rows.forEach((row, i) => {
+    const find = name => row.querySelector('.rule-sorter-' + name), change = next => { rules[i] = { ...rules[i], ...next }; before = null; show(); };
+    find('field').addEventListener('change', event => change({ field: +event.target.value, value: 0 }));
+    find('value').addEventListener('change', event => change({ value: +event.target.value }));
+    find('op').addEventListener('click', () => change({ not: !rules[i].not }));
+    find('cut').addEventListener('click', () => { change({ on: false }); find('add').focus({ preventScroll: true }); });
+    find('add').addEventListener('click', () => { change({ on: true }); find('field').focus({ preventScroll: true }); });
+  });
+  clear.addEventListener('click', () => {
+    if (before) { rules = before; before = null; } else { before = rules; rules = rules.map(rule => ({ ...rule, on: false })); }
+    show();
+  });
+  show(true);
+});
+</script>

@@ -152,7 +152,7 @@ class Preview {
       task.fn(value);
     };
     if (task.kind === 'frame') task.native = requestAnimationFrame(go);
-    else if (task.kind === 'every') task.native = setInterval(() => { if (this.live()) task.fn(); }, Math.max(30, task.ms));
+    else if (task.kind === 'every') task.native = setInterval(() => { if (!this.live()) return; if (quiet()) this.frames += 6; task.fn(); }, Math.max(30, task.ms)); // a paused wall settles, whichever clock a piece uses
     else task.native = setTimeout(go, task.ms);
   }
   drop(id) {

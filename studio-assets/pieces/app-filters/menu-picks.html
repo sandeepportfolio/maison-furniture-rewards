@@ -1,0 +1,154 @@
+<!--
+{
+ "name": "Menu picks",
+ "about": "Dietary choices for a cafe menu. Dishes that do not fit slide behind a frosted screen and the rest wait at the front of the counter.",
+ "motion": "Plates slide back through the glass one after another and blur as they go. Untick a choice and they come forward again.",
+ "notes": [
+  "The number on each choice is how many dishes you would see with it on. A choice that would leave none is switched off.",
+  "Clear turns into Undo, so one press brings the old choices back.",
+  "Each plate is drawn once and shown twice, behind the glass and in front of it, so it blurs exactly where it passes through."
+ ],
+ "tags": [
+  "dietary",
+  "menu",
+  "chips",
+  "multi select",
+  "cafe",
+  "food",
+  "clear",
+  "undo",
+  "isometric",
+  "glass"
+ ],
+ "size": "w",
+ "frame": [
+  574,
+  252
+ ],
+ "ground": "mint",
+ "controls": [
+  { "var": "--c1", "label": "Counter", "type": "color", "role": "main"
+  },
+  { "var": "--c2", "label": "Food", "type": "color", "role": "accent"
+  },
+  { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 14, "step": 1, "unit": "px"
+  },
+  { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05
+  },
+  { "key": "what", "label": "Results", "type": "text", "max": 10
+  }
+ ],
+ "demo": {
+  "toggle": ".menu-picks-pick",
+  "every": 2400
+ }
+}
+-->
+<style>
+.menu-picks {
+  --c1: #0f6b49;
+  --c2: #ff5a36;
+  --frost: 4px;
+  --speed: 1;
+  --ink: #06281b;
+  --on: #fff;
+  --t: calc(.6s / var(--speed));
+  --ink-l74: color-mix(in oklab, var(--ink) 74%, #fff);
+  --c2-l70: color-mix(in oklab, var(--c2) 70%, #fff);
+  position: relative;
+  box-sizing: border-box;
+  width: 574px;
+  height: 252px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+.menu-picks-layer { position: absolute; }
+.menu-picks-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.menu-picks-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.menu-picks-shadow { left: 171px; top: 11px; width: 414px; height: 261px; }
+.menu-picks-counter { left: 195px; top: 23px; width: 370px; height: 223px; }
+.menu-picks-screen { left: 242px; top: 4px; width: 273px; height: 203px; }
+.menu-picks-screen i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 273 203'%3E%3Cpath d='M263.7 199.7c-1.9 1.2-4.6 .9-7.3-.7l-244.2-141c-2.8-1.6-5.4-4.4-7.4-7.8-1.9-3.3-3-7-3-10.2l0-28c0-3.2 1.1-5.6 3-6.7l4.3-2.5c2-1.2 4.6-.9 7.4 .7l244.2 141c2.8 1.6 5.4 4.4 7.4 7.8 1.9 3.3 3 7 3 10.2l0 28c0 3.2-1.1 5.6-3 6.7z'/%3E%3C/svg%3E"); }
+.menu-picks-say { margin: 0; font-size: 17px; line-height: 40px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.menu-picks-say b { margin-right: 4px; font-size: 40px; font-weight: 700; letter-spacing: -.03em; }
+@supports (color: oklch(from red l c h)) { .menu-picks { --on: oklch(from var(--c1) clamp(0, (.64 - l) * 1000, 1) 0 0); } } /* dark or light text, whichever reads on your color */
+.menu-picks-say { height: 44px; line-height: 44px; }
+.menu-picks-legend, .menu-picks-pick { position: absolute; opacity: 0; pointer-events: none; }
+.menu-picks-status { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
+.menu-picks-clear { position: absolute; right: 0; top: 0; width: 76px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 14px; font: inherit; font-size: 16px; font-weight: 600; color: inherit; background: #ffffff59; box-shadow: inset 0 0 0 1px #ffffff8c; cursor: pointer; transition: background-color .15s, transform .15s; }
+.menu-picks-clear:hover:enabled { background-color: #ffffffa6; }
+.menu-picks-clear:active:enabled { transform: scale(.97); }
+.menu-picks-clear:disabled { color: var(--ink-l74); background: none; cursor: default; }
+.menu-picks-chips { display: grid; gap: 8px; width: 172px; margin-top: 8px; }
+.menu-picks-chip { position: relative; box-sizing: border-box; display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 14px; font-size: 16px; line-height: 20px; font-weight: 600; white-space: nowrap; background: linear-gradient(#ffffffe6, #ffffff94); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px #ffffff73, 0 6px 10px -6px color-mix(in oklab, var(--c1) 60%, #0000); cursor: pointer; transition: color .15s, background-color .15s; }
+.menu-picks-chip:hover { background-color: #fff; }
+.menu-picks-chip:has(:checked) { color: var(--on); background: var(--c1); box-shadow: inset 0 1px 0 #ffffff80, 0 6px 10px -6px var(--c1); }
+.menu-picks-chip:has(:disabled) { color: var(--ink-l74); background: #ffffff3d; box-shadow: inset 0 0 0 1px #ffffff73; cursor: default; }
+.menu-picks-chip:has(:focus-visible), .menu-picks-clear:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.menu-picks-chip svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menu-picks-chip path { stroke-width: 2.2; stroke-dasharray: 13; stroke-dashoffset: 13; transition: stroke-dashoffset .2s; }
+.menu-picks-pick:checked + svg path { stroke-dashoffset: 0; }
+.menu-picks-count { font-weight: 500; font-variant-numeric: tabular-nums; }
+.menu-picks-scene { pointer-events: none; }
+.menu-picks-row { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.menu-picks-near { clip-path: polygon(135.5px -9.5px, 620.5px 270.5px, 800px 500px, -200px 500px); }
+.menu-picks-dish { transition: transform var(--t) calc(var(--d) * 35ms) cubic-bezier(.65, 0, .35, 1); }
+.menu-picks-dish.is-out { transform: translate(50.2px, -29px); }
+@media (prefers-reduced-motion: reduce) {
+  .menu-picks *, .menu-picks *::before, .menu-picks *::after { animation: none; transition-duration: .01s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<fieldset class="menu-picks">
+  <legend class="menu-picks-legend">Show dishes that are</legend>
+  <p class="menu-picks-say"><b class="menu-picks-num">4</b> of 6 <span data-edit="what">dishes</span></p>
+  <div class="menu-picks-chips">
+    <label class="menu-picks-chip"><input class="menu-picks-pick" type="checkbox"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="5"/><path d="M5 9.2l2.7 2.8L13 6.4"/></svg><span>Vegetarian</span><span class="menu-picks-count">2</span></label>
+    <label class="menu-picks-chip"><input class="menu-picks-pick" type="checkbox" checked><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="5"/><path d="M5 9.2l2.7 2.8L13 6.4"/></svg><span>Gluten-free</span><span class="menu-picks-count">4</span></label>
+    <label class="menu-picks-chip"><input class="menu-picks-pick" type="checkbox"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="5"/><path d="M5 9.2l2.7 2.8L13 6.4"/></svg><span>Nut-free</span><span class="menu-picks-count">2</span></label>
+    <label class="menu-picks-chip"><input class="menu-picks-pick" type="checkbox"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="5"/><path d="M5 9.2l2.7 2.8L13 6.4"/></svg><span>Dairy-free</span><span class="menu-picks-count">3</span></label>
+  </div>
+  <button class="menu-picks-clear" type="button">Clear</button>
+  <span class="menu-picks-status" role="status"></span>
+  <div class="menu-picks-scene" aria-hidden="true">
+    <div class="menu-picks-layer menu-picks-shadow"><svg viewBox="171 11 414 261" aria-hidden="true"><defs><filter id="menu-picks-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="8"/></filter></defs><path d="M274.9 40c4.6-2.7 10.9-4.1 17.4-4.1 6.5 0 12.7 1.4 17.3 4.1l244.2 141c4.6 2.7 7.2 6.2 7.2 10 0 3.8-2.6 7.3-7.2 10l-72.7 42c-4.6 2.7-10.9 4.1-17.4 4.1-6.5 0-12.7-1.4-17.3-4.1l-244.2-141c-4.6-2.7-7.2-6.2-7.2-10 0-3.8 2.6-7.3 7.2-10z" fill="color-mix(in oklab, var(--c1) 60%, #000)" fill-opacity=".4" filter="url(#menu-picks-g1)"/></svg></div>
+    <div class="menu-picks-layer menu-picks-counter"><svg viewBox="195 23 370 223" aria-hidden="true"><defs><linearGradient id="menu-picks-g2" x1=".1" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 86%, #fff)"/></linearGradient><linearGradient id="menu-picks-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 94%, #000)"/><stop offset=".66" stop-color="var(--c1)"/><stop offset=".74" stop-color="color-mix(in oklab, var(--c1) 80%, #fff)"/><stop offset=".84" stop-color="color-mix(in oklab, var(--c1) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 66%, #000)"/></linearGradient></defs><path d="M196.8 81c0-3.8 2.5-7.3 7.1-10l72.8-42c4.6-2.7 10.8-4.1 17.3-4.1 6.5 0 12.7 1.4 17.3 4.1l244.2 141c4.6 2.7 7.2 6.2 7.2 10l0 8c0 3.8-2.6 7.3-7.2 10l-72.7 42c-4.6 2.7-10.8 4.1-17.3 4.1-6.5 0-12.8-1.4-17.3-4.1l-244.3-141c-4.6-2.7-7.1-6.2-7.1-10z" fill="url(#menu-picks-g3)"/><path d="M276.7 29c4.6-2.7 10.8-4.1 17.3-4.1 6.5 0 12.7 1.4 17.3 4.1l244.2 141c4.6 2.7 7.2 6.2 7.2 10 0 3.8-2.6 7.3-7.2 10l-72.7 42c-4.6 2.7-10.8 4.1-17.3 4.1-6.5 0-12.8-1.4-17.3-4.1l-244.3-141c-4.6-2.7-7.1-6.2-7.1-10 0-3.8 2.5-7.3 7.1-10z" fill="url(#menu-picks-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/><g transform="matrix(.866 .5 -.866 .5 294 19)"><g fill="#000" fill-opacity=".2"><circle cx="30" cy="94" r="20.5"/><circle cx="76" cy="94" r="20.5"/><circle cx="122" cy="94" r="20.5"/><circle cx="168" cy="94" r="20.5"/><circle cx="214" cy="94" r="20.5"/><circle cx="260" cy="94" r="20.5"/></g></g></svg></div>
+    <svg class="menu-picks-row menu-picks-far" viewBox="0 0 574 252"><g transform="translate(238.6 81)"><g class="menu-picks-dish is-out" style="--d: 0"><g id="menu-picks-dish0" transform="scale(1.28)"><ellipse cx="1" cy="3" rx="20.8" ry="12" fill="#000" fill-opacity=".22"/><path d="M-19.6 -2.5V0A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#d8d2c4"/><path d="M6.9 -2.5V10.5A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-2.5" rx="19.6" ry="11.3" fill="#fffdf6"/><ellipse cx="0" cy="-2" rx="14.1" ry="8.1" fill="#ece6d8"/><path d="M-13.7 -6V-2.4A13.7 7.9 0 0 0 13.7 -2.4V-6z" fill="#c9772c"/><path d="M4.8 -6V5A13.7 7.9 0 0 0 13.7 -2.4V-6z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-6" rx="13.7" ry="7.9" fill="#f2b765"/><path d="M-13.7 -10.2V-6.6A13.7 7.9 0 0 0 13.7 -6.6V-10.2z" fill="#c9772c"/><path d="M4.8 -10.2V0.8A13.7 7.9 0 0 0 13.7 -6.6V-10.2z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-10.2" rx="13.7" ry="7.9" fill="#f2b765"/><path d="M-13.7 -14.4V-10.8A13.7 7.9 0 0 0 13.7 -10.8V-14.4z" fill="#c9772c"/><path d="M4.8 -14.4V-3.4A13.7 7.9 0 0 0 13.7 -10.8V-14.4z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-14.4" rx="13.7" ry="7.9" fill="#f2b765"/><path d="M-9 -16.6C-5 -22 8 -21.5 10 -15.5C11.5 -13 8 -11 6.5 -12V-6.5a1.5 1.5 0 0 1 -3 0V-10C-2 -8.5 -8 -11 -9 -16.6z" fill="#8a3d12"/><g transform="translate(0 -15.5)"><path d="M-5.2 -3L0 0V3L-5.2 0z" fill="#ffd76a"/><path d="M5.2 -3L0 0V3L5.2 0z" fill="#ffd76a"/><path d="M5.2 -3L0 0V3L5.2 0z" fill="#000" fill-opacity=".18"/><path d="M0 -6L5.2 -3L0 0L-5.2 -3z" fill="#fff0b5"/></g></g></g></g><g transform="translate(278.4 104)"><g class="menu-picks-dish" style="--d: 1"><g id="menu-picks-dish1" transform="scale(1.28)"><ellipse cx="1" cy="3" rx="20.8" ry="12" fill="#000" fill-opacity=".22"/><path d="M-19.6 -2.5V0A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#d8d2c4"/><path d="M6.9 -2.5V10.5A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-2.5" rx="19.6" ry="11.3" fill="#fffdf6"/><ellipse cx="0" cy="-2" rx="14.1" ry="8.1" fill="#ece6d8"/><path d="M-16.2 -12C-16.2 -2.4 -9.7 6.5 0 6.5S16.2 -2.4 16.2 -12z" fill="#fffdf6"/><path d="M4.8 4.7C12.9 3.7 16.2 -2.4 16.2 -12H4.8z" fill="#000" fill-opacity=".16"/><ellipse cx="0" cy="-12" rx="16.2" ry="9.3" fill="#fff"/><ellipse cx="0" cy="-11.6" rx="13.5" ry="7.8" fill="var(--c2)"/><path d="M-6 -12.5q4 -4.5 8 -1.5t5 -1.5" fill="none" stroke="#fff3dc" stroke-width="1.9" stroke-linecap="round"/><path d="M-1 -9q-5 -1 -5 3q5 1 5 -3zM0 -9q5 -2 6 1.5q-5 2 -6 -1.5z" fill="#1b7a55"/></g></g></g><g transform="translate(318.2 127)"><g class="menu-picks-dish" style="--d: 2"><g id="menu-picks-dish2" transform="scale(1.28)"><ellipse cx="1" cy="3" rx="20.8" ry="12" fill="#000" fill-opacity=".22"/><path d="M-19.6 -2.5V0A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#d8d2c4"/><path d="M6.9 -2.5V10.5A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-2.5" rx="19.6" ry="11.3" fill="#fffdf6"/><ellipse cx="0" cy="-2" rx="14.1" ry="8.1" fill="#ece6d8"/><path d="M-6.4 -14V-7A6.4 3.7 0 0 0 6.4 -7V-14z" fill="#12402f"/><path d="M2.2 -14V-3.6A6.4 3.7 0 0 0 6.4 -7V-14z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-14" rx="6.4" ry="3.7" fill="#fff"/><circle cx="0" cy="-14" r="2.6" fill="var(--c2)"/><path d="M-14.9 -8.5V-1.5A6.4 3.7 0 0 0 -2.1 -1.5V-8.5z" fill="#12402f"/><path d="M-6.3 -8.5V1.9A6.4 3.7 0 0 0 -2.1 -1.5V-8.5z" fill="#000" fill-opacity=".14"/><ellipse cx="-8.5" cy="-8.5" rx="6.4" ry="3.7" fill="#fff"/><circle cx="-8.5" cy="-8.5" r="2.6" fill="var(--c2)"/><path d="M2.1 -8.5V-1.5A6.4 3.7 0 0 0 14.9 -1.5V-8.5z" fill="#12402f"/><path d="M10.7 -8.5V1.9A6.4 3.7 0 0 0 14.9 -1.5V-8.5z" fill="#000" fill-opacity=".14"/><ellipse cx="8.5" cy="-8.5" rx="6.4" ry="3.7" fill="#fff"/><circle cx="8.5" cy="-8.5" r="2.6" fill="var(--c2)"/><path d="M-6.4 -3V4A6.4 3.7 0 0 0 6.4 4V-3z" fill="#12402f"/><path d="M2.2 -3V7.4A6.4 3.7 0 0 0 6.4 4V-3z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-3" rx="6.4" ry="3.7" fill="#fff"/><circle cx="0" cy="-3" r="2.6" fill="var(--c2)"/></g></g></g><g transform="translate(358.1 150)"><g class="menu-picks-dish" style="--d: 3"><g id="menu-picks-dish3" transform="scale(1.28)"><ellipse cx="1" cy="3" rx="20.8" ry="12" fill="#000" fill-opacity=".22"/><path d="M-19.6 -2.5V0A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#d8d2c4"/><path d="M6.9 -2.5V10.5A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-2.5" rx="19.6" ry="11.3" fill="#fffdf6"/><ellipse cx="0" cy="-2" rx="14.1" ry="8.1" fill="#ece6d8"/><circle cx="-7" cy="-7" r="6.5" fill="#2f8a4e"/><circle cx="7" cy="-8" r="6.5" fill="#3fa05a"/><circle cx="0" cy="-13" r="7" fill="#57b56a"/><circle cx="-1" cy="-5" r="7.5" fill="#7ecb7c"/><circle cx="9" cy="-3" r="5" fill="#2f8a4e"/><circle cx="-10" cy="-2" r="4.5" fill="#57b56a"/><circle cx="-5" cy="-12" r="3" fill="var(--c2)"/><circle cx="6" cy="-4.5" r="3" fill="var(--c2)"/><path d="M0 -18l3 1.7v3l-3 1.7l-3 -1.7v-3zM-5 -5l3 1.7v3l-3 1.7l-3 -1.7v-3z" fill="#fff"/><path d="M0 -14.6l3 -1.7v3l-3 1.7zM-5 -1.6l3 -1.7v3l-3 1.7z" fill="#cfe0d2"/><circle cx="8" cy="-11" r="2.6" fill="#8a5530"/><circle cx="2" cy="0" r="2.6" fill="#8a5530"/></g></g></g><g transform="translate(397.9 173)"><g class="menu-picks-dish" style="--d: 4"><g id="menu-picks-dish4" transform="scale(1.28)"><ellipse cx="1" cy="3" rx="20.8" ry="12" fill="#000" fill-opacity=".22"/><path d="M-19.6 -2.5V0A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#d8d2c4"/><path d="M6.9 -2.5V10.5A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-2.5" rx="19.6" ry="11.3" fill="#fffdf6"/><ellipse cx="0" cy="-2" rx="14.1" ry="8.1" fill="#ece6d8"/><path d="M-16.2 -12C-16.2 -2.4 -9.7 6.5 0 6.5S16.2 -2.4 16.2 -12z" fill="var(--c2)"/><path d="M4.8 4.7C12.9 3.7 16.2 -2.4 16.2 -12H4.8z" fill="#000" fill-opacity=".16"/><ellipse cx="0" cy="-12" rx="16.2" ry="9.3" fill="var(--c2-l70)"/><ellipse cx="0" cy="-12" rx="14" ry="8.1" fill="#e0a11b"/><g fill="none" stroke="#ffe39a" stroke-width="2" stroke-linecap="round"><path d="M-10 -12q5 -7 10 -2t9 -2M-8 -9q6 -5 9 0t7 0M-5 -16q5 -3 10 0"/></g><path d="M-3 -13q3 -3.5 5 0q-2 2.5 -5 0zM4 -10q3 -2 4 1q-3 1.5 -4 -1z" fill="#1b7a55"/><path d="M-13 -21L15 -10M-10 -24L17 -12.5" stroke="#7a3b1c" stroke-width="1.8" stroke-linecap="round"/></g></g></g><g transform="translate(437.8 196)"><g class="menu-picks-dish is-out" style="--d: 5"><g id="menu-picks-dish5" transform="scale(1.28)"><ellipse cx="1" cy="3" rx="20.8" ry="12" fill="#000" fill-opacity=".22"/><path d="M-19.6 -2.5V0A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#d8d2c4"/><path d="M6.9 -2.5V10.5A19.6 11.3 0 0 0 19.6 0V-2.5z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-2.5" rx="19.6" ry="11.3" fill="#fffdf6"/><ellipse cx="0" cy="-2" rx="14.1" ry="8.1" fill="#ece6d8"/><path d="M-15.2 -7L0 1.8V6.8L-15.2 -2z" fill="#b86b2b"/><path d="M15.2 -7L0 1.8V6.8L15.2 -2z" fill="#b86b2b"/><path d="M15.2 -7L0 1.8V6.8L15.2 -2z" fill="#000" fill-opacity=".18"/><path d="M0 -15.7L15.2 -7L0 1.8L-15.2 -7z" fill="#e9b878"/><path d="M0 -13.8L11.5 -7L0 -.2L-11.5 -7z" fill="#9ccb5a" stroke="#9ccb5a" stroke-width="2" stroke-linejoin="round"/><path d="M-7 -8q0 -5 6 -5t8 4t-3 5t-6 1.5t-5 -5.5z" fill="#fff"/><ellipse cx="0" cy="-9" rx="3.7" ry="3" fill="#ffb81f"/><ellipse cx="-1" cy="-10" rx="1.2" ry=".8" fill="#fff"/></g></g></g></svg>
+    <div class="menu-picks-layer menu-picks-screen"><i></i><svg viewBox="242 4 273 203" aria-hidden="true"><defs><linearGradient id="menu-picks-g4" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".72"/><stop offset=".5" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity=".4"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity=".34"/></linearGradient><linearGradient id="menu-picks-g5" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".92" stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity=".7"/><stop offset=".98" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 88%, #000)" stop-opacity=".5"/></linearGradient><linearGradient id="menu-picks-g6" x1="0" y1="0" x2="1" y2=".9"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity=".9"/></linearGradient></defs><path d="M246.8 9.3c2-1.2 4.6-.9 7.4 .7l244.2 141c2.7 1.6 5.4 4.4 7.3 7.8 2 3.3 3.1 7 3.1 10.2l0 28c0 3.2-1.1 5.6-3.1 6.7l4.4-2.5c1.9-1.1 3-3.5 3-6.7l0-28c0-3.2-1.1-6.9-3-10.2-2-3.4-4.6-6.2-7.4-7.8l-244.2-141c-2.8-1.6-5.4-1.9-7.4-.7z" fill="url(#menu-picks-g5)"/><path d="M243.8 16c0-3.2 1.1-5.6 3-6.7 2-1.2 4.6-.9 7.4 .7l244.2 141c2.7 1.6 5.4 4.4 7.3 7.8 2 3.3 3.1 7 3.1 10.2l0 28c0 3.2-1.1 5.6-3.1 6.7-1.9 1.2-4.6 .9-7.3-.7l-244.2-141c-2.8-1.6-5.4-4.4-7.4-7.8-1.9-3.3-3-7-3-10.2z" fill="url(#menu-picks-g4)"/><path d="M243.8 16c0-3.2 1.1-5.6 3-6.7 2-1.2 4.6-.9 7.4 .7l244.2 141c2.7 1.6 5.4 4.4 7.3 7.8 2 3.3 3.1 7 3.1 10.2l0 28c0 3.2-1.1 5.6-3.1 6.7-1.9 1.2-4.6 .9-7.3-.7l-244.2-141c-2.8-1.6-5.4-4.4-7.4-7.8-1.9-3.3-3-7-3-10.2z" fill="none" stroke="url(#menu-picks-g6)" stroke-width="1.2"/></svg></div>
+    <svg class="menu-picks-row menu-picks-near" viewBox="0 0 574 252"><g transform="translate(238.6 81)"><g class="menu-picks-dish is-out" style="--d: 0"><use href="#menu-picks-dish0"/></g></g><g transform="translate(278.4 104)"><g class="menu-picks-dish" style="--d: 1"><use href="#menu-picks-dish1"/></g></g><g transform="translate(318.2 127)"><g class="menu-picks-dish" style="--d: 2"><use href="#menu-picks-dish2"/></g></g><g transform="translate(358.1 150)"><g class="menu-picks-dish" style="--d: 3"><use href="#menu-picks-dish3"/></g></g><g transform="translate(397.9 173)"><g class="menu-picks-dish" style="--d: 4"><use href="#menu-picks-dish4"/></g></g><g transform="translate(437.8 196)"><g class="menu-picks-dish is-out" style="--d: 5"><use href="#menu-picks-dish5"/></g></g></svg>
+    <svg class="menu-picks-row" viewBox="0 0 574 252"><g transform="translate(473.3 216.5) scale(1.28)"><ellipse cx="1" cy="3" rx="12.2" ry="7.1" fill="#000" fill-opacity=".22"/><path d="M-11 -2.5V0A11 6.4 0 0 0 11 0V-2.5z" fill="#4a3412"/><path d="M3.9 -2.5V5.9A11 6.4 0 0 0 11 0V-2.5z" fill="#000" fill-opacity=".14"/><ellipse cx="0" cy="-2.5" rx="11" ry="6.4" fill="#8a6424"/><path d="M-9 -3C-9 -16 9 -16 9 -3A9 5.2 0 0 1 -9 -3z" fill="#eab43c"/><path d="M3 1.9C8 -2 7 -10 3 -12.4C10 -11 9 -3 9 -3A9 5.2 0 0 1 3 1.9z" fill="#000" fill-opacity=".16"/><path d="M-6-4c0-4.5 2-6.5 4.5-7" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.8" stroke-linecap="round"/><path d="M0 -12V-15" stroke="#4a3412" stroke-width="2"/><ellipse cx="0" cy="-16" rx="3" ry="1.9" fill="#fff0b5"/></g></svg>
+  </div>
+</fieldset>
+
+<script>
+document.querySelectorAll('.menu-picks').forEach(root => {
+  // Name, vegetarian, gluten-free, nut-free, dairy-free. In the same order as the counter.
+  const dishes = [['Pancakes', 1, 0, 1, 0], ['Soup', 1, 1, 1, 1], ['Sushi', 0, 1, 1, 1], ['Salad', 1, 1, 0, 0], ['Noodles', 0, 1, 0, 1], ['Toast', 1, 0, 1, 1]];
+  const all = name => [...root.querySelectorAll('.menu-picks-' + name)];
+  const picks = all('pick'), counts = all('count'), plates = all('dish'), [num] = all('num'), [status] = all('status'), [clear] = all('clear'), [say] = all('say');
+  let undo = null, used = false; // read aloud only once a person is using it
+  const fits = set => dishes.map(dish => set.every((on, i) => !on || dish[i + 1]));
+  const show = () => {
+    const set = picks.map(pick => pick.checked), kept = fits(set), names = dishes.filter((_, i) => kept[i]).map(dish => dish[0]);
+    plates.forEach((plate, i) => plate.classList.toggle('is-out', !kept[i % dishes.length]));
+    num.textContent = names.length;
+    if (used) status.textContent = say.textContent + ': ' + names.join(', ');
+    picks.forEach((pick, i) => {
+      const next = fits(set.map((on, j) => on || i === j)).filter(Boolean).length;
+      counts[i].textContent = next;
+      pick.disabled = !next && !pick.checked;
+    });
+    clear.textContent = undo ? 'Undo' : 'Clear';
+    clear.disabled = !undo && !set.includes(true);
+  };
+  root.addEventListener('change', event => { used ||= event.isTrusted; undo = null; show(); });
+  clear.addEventListener('click', event => {
+    used ||= event.isTrusted;
+    const old = undo; undo = old ? null : picks.map(pick => pick.checked);
+    picks.forEach((pick, i) => { pick.checked = !!old && old[i]; }); show();
+  });
+  show();
+});
+</script>

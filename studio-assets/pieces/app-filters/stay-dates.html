@@ -1,0 +1,224 @@
+<!--
+{
+ "name": "Stay dates",
+ "about": "Pick arrival and departure for a small guest house. Dots under each day count the rooms still free, and the beds show which ones.",
+ "motion": "Beds rise through their frosted tiles when a room is free for the whole stay and sink back to a blur when it is taken.",
+ "notes": [
+  "Once you pick an arrival, the dots under later days count the rooms free for the whole stay up to that day. Days no room can reach go pale, and pressing one starts a new stay there.",
+  "Arrow keys move by day and by week, Home and End jump along the week.",
+  "The nights each room is taken are a short list in the script. Swap in your own bookings."
+ ],
+ "tags": [
+  "date range",
+  "calendar",
+  "booking",
+  "check in",
+  "nights",
+  "rooms",
+  "guest house",
+  "isometric",
+  "glass"
+ ],
+ "size": "l",
+ "frame": [
+  320,
+  534
+ ],
+ "ground": "plum",
+ "controls": [
+  { "var": "--c1", "label": "Glass", "type": "color", "role": "main"
+  },
+  { "var": "--c2", "label": "Your stay", "type": "color", "role": "accent"
+  },
+  { "var": "--c3", "label": "Blankets", "type": "color"
+  },
+  { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 12, "step": 1, "unit": "px"
+  },
+  { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05
+  },
+  { "key": "what", "label": "Results", "type": "text", "max": 12
+  }
+ ],
+ "demo": {
+  "click": ".stay-dates-day:is(:nth-of-type(5), :nth-of-type(8), :nth-of-type(11), :nth-of-type(14), :nth-of-type(19), :nth-of-type(22))",
+  "every": 2100
+ }
+}
+-->
+<style>
+.stay-dates {
+  --c1: #f58fa6;
+  --c2: #ffcf5c;
+  --c3: #ff6a45;
+  --frost: 4px;
+  --speed: 1;
+  --ink: #fff;
+  --on: #2c0619;
+  --t: calc(.6s / var(--speed));
+  --c3-l60: color-mix(in oklab, var(--c3) 60%, #fff);
+  --c2-l55: color-mix(in oklab, var(--c2) 55%, #fff);
+  position: relative;
+  box-sizing: border-box;
+  width: 320px;
+  height: 534px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+.stay-dates-layer { position: absolute; }
+.stay-dates-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.stay-dates-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.stay-dates-shadow { left: -10px; top: 60px; width: 336px; height: 214px; }
+.stay-dates-floor { left: 15px; top: 71px; width: 290px; height: 178px; }
+.stay-dates-say { margin: 0; font-size: 17px; line-height: 40px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stay-dates-say b { margin-right: 4px; font-size: 40px; font-weight: 700; letter-spacing: -.03em; }
+@supports (color: oklch(from red l c h)) { .stay-dates { --on: oklch(from var(--c2) clamp(0, (.64 - l) * 1000, 1) 0 0); } } /* dark or light text, whichever reads on your color */
+.stay-dates-status { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; overflow: hidden; }
+.stay-dates-room { position: absolute; width: 136px; height: 128px; }
+.stay-dates-room svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.stay-dates-room i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.5); backdrop-filter: blur(var(--frost)) saturate(1.5); --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 136 128'%3E%3Cpath d='M8.3 64C8.3 61.7 9.8 59.6 12.6 58L57.6 32C60.4 30.4 64.1 29.5 68 29.5L68 29.5C71.9 29.5 75.6 30.4 78.4 32L123.4 58C126.2 59.6 127.7 61.7 127.7 64L127.7 88C127.7 90.3 126.2 92.4 123.4 94L78.4 120C75.6 121.6 71.9 122.5 68 122.5L68 122.5C64.1 122.5 60.4 121.6 57.6 120L12.6 94C9.8 92.4 8.3 90.3 8.3 88Z'/%3E%3C/svg%3E"); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.stay-dates-bed { transition: transform var(--t) calc(var(--d) * 60ms) cubic-bezier(.3, 1.25, .5, 1), opacity calc(var(--t) * .3) calc(var(--d) * 60ms + var(--t) * .12); }
+.stay-dates-room.is-taken .stay-dates-bed { transform: translateY(23px); transition-timing-function: cubic-bezier(.65, 0, .35, 1), linear; }
+.stay-dates-room.is-taken .stay-dates-up { opacity: 0; }
+.stay-dates-name { font-size: 17px; font-weight: 700; fill: #2c0619; }
+.stay-dates-month { position: absolute; left: 0; bottom: 0; box-sizing: border-box; width: 320px; padding: 6px; border-radius: 22px; background: linear-gradient(#ffffff47, #ffffff1f 40%); box-shadow: inset 0 1px 0 #ffffffa6, inset 0 0 0 1px #ffffff38, 0 12px 20px -12px #1c0312; -webkit-backdrop-filter: blur(calc(var(--frost) * 2.5)) saturate(1.5); backdrop-filter: blur(calc(var(--frost) * 2.5)) saturate(1.5); }
+.stay-dates-top { display: grid; grid-template: 24px 20px / 1fr auto; column-gap: 8px; padding-left: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stay-dates-stay { margin: 0; font-size: 18px; line-height: 24px; font-weight: 650; }
+.stay-dates-note { grid-row: 2; margin: 0; font-size: 15px; line-height: 20px; }
+.stay-dates-clear { grid-area: 1 / 2 / 3; width: 76px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 16px; font: inherit; font-size: 16px; font-weight: 600; color: inherit; background: #ffffff2e; box-shadow: inset 0 0 0 1px #ffffff40; cursor: pointer; transition: background-color .15s, transform .15s; }
+.stay-dates-clear:hover:enabled { background-color: #ffffff4d; }
+.stay-dates-clear:active:enabled { transform: scale(.97); }
+.stay-dates-clear:disabled { color: #ffffffc4; background: none; cursor: default; }
+.stay-dates-week, .stay-dates-days { display: grid; grid-template-columns: repeat(7, 44px); }
+.stay-dates-week { height: 20px; margin-top: 4px; font-size: 13px; line-height: 20px; text-align: center; color: #ffffffd9; }
+.stay-dates-day { position: relative; isolation: isolate; height: 44px; margin: 0; padding: 0 0 8px; border: 0; background: none; font: inherit; font-size: 17px; line-height: 20px; font-weight: 500; font-variant-numeric: tabular-nums; color: inherit; cursor: pointer; transition: color .15s; }
+.stay-dates-day:first-child { grid-column-start: 3; }
+.stay-dates-day::before { content: ""; position: absolute; z-index: -1; inset: 2px 0; border-radius: 0; background: var(--c2); opacity: 0; transition: opacity .15s; }
+.stay-dates-day::after { content: ""; position: absolute; left: 50%; bottom: 8px; width: calc(var(--n) * 7px - 3px); height: 4px; translate: -50%; background: radial-gradient(circle at 2px 2px, currentColor 1.6px, #0000 2.2px) 0 0 / 7px 4px; }
+.stay-dates-day:hover:not([aria-disabled], .is-end, .is-mid)::before { opacity: .3; border-radius: 14px; }
+.stay-dates-day.is-mid::before { opacity: .36; border-radius: 0; }
+.stay-dates-day.is-far { font-weight: 400; color: #ffffffb8; }
+.stay-dates-day.is-far::after { opacity: .55; }
+.stay-dates-day.is-end { color: var(--on); font-weight: 700; }
+.stay-dates-day.is-end::before { opacity: 1; border-radius: 14px; }
+.stay-dates-day.is-from::before { border-radius: 14px 0 0 14px; }
+.stay-dates-day.is-to::before { border-radius: 0 14px 14px 0; }
+.stay-dates-day:is(.is-from, .is-mid):nth-child(7n + 5)::before { border-top-right-radius: 14px; border-bottom-right-radius: 14px; }
+.stay-dates-day:is(.is-to, .is-mid):nth-child(7n + 6)::before { border-top-left-radius: 14px; border-bottom-left-radius: 14px; }
+.stay-dates-day[aria-disabled] { font-weight: 400; color: #ffffffb8; cursor: default; background: linear-gradient(to top right, #0000 calc(50% - .7px), #ffffff80 0 calc(50% + .7px), #0000 0) 50% 7px / 22px 22px no-repeat; }
+.stay-dates-day[aria-disabled]::after { content: none; }
+.stay-dates-day:focus-visible { outline: 3px solid #fff; outline-offset: -3px; border-radius: 14px; }
+.stay-dates-day.is-end:focus-visible { box-shadow: inset 0 0 0 5px var(--on); }
+.stay-dates-clear:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (prefers-reduced-transparency: reduce) { .stay-dates-month { background: color-mix(in oklab, var(--c1) 34%, #3d0b27); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .stay-dates *, .stay-dates *::before, .stay-dates *::after { animation: none; transition-duration: .01s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="stay-dates" role="group" aria-label="Your stay">
+  <p class="stay-dates-say"><b class="stay-dates-num">2</b> of 4 <span data-edit="what">rooms free</span></p>
+  <span class="stay-dates-status" role="status"></span>
+  <div class="stay-dates-scene" aria-hidden="true">
+    <div class="stay-dates-layer stay-dates-shadow"><svg viewBox="-10 60 336 214" aria-hidden="true"><defs><filter id="stay-dates-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="8"/></filter></defs><path d="M142.7 88c4.1-2.4 9.7-3.7 15.6-3.7 5.8 0 11.4 1.3 15.6 3.7l121.2 70c4.1 2.4 6.5 5.6 6.5 9 0 3.4-2.4 6.6-6.5 9l-121.2 70c-4.2 2.4-9.8 3.7-15.6 3.7-5.9 0-11.5-1.3-15.6-3.7l-121.3-70c-4.1-2.4-6.4-5.6-6.4-9 0-3.4 2.3-6.6 6.4-9z" fill="#1c0312" fill-opacity=".6" filter="url(#stay-dates-g1)"/></svg></div>
+    <div class="stay-dates-layer stay-dates-floor"><svg viewBox="15 71 290 178" aria-hidden="true"><defs><linearGradient id="stay-dates-g2" x1=".1" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #4a0f30) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #4a0f30) 86%, #fff)"/></linearGradient><linearGradient id="stay-dates-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #4a0f30) 94%, #000)"/><stop offset=".42" stop-color="color-mix(in oklab, var(--c1) 46%, #4a0f30)"/><stop offset=".5" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #4a0f30) 80%, #fff)"/><stop offset=".6" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #4a0f30) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 46%, #4a0f30) 66%, #000)"/></linearGradient></defs><path d="M16.7 156c0-3.4 2.3-6.6 6.5-9l121.2-70c4.1-2.4 9.8-3.7 15.6-3.7 5.8 0 11.5 1.3 15.6 3.7l121.2 70c4.2 2.4 6.5 5.6 6.5 9l0 8c0 3.4-2.3 6.6-6.5 9l-121.2 70c-4.1 2.4-9.8 3.7-15.6 3.7-5.8 0-11.5-1.3-15.6-3.7l-121.2-70c-4.2-2.4-6.5-5.6-6.5-9z" fill="url(#stay-dates-g3)"/><path d="M144.4 77c4.1-2.4 9.8-3.7 15.6-3.7 5.8 0 11.5 1.3 15.6 3.7l121.2 70c4.2 2.4 6.5 5.6 6.5 9 0 3.4-2.3 6.6-6.5 9l-121.2 70c-4.1 2.4-9.8 3.7-15.6 3.7-5.8 0-11.5-1.3-15.6-3.7l-121.2-70c-4.2-2.4-6.5-5.6-6.5-9 0-3.4 2.3-6.6 6.5-9z" fill="url(#stay-dates-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></svg></div>
+    <div class="stay-dates-room" style="left: 92px; top: 26px; --d: 0; color: var(--c2)"><svg viewBox="92 26 136 128"><g class="stay-dates-bed"><g id="stay-dates-bed"><path d="M120.2 84L173 114.5L210.2 93L157.4 62.5Z" fill="#1c0312" fill-opacity=".2"/><path d="M122.8 60.5L126.2 62.5L126.2 82.5L122.8 80.5z" fill="#b97943"/><path d="M161.7 42L126.2 62.5L126.2 82.5L161.7 62z" fill="#cf8f57"/><path d="M158.3 40L161.7 42L126.2 62.5L122.8 60.5z" fill="#e9b27c"/><path d="M127.1 73L174.7 100.5L174.7 109.5L127.1 82z" fill="#f0e2cf"/><path d="M208.5 81L174.7 100.5L174.7 109.5L208.5 90z" fill="#d8c4ad"/><path d="M160.9 53.5L208.5 81L174.7 100.5L127.1 73z" fill="#fffaf0"/><defs><linearGradient id="stay-dates-g4" x1="0" y1=".3" x2="1" y2=".8"><stop offset="0" stop-color="color-mix(in oklab, #fff7ea 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, #fff7ea 86%, #fff)"/></linearGradient><linearGradient id="stay-dates-g5" x1="0" y1="0" x2="1" y2="0"><stop offset=".3" stop-color="#fff7ea"/><stop offset=".4" stop-color="color-mix(in oklab, #fff7ea 80%, #fff)"/><stop offset=".5" stop-color="color-mix(in oklab, #fff7ea 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, #fff7ea 66%, #000)"/></linearGradient></defs><path d="M149 59.5c0-.8 .6-1.5 1.5-2l6.9-4c.9-.5 2.2-.8 3.5-.8 1.3 0 2.5 .3 3.4 .8l2.6 1.5c.9 .5 1.5 1.2 1.5 2l0 4c0 .8-.6 1.5-1.5 2l-6.9 4c-.9 .5-2.2 .8-3.5 .8-1.3 0-2.5-.3-3.4-.8l-2.6-1.5c-.9-.5-1.5-1.2-1.5-2z" fill="url(#stay-dates-g5)"/><rect class="stay-dates-plane" x="21" y="20" width="11" height="16" rx="4" fill="url(#stay-dates-g4)" transform="matrix(.866 .5-.866 .5 160 31)"/><path d="M132.6 69c0-.8 .5-1.5 1.4-2l6.9-4c1-.5 2.2-.8 3.5-.8 1.3 0 2.6 .3 3.5 .8l2.6 1.5c.9 .5 1.4 1.2 1.4 2l0 4c0 .8-.5 1.5-1.4 2l-7 4c-.9 .5-2.1 .8-3.4 .8-1.3 0-2.6-.3-3.5-.8l-2.6-1.5c-.9-.5-1.4-1.2-1.4-2z" fill="url(#stay-dates-g5)"/><rect class="stay-dates-plane" x="21" y="39" width="11" height="16" rx="4" fill="url(#stay-dates-g4)" transform="matrix(.866 .5-.866 .5 160 31)"/><g stroke-linejoin="round"><path d="M140.1 80.5L174.7 100.5L174.7 110.5L140.1 90.5z" fill="currentColor"/><path d="M210.2 80L174.7 100.5L174.7 110.5L210.2 90z" fill="currentColor"/><path d="M210.2 80L174.7 100.5L174.7 110.5L210.2 90z" fill="#000" fill-opacity=".26"/><path d="M140.1 80.5L174.7 100.5L174.7 110.5L140.1 90.5z" fill="#000" fill-opacity=".08"/><path d="M175.6 60L210.2 80L174.7 100.5L140.1 80.5z" fill="currentColor"/></g><path d="M175.6 60L181.7 63.5L146.1 84L140.1 80.5Z" fill="#fff" fill-opacity=".62"/><path d="M140.1 80.5L146.1 84L146.1 94L140.1 90.5Z" fill="#fff" fill-opacity=".45"/></g></g></svg><i></i><svg viewBox="92 26 136 128"><g id="stay-dates-glass"><defs><linearGradient id="stay-dates-g7" x1=".12" y1="0" x2=".82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".45" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity=".3"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity=".34"/></linearGradient><linearGradient id="stay-dates-g8" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity=".5"/><stop offset=".4" stop-color="color-mix(in oklab, var(--c1) 58%, #fff)" stop-opacity=".46"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset=".58" stop-color="color-mix(in oklab, var(--c1) 92%, #fff)" stop-opacity=".5"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 84%, #000)" stop-opacity=".5"/></linearGradient><linearGradient id="stay-dates-g9" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient><linearGradient id="stay-dates-g10" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1)" stop-opacity=".15"/><stop offset=".5" stop-color="color-mix(in oklab, var(--c1) 78%, #000)" stop-opacity=".5"/><stop offset="1" stop-color="var(--c1)" stop-opacity=".2"/></linearGradient></defs><path d="M219.7 90c0 2.3-1.5 4.4-4.3 6l-45 26c-2.8 1.6-6.5 2.5-10.4 2.5-3.9 0-7.6-.9-10.4-2.5l-45-26c-2.8-1.6-4.3-3.7-4.3-6l0 24c0 2.3 1.5 4.4 4.3 6l45 26c2.8 1.6 6.5 2.5 10.4 2.5 3.9 0 7.6-.9 10.4-2.5l45-26c2.8-1.6 4.3-3.7 4.3-6z" fill="url(#stay-dates-g8)"/><path d="M149.6 58c2.8-1.6 6.5-2.5 10.4-2.5 3.9 0 7.6 .9 10.4 2.5l45 26c2.8 1.6 4.3 3.7 4.3 6 0 2.3-1.5 4.4-4.3 6l-45 26c-2.8 1.6-6.5 2.5-10.4 2.5-3.9 0-7.6-.9-10.4-2.5l-45-26c-2.8-1.6-4.3-3.7-4.3-6 0-2.3 1.5-4.4 4.3-6z" fill="url(#stay-dates-g7)"/><g fill="none"><path d="M219.7 114c0 2.3-1.5 4.4-4.3 6l-45 26c-2.8 1.6-6.5 2.5-10.4 2.5-3.9 0-7.6-.9-10.4-2.5l-45-26c-2.8-1.6-4.3-3.7-4.3-6" stroke="url(#stay-dates-g10)"/><path d="M219.7 90c0 2.3-1.5 4.4-4.3 6l-45 26c-2.8 1.6-6.5 2.5-10.4 2.5-3.9 0-7.6-.9-10.4-2.5l-45-26c-2.8-1.6-4.3-3.7-4.3-6" stroke="#fff" stroke-opacity=".8"/><path d="M149.6 58c2.8-1.6 6.5-2.5 10.4-2.5 3.9 0 7.6 .9 10.4 2.5l45 26c2.8 1.6 4.3 3.7 4.3 6 0 2.3-1.5 4.4-4.3 6l-45 26c-2.8 1.6-6.5 2.5-10.4 2.5-3.9 0-7.6-.9-10.4-2.5l-45-26c-2.8-1.6-4.3-3.7-4.3-6 0-2.3 1.5-4.4 4.3-6z" stroke="url(#stay-dates-g9)" stroke-width="1.3"/></g></g><g transform="matrix(.866 .5 -.866 .5 160 44)"><rect x="13" y="62" width="66" height="17" rx="7" fill="#fff" fill-opacity=".62"/><text class="stay-dates-name" x="19" y="76">Rose</text></g><use class="stay-dates-bed stay-dates-up" href="#stay-dates-bed"/></svg></div>
+    <div class="stay-dates-room is-taken" style="left: 164.7px; top: 68px; --d: 1; color: var(--c3)"><svg viewBox="92 26 136 128"><use class="stay-dates-bed" href="#stay-dates-bed"/></svg><i></i><svg viewBox="92 26 136 128"><use href="#stay-dates-glass"/><g transform="matrix(.866 .5 -.866 .5 160 44)"><rect x="13" y="62" width="66" height="17" rx="7" fill="#fff" fill-opacity=".62"/><text class="stay-dates-name" x="19" y="76">Fern</text></g><use class="stay-dates-bed stay-dates-up" href="#stay-dates-bed"/></svg></div>
+    <div class="stay-dates-room" style="left: 19.3px; top: 68px; --d: 1; color: var(--c3-l60)"><svg viewBox="92 26 136 128"><use class="stay-dates-bed" href="#stay-dates-bed"/></svg><i></i><svg viewBox="92 26 136 128"><use href="#stay-dates-glass"/><g transform="matrix(.866 .5 -.866 .5 160 44)"><rect x="13" y="62" width="66" height="17" rx="7" fill="#fff" fill-opacity=".62"/><text class="stay-dates-name" x="19" y="76">Loft</text></g><use class="stay-dates-bed stay-dates-up" href="#stay-dates-bed"/></svg></div>
+    <div class="stay-dates-room is-taken" style="left: 92px; top: 110px; --d: 2; color: var(--c2-l55)"><svg viewBox="92 26 136 128"><use class="stay-dates-bed" href="#stay-dates-bed"/></svg><i></i><svg viewBox="92 26 136 128"><use href="#stay-dates-glass"/><g transform="matrix(.866 .5 -.866 .5 160 44)"><rect x="13" y="62" width="66" height="17" rx="7" fill="#fff" fill-opacity=".62"/><text class="stay-dates-name" x="19" y="76">Attic</text></g><use class="stay-dates-bed stay-dates-up" href="#stay-dates-bed"/></svg></div>
+  </div>
+  <div class="stay-dates-month">
+    <div class="stay-dates-top"><p class="stay-dates-stay">Fri 11 to Mon 14</p><p class="stay-dates-note">June 2027, 3 nights</p><button class="stay-dates-clear" type="button">Clear</button></div>
+    <div class="stay-dates-week" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+    <div class="stay-dates-days" role="group" aria-label="June 2027">
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 2">1</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 2">2</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 2">3</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">4</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">5</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 4">6</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 4">7</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 4">8</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 2">9</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 2">10</button>
+      <button class="stay-dates-day is-end is-from" type="button" tabindex="0" style="--n: 3">11</button>
+      <button class="stay-dates-day is-mid" type="button" tabindex="-1" style="--n: 3">12</button>
+      <button class="stay-dates-day is-mid" type="button" tabindex="-1" style="--n: 3">13</button>
+      <button class="stay-dates-day is-end is-to" type="button" tabindex="-1" style="--n: 3">14</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 0" aria-disabled="true">15</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 0" aria-disabled="true">16</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 0" aria-disabled="true">17</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">18</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 2">19</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 2">20</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">21</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">22</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">23</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">24</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">25</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">26</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">27</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">28</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 3">29</button>
+      <button class="stay-dates-day" type="button" tabindex="-1" style="--n: 4">30</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.stay-dates').forEach(root => {
+  // The nights each room is taken in June 2027: Rose, Fern, Loft, Attic.
+  const taken = [[1, 2, 3, 9, 10, 15, 16, 17, 18, 19, 25, 26], [4, 5, 12, 13, 15, 16, 17, 22, 23, 24], [2, 3, 9, 14, 15, 16, 17, 20, 21, 27, 28], [1, 10, 11, 15, 16, 17, 19, 20, 29]];
+  const names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], name = day => names[(day + 1) % 7]; // the 1st is a Tuesday
+  const all = part => [...root.querySelectorAll('.stay-dates-' + part)];
+  const days = all('day'), tiles = all('room'), [num] = all('num'), [stay] = all('stay'), [status] = all('status'), [note] = all('note'), [say] = all('say'), [clear] = all('clear');
+  let from = 11, to = 14, undo = null, used = false; // read aloud only once a person is using it
+  const free = (a, b) => taken.map(nights => !nights.some(night => night >= a && night < b));
+  const many = (a, b) => free(a, b).filter(Boolean).length;
+  // While a departure is still open, later days count the rooms that are free the whole way there.
+  const reach = day => from && !to && day > from ? many(from, day) : 0;
+  const show = () => {
+    const open = from ? free(from, to || from + 1) : taken.map(() => true), short = day => name(day).slice(0, 3) + ' ' + day;
+    tiles.forEach((tile, i) => tile.classList.toggle('is-taken', !open[i]));
+    num.textContent = open.filter(Boolean).length;
+    stay.textContent = to ? short(from) + ' to ' + short(to) : from ? short(from) + ', leaving when?' : 'When do you arrive?';
+    note.textContent = 'June 2027' + (to ? ', ' + (to - from) + (to - from > 1 ? ' nights' : ' night') : '');
+    if (used) status.textContent = say.textContent + ', ' + stay.textContent;
+    days.forEach((button, i) => {
+      const day = i + 1, n = reach(day) || many(day, day + 1), far = !!n && from && !to && day > from && !reach(day), kind = day === from ? ', you arrive' : day === to ? ', you leave' : '', set = button.classList;
+      set.toggle('is-far', !!far); // no room is free all the way there, so it starts a new stay
+      set.toggle('is-end', !!kind); set.toggle('is-from', day === from && !!to); set.toggle('is-to', day === to); set.toggle('is-mid', day > from && day < to);
+      button.style.setProperty('--n', n);
+      button.toggleAttribute('aria-disabled', !n && !kind); if (!n && !kind) button.setAttribute('aria-disabled', 'true');
+      button.setAttribute('aria-pressed', !!kind);
+      button.setAttribute('aria-label', name(day) + ' ' + day + ' June' + kind + ', ' + (n || 'no') + (n === 1 ? ' room free' : ' rooms free') + (far ? ', starts a new stay' : ''));
+    });
+    clear.textContent = undo ? 'Undo' : 'Clear';
+    clear.disabled = !undo && !from;
+  };
+  days.forEach((button, i) => button.addEventListener('click', event => {
+    used ||= event.isTrusted;
+    const day = i + 1;
+    if (button.hasAttribute('aria-disabled')) return;
+    if (reach(day)) to = day; else { from = day; to = 0; }
+    undo = null; show();
+  }));
+  clear.addEventListener('click', event => {
+    used ||= event.isTrusted;
+    if (undo) { [from, to] = undo; undo = null; } else { undo = [from, to]; from = to = 0; }
+    show();
+  });
+  root.addEventListener('keydown', event => {
+    const i = days.indexOf(event.target), row = (i + 2) % 7;
+    const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -row, End: 6 - row }[event.key];
+    if (i < 0 || by === undefined) return;
+    event.preventDefault();
+    const next = days[Math.min(29, Math.max(0, i + by))];
+    if ((i + by >= 0 && i + by < 30) || /Home|End/.test(event.key)) next.focus();
+  });
+  // Tab goes to one day, the arrows go to the rest.
+  root.addEventListener('focusin', event => { if (days.includes(event.target) && event.target.matches(':focus')) days.forEach(day => { day.tabIndex = day === event.target ? 0 : -1; }); });
+  show();
+});
+</script>
