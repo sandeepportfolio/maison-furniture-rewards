@@ -125,7 +125,7 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
     const scored = [];
     for (const s of lib.shelves) if (!shelf || s.id === shelf) for (const p of s.pieces) {
       const near = [p.name, p.id, ...p.tags].join(' ').toLowerCase(), far = [p.about, p.motion, s.title, s.find].join(' ').toLowerCase();
-      const score = terms.reduce((n, t) => n + (near.includes(t) ? 3 : far.includes(t) ? 1 : 0), 0);
+      const score = terms.reduce((n, t) => n + (words.says(near, t) ? 3 : words.says(far, t) ? 1 : 0), 0);
       if (score || !terms.length) scored.push({ score, p, s });
     }
     return scored.sort((a, b) => b.score - a.score).slice(0, Math.min(50, Math.max(1, Math.trunc(Number(limit)) || 12))).map(({ p, s }) => ({ id: p.id, name: p.name, about: p.about, shelf: s.id, settings: p.controls.map(c => words.keyOf(c).replace(/^--/, '')), page: `${home}/${p.id}` }));

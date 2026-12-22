@@ -233,7 +233,9 @@
       (piece.js ? '\n\n<script>\n' + jsFor(piece) + '\n</script>' : '') + (notice(piece) ? '\n\n<!-- ' + notice(piece) + ' -->' : '');
   }
   /** Each copy on a page is set up once, however often the script runs: two copies pasted in, or React running effects twice. */
-  const jsFor = piece => piece.js.replace(/^(document\.querySelectorAll\('\.[\w-]+)('\)\.forEach\((\w+) => \{)/, (_, a, b, root) => `${a}:not([data-ready])${b}\n  ${root}.dataset.ready = '';`);
+  const jsFor = piece => piece.js.replace(/^(document\.querySelectorAll\('\.[\w-]+)('\)\.forEach\()(?:(\w+)|\((\w+), (\w+)\)) => \{/, (_, a, b, one, root = one, copy) => `${a}:not([data-ready])${b}${root} => {\n  ${root}.dataset.ready = '';` +
+    // Fields and labels are tied by name, and radio buttons with one name are one group in the whole page. Each copy gets names of its own.
+    (copy ? `\n  const ${copy} = Math.random().toString(36).slice(2, 8);` : '') + (/type="radio"/.test(piece.html) ? `\n  (own => ${root}.querySelectorAll('[type=radio]').forEach(el => { el.name += own; el.checked = el.defaultChecked; }))(Math.random().toString(36).slice(2, 8));` : ''));
   /** The kits are drawn in typefaces anyone can load for free. */
   const TYPE = { 'Mona Sans': 'Mona+Sans:wdth,wght@75..125,200..900', 'Google Sans Flex': 'Google+Sans+Flex:wdth,wght,ROND@25..151,1..1000,0..100', 'Schibsted Grotesk': 'Schibsted+Grotesk:wght@400..900' };
   const typeNote = css => Object.keys(TYPE).filter(name => css.includes(name)).slice(0, 1).map(name => `- The type is ${name}, free from Google Fonts. Load it if my site does not have it: <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${TYPE[name]}&display=swap">`);
@@ -267,7 +269,7 @@
   }
 
   // ── React ────────────────────────────────────────────────────────────────
-  const ATTR = { class: 'className', for: 'htmlFor', tabindex: 'tabIndex', maxlength: 'maxLength', minlength: 'minLength', readonly: 'readOnly', autocomplete: 'autoComplete', inputmode: 'inputMode', viewbox: 'viewBox', novalidate: 'noValidate', spellcheck: 'spellCheck', checked: 'defaultChecked', value: 'defaultValue', 'xlink:href': 'xlinkHref' };
+  const ATTR = { class: 'className', for: 'htmlFor', tabindex: 'tabIndex', maxlength: 'maxLength', minlength: 'minLength', readonly: 'readOnly', autocomplete: 'autoComplete', inputmode: 'inputMode', viewbox: 'viewBox', novalidate: 'noValidate', spellcheck: 'spellCheck', datetime: 'dateTime', enterkeyhint: 'enterKeyHint', autocapitalize: 'autoCapitalize', autocorrect: 'autoCorrect', autofocus: 'autoFocus', srcset: 'srcSet', colspan: 'colSpan', rowspan: 'rowSpan', checked: 'defaultChecked', value: 'defaultValue', 'xlink:href': 'xlinkHref' };
   const VOID = /^(area|br|col|hr|img|input|wbr)$/;
   const camel = name => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
   const ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', bull: '•', middot: '·', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', hellip: '…', times: '×', deg: '°', ndash: '–', mdash: '—', rarr: '→', larr: '←', euro: '€', pound: '£', copy: '©' };
@@ -287,13 +289,14 @@
     }
     return top.kids;
   }
-  function jsx(node, depth) {
+  function jsx(node, depth, own) {
     const pad = '  '.repeat(depth);
     if (node.text !== undefined) {
       const text = node.text.replace(/\s+/g, ' ');
       return text.trim() ? pad + (/[{}<>]/.test(text) ? '{' + JSON.stringify(text.trim()) + '}' : text.trim()) + '\n' : '';
     }
     const { tag } = node;
+    if (tag === 'textarea' && node.kids.length) node = { ...node, kids: [], attrs: [...node.attrs, ['value', node.kids.map(k => k.text || '').join('')]] };
     const attrs = node.attrs.map(([key, value]) => {
       if (key === 'style') {
         const style = value.split(';').filter(s => s.includes(':')).map(s => {
@@ -307,20 +310,23 @@
       else if (ATTR[name]) name = ATTR[name];
       else if (/^(aria|data)-/.test(name)) name = key;
       else if (node.svg || name.includes('-')) name = camel(name);
+      if (own.has(value) && /^(id|name|for|aria-\w+)$/.test(key)) return ' ' + name + '={id + "-' + value + '"}';
       return value === '' && !/^(alt|className)$/.test(name) ? ' ' + name : ' ' + name + '=' + (/["{}\\]/.test(value) ? '{' + JSON.stringify(value) + '}' : '"' + value + '"');
     }).join('');
-    const inner = node.kids.map(child => jsx(child, depth + 1)).join('');
+    const inner = node.kids.map(child => jsx(child, depth + 1, own)).join('');
     if (!inner || VOID.test(tag)) return pad + '<' + tag + attrs + ' />\n';
     const only = node.kids.length === 1 && node.kids[0].text !== undefined;
     return only ? pad + '<' + tag + attrs + '>' + inner.trim() + '</' + tag + '>\n' : pad + '<' + tag + attrs + '>\n' + inner + pad + '</' + tag + '>\n';
   }
   const nameFor = piece => piece.id.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join('').replace(/^\d/, 'N$&');
   function react(piece, values) {
-    const roots = parse(htmlFor(piece, values)).map(n => jsx(n, 3)).join('');
+    // What ties a label to its field, or radio buttons to each other, gets a name of its own in every copy.
+    const html = htmlFor(piece, values), code = piece.css + (piece.js || ''), own = new Set([...html.matchAll(/ (?:for|aria-controls|aria-labelledby|aria-describedby)="([\w-]+)"/g), ...(piece.js ? [] : html.matchAll(/type="radio"[^>]*? name="([\w-]+)"|name="([\w-]+)"[^>]*? type="radio"/g))].map(m => m[1] || m[2]).filter(id => !code.includes('#' + id) && !code.includes('"' + id) && !code.includes("'" + id)));
+    const roots = parse(html).map(n => jsx(n, 3, own)).join(''), uses = [piece.js && 'useEffect', own.size && 'useId'].filter(Boolean);
     const tick = s => s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
     // Plain DOM code in a typed project: the two marks keep the checkers from stopping a build over it.
-    return '/* eslint-disable */\n// @ts-nocheck\n// ' + credit(piece) + '\n' + (piece.js ? '"use client";\n\n' : '') + (piece.js ? 'import { useEffect } from "react";\n\n' : '\n') +
-      'const css = `\n' + tick(cssFor(piece, values)) + '\n`;\n\nexport default function ' + nameFor(piece) + '() {\n' +
+    return '/* eslint-disable */\n// @ts-nocheck\n// ' + credit(piece) + '\n' + (piece.js ? '"use client";\n\n' : '') + (uses.length ? 'import { ' + uses.join(', ') + ' } from "react";\n\n' : '\n') +
+      'const css = `\n' + tick(cssFor(piece, values)) + '\n`;\n\nexport default function ' + nameFor(piece) + '() {\n' + (own.size ? '  const id = useId();\n' : '') +
       (piece.js ? '  useEffect(() => {\n' + jsFor(piece).split('\n').map(l => l ? '    ' + l : l).join('\n') + '\n  }, []);\n\n' : '') +
       '  return (\n    <>\n      <style>{css}</style>\n' + roots + '    </>\n  );\n}\n' + (notice(piece) ? '\n// ' + notice(piece) + '\n' : '');
   }
@@ -391,5 +397,8 @@
     return out;
   }
 
-  return { holes, fitSizes, frameCss, slotCss, along, style, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, baseOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, htmlFor, jsFor, nameFor, credit, notice, NOTICE, code, prompt, react, keyOf, valueOf, cssValue, show };
+  /** Does a text have this search word? Short ones count only at the start of a word, so that “ai” does not find “daily”. */
+  const says = (text, word) => word.length > 3 ? text.includes(word) : (' ' + text.replace(/[^\p{L}\p{N}]+/gu, ' ')).includes(' ' + word);
+
+  return { says, holes, fitSizes, frameCss, slotCss, along, style, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, baseOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, htmlFor, jsFor, nameFor, credit, notice, NOTICE, code, prompt, react, keyOf, valueOf, cssValue, show };
 });

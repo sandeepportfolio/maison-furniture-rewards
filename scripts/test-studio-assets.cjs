@@ -132,7 +132,13 @@ if (want.length) process.exit(failed ? 1 : 0);
     const text = piece.controls.find(c => c.type === 'text');
     if (text) assert.ok(!words.code(piece, { [text.key]: '<b>x</b>' }).includes('<b>x</b>'), `${piece.id}: typed text is escaped`);
     assert.deepEqual(words.clean(piece, { [color.var]: 'red;} body{display:none', nope: 1 }), {}, `${piece.id}: bad link values are dropped`);
+    // Two copies on one page, or React running an effect twice: each copy is set up once and shares no names with the other.
+    if (piece.js) { assert.match(words.jsFor(piece), /^document\.querySelectorAll\('\.[\w-]+:not\(\[data-ready\]\)'\)/, `${piece.id}: the copied script sets each copy up once`); new Function(words.jsFor(piece)); }
+    const jsx = words.react(piece, {}).split('return (')[1];
+    assert.ok(!/ (enterkeyhint|datetime|autocapitalize|tabindex|maxlength|for|class)=/.test(jsx), `${piece.id}: attributes have their React names`);
+    if (/type="radio"/.test(piece.html)) assert.ok(piece.js ? /el\.name \+= own/.test(words.jsFor(piece)) : /type="radio" name=\{id/.test(jsx), `${piece.id}: every copy has its own radio group`);
   }
+  assert.deepEqual(['email daily', 'an AI box', 'date-picker', 'calendar'].map(t => words.says(t.toLowerCase(), 'ai')), [false, true, false, false], 'a short search word matches the start of a word');
   for (const shelf of library.shelves.filter(s => s.kit)) for (const cols of [2, 4]) assert.equal(holes(shelf.pieces.map(p => p.size), cols), 0, `${shelf.id}: the order in shelves.json leaves a hole at ${cols} columns`);
   for (const cols of [2, 3, 4]) for (const sizes of [['l', 's', 's', 's'], ['s', 's', 's'], ['l', 't', 's', 'w', 's']]) assert.ok(holes(fitSizes(sizes, cols), cols) <= holes(sizes, cols));
 

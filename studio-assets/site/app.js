@@ -855,6 +855,7 @@ cats.addEventListener('click', e => {
 const find = $('#q');
 let query = '', onlySaved = false;
 const hay = new Map();
+const says = (text, terms) => terms.every(t => P.says(text, t));
 /** Results keep full rows too: the pieces that are left are sized again for each column count. */
 function pack(shelf, some) {
   if (!shelf.classList.contains('quilt')) return;
@@ -876,7 +877,7 @@ function lookOver(terms, shown) {
   if (!next || !(terms.length || onlySaved)) return;
   if (!wordsOf) { wordsOf = fetch(BOOT.words).then(r => r.json()).then(all => { wordsOf = all; filter(); keepSeen(); }, () => { wordsOf = null; }); return; }
   if (wordsOf.then) return;
-  const n = wordsOf[next.key].filter(([id, text]) => terms.every(t => text.includes(t)) && (!onlySaved || state.saved.includes(id))).length;
+  const n = wordsOf[next.key].filter(([id, text]) => says(text, terms) && (!onlySaved || state.saved.includes(id))).length;
   if (!n) return;
   $('.w', over).textContent = shown ? `${n} more` : `${n} ${n === 1 ? 'piece' : 'pieces'}`;
   $('.say > :last-child', over).textContent = `in ${next.name}.`;
@@ -894,7 +895,7 @@ function filter() {
     const piece = byId.get(id);
     if (!hay.has(id) && piece) hay.set(id, [piece.name, P.callOf(piece), piece.about, ...piece.tags, tile.closest('.shelf').dataset.find].join(' ').toLowerCase());
     const text = hay.get(id) || $('h3', tile).textContent.toLowerCase();
-    const ok = terms.every(t => text.includes(t)) && (!onlySaved || state.saved.includes(id));
+    const ok = says(text, terms) && (!onlySaved || state.saved.includes(id));
     tile.hidden = !ok; if (ok) shown++;
   }
   const narrowed = terms.length > 0 || onlySaved;
