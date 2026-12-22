@@ -1,0 +1,101 @@
+<!--
+{
+  "name": "Upload lift-off",
+  "about": "An upload icon for sending files and adding photos.",
+  "motion": "The arrow crouches, shoots out of the top, and the next one rises out of the tray.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["upload", "send file", "share", "arrow", "attach", "add photo"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide and Feather", "url": "https://lucide.dev/icons/upload", "license": "MIT", "copyright": "Copyright (c) 2013-present Cole Bemis" }
+}
+-->
+<style>
+.icon-upload {
+  --c1: #0d0d14;
+  --c2: #ff4f2e;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-upload svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-upload-body { fill: currentColor; fill-opacity: var(--fill); }
+.icon-upload-arrow { fill: var(--c2); stroke: var(--c2); transform-origin: 12px 12.4px; }
+.icon-upload-tray { transform-origin: 12px 22px; }
+.icon-upload.is-on .icon-upload-arrow { animation: icon-upload-arrow calc(1s / var(--speed)) ease-in-out; }
+.icon-upload.is-on .icon-upload-tray { animation: icon-upload-tray calc(1s / var(--speed)) ease-in-out; }
+@keyframes icon-upload-arrow {
+  17% { transform: translateY(1.7px) scale(1.1, .84); animation-timing-function: cubic-bezier(.45, 0, .9, .45); }
+  33% { transform: translateY(-5px) scale(.86, 1.05); opacity: 1; }
+  39% { transform: translateY(-6.6px) scale(.5, .7); opacity: 0; }
+  39.01% { transform: translateY(17px) scale(1); opacity: 1; }
+  42% { transform: translateY(17px) scale(1); animation-timing-function: cubic-bezier(.3, .7, .3, 1); }
+  76% { transform: translateY(-1.3px) scale(1); }
+  90% { transform: translateY(.3px) scale(1); }
+}
+@keyframes icon-upload-tray {
+  17% { transform: scale(1.04, .9); }
+  32% { transform: scale(.98, 1.04); }
+  44% { transform: scale(1.03, .93); }
+  62% { transform: scale(.99, 1.03); }
+  76% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-upload * { animation: none !important; }
+}
+</style>
+<span class="icon-upload" role="img" aria-label="Upload">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <clipPath id="icon-upload-clip"><path d="M-3-9h30v26H-3z"/></clipPath>
+    <g clip-path="url(#icon-upload-clip)">
+      <path class="icon-upload-arrow" d="M12 12.4v-5M7.4 7.4h9.2L12 2.8z"/>
+    </g>
+    <path class="icon-upload-body icon-upload-tray" d="M3 14h3.6a1.4 1.4 0 0 1 1.1.53l1.5 1.88a1.4 1.4 0 0 0 1.1.53h3.4a1.4 1.4 0 0 0 1.1-.53l1.5-1.88a1.4 1.4 0 0 1 1.1-.53H21v4.8a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 18.8z"/>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-upload').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

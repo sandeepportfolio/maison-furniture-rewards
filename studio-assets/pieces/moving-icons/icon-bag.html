@@ -1,0 +1,98 @@
+<!--
+{
+  "name": "Picked up bag",
+  "about": "A shopping bag icon for a shop, an order or a pickup.",
+  "motion": "The handle flips up as if a hand took it, and the bag is lifted and set down.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["bag", "shopping", "shop", "order", "pickup", "store", "buy"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide and Feather", "url": "https://lucide.dev/icons/shopping-bag", "license": "MIT", "copyright": "Copyright (c) 2013-present Cole Bemis" }
+}
+-->
+<style>
+.icon-bag {
+  --c1: #0d0d14;
+  --c2: #7a4dff;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-bag svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-bag-body { fill: currentColor; fill-opacity: var(--fill); }
+.icon-bag-handle { stroke: var(--c2); transform-origin: 12px 7.2px; }
+.icon-bag-bag { transform-origin: 12px 1px; }
+.icon-bag.is-on .icon-bag-handle { animation: icon-bag-handle calc(1.1s / var(--speed)) ease-in-out; }
+.icon-bag.is-on .icon-bag-bag { animation: icon-bag-bag calc(1.1s / var(--speed)) ease-in-out; }
+@keyframes icon-bag-handle {
+  8% { transform: scaleY(1.1); animation-timing-function: cubic-bezier(.5, 0, .3, 1); }
+  28% { transform: scaleY(-1.15); }
+  36%, 67% { transform: scaleY(-1); animation-timing-function: cubic-bezier(.6, 0, .8, .5); }
+  80% { transform: scaleY(1.14); }
+  90% { transform: scaleY(.94); }
+}
+@keyframes icon-bag-bag {
+  26% { transform: translateY(0) rotate(0deg); animation-timing-function: cubic-bezier(.3, 0, .2, 1); }
+  42% { transform: translateY(-2.2px) rotate(5deg); }
+  56% { transform: translateY(-2.2px) rotate(-4deg); animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
+  68% { transform: translateY(.5px) rotate(0deg); }
+  80% { transform: translateY(0) rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-bag * { animation: none !important; }
+}
+</style>
+<span class="icon-bag" role="img" aria-label="Shopping bag">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <g class="icon-bag-bag">
+      <path class="icon-bag-body" d="M6.3 4.3h11.4a1.6 1.6 0 0 1 1.59 1.42l1.4 12.7a2.2 2.2 0 0 1-2.19 2.45H5.56a2.2 2.2 0 0 1-2.19-2.45l1.4-12.7A1.6 1.6 0 0 1 6.3 4.3z"/>
+      <path class="icon-bag-handle" d="M8 7.2v2.5a4 4 0 0 0 8 0V7.2"/>
+    </g>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-bag').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

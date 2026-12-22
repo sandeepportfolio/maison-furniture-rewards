@@ -1,0 +1,120 @@
+<!--
+{
+  "name": "Trash toss",
+  "about": "A bin icon for delete and remove.",
+  "motion": "The lid tips open, a scrap is tossed in and the lid claps shut.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["trash", "delete", "remove", "bin", "rubbish", "clear"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide and Feather", "url": "https://lucide.dev/icons/trash", "license": "MIT", "copyright": "Copyright (c) 2013-present Cole Bemis" }
+}
+-->
+<style>
+.icon-trash {
+  --c1: #0d0d14;
+  --c2: #00a37a;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-trash svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-trash-body { fill: currentColor; fill-opacity: var(--fill); }
+.icon-trash-lid, .icon-trash-scrap { fill: var(--c2); stroke: var(--c2); }
+.icon-trash-lid { transform-origin: 3.2px 6.2px; }
+.icon-trash-scrap { opacity: 0; stroke-width: calc(var(--weight) + .8); }
+.icon-trash-keep { fill: #fff; stroke: none; }
+.icon-trash-cut { stroke: #000; stroke-width: 1.7; }
+.icon-trash-rib { stroke-width: 1.7; stroke-opacity: calc(6 - 20 * var(--fill)); }
+.icon-trash.is-on .icon-trash-lid { animation: icon-trash-lid calc(1.05s / var(--speed)) ease-in-out; }
+.icon-trash.is-on .icon-trash-toss { animation: icon-trash-toss calc(1.05s / var(--speed)) linear; }
+.icon-trash.is-on .icon-trash-scrap { animation: icon-trash-scrap calc(1.05s / var(--speed)) linear; }
+.icon-trash.is-on .icon-trash-bin { animation: icon-trash-bin calc(1.05s / var(--speed)) ease-out; }
+@keyframes icon-trash-lid {
+  0% { transform: rotate(0); animation-timing-function: ease-in-out; }
+  7% { transform: rotate(1.5deg); animation-timing-function: cubic-bezier(.4, .1, .2, 1); }
+  30% { transform: rotate(-28deg); }
+  56% { transform: rotate(-26deg); animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
+  69% { transform: rotate(2deg); }
+  79% { transform: rotate(-6deg); }
+  91% { transform: rotate(0); }
+}
+@keyframes icon-trash-toss {
+  0%, 20% { transform: translateX(9.5px); }
+  58%, 100% { transform: translateX(-1.5px); }
+}
+@keyframes icon-trash-scrap {
+  0%, 20% { transform: translateY(1px); opacity: 0; animation-timing-function: cubic-bezier(.2, .6, .5, 1); }
+  25% { opacity: 1; }
+  31% { transform: translateY(-1.4px); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  56% { transform: translateY(7px); opacity: 1; }
+  58%, 100% { transform: translateY(8px); opacity: 0; }
+}
+@keyframes icon-trash-bin {
+  0%, 65% { transform: none; }
+  73% { transform: translateY(.9px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-trash * { animation: none !important; }
+}
+</style>
+<span class="icon-trash" role="img" aria-label="Delete">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <mask id="icon-trash-slots" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="26">
+      <path class="icon-trash-keep" d="M0 0h24v26H0z"/>
+      <path class="icon-trash-cut" d="M9.7 13.4v4.4M14.3 13.4v4.4"/>
+    </mask>
+    <g class="icon-trash-toss"><path class="icon-trash-scrap" d="M14 6h.01"/></g>
+    <g class="icon-trash-bin">
+      <path class="icon-trash-body" mask="url(#icon-trash-slots)" d="M5.1 10h13.8l-.7 9a2.5 2.5 0 0 1-2.5 2.3H8.3A2.5 2.5 0 0 1 5.8 19z"/>
+      <path class="icon-trash-rib" d="M9.7 13.4v4.4M14.3 13.4v4.4"/>
+      <path class="icon-trash-lid" d="M3.2 6.2h17.6M10.3 6.2V3.8h3.4v2.4"/>
+    </g>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-trash').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

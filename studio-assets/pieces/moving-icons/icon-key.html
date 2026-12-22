@@ -1,0 +1,106 @@
+<!--
+{
+  "name": "Turning key",
+  "about": "A key icon for check-in, access codes and sign-in.",
+  "motion": "The key pushes in, its teeth swing round the shaft, click, and swing back.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["key", "check-in", "access", "unlock", "password", "login", "door code"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/key-round", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-key {
+  --c1: #0d0d14;
+  --c2: #00a37a;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-key svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-key-body { fill: currentColor; fill-opacity: var(--fill); }
+
+.icon-key-body { stroke: none; }
+.icon-key-teeth, .icon-key-bow { transform-origin: 15.2px 7.4px; }
+.icon-key-shaft { stroke-width: calc(var(--weight) * 1.2); }
+.icon-key-teeth { stroke: var(--c2); }
+.icon-key.is-on .icon-key-push { animation: icon-key-push calc(1.05s / var(--speed)) ease-in-out; }
+.icon-key.is-on .icon-key-teeth { animation: icon-key-teeth calc(1.05s / var(--speed)) ease-in-out; }
+.icon-key.is-on .icon-key-bow { animation: icon-key-bow calc(1.05s / var(--speed)) ease-in-out; }
+@keyframes icon-key-push {
+  7% { transform: translate(.6px, -.6px); }
+  20%, 82% { transform: translate(-1.6px, 1.6px); }
+}
+@keyframes icon-key-teeth {
+  0%, 20% { transform: rotate(-45deg) scaleY(1) rotate(45deg); }
+  44%, 54% { transform: rotate(-45deg) scaleY(-1) rotate(45deg); }
+  49% { transform: rotate(-45deg) scaleY(-1.12) rotate(45deg); }
+  78%, 100% { transform: rotate(-45deg) scaleY(1) rotate(45deg); }
+}
+@keyframes icon-key-bow {
+  0%, 20%, 44%, 54%, 78%, 100% { transform: rotate(-45deg) scaleY(1) rotate(45deg); }
+  32%, 66% { transform: rotate(-45deg) scaleY(.3) rotate(45deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-key * { animation: none !important; }
+}
+</style>
+<span class="icon-key" role="img" aria-label="Key">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <g class="icon-key-push">
+      <path class="icon-key-teeth" d="M4.03 18.57L7.28 21.82M7.42 15.18L10.25 18.01"/>
+      <path class="icon-key-shaft" d="M11.31 11.29L3.82 18.78"/>
+      <g class="icon-key-bow">
+        <path class="icon-key-body" fill-rule="evenodd" d="M11.52 11.08A5.2 5.2 0 0 1 18.88 3.72A5.2 5.2 0 0 1 11.52 11.08M14.92 7.68A1.7 1.7 0 0 0 17.32 5.28A1.7 1.7 0 0 0 14.92 7.68"/>
+        <circle cx="15.2" cy="7.4" r="5.2"/>
+      </g>
+    </g>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-key').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

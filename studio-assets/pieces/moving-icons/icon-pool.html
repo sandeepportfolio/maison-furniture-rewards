@@ -1,0 +1,91 @@
+<!--
+{
+  "name": "Pool ladder",
+  "about": "A pool ladder icon for swimming pools, spas and amenities.",
+  "motion": "The water laps up the ladder and slips back, one wave pulling against the other.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["pool", "swim", "swimming", "water", "ladder", "amenities", "spa"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/waves-ladder", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-pool {
+  --c1: #0d0d14;
+  --c2: #00a37a;
+  --size: 96px;
+  --weight: 2.5;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-pool svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-pool-wave { stroke: var(--c2); }
+.icon-pool.is-on .icon-pool-wave { animation: icon-pool-front calc(1.1s / var(--speed)) ease-in-out; }
+.icon-pool.is-on .icon-pool-low { animation-name: icon-pool-low; }
+@keyframes icon-pool-front {
+  12% { transform: translate(.8px, .5px); }
+  44% { transform: translate(-3px, -4px); }
+  72% { transform: translate(2px, .6px); }
+  88% { transform: translate(-.7px, -.2px); }
+}
+@keyframes icon-pool-low {
+  14% { transform: translate(-.7px, .4px); }
+  47% { transform: translate(2.6px, -3px); }
+  75% { transform: translate(-1.8px, .7px); }
+  90% { transform: translate(.6px, -.2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-pool * { animation: none !important; }
+}
+</style>
+<span class="icon-pool" role="img" aria-label="Pool">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M10.2 2.4a3.2 3.2 0 0 0-3.2 3.2v9.7M20.2 2.4A3.2 3.2 0 0 0 17 5.6v9.7M7 7.2h10M7 11.4h10"/>
+    <path class="icon-pool-wave" d="M2 16.5c.63-.5 1.25-1 2.5-1 2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2c1.25 0 1.87-.5 2.5-1"/>
+    <path class="icon-pool-wave icon-pool-low" d="M2 21.2c.63-.5 1.25-1 2.5-1 2.5 0 2.5 2 5 2s2.5-2 5-2 2.5 2 5 2c1.25 0 1.87-.5 2.5-1"/>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-pool').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

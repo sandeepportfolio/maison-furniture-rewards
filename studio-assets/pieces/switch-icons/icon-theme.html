@@ -1,0 +1,88 @@
+<!--
+{
+  "name": "Sun to moon",
+  "about": "A light and dark mode switch.",
+  "motion": "The rays pull into the sun, the disc swells, and a bite slides across to leave the moon.",
+  "notes": ["The button keeps its state in aria-pressed, so your own script can read it or listen for the click."],
+  "tags": ["theme", "dark mode", "light mode", "sun", "moon", "night", "day"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "When on", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 24, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 }
+  ],
+  "demo": { "click": ".icon-theme", "every": 2200 },
+  "credit": { "by": "Lucide and Feather", "url": "https://lucide.dev/icons/moon", "license": "MIT", "copyright": "Copyright (c) 2013-present Cole Bemis" }
+}
+-->
+<style>
+.icon-theme {
+  --c1: #0d0d14;
+  --c2: #7a4dff;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --time: calc(.42s / var(--speed));
+  appearance: none;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  border: 0;
+  border-radius: 24%;
+  background: none;
+  color: var(--c1);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--time) ease, transform .16s ease-out;
+}
+.icon-theme:active { transform: scale(.94); }
+.icon-theme:focus-visible { outline: calc(var(--size) / 32) solid currentColor; outline-offset: 4px; }
+.icon-theme svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-theme-disc { fill: currentColor; fill-opacity: var(--fill); r: 4.6px; transition: r calc(var(--time) * .7) cubic-bezier(.5, 0, .3, 1.2) calc(var(--time) * .3); }
+.icon-theme-rays { transform-origin: 12px 12px; transition: transform calc(var(--time) * .7) cubic-bezier(.4, 0, .2, 1) calc(var(--time) * .3), opacity calc(var(--time) * .1) linear calc(var(--time) * .35); }
+.icon-theme-bite, .icon-theme-still { transition: transform calc(var(--time) * .85) cubic-bezier(.4, 0, .2, 1); }
+.icon-theme-bite { transform: translate(15px, -15px); }
+.icon-theme-still { transform: translate(-15px, 15px); }
+.icon-theme[aria-pressed="true"] { color: var(--c2); }
+.icon-theme[aria-pressed="true"] .icon-theme-disc { r: 9px; transition-delay: 0s; }
+.icon-theme[aria-pressed="true"] .icon-theme-rays { transform: rotate(45deg) scale(.4); opacity: 0; transition-delay: 0s, calc(var(--time) * .3); }
+.icon-theme[aria-pressed="true"] .icon-theme-bite, .icon-theme[aria-pressed="true"] .icon-theme-still { transform: none; transition-duration: calc(var(--time) * .75); transition-delay: calc(var(--time) * .25); }
+@media (prefers-reduced-motion: reduce) {
+  .icon-theme, .icon-theme * { transition: none !important; }
+}
+</style>
+<button class="icon-theme" type="button" aria-pressed="false" aria-label="Dark mode">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <mask id="icon-theme-cut" maskUnits="userSpaceOnUse" x="-30" y="-30" width="84" height="84">
+      <path fill="#fff" stroke="none" d="M-30-30h84v84h-84z"/>
+      <path fill="#000" stroke="none" d="M9.7 3.3a8 8 0 0 0 11 11l34.8 9.2v-55H.5z"/>
+    </mask>
+    <clipPath id="icon-theme-in"><circle cx="12" cy="12" r="10.3"/></clipPath>
+    <path class="icon-theme-rays" d="M12 1.8v1.4M12 20.8v1.4M1.8 12h1.4M20.8 12h1.4M4.79 4.79l.99.99M18.22 18.22l.99.99M4.79 19.21l.99-.99M18.22 5.78l.99-.99"/>
+    <g class="icon-theme-bite" mask="url(#icon-theme-cut)"><g class="icon-theme-still"><circle class="icon-theme-disc" cx="12" cy="12" r="4.6"/></g></g>
+    <g clip-path="url(#icon-theme-in)"><path class="icon-theme-bite" d="M9.7 3.3a8 8 0 0 0 11 11"/></g>
+  </svg>
+</button>
+<script>
+document.querySelectorAll('.icon-theme').forEach(root => {
+  root.addEventListener('click', () => root.setAttribute('aria-pressed', String(root.getAttribute('aria-pressed') !== 'true')));
+});
+</script>

@@ -1,0 +1,99 @@
+<!--
+{
+  "name": "Sloshing wine",
+  "about": "A wine glass icon for bars, pairings and happy hour.",
+  "motion": "The glass rocks on its foot and the wine sloshes to stay level.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["wine", "glass", "bar", "drinks", "happy hour", "pairing", "cheers", "restaurant"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/wine", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-wine {
+  --c1: #0d0d14;
+  --c2: #ff3d7f;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-wine svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-wine-bowl { fill: currentColor; fill-opacity: var(--fill); stroke: none; }
+.icon-wine-glass { transform-origin: 12px 21.5px; }
+.icon-wine-wine { fill: var(--c2); stroke: none; transform-origin: 12px 8.75px; }
+.icon-wine.is-on .icon-wine-glass { animation: icon-wine-glass calc(1.05s / var(--speed)) cubic-bezier(.37, 0, .63, 1); }
+.icon-wine.is-on .icon-wine-wine { animation: icon-wine-wine calc(1.05s / var(--speed)) cubic-bezier(.37, 0, .63, 1); }
+@keyframes icon-wine-glass {
+  14% { transform: translateY(-.4px) rotate(-6deg); }
+  36% { transform: translateY(-1.3px) rotate(18deg); }
+  58% { transform: translateY(-.7px) rotate(-9deg); }
+  76% { transform: translateY(-.3px) rotate(4deg); }
+  90% { transform: translateY(-.1px) rotate(-1.5deg); }
+}
+@keyframes icon-wine-wine {
+  18% { transform: rotate(9deg); }
+  41% { transform: rotate(-26deg); }
+  63% { transform: rotate(16deg); }
+  81% { transform: rotate(-8deg); }
+  93% { transform: rotate(3deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-wine * { animation: none !important; }
+}
+</style>
+<span class="icon-wine" role="img" aria-label="Wine glass">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <g class="icon-wine-glass">
+      <path class="icon-wine-bowl" d="M6.7 2.25h10.6c.55 2 .95 4.2.95 6.5a6.25 6.25 0 0 1-12.5 0c0-2.3.4-4.5.95-6.5z"/>
+      <path class="icon-wine-wine" d="M6.25 8.75h11.5a5.75 5.75 0 0 1-11.5 0z"/>
+      <path d="M6.7 2.25h10.6c.55 2 .95 4.2.95 6.5a6.25 6.25 0 0 1-12.5 0c0-2.3.4-4.5.95-6.5zM12 15v6.5M8 21.5h8"/>
+    </g>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-wine').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

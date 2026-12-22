@@ -1,0 +1,103 @@
+<!--
+{
+  "name": "Charging battery",
+  "about": "A battery icon for power, charge and device status.",
+  "motion": "The bars drain away, then fill again from left to right, each one springing up from its base.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["battery", "charge", "power", "energy", "device", "level"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/battery-full", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-battery {
+  --c1: #0d0d14;
+  --c2: #7a4dff;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-battery svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-battery-body { fill: currentColor; fill-opacity: var(--fill); }
+.icon-battery-bar { stroke: var(--c2); stroke-dasharray: 1.02 2; }
+.icon-battery.is-on .icon-battery-bar { animation: icon-battery-one calc(1.05s / var(--speed)) ease-in-out; }
+.icon-battery.is-on .icon-battery-two { animation-name: icon-battery-two; }
+.icon-battery.is-on .icon-battery-three { animation-name: icon-battery-three; }
+@keyframes icon-battery-one {
+  14% { stroke-dashoffset: 0; }
+  28%, 34% { stroke-dashoffset: 1.02; transform: none; }
+  47% { stroke-dashoffset: 0; transform: translateY(-1.3px); }
+  58% { transform: none; }
+}
+@keyframes icon-battery-two {
+  7% { stroke-dashoffset: 0; }
+  21%, 49% { stroke-dashoffset: 1.02; transform: none; }
+  62% { stroke-dashoffset: 0; transform: translateY(-1.3px); }
+  73% { transform: none; }
+}
+@keyframes icon-battery-three {
+  0% { stroke-dashoffset: 0; }
+  14%, 64% { stroke-dashoffset: 1.02; transform: none; }
+  77% { stroke-dashoffset: 0; transform: translateY(-1.3px); }
+  90% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-battery * { animation: none !important; }
+}
+</style>
+<span class="icon-battery" role="img" aria-label="Battery">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M22 10.7v2.6"/>
+    <rect class="icon-battery-body" x="2.2" y="5.8" width="16.2" height="12.4" rx="3.4"/>
+    <path class="icon-battery-bar" pathLength="1" d="M6.2 14.2V9.8"/>
+    <path class="icon-battery-bar icon-battery-two" pathLength="1" d="M10.3 14.2V9.8"/>
+    <path class="icon-battery-bar icon-battery-three" pathLength="1" d="M14.4 14.2V9.8"/>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-battery').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

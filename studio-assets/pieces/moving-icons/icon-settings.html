@@ -1,0 +1,90 @@
+<!--
+{
+  "name": "Turning gear",
+  "about": "A gear icon for settings and preferences.",
+  "motion": "The nut clicks round twice and the gear follows it a moment late, one tooth at a time.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["settings", "gear", "preferences", "options", "cog", "setup"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/settings", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-settings {
+  --c1: #0d0d14;
+  --c2: #ff4f2e;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-settings svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-settings-body { fill: currentColor; fill-opacity: var(--fill); }
+.icon-settings-nut { fill: var(--c2); stroke: var(--c2); stroke-width: calc(var(--weight) * .7); }
+.icon-settings-nut, .icon-settings-gear { transform-origin: 12px 12px; }
+.icon-settings.is-on .icon-settings-nut { animation: icon-settings-turn calc(.95s / var(--speed)) ease-in-out; }
+.icon-settings.is-on .icon-settings-gear { animation: icon-settings-turn calc(.95s / var(--speed)) calc(.13s / var(--speed)) ease-in-out; }
+@keyframes icon-settings-turn {
+  8% { transform: rotate(-7deg); animation-timing-function: cubic-bezier(.45, 0, .4, 1); }
+  36% { transform: rotate(66deg); }
+  50% { transform: rotate(56deg); animation-timing-function: cubic-bezier(.45, 0, .4, 1); }
+  78% { transform: rotate(125deg); }
+  90% { transform: rotate(118.5deg); }
+  100% { transform: rotate(120deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-settings * { animation: none !important; }
+}
+</style>
+<span class="icon-settings" role="img" aria-label="Settings">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="icon-settings-body icon-settings-gear" d="M9.95 5.83L10.75 3.14L13.25 3.14L14.05 5.83A6.5 6.5 0 0 1 16.32 7.14L19.05 6.49L20.3 8.65L18.37 10.69A6.5 6.5 0 0 1 18.37 13.31L20.3 15.35L19.05 17.51L16.32 16.86A6.5 6.5 0 0 1 14.05 18.17L13.25 20.86L10.75 20.86L9.95 18.17A6.5 6.5 0 0 1 7.68 16.86L4.95 17.51L3.7 15.35L5.63 13.31A6.5 6.5 0 0 1 5.63 10.69L3.7 8.65L4.95 6.49L7.68 7.14A6.5 6.5 0 0 1 9.95 5.83z"/>
+    <path class="icon-settings-nut" d="M12 8.9l2.7 1.55v3.1L12 15.1l-2.7-1.55v-3.1z"/>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-settings').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

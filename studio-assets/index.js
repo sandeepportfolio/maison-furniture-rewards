@@ -125,11 +125,14 @@ function shadowTemplate(piece, shadowCss) {
 const host = (piece, inner) => `<div class="host${piece.fill ? ' fill' : ''}"${piece.frame ? ` style="--w:${piece.frame[0]};--h:${piece.frame[1]}"` : ''} aria-hidden="true">${inner}</div>`;
 /** A ground and the text colors that belong on it. */
 const tone = ground => { const { ink, soft, pill } = words.inkOf(ground.toLowerCase()); return `--g:${ground};--i:${ink};--s:${soft};--p:${pill}`; };
-function tile(piece, layout, eager, shadowCss) {
+const COPY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path class="sheets" d="M7.5 7.5h8v8h-8zM12.5 7.5v-3h-8v8h3"/><path class="tick" d="M4.5 10.5l3.8 3.8 7.2-8"/></svg>';
+function tile(piece, layout, eager, shadowCss, small) {
+  // Icon tiles are narrow, and people look for the noun: icon-coffee reads "Coffee".
+  const name = small ? piece.id.replace(/^icon-(.)/, (_, c) => c.toUpperCase()).replace(/-/g, ' ') : piece.name;
   return `<article class="tile" data-id="${piece.id}" data-c4="${layout.c4}" data-c3="${layout.c3}" data-c2="${layout.c2}" style="${tone(piece.ground)}">` +
     `<div class="stage">${host(piece, eager ? shadowTemplate(piece, shadowCss) : '')}</div>` +
-    `<div class="cap"><h3><a href="${BASE}/${piece.id}">${esc(piece.name)}</a></h3>` +
-    `<button class="copy" type="button" aria-label="Copy the sentence for ${esc(piece.name)}"><span class="txt">Copy</span></button></div></article>`;
+    `<div class="cap"><h3><a href="${BASE}/${piece.id}">${esc(name)}</a></h3>` +
+    `<button class="copy" type="button" aria-label="Copy the sentence for ${esc(piece.name)}">${small ? COPY : '<span class="txt">Copy</span>'}</button></div></article>`;
 }
 /** The sentence as HTML. The words that can change are real links and buttons. */
 const sayHtml = (parts, piece, live) => words.say(parts, live, `${BASE}/${piece.id}`);
@@ -177,7 +180,7 @@ function build({ only, quick } = {}) {
       const base = shelf.pieces.map(p => p.size), fit = cols => shelf.layout === 'quilt' ? words.fitSizes(base, cols) : base;
       const c4 = fit(4), c3 = fit(3), c2 = fit(2);
       return `<section class="shelf ${shelf.layout}" id="${shelf.id}" aria-labelledby="h-${shelf.id}" data-find="${esc(shelf.find)}"><header class="shelf-head" style="${tone(shelf.ground)}"><h2 id="h-${shelf.id}">${esc(shelf.add)}</h2><p>${esc(shelf.blurb)}</p></header><div class="grid">` +
-        shelf.pieces.map((p, i) => tile(p, { c4: c4[i], c3: c3[i], c2: c2[i] }, seen++ < (plan.strip ? 0 : EAGER), shadowCss)).join('') + '</div></section>';
+        shelf.pieces.map((p, i) => tile(p, { c4: c4[i], c3: c3[i], c2: c2[i] }, seen++ < (plan.strip ? 0 : EAGER), shadowCss, shelf.layout === 'icons')).join('') + '</div></section>';
     }).join('\n');
     rooms[key] = { ...plan, key, wall, pieces, shelves: own, count: pieces.length, props: pieces.map(p => p.props).filter(Boolean).join('\n'), hero: plan.hero.map(id => byId.get(id)).find(Boolean) || pieces[0] };
   }

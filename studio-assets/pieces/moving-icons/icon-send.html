@@ -1,0 +1,101 @@
+<!--
+{
+  "name": "Flying paper plane",
+  "about": "A paper plane icon for send buttons and forms.",
+  "motion": "The plane pulls back, flies off leaving a trail, and the next one glides in along it.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["send", "submit", "message", "paper plane", "email", "share"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/send", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-send {
+  --c1: #0d0d14;
+  --c2: #ff3d7f;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-send svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-send-body { fill: currentColor; fill-opacity: var(--fill); }
+.icon-send-fold, .icon-send-trail { stroke: var(--c2); }
+.icon-send-trail { opacity: 0; stroke-dasharray: 1.02 2; }
+.icon-send-fly { transform-origin: 12px 12px; }
+.icon-send.is-on .icon-send-fly { animation: icon-send-fly calc(1.05s / var(--speed)) linear; }
+.icon-send.is-on .icon-send-trail { animation: icon-send-trail calc(1.05s / var(--speed)) linear; }
+@keyframes icon-send-fly {
+  0% { transform: translate(0, 0) scale(1); animation-timing-function: ease-in-out; }
+  14% { transform: translate(-1.6px, 1.6px) scale(1); animation-timing-function: cubic-bezier(.45, 0, .9, .4); }
+  34% { transform: translate(8px, -8px) scale(.5); opacity: 1; }
+  40% { transform: translate(11px, -11px) scale(.3); opacity: 0; }
+  40.01% { transform: translate(-9px, 9px) scale(.3); opacity: 0; animation-timing-function: cubic-bezier(.25, .7, .3, 1); }
+  43% { opacity: 1; }
+  84% { transform: translate(.8px, -.8px) scale(1.02); }
+  100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes icon-send-trail {
+  0%, 18% { stroke-dashoffset: 1.02; opacity: 1; animation-timing-function: ease-out; }
+  40% { stroke-dashoffset: 0; animation-timing-function: ease-in; }
+  62%, 100% { stroke-dashoffset: -1.02; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-send * { animation: none !important; }
+}
+</style>
+<span class="icon-send" role="img" aria-label="Send">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="icon-send-trail" pathLength="1" d="M4 20 18 6"/>
+    <g class="icon-send-fly">
+      <path class="icon-send-body" d="M10.328 15.514a2.82 2.82 0 0 0-1.692-1.692l-5.367-1.955a.94 .94 0 0 1 .094-1.692l15.98-6.58a.94 .94 0 0 1 1.222 1.222l-6.58 15.98a.94 .94 0 0 1-1.748-.038z"/>
+      <path class="icon-send-fold" d="M16.6 7.3 10 13.9"/>
+    </g>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-send').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

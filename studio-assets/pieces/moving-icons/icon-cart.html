@@ -1,0 +1,99 @@
+<!--
+{
+  "name": "Loaded cart",
+  "about": "A shopping cart icon for the basket or an add to cart button.",
+  "motion": "The box hops up and drops back into the basket, which dips on its wheels.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["cart", "basket", "add to cart", "shop", "checkout", "buy", "trolley"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/shopping-cart", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-cart {
+  --c1: #0d0d14;
+  --c2: #ff4f2e;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-cart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-cart-body { fill: currentColor; fill-opacity: var(--fill); }
+.icon-cart-wheels { fill: currentColor; }
+.icon-cart-box { fill: var(--c2); stroke: var(--c2); transform-origin: 13.2px 7px; }
+.icon-cart.is-on .icon-cart-box { animation: icon-cart-box calc(.95s / var(--speed)) ease-in-out; }
+.icon-cart.is-on .icon-cart-cart { animation: icon-cart-cart calc(.95s / var(--speed)) ease-in-out; }
+@keyframes icon-cart-box {
+  12% { transform: translateY(1.4px) rotate(0deg); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  40% { transform: translateY(-4.3px) rotate(-13deg); animation-timing-function: cubic-bezier(.6, 0, .85, .5); }
+  60% { transform: translateY(1.6px) rotate(0deg); }
+  75% { transform: translateY(-.9px) rotate(0deg); }
+  90% { transform: translateY(.3px) rotate(0deg); }
+}
+@keyframes icon-cart-cart {
+  12% { transform: translateY(.5px); }
+  22%, 57% { transform: none; }
+  66% { transform: translateY(1.1px); }
+  80% { transform: translateY(-.4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-cart * { animation: none !important; }
+}
+</style>
+<span class="icon-cart" role="img" aria-label="Cart">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="icon-cart-box" d="M9.6 3h7.2a.7.7 0 0 1 .7.7v7.6H8.9V3.7a.7.7 0 0 1 .7-.7z"/>
+    <g class="icon-cart-cart">
+      <path d="M1.9 4.5h1.5a1.3 1.3 0 0 1 1.27 1l1 4.2"/>
+      <path class="icon-cart-body" d="M5.6 9.25h15.2a1 1 0 0 1 .97 1.24l-1.18 4.7a1.75 1.75 0 0 1-1.7 1.31H8.75a1.75 1.75 0 0 1-1.7-1.32z"/>
+    </g>
+    <path class="icon-cart-wheels" d="M8.7 20.55a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8zM18.2 20.55a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8z"/>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-cart').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

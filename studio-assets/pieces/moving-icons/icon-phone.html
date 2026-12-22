@@ -1,0 +1,100 @@
+<!--
+{
+  "name": "Ringing phone",
+  "about": "A phone icon for a call button or a phone number.",
+  "motion": "The handset rattles as it rings and two sound waves jump out of it, the near one first.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["phone", "call", "telephone", "ring", "contact", "support"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/phone-call", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-phone {
+  --c1: #0d0d14;
+  --c2: #ff4f2e;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-phone svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-phone-body { fill: currentColor; fill-opacity: var(--fill); }
+.icon-phone-wave { --from: .4; stroke: var(--c2); transform-origin: 12px 12px; }
+.icon-phone-ring { transform-origin: 7.5px 16.5px; }
+.icon-phone.is-on .icon-phone-ring { animation: icon-phone-ring calc(1s / var(--speed)) cubic-bezier(.37, 0, .63, 1); }
+.icon-phone.is-on .icon-phone-wave { animation: icon-phone-wave calc(.8s / var(--speed)) cubic-bezier(.23, 1, .32, 1); }
+.icon-phone.is-on .icon-phone-far { --from: .88; animation-delay: calc(.16s / var(--speed)); }
+@keyframes icon-phone-ring {
+  12% { transform: rotate(-8.5deg); }
+  25% { transform: rotate(6.5deg); }
+  38% { transform: rotate(-6deg); }
+  51% { transform: rotate(4deg); }
+  65% { transform: rotate(-4deg); }
+  80% { transform: rotate(1.5deg); }
+}
+@keyframes icon-phone-wave {
+  0% { animation-timing-function: ease-in; }
+  12%, 22% { transform: scale(var(--from)); opacity: 0; }
+  30% { opacity: 1; }
+  58% { transform: scale(1.12); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-phone * { animation: none !important; }
+}
+</style>
+<span class="icon-phone" role="img" aria-label="Phone">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="icon-phone-wave icon-phone-far" d="M13 2.4a8.6 8.6 0 0 1 8.6 8.6"/>
+    <path class="icon-phone-wave" d="M13 6.7a4.3 4.3 0 0 1 4.3 4.3"/>
+    <g class="icon-phone-ring">
+      <path class="icon-phone-body" d="M13.549 16.211a.9 .9 0 0 0 1.092-.273l.32-.419A1.8 1.8 0 0 1 16.4 14.8h2.7a1.8 1.8 0 0 1 1.8 1.8v2.7a1.8 1.8 0 0 1-1.8 1.8A16.2 16.2 0 0 1 2.9 4.9a1.8 1.8 0 0 1 1.8-1.8h2.7a1.8 1.8 0 0 1 1.8 1.8v2.7a1.8 1.8 0 0 1-.72 1.44l-.421 .316a.9 .9 0 0 0-.263 1.11a12.6 12.6 0 0 0 5.753 5.746z"/>
+    </g>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-phone').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

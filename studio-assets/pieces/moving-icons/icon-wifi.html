@@ -1,0 +1,90 @@
+<!--
+{
+  "name": "Wifi signal",
+  "about": "A wifi icon for guest networks and connection status.",
+  "motion": "The dot pulses and its color travels up the three arcs, lifting each one as it passes.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["wifi", "internet", "network", "signal", "connection", "online"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/wifi", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-wifi {
+  --c1: #0d0d14;
+  --c2: #1f86ff;
+  --size: 96px;
+  --weight: 2.5;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-wifi svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-wifi-dot { stroke: var(--c2); stroke-width: calc(var(--weight) + 1); transform-origin: 12px 19px; }
+.icon-wifi.is-on .icon-wifi-dot { animation: icon-wifi-dot calc(.6s / var(--speed)) ease-in-out; }
+.icon-wifi.is-on .icon-wifi-arc { animation: icon-wifi-arc calc(.56s / var(--speed)) calc(var(--i) * .13s / var(--speed)) ease-in-out; }
+@keyframes icon-wifi-dot {
+  22% { transform: scale(.7); }
+  50% { transform: scale(1.4); }
+  80% { transform: scale(.94); }
+}
+@keyframes icon-wifi-arc {
+  38% { transform: translateY(-1.4px); stroke: var(--c2); }
+  62% { stroke: var(--c2); }
+  72% { transform: translateY(.4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-wifi * { animation: none !important; }
+}
+</style>
+<span class="icon-wifi" role="img" aria-label="Wifi">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="icon-wifi-dot" d="M12 19h.01"/>
+    <path class="icon-wifi-arc" style="--i:1" d="M8.71 15.143a4.7 4.7 0 0 1 6.58 0"/>
+    <path class="icon-wifi-arc" style="--i:2" d="M5.42 11.587a9.4 9.4 0 0 1 13.16 0"/>
+    <path class="icon-wifi-arc" style="--i:3" d="M2.6 7.591a14.1 14.1 0 0 1 18.8 0"/>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-wifi').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

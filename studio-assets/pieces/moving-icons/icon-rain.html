@@ -1,0 +1,99 @@
+<!--
+{
+  "name": "Rain cloud",
+  "about": "A rain cloud icon for weather and outdoor plans.",
+  "motion": "The cloud squeezes and its drops fall one after another.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["rain", "cloud", "weather", "forecast", "drops", "storm", "outdoor"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/cloud-rain", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-rain {
+  --c1: #0d0d14;
+  --c2: #1f86ff;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-rain svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-rain-cloud { fill: currentColor; fill-opacity: var(--fill); transform-origin: 12px 1.8px; }
+.icon-rain-drop { stroke: var(--c2); }
+.icon-rain.is-on .icon-rain-cloud { animation: icon-rain-cloud calc(1s / var(--speed)) ease-in-out; }
+.icon-rain.is-on .icon-rain-drop { animation: icon-rain-drop calc(.8s / var(--speed)) calc(var(--i) * .13s / var(--speed)) linear; }
+@keyframes icon-rain-cloud {
+  16% { transform: scale(1.03, .93); }
+  36% { transform: scale(.98, 1.03); }
+  60% { transform: scale(1.01, .99); }
+}
+@keyframes icon-rain-drop {
+  0% { transform: translate(0, 0); opacity: 1; animation-timing-function: ease-in; }
+  30% { transform: translate(-.9px, 2.4px); opacity: 1; }
+  42% { transform: translate(-1.6px, 4.2px); opacity: 0; }
+  42.01% { transform: translate(2.5px, -6.5px); opacity: 1; animation-timing-function: ease-in; }
+  76% { transform: translate(-.5px, 1.2px); opacity: 1; animation-timing-function: ease-out; }
+  100% { transform: translate(0, 0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-rain * { animation: none !important; }
+}
+</style>
+<span class="icon-rain" role="img" aria-label="Rain">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <clipPath id="icon-rain-air"><path d="M-4 14.2h32v14H-4z"/></clipPath>
+    <g clip-path="url(#icon-rain-air)">
+      <path class="icon-rain-drop" style="--i:0" d="M7.9 18l-1.1 2.9"/>
+      <path class="icon-rain-drop" style="--i:2" d="M12.7 18.6l-1.4 3.6"/>
+      <path class="icon-rain-drop" style="--i:1" d="M17.5 18l-1.1 2.9"/>
+    </g>
+    <path class="icon-rain-cloud" d="M17.6 14.2H8.6a6.2 6.2 0 1 1 5.9-8.1h3.1a4.05 4.05 0 0 1 0 8.1z"/>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-rain').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

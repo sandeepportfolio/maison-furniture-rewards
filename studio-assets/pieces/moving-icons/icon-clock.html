@@ -1,0 +1,93 @@
+<!--
+{
+  "name": "Clock hands",
+  "about": "A clock icon for opening hours, duration and time slots.",
+  "motion": "The hands wind back an hour, then the long one sweeps a full lap while the short one catches up.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["clock", "time", "hours", "opening hours", "duration", "schedule", "watch"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide and Feather", "url": "https://lucide.dev/icons/clock", "license": "MIT", "copyright": "Copyright (c) 2013-present Cole Bemis" }
+}
+-->
+<style>
+.icon-clock {
+  --c1: #0d0d14;
+  --c2: #ff4f2e;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-clock svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-clock-face { fill: currentColor; fill-opacity: var(--fill); }
+.icon-clock-hour, .icon-clock-minute { stroke: var(--c2); transform-origin: 12px 12px; }
+.icon-clock.is-on .icon-clock-hour { animation: icon-clock-hour calc(1.1s / var(--speed)) ease-in-out; }
+.icon-clock.is-on .icon-clock-minute { animation: icon-clock-minute calc(1.1s / var(--speed)) ease-in-out; }
+@keyframes icon-clock-hour {
+  20% { transform: rotate(-30deg); }
+  78% { transform: rotate(4deg); }
+  90% { transform: rotate(-1deg); }
+}
+@keyframes icon-clock-minute {
+  20% { transform: rotate(-50deg); }
+  78% { transform: rotate(374deg); }
+  90% { transform: rotate(356deg); }
+  100% { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-clock * { animation: none !important; }
+}
+</style>
+<span class="icon-clock" role="img" aria-label="Clock">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle class="icon-clock-face" cx="12" cy="12" r="9.75"/>
+    <path class="icon-clock-hour" d="M12 12l3.5 2.1"/>
+    <path class="icon-clock-minute" d="M12 12V6.2"/>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-clock').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

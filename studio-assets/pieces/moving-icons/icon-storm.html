@@ -1,0 +1,97 @@
+<!--
+{
+  "name": "Lightning strike",
+  "about": "A storm cloud icon for weather warnings and alerts.",
+  "motion": "The cloud gathers itself, the bolt strikes down and flickers, and the cloud jumps back.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["storm", "lightning", "thunder", "bolt", "weather", "warning", "alert", "cloud"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/cloud-lightning", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-storm {
+  --c1: #0d0d14;
+  --c2: #f59300;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-storm svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-storm-cloud { fill: currentColor; fill-opacity: var(--fill); transform-origin: 12px 14.2px; }
+.icon-storm-bolt { fill: var(--c2); stroke: var(--c2); stroke-width: calc(var(--weight) * .5); transform-origin: 12.5px 9.5px; }
+.icon-storm.is-on .icon-storm-cloud { animation: icon-storm-cloud calc(1s / var(--speed)) ease-in-out; }
+.icon-storm.is-on .icon-storm-bolt { animation: icon-storm-bolt calc(1s / var(--speed)) ease-in-out; }
+@keyframes icon-storm-cloud {
+  24% { transform: translateY(.8px) scale(1.04, .92); animation-timing-function: ease-out; }
+  38% { transform: translateY(-1.8px) scale(.98, 1.05); }
+  62% { transform: translateY(.4px) scale(1.01, .98); }
+  80% { transform: translateY(-.2px) scale(1, 1); }
+}
+@keyframes icon-storm-bolt {
+  16% { transform: translateY(-1px) scale(.7, .15); opacity: 1; }
+  16.01%, 25% { transform: translateY(-1px) scale(.7, .15); opacity: 0; }
+  25.01% { transform: translateY(-1px) scale(.8, .3); opacity: 1; animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
+  35% { transform: translateY(.6px) scale(1.12, 1.22); opacity: 1; }
+  44% { transform: translateY(0) scale(1, 1); opacity: 1; }
+  48% { transform: translateY(0) scale(1, 1); opacity: .2; }
+  54% { transform: translateY(0) scale(1.08, 1.12); opacity: 1; }
+  72% { transform: translateY(0) scale(1, 1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-storm * { animation: none !important; }
+}
+</style>
+<span class="icon-storm" role="img" aria-label="Thunderstorm">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="icon-storm-cloud" d="M17.6 14.2H8.6a6.2 6.2 0 1 1 5.9-8.1h3.1a4.05 4.05 0 0 1 0 8.1z"/>
+    <path class="icon-storm-bolt" d="M13.3 9.6 8.6 16.2h3.3l-1.3 6 5.6-7.9h-3.5z"/>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-storm').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

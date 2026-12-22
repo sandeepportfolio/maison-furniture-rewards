@@ -1,0 +1,108 @@
+<!--
+{
+  "name": "Sweeping broom",
+  "about": "A broom icon for cleaning, housekeeping and clear all.",
+  "motion": "The broom swings from the top of its handle, the bristles trail behind and dust flies off.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["broom", "clean", "cleaning", "sweep", "housekeeping", "clear", "tidy"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/broom", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-broom {
+  --c1: #0d0d14;
+  --c2: #f59300;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-broom svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-broom-straw { fill: var(--c2); fill-opacity: var(--fill); stroke: var(--c2); transform-origin: 0 12px; }
+.icon-broom-dust { stroke: var(--c2); opacity: 0; }
+.icon-broom-slit { stroke-width: calc(var(--weight) * .45); }
+.icon-broom.is-on .icon-broom-sweep { animation: icon-broom-sweep calc(1.05s / var(--speed)) ease-in-out; }
+.icon-broom.is-on .icon-broom-straw { animation: icon-broom-straw calc(1.05s / var(--speed)) ease-in-out; }
+.icon-broom.is-on .icon-broom-dust { animation: icon-broom-dust calc(1.05s / var(--speed)) ease-out; }
+@keyframes icon-broom-sweep {
+  20% { transform: rotate(-13deg); animation-timing-function: cubic-bezier(.5, 0, .3, 1); }
+  46% { transform: rotate(13deg); }
+  70% { transform: rotate(-6deg); }
+  88% { transform: rotate(2deg); }
+}
+@keyframes icon-broom-straw {
+  12% { transform: skewX(-8deg); }
+  34% { transform: skewX(16deg); }
+  56% { transform: skewX(-10deg); }
+  78% { transform: skewX(5deg); }
+}
+@keyframes icon-broom-dust {
+  0%, 36% { transform: translate(6px, -1px); opacity: 0; }
+  42% { opacity: 1; }
+  60% { transform: translate(0, 0); opacity: 1; }
+  74% { opacity: 1; }
+  88%, 100% { transform: translate(-.8px, -.6px); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-broom * { animation: none !important; }
+}
+</style>
+<span class="icon-broom" role="img" aria-label="Broom">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="icon-broom-dust" d="M-1.4 17.6v.01M.6 21.6v.01M4.6 24.4v.01"/>
+    <g transform="translate(20.8 3.2) rotate(45)">
+      <g class="icon-broom-sweep">
+        <path class="icon-broom-straw" d="M-3.2 12.5h6.4l2.5 8.4a1 1 0 0 1-1 1.3h-9.4a1 1 0 0 1-1-1.3z"/>
+        <path class="icon-broom-slit" d="M-1.9 22.6l.4-4.6M1.9 22.6l-.4-4.6"/>
+        <path d="M0 0v12M-3.2 12.5h6.4"/>
+      </g>
+    </g>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-broom').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

@@ -1,0 +1,95 @@
+<!--
+{
+  "name": "Sound asleep",
+  "about": "A bed icon with someone in it, for rooms, stays and quiet hours.",
+  "motion": "The blanket fills with one slow breath, the head lifts with it, and both sink back.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["bed", "room", "hotel", "stay", "sleep", "bedroom", "night"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/bed", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-bed {
+  --c1: #0d0d14;
+  --c2: #ff3d7f;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-bed svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-bed-body { fill: currentColor; fill-opacity: var(--fill); }
+
+.icon-bed-sleeper { fill: var(--c2); stroke: var(--c2); }
+.icon-bed-blanket { transform-origin: 16px 13.4px; }
+.icon-bed.is-on .icon-bed-blanket { animation: icon-bed-breath calc(1.1s / var(--speed)) ease-in-out; }
+.icon-bed.is-on .icon-bed-head { animation: icon-bed-nod calc(1.1s / var(--speed)) ease-in-out; }
+@keyframes icon-bed-breath {
+  10% { transform: scaleY(.92); }
+  48%, 54% { transform: scaleY(1.5); }
+  84% { transform: scaleY(.86); }
+}
+@keyframes icon-bed-nod {
+  14% { transform: translateY(.3px); }
+  54%, 60% { transform: translateY(-1.7px); }
+  88% { transform: translateY(.4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-bed * { animation: none !important; }
+}
+</style>
+<span class="icon-bed" role="img" aria-label="Bed">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle class="icon-bed-sleeper icon-bed-head" cx="7.9" cy="9.9" r="1.6"/>
+    <path class="icon-bed-sleeper icon-bed-blanket" d="M12.9 13.5v-.7a3 3 0 0 1 3-3h1.6a3 3 0 0 1 3 3v.7z"/>
+    <path class="icon-bed-body" d="M2.8 13.9h18.4v4.7H2.8z"/>
+    <path d="M2.8 3.5v18M21.2 13.9v7.6"/>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-bed').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

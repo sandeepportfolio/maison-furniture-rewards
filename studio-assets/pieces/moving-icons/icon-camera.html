@@ -1,0 +1,102 @@
+<!--
+{
+  "name": "Camera shutter",
+  "about": "A camera icon for photos, galleries and uploads.",
+  "motion": "The lens blinks shut, a flash goes off and the lens springs back open.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["camera", "photo", "gallery", "picture", "upload", "shutter"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/camera", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-camera {
+  --c1: #0d0d14;
+  --c2: #ff3d7f;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-camera svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-camera-body { fill: currentColor; fill-opacity: var(--fill); }
+.icon-camera-lens { stroke: var(--c2); transform-origin: 12px 13px; }
+.icon-camera-flash { stroke: var(--c2); opacity: 0; transform-origin: 12px 4px; }
+.icon-camera.is-on .icon-camera-lens { animation: icon-camera-lens calc(.8s / var(--speed)) ease-in-out; }
+.icon-camera.is-on .icon-camera-flash { animation: icon-camera-flash calc(.8s / var(--speed)) ease-out; }
+.icon-camera.is-on .icon-camera-press { animation: icon-camera-press calc(.8s / var(--speed)) ease-out; }
+@keyframes icon-camera-lens {
+  22% { transform: scale(.3); }
+  34% { transform: scale(.3); }
+  60% { transform: scale(1.16); }
+  80% { transform: scale(.97); }
+}
+@keyframes icon-camera-flash {
+  0%, 24% { transform: scale(.5); opacity: 0; }
+  36% { transform: scale(1); opacity: 1; }
+  50% { opacity: 1; }
+  66%, 100% { transform: scale(1.1); opacity: 0; }
+}
+@keyframes icon-camera-press {
+  22%, 34% { transform: translateY(.9px); }
+  60% { transform: translateY(-.3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-camera * { animation: none !important; }
+}
+</style>
+<span class="icon-camera" role="img" aria-label="Camera">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="icon-camera-flash" d="M12 .4v-1.8M17.4 1.4l1.2-1.5M6.6 1.4 5.4-.1"/>
+    <g class="icon-camera-press">
+      <path class="icon-camera-body" d="M13.837 4.68a1.84 1.84 0 0 1 1.619 .966l.447 .828A1.84 1.84 0 0 0 17.523 7.44H19.36a1.84 1.84 0 0 1 1.84 1.84v8.28a1.84 1.84 0 0 1-1.84 1.84H4.64a1.84 1.84 0 0 1-1.84-1.84V9.28a1.84 1.84 0 0 1 1.84-1.84h1.837a1.84 1.84 0 0 0 1.618-.964l.45-.832A1.84 1.84 0 0 1 10.164 4.68z"/>
+      <circle class="icon-camera-lens" cx="12" cy="13" r="3"/>
+    </g>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-camera').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

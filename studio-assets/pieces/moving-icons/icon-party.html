@@ -1,0 +1,102 @@
+<!--
+{
+  "name": "Party popper",
+  "about": "A party popper icon for celebrations, launches and first sales.",
+  "motion": "The cone squeezes, kicks back, and the confetti bursts out of its mouth.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["party", "celebrate", "confetti", "popper", "congratulations", "launch", "birthday", "success"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/party-popper", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-party {
+  --c1: #0d0d14;
+  --c2: #7a4dff;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-party svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-party-cone { fill: currentColor; fill-opacity: var(--fill); transform-origin: 2.5px 21.5px; }
+.icon-party-tip { fill-opacity: 1; }
+.icon-party-bit { stroke: var(--c2); transform-origin: 10px 14px; }
+.icon-party-dot { stroke-width: calc(var(--weight) * 1.3); }
+.icon-party.is-on .icon-party-cone { animation: icon-party-cone calc(.95s / var(--speed)) ease-in-out; }
+.icon-party.is-on .icon-party-bit { animation: icon-party-bit calc((.85s + var(--i) * .08s) / var(--speed)) ease-in-out; }
+@keyframes icon-party-cone {
+  22% { transform: translate(1px, -1px) rotate(4deg) scale(.94); animation-timing-function: ease-out; }
+  34% { transform: translate(-1.2px, 1.2px) rotate(-5deg) scale(1.06); }
+  56% { transform: translate(.3px, -.3px) rotate(2deg) scale(.99); }
+  76% { transform: translate(0, 0) rotate(-1deg) scale(1); }
+}
+@keyframes icon-party-bit {
+  0% { transform: translateY(0) scale(1); animation-timing-function: ease-in; }
+  16%, 24% { transform: translateY(0) scale(0); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  50% { transform: translateY(-1px) scale(1.24); }
+  82% { transform: translateY(.7px) scale(.98); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-party * { animation: none !important; }
+}
+</style>
+<span class="icon-party" role="img" aria-label="Party popper">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <clipPath id="icon-party-band"><path d="M-20-20v10.94l50 50V-20zM-20-6.94l50 50h-50z"/></clipPath>
+    <path class="icon-party-bit" style="--i:0" d="M10.1 2.2l1.1 3"/>
+    <path class="icon-party-bit" style="--i:2" d="M13.8 9.8c.1-2.3 1.3-3.1 3-3.1 1.5 0 2.2-.9 2.3-2.3.1-1.5 1-2.3 2.7-2.3"/>
+    <path class="icon-party-bit" style="--i:1" d="M18.7 13.8l3.1.9"/>
+    <path class="icon-party-bit icon-party-dot" style="--i:3" d="M21.3 9h.01"/>
+    <g class="icon-party-cone" clip-path="url(#icon-party-band)">
+      <path d="M6.5 9.6a1 1 0 0 1 1.6-.4l6.7 6.7a1 1 0 0 1-.4 1.6L3.5 21.8a1 1 0 0 1-1.3-1.3zM4.58 14.46l4.96 4.96"/>
+      <path class="icon-party-tip" d="M3.38 17.5l3.12 3.12-3 1.18a1 1 0 0 1-1.3-1.3z"/>
+    </g>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-party').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

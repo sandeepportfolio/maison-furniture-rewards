@@ -1,0 +1,108 @@
+<!--
+{
+  "name": "Map pin drop",
+  "about": "A map pin icon for addresses, directions and store finders.",
+  "motion": "The pin hops up, stabs down on its tip, and its eye bounces as it lands.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["pin", "map", "location", "address", "directions", "find us", "place"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--fill", "label": "Fill", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/map-pin", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-pin {
+  --c1: #0d0d14;
+  --c2: #7a4dff;
+  --size: 96px;
+  --weight: 2.5;
+  --fill: 1;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-pin svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-pin-body { fill: currentColor; fill-opacity: var(--fill); }
+
+.icon-pin-eye { fill: var(--c2); stroke: var(--c2); }
+.icon-pin-ring { stroke: var(--c2); opacity: 0; transform-origin: 12px 21.6px; }
+.icon-pin-hop { transform-origin: 12px 21.4px; }
+.icon-pin.is-on .icon-pin-hop { animation: icon-pin-hop calc(.9s / var(--speed)) ease-in-out; }
+.icon-pin.is-on .icon-pin-eye { animation: icon-pin-eye calc(.9s / var(--speed)) ease-in-out; }
+.icon-pin.is-on .icon-pin-ring { animation: icon-pin-ring calc(.9s / var(--speed)) ease-out; }
+@keyframes icon-pin-hop {
+  10% { transform: translateY(0) scale(1.07, .9); animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  34% { transform: translateY(-3.6px) scale(.97, 1.03); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  52% { transform: translateY(0) scale(1); animation-timing-function: ease-out; }
+  60% { transform: translateY(0) scale(1.1, .84); }
+  76% { transform: translateY(0) scale(.97, 1.04); }
+}
+@keyframes icon-pin-eye {
+  12% { transform: translateY(.8px); }
+  30% { transform: translateY(1.2px); }
+  48% { transform: translateY(-1.8px); }
+  64% { transform: translateY(2px); }
+  80% { transform: translateY(-.7px); }
+}
+@keyframes icon-pin-ring {
+  0%, 52% { transform: scaleX(.3); opacity: 0; }
+  53% { transform: scaleX(.3); opacity: 1; }
+  78% { transform: scaleX(1); opacity: 1; }
+  96%, 100% { transform: scaleX(1.15); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-pin * { animation: none !important; }
+}
+</style>
+<span class="icon-pin" role="img" aria-label="Map pin">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path class="icon-pin-ring" d="M5.4 21.6H3M21 21.6h-2.4"/>
+    <g class="icon-pin-hop">
+      <path class="icon-pin-body" d="M19.75 9.6c0 4.8-5.2 9.8-7 11.4a1.1 1.1 0 0 1-1.5 0c-1.8-1.6-7-6.6-7-11.4a7.75 7.75 0 0 1 15.5 0z"/>
+      <circle class="icon-pin-eye" cx="12" cy="9.6" r="1.9"/>
+    </g>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-pin').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>

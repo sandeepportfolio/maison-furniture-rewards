@@ -1,0 +1,96 @@
+<!--
+{
+  "name": "Snipping scissors",
+  "about": "A scissors icon for salons, cutting and coupons.",
+  "motion": "One blade closes on the other, twice, about the screw between them.",
+  "notes": ["Inside a link or a button it plays when that link or button is hovered, focused or pressed."],
+  "tags": ["scissors", "cut", "hair", "salon", "barber", "coupon", "trim"],
+  "size": "s",
+  "frame": [120, 120],
+  "ground": "mist",
+  "controls": [
+    { "var": "--c1", "label": "Icon", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Moving part", "type": "color", "role": "accent" },
+    { "var": "--size", "label": "Size", "type": "range", "min": 20, "max": 120, "step": 1, "unit": "px" },
+    { "var": "--weight", "label": "Line", "type": "range", "min": 1.5, "max": 3, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.5, "max": 2, "step": 0.05 },
+    { "var": "--plays", "label": "Move", "type": "select", "options": [{ "value": "often", "label": "Now and then" }, { "value": "hover", "label": "On hover only" }] }
+  ],
+  "credit": { "by": "Lucide", "url": "https://lucide.dev/icons/scissors", "license": "ISC", "copyright": "Copyright (c) 2026 Lucide Icons and Contributors" }
+}
+-->
+<style>
+.icon-scissors {
+  --c1: #0d0d14;
+  --c2: #ff4f2e;
+  --size: 96px;
+  --weight: 2.5;
+  --speed: 1;
+  --plays: often;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  color: var(--c1);
+}
+.icon-scissors svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-scissors-blade { fill: currentColor; }
+.icon-scissors-top { color: var(--c2); stroke: var(--c2); }
+.icon-scissors-half { transform-origin: 12px 12px; }
+.icon-scissors.is-on .icon-scissors-half { animation: icon-scissors-snip calc(.9s / var(--speed)) ease-in-out; }
+.icon-scissors.is-on .icon-scissors-low { animation-name: icon-scissors-low; }
+@keyframes icon-scissors-snip {
+  12% { transform: rotate(-5deg); animation-timing-function: cubic-bezier(.6, 0, .8, .5); }
+  28% { transform: rotate(17deg); }
+  54% { transform: rotate(-4deg); animation-timing-function: cubic-bezier(.6, 0, .8, .5); }
+  70% { transform: rotate(17deg); }
+}
+@keyframes icon-scissors-low {
+  28%, 70% { transform: rotate(-4deg); }
+  12%, 54% { transform: rotate(1deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-scissors * { animation: none !important; }
+}
+</style>
+<span class="icon-scissors" role="img" aria-label="Scissors">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <g class="icon-scissors-half icon-scissors-low">
+      <circle cx="5.6" cy="6" r="3"/>
+      <path class="icon-scissors-blade" d="M7.8 8.2 20.6 20.8Q15.5 13.2 12.8 11.1z"/>
+    </g>
+    <g class="icon-scissors-half icon-scissors-top">
+      <circle cx="5.6" cy="18" r="3"/>
+      <path class="icon-scissors-blade" d="M7.8 15.8 20.6 3.2Q15.5 10.8 12.8 12.9z"/>
+    </g>
+  </svg>
+</span>
+<script>
+document.querySelectorAll('.icon-scissors').forEach(root => {
+  // One run of the move. It always finishes, even when the pointer has left.
+  const play = () => {
+    if (root.classList.contains('is-on')) return;
+    root.classList.add('is-on');
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+  };
+  // Inside a link or a button, the whole of it is the trigger.
+  const area = root.closest('a, button') || root;
+  ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Now and then on its own, unless --plays says hover.
+  const later = ms => setTimeout(() => {
+    if (!root.isConnected) return;
+    if (getComputedStyle(root).getPropertyValue('--plays').trim() === 'often') play();
+    later(2600 + Math.random() * 2600);
+  }, ms);
+  later(300 + Math.random() * 3000);
+});
+</script>
