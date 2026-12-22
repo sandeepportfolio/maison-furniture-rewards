@@ -1,0 +1,98 @@
+<!--
+{
+  "name": "Day and night",
+  "about": "A light and dark switch drawn as a small landscape with a guest house on the hill.",
+  "motion": "The sun sets behind the hills and comes up as the moon, while the view pans across and the window lights up.",
+  "notes": [
+    "It is a real checkbox, so wire its change event to the page theme.",
+    "The sun follows an offset-path arc. The land is one wide drawing that slides the other way."
+  ],
+  "tags": ["toggle", "switch", "dark mode", "theme", "sun", "moon"],
+  "size": "s",
+  "frame": [216, 152],
+  "ground": "paper",
+  "controls": [
+    { "var": "--c1", "label": "Night sky", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Sun", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Hills", "type": "color" },
+    { "var": "--rim", "label": "Rim", "type": "range", "min": 0, "max": 12, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "toggle": ".day-night-input", "every": 2700 }
+}
+-->
+<style>
+.day-night {
+  --c1: #2034cb;
+  --c2: #ffcf5c;
+  --c3: #1b7a55;
+  --rim: 7px;
+  --speed: 1;
+  --t: calc(1.15s / var(--speed));
+  position: relative;
+  display: block;
+  width: 216px;
+  height: 152px;
+  cursor: pointer;
+}
+.day-night-input { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.day-night-pill { position: absolute; left: 4px; top: 4px; width: 208px; height: 128px; border-radius: 64px; background: #fbf9f5; box-shadow: 0 1px 0 #fff inset, 0 -2px 2px rgb(18 18 17 / .1) inset, 5px 16px 18px -8px rgb(40 30 12 / .38); }
+.day-night-input:focus-visible + .day-night-pill { outline: 3px solid var(--c1); outline-offset: 4px; }
+.day-night-view { position: absolute; inset: var(--rim); overflow: hidden; border-radius: 64px; background: linear-gradient(color-mix(in oklab, var(--c1) 30%, #bdeaff), color-mix(in oklab, var(--c1) 6%, #e9f7f4)); isolation: isolate; }
+.day-night-view::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 2px 5px 7px rgb(10 14 50 / .38) inset; }
+.day-night-dark, .day-night-stars { position: absolute; inset: 0; opacity: 0; transition: opacity var(--t) cubic-bezier(.65, 0, .35, 1); }
+.day-night-dark { background: linear-gradient(color-mix(in oklab, var(--c1) 48%, #04061a), color-mix(in oklab, var(--c1) 78%, #16183c)); }
+.day-night-stars { background: radial-gradient(circle at 24px 30px, #fff 1.3px, transparent 1.9px), radial-gradient(circle at 62px 17px, #fff 1px, transparent 1.6px), radial-gradient(circle at 92px 40px, #fff 1.5px, transparent 2.1px), radial-gradient(circle at 48px 52px, #fff .9px, transparent 1.5px), radial-gradient(circle at 112px 18px, #fff 1px, transparent 1.6px), radial-gradient(circle at 78px 60px, #fff .8px, transparent 1.4px); transform: translateX(26px); transition: opacity var(--t), transform calc(var(--t) * 1.3) cubic-bezier(.22, 1, .36, 1); }
+.day-night-orb { position: absolute; left: 0; top: 0; width: 52px; height: 52px; border-radius: 50%; offset-path: path("M46 43C58 142 136 142 148 43"); offset-rotate: 0deg; background: radial-gradient(circle at 34% 30%, color-mix(in oklab, var(--c2) 45%, #fff), var(--c2) 62%); box-shadow: 0 0 0 11px rgb(255 255 255 / .28), 0 0 0 25px rgb(255 255 255 / .18); transition: offset-distance var(--t) cubic-bezier(.65, 0, .35, 1), box-shadow var(--t); }
+.day-night-orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 32% 34%, #d6d3dc 5px, transparent 5.6px), radial-gradient(circle at 58% 60%, #d6d3dc 3.6px, transparent 4.2px), radial-gradient(circle at 30% 68%, #d6d3dc 2.4px, transparent 3px), #f6f3ec; box-shadow: -13px -4px 0 -1px color-mix(in oklab, var(--c1) 30%, #5f6285) inset; opacity: 0; transition: opacity calc(var(--t) * .3) calc(var(--t) * .35); }
+.day-night-cloud { position: absolute; width: 58px; height: 18px; border-radius: 9px; background: #fff; transition: transform var(--t) cubic-bezier(.65, 0, .35, 1), opacity calc(var(--t) * .6); }
+.day-night-cloud::before { content: ""; position: absolute; left: 13px; bottom: 5px; width: 26px; height: 26px; border-radius: 50%; background: inherit; }
+.day-night-cloud:nth-of-type(1) { left: 98px; top: 23px; }
+.day-night-cloud:nth-of-type(2) { left: 26px; top: 56px; opacity: .85; scale: .62; }
+.day-night-land { position: absolute; left: 0; bottom: 0; width: 340px; height: 118px; transition: transform calc(var(--t) * 1.15) cubic-bezier(.65, 0, .35, 1); }
+.day-night-far { fill: color-mix(in oklab, var(--c3) 62%, #bfe6d0); transition: fill var(--t), transform calc(var(--t) * 1.15) cubic-bezier(.65, 0, .35, 1); }
+.day-night-near { fill: var(--c3); }
+.day-night-tree { fill: color-mix(in oklab, var(--c3) 72%, #04130d); }
+.day-night-lamp { fill: color-mix(in oklab, var(--c1) 34%, #cfe2ee); transition: fill .25s calc(var(--t) * .7); }
+.day-night-shade { fill: color-mix(in oklab, var(--c1) 40%, #04081c); opacity: 0; transition: opacity var(--t); }
+.day-night-fire { opacity: 0; transition: opacity var(--t); }
+.day-night-smoke { fill: #fff; opacity: 0; transform-box: fill-box; transform-origin: center; animation: day-night-puff 3.2s linear infinite paused; }
+.day-night-smoke + .day-night-smoke { animation-delay: -1.6s; }
+.day-night-input:checked + .day-night-pill .day-night-dark, .day-night-input:checked + .day-night-pill .day-night-stars { opacity: 1; transform: none; }
+.day-night-input:checked + .day-night-pill .day-night-orb { offset-distance: 100%; box-shadow: 0 0 0 11px rgb(255 255 255 / .1), 0 0 0 25px rgb(255 255 255 / .06); }
+.day-night-input:checked + .day-night-pill .day-night-orb::after { opacity: 1; }
+.day-night-input:checked + .day-night-pill .day-night-cloud { transform: translateX(-90px); opacity: 0; }
+.day-night-input:checked + .day-night-pill .day-night-land { transform: translateX(-120px); }
+.day-night-input:checked + .day-night-pill .day-night-far { fill: color-mix(in oklab, var(--c3) 45%, #0c1b4a); transform: translateX(44px); }
+.day-night-input:checked + .day-night-pill .day-night-lamp { fill: var(--c2); }
+.day-night-input:checked + .day-night-pill .day-night-shade { opacity: .46; }
+.day-night-input:checked + .day-night-pill .day-night-fire { opacity: .55; }
+.day-night-input:checked + .day-night-pill .day-night-smoke { animation-play-state: running; }
+@keyframes day-night-puff { 0% { transform: translate(0, 0) scale(.4); opacity: 0; } 25% { opacity: .55; } 100% { transform: translate(9px, -26px) scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .day-night *, .day-night *::after { transition-duration: .01s; transition-delay: 0s; animation: none; }
+}
+</style>
+
+<label class="day-night">
+  <input class="day-night-input" type="checkbox" role="switch" aria-label="Night mode">
+  <span class="day-night-pill" aria-hidden="true">
+    <span class="day-night-view">
+      <span class="day-night-dark"></span><span class="day-night-stars"></span>
+      <b class="day-night-orb"></b>
+      <i class="day-night-cloud"></i><i class="day-night-cloud"></i>
+      <svg class="day-night-land" viewBox="0 0 340 118">
+        <path class="day-night-far" d="M-50 80C-10 58 40 62 86 78S170 58 214 66S300 88 390 64V118H-50Z"/>
+        <g class="day-night-fire"><circle class="day-night-smoke" cx="169" cy="42" r="4"/><circle class="day-night-smoke" cx="169" cy="42" r="4"/></g>
+        <path fill="#c8472c" d="M165 44h8v14h-8z"/>
+        <path fill="#f8f4ea" d="M136 62h42v34h-42z"/><path fill="#d9d2c2" d="M162 62h16v34h-16z"/>
+        <path fill="#ff5a36" d="M130 65L152 41h14l18 24z"/><path fill="#d8431f" d="M166 41l18 24h-24l-8-24z"/>
+        <path class="day-night-shade" d="M130 65L152 41h13v3h8v6L184 65h-6v31h-42V65z"/>
+        <rect class="day-night-lamp" x="142" y="70" width="13" height="13" rx="1.5"/><rect class="day-night-lamp" x="166" y="70" width="8" height="13" rx="1.5"/>
+        <path class="day-night-tree" d="M110 94c-9-3-9-24 0-36c9 12 9 33 0 36zM216 92c-11-4-11-32 0-46c11 14 11 42 0 46zM234 92c-8-3-8-22 0-32c8 10 8 29 0 32zM292 98c-9-3-9-26 0-38c9 12 9 35 0 38z"/>
+        <path class="day-night-near" d="M0 96C34 82 76 88 112 92S178 84 222 86S304 100 340 90V118H0Z"/>
+        <path class="day-night-shade" d="M0 96C34 82 76 88 112 92S178 84 222 86S304 100 340 90V118H0Z"/>
+      </svg>
+    </span>
+  </span>
+</label>

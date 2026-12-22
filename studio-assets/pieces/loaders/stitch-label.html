@@ -1,0 +1,93 @@
+<!--
+{
+  "name": "Sewn-on label",
+  "about": "A woven name label being hand stitched onto a denim swatch, with the count kept on the label.",
+  "motion": "The label lands on its chalk outline, a needle works round it one stitch at a time and eases into each side, then the finished label lifts off for the next.",
+  "notes": [
+    "Needle and thread read the same number. Set --stitch-label-at from 0 to 100 yourself and drop the animation for real progress.",
+    "The thread is a dashed path shown through a mask that grows, so every stitch arrives whole."
+  ],
+  "tags": ["progress", "loader", "needle", "thread", "tailor", "sewing", "fashion", "label"],
+  "size": "w",
+  "frame": [580, 208],
+  "ground": "clay",
+  "controls": [
+    { "var": "--c1", "label": "Cloth", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Thread", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Label", "type": "color" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "name", "label": "Name", "type": "text", "max": 18 }
+  ]
+}
+-->
+<style>
+@property --stitch-label-at { syntax: "<number>"; inherits: true; initial-value: 64; }
+@property --stitch-label-n { syntax: "<integer>"; inherits: true; initial-value: 0; }
+.stitch-label {
+  --c1: #27418f;
+  --c2: #ffb02e;
+  --c3: #fff6e4;
+  --speed: 1;
+  --t: calc(10s / var(--speed));
+  --stitch-label-n: calc(var(--stitch-label-at) * 1);
+  position: relative;
+  width: 580px;
+  height: 208px;
+  animation: stitch-label-run var(--t) infinite;
+}
+.stitch-label svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.stitch-label-chalk { fill: none; stroke: #fff; stroke-opacity: .5; stroke-width: 2; stroke-dasharray: 9 5; stroke-linecap: round; }
+.stitch-label-tag { position: absolute; left: 80px; top: 34px; width: 420px; height: 148px; animation: stitch-label-land var(--t) infinite; }
+.stitch-label-card { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 7px; border-radius: 7px; color: #1c1d24; background: repeating-linear-gradient(0deg, #0000 0 2px, #8a6a2c12 2px 3px), linear-gradient(140deg, var(--c3), color-mix(in oklab, var(--c3) 90%, #8a6a2c)); box-shadow: 0 1px 0 #fff8 inset, 3px 5px 0 color-mix(in oklab, var(--c1) 52%, #000c); }
+.stitch-label-name, .stitch-label-count { margin: 0; line-height: 1; white-space: nowrap; }
+.stitch-label-name { font-size: 42px; font-weight: 700; letter-spacing: -.025em; }
+.stitch-label-count { font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.stitch-label-count::after { counter-reset: stitch-label var(--stitch-label-n); content: counter(stitch-label) "% sewn"; }
+.stitch-label-thread { fill: none; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 13 10.2; stroke: var(--c2); }
+.stitch-label-under { stroke: #1a1206; stroke-opacity: .3; transform: translate(1.5px, 2.5px); }
+.stitch-label-grow { fill: none; stroke: #fff; stroke-width: 16; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - var(--stitch-label-at)); }
+.stitch-label-needle { position: absolute; left: 0; top: 0; width: 86px; height: 26px; margin: 0; offset-path: path("M100 44H480a10 10 0 0 1 10 10V162a10 10 0 0 1-10 10H100a10 10 0 0 1-10-10V54a10 10 0 0 1 10-10Z"); offset-distance: calc(var(--stitch-label-at) * 1%); offset-anchor: 4px 13px; offset-rotate: auto; animation: stitch-label-needle var(--t) infinite; }
+.stitch-label-needle svg { animation: stitch-label-pull calc(var(--t) * .0375) ease-in-out infinite alternate; }
+@keyframes stitch-label-run {
+  from, 10% { --stitch-label-at: 0; animation-timing-function: cubic-bezier(.45, 0, .4, 1); }
+  33% { --stitch-label-at: 37.3; animation-timing-function: cubic-bezier(.45, 0, .4, 1); }
+  44% { --stitch-label-at: 50; animation-timing-function: cubic-bezier(.45, 0, .4, 1); }
+  67% { --stitch-label-at: 87.3; animation-timing-function: cubic-bezier(.45, 0, .3, 1); }
+  77%, 97% { --stitch-label-at: 100; }
+  97.01%, to { --stitch-label-at: 0; }
+}
+@keyframes stitch-label-land {
+  from { transform: translateY(-26px) rotate(-3deg) scale(1.05); opacity: 0; animation-timing-function: cubic-bezier(.3, 0, .6, 1); }
+  4% { transform: none; opacity: 1; }
+  5.5% { transform: scale(.985); }
+  7.5%, 77% { transform: none; animation-timing-function: cubic-bezier(.3, 0, .4, 1); }
+  79% { transform: scale(.98); }
+  82%, 91% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  96%, to { transform: translateY(-30px) rotate(2deg) scale(1.03); opacity: 0; }
+}
+@keyframes stitch-label-needle { from, 6% { opacity: 0; transform: translate(-40px, -26px); } 9%, 77% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.5, 0, .7, .4); } 82%, to { opacity: 0; transform: translate(80px, -14px) rotate(-14deg); } }
+@keyframes stitch-label-pull { from { transform: translateX(-3px); } to { transform: translateX(4px) rotate(1.5deg); } }
+@media (prefers-reduced-motion: reduce) { .stitch-label, .stitch-label * { animation: none; } }
+</style>
+
+<div class="stitch-label" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100">
+  <svg viewBox="0 0 580 208" aria-hidden="true">
+    <defs><pattern id="stitch-label-twill" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-58)"><path d="M0 1.5H5" stroke="#fff" stroke-opacity=".13" stroke-width="1.5"/></pattern>
+    <path id="stitch-label-cloth" d="M10 20l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l8-7 8 7l7 8-7 8l7 8-7 8l7 8-7 8l7 8-7 8l7 8-7 8l7 8-7 8l7 8-7 8l7 8-7 8l7 8-7 8l7 8-7 8l7 8-7 8l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-8 7-8-7l-7-8 7-8l-7-8 7-8l-7-8 7-8l-7-8 7-8l-7-8 7-8l-7-8 7-8l-7-8 7-8l-7-8 7-8l-7-8 7-8l-7-8 7-8l-7-8 7-8Z"/></defs>
+    <use href="#stitch-label-cloth" x="5" y="8" fill="#4a2408" fill-opacity=".34"/>
+    <use href="#stitch-label-cloth" fill="var(--c1)"/><use href="#stitch-label-cloth" fill="url(#stitch-label-twill)"/>
+    <path class="stitch-label-chalk" d="M82 36H498V180H82Z"/>
+  </svg>
+  <div class="stitch-label-tag">
+    <div class="stitch-label-card"><p class="stitch-label-name" data-edit="name">Alder and Daughter</p><p class="stitch-label-count" aria-hidden="true"></p></div>
+    <svg viewBox="80 34 420 148" aria-hidden="true">
+      <mask id="stitch-label-mask" maskUnits="userSpaceOnUse" x="70" y="24" width="440" height="170"><path class="stitch-label-grow" pathLength="100" d="M100 44H480a10 10 0 0 1 10 10V162a10 10 0 0 1-10 10H100a10 10 0 0 1-10-10V54a10 10 0 0 1 10-10Z"/></mask>
+      <g mask="url(#stitch-label-mask)"><path class="stitch-label-thread stitch-label-under" d="M100 44H480a10 10 0 0 1 10 10V162a10 10 0 0 1-10 10H100a10 10 0 0 1-10-10V54a10 10 0 0 1 10-10Z"/><path class="stitch-label-thread" d="M100 44H480a10 10 0 0 1 10 10V162a10 10 0 0 1-10 10H100a10 10 0 0 1-10-10V54a10 10 0 0 1 10-10Z"/></g>
+    </svg>
+  </div>
+  <div class="stitch-label-needle" aria-hidden="true"><svg viewBox="0 0 86 26" fill="none" stroke-linecap="round">
+    <path d="M6 18Q44 19 84 19" stroke="#1a1206" stroke-opacity=".24" stroke-width="4"/>
+    <path d="M9 13q-8-15-25-9" stroke="var(--c2)" stroke-width="4"/>
+    <path d="M4 13q0-4.5 7-4.5 30 0 73 4.5-43 4.5-73 4.5-7 0-7-4.5Z" fill="#e8ebef"/><path d="M11 9.5q30 0 72 3.4H8q0-3.4 3-3.4Z" fill="#fff"/><path d="M10 13h10" stroke="#4a4f5c" stroke-width="3.4"/>
+  </svg></div>
+</div>

@@ -403,6 +403,14 @@ const studioBookings = require('./studio-bookings');
 studioBookings.mountStudioBookings(app, { db, requireAuth });
 // Public Studio adapter is scoped and parsed before global middleware; private sync stays unchanged.
 require('./studio-demo').mountStudioDemo(app, { db });
+// Public component library at /studio/assets (see docs/studio-assets.md). It only
+// reads files, so a fault in it is logged and never stops the booking site.
+let studioAssets = null;
+try {
+  studioAssets = require('./studio-assets').mountStudioAssets(app);
+} catch (error) {
+  console.error('[studio-assets] not mounted:', error);
+}
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
@@ -511,7 +519,7 @@ app.get('/sitemap.xml', (req, res) => {
     loc: '/property/' + slug, priority: '0.8', changefreq: 'weekly'
   }));
 
-  const urls = staticPages.concat(propertyPages).map(p =>
+  const urls = staticPages.concat(studioAssets ? studioAssets.sitemap() : [], propertyPages).map(p =>
     '  <url>\n' +
     '    <loc>' + SITE_ORIGIN + p.loc + '</loc>\n' +
     '    <lastmod>' + today + '</lastmod>\n' +

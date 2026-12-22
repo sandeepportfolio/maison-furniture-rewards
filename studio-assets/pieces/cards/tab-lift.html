@@ -1,0 +1,101 @@
+<!--
+{
+  "name": "Swim ring tab bar",
+  "about": "A bottom tab bar for a swim club app: the active tab is a swim ring floating on the water.",
+  "motion": "The ring leaps out, turns a third of the way round, and lands on the next tab with a splash while the water rushes past.",
+  "notes": ["The waves are exactly one tab wide, so however far they slide a trough always ends up under the ring.", "Leave about 30px above the bar for the leap."],
+  "tags": ["tab bar", "bottom navigation", "mobile menu", "app", "swim", "pool", "icons"],
+  "size": "s",
+  "frame": [328, 190],
+  "ground": "mint",
+  "controls": [
+    { "var": "--c1", "label": "Ring", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Water", "type": "color", "role": "accent" },
+    { "var": "--hop", "label": "Leap", "type": "range", "min": 0, "max": 40, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 }
+  ],
+  "demo": { "click": ".tab-lift-tab", "every": 1800 }
+}
+-->
+<style>
+.tab-lift {
+  --c1: #ff5a36;
+  --c2: #2034cb;
+  --hop: 27px;
+  --speed: 1;
+  --at: 0;
+  --go: calc(.62s / var(--speed)) cubic-bezier(.45, 0, .3, 1);
+  position: relative;
+  width: 328px;
+  height: 190px;
+}
+.tab-lift-shadow { position: absolute; left: 24px; right: 24px; top: 112px; height: 56px; border-radius: 30px; box-shadow: 0 16px 18px rgb(4 58 34 / .6); }
+.tab-lift-pool { position: absolute; left: 8px; top: 70px; width: 312px; height: 102px; border-radius: 10px 10px 30px 30px; overflow: hidden; }
+.tab-lift-pool svg { position: absolute; left: -312px; top: 0; width: 936px; height: 124px; overflow: visible; fill: var(--c2); stroke: color-mix(in oklab, var(--c2) 66%, #fff); stroke-width: 4; transform: translateX(calc(var(--at) * -72px)); transition: transform calc(.95s / var(--speed)) cubic-bezier(.4, 0, .1, 1); }
+.tab-lift-pool::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 46%, rgb(0 0 0 / .2)); }
+.tab-lift-back::after { display: none; }
+.tab-lift-back svg { left: -348px; top: -3px; fill: color-mix(in oklab, var(--c2) 56%, #fff); stroke: none; transform: translateX(calc(var(--at) * 72px)); }
+.tab-lift-ball { position: absolute; left: 22px; top: 22px; width: 68px; height: 68px; transform: translateX(calc(var(--at) * 72px)); transition: transform var(--go); }
+.tab-lift-ball i { position: absolute; inset: 0; border-radius: 50%; transform-origin: 50% 100%; }
+.tab-lift-ball i::before, .tab-lift-ball i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; }
+.tab-lift-ball i::before { background: conic-gradient(from 30deg, var(--c1) 0 60deg, #fffaf0 60.5deg 120deg, var(--c1) 120.5deg 180deg, #fffaf0 180.5deg 240deg, var(--c1) 240.5deg 300deg, #fffaf0 300.5deg); transform: rotate(calc(var(--at) * 120deg)); transition: transform var(--go); }
+.tab-lift-ball i::after { background: radial-gradient(circle at 30% 20%, rgb(255 255 255 / .75) 0 5%, transparent 13%), radial-gradient(circle at 36% 30%, transparent 52%, rgb(40 10 0 / .26) 84%), radial-gradient(circle, #fffdf8 0 17px, rgb(60 20 0 / .24) 17.6px, transparent 19px); }
+.tab-lift-splash { position: absolute; left: -6px; top: 29px; width: 80px; height: 40px; overflow: visible; fill: color-mix(in oklab, var(--c2) 50%, #fff); }
+.tab-lift-splash circle { opacity: 0; }
+.tab-lift-list { position: absolute; left: 20px; top: 70px; display: flex; }
+.tab-lift-tab { position: relative; width: 72px; height: 100px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; color: #fff; color: oklch(from var(--c2) clamp(.17, (.62 - l) * 999, 1) 0 0); }
+.tab-lift-tab svg { position: absolute; left: 21px; top: 27px; width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform calc(.42s / var(--speed)) cubic-bezier(.22, 1, .36, 1), color .2s; }
+.tab-lift-tab span { position: absolute; left: 0; right: 0; top: 64px; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.01em; text-align: center; transition: transform calc(.42s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
+.tab-lift-tab:hover svg { transform: translateY(-3px); }
+.tab-lift-tab:focus-visible { outline: 3px solid currentColor; outline-offset: -6px; border-radius: 20px; }
+.tab-lift-tab[aria-current="page"] svg { transform: translateY(-56px) scale(.8); color: #121211; transition: transform calc(.42s / var(--speed)) calc(.4s / var(--speed)) cubic-bezier(.3, 1.5, .5, 1), color .15s calc(.4s / var(--speed)); }
+.tab-lift-tab[aria-current="page"] span { transform: translateY(-15px) scale(1.12); transition-delay: calc(.46s / var(--speed)); }
+@media (prefers-reduced-motion: reduce) {
+  .tab-lift *, .tab-lift-ball i::before { transition: none !important; }
+}
+</style>
+
+<nav class="tab-lift" aria-label="Main">
+  <div class="tab-lift-shadow"></div>
+  <div class="tab-lift-pool tab-lift-back" aria-hidden="true"><svg viewBox="0 0 936 124"><use href="#tab-lift-wave"/></svg></div>
+  <div class="tab-lift-ball" aria-hidden="true"><i></i><svg class="tab-lift-splash" viewBox="0 0 80 40"><circle cx="14" cy="30" r="4"/><circle cx="24" cy="26" r="3"/><circle cx="56" cy="26" r="3"/><circle cx="66" cy="30" r="4"/></svg></div>
+  <div class="tab-lift-pool" aria-hidden="true"><svg viewBox="0 0 936 124"><path id="tab-lift-wave" d="M0 12c13 0 23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9s23-9 36-9s23 9 36 9V124H0z"/></svg></div>
+  <div class="tab-lift-list">
+    <button class="tab-lift-tab" type="button" aria-current="page"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M4 14L15 4l11 10M7 12v14h16V12M12 26v-8h6v8"/></svg><span>Home</span></button>
+    <button class="tab-lift-tab" type="button"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M4 9q2.8-4 5.5 0t5.5 0 5.5 0 5.5 0M4 16q2.8-4 5.5 0t5.5 0 5.5 0 5.5 0M4 23q2.8-4 5.5 0t5.5 0 5.5 0 5.5 0"/></svg><span>Lanes</span></button>
+    <button class="tab-lift-tab" type="button"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M5 11h7q2 0 2 2v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5v-3q0-2 2-2zM18 11h7q2 0 2 2v3a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5v-3q0-2 2-2zM14 14h2M4 11q-1-4 2-5M26 11q1-4-2-5"/></svg><span>Lessons</span></button>
+    <button class="tab-lift-tab" type="button"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="9.5" r="5.5"/><path d="M4 26.5q1-8.5 11-8.5t11 8.5z"/></svg><span>You</span></button>
+  </div>
+</nav>
+<script>
+document.querySelectorAll('.tab-lift').forEach(root => {
+  const tabs = [...root.querySelectorAll('.tab-lift-tab')], ball = root.querySelector('.tab-lift-ball i');
+  const drops = root.querySelectorAll('.tab-lift-splash circle');
+  tabs.forEach((tab, i) => tab.addEventListener('click', () => {
+    if (tab.hasAttribute('aria-current')) return;
+    tabs.forEach(other => other.removeAttribute('aria-current'));
+    tab.setAttribute('aria-current', 'page');
+    root.style.setProperty('--at', i);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const look = getComputedStyle(root), speed = parseFloat(look.getPropertyValue('--speed')) || 1;
+    const hop = parseFloat(look.getPropertyValue('--hop')) || 0;
+    ball.animate([
+      { transform: 'none', easing: 'cubic-bezier(.3, 0, .6, 1)' },
+      { transform: 'translateY(4px) scale(1.06, .92)', offset: .1, easing: 'cubic-bezier(.2, .7, .5, 1)' },
+      { transform: `translateY(-${hop}px)`, offset: .36, easing: 'cubic-bezier(.5, 0, .8, .4)' },
+      { transform: 'translateY(9px)', offset: .62, easing: 'cubic-bezier(.3, 0, .4, 1)' },
+      { transform: 'translateY(-4px)', offset: .8, easing: 'cubic-bezier(.4, 0, .5, 1)' },
+      { transform: 'none' }
+    ], { duration: 980 / speed });
+    drops.forEach((drop, n) => {
+      const side = n < 2 ? -1 : 1, wide = n % 3 ? 5 : 13, tall = n % 3 ? 26 : 17;
+      drop.animate([
+        { opacity: 1, transform: 'none', easing: 'cubic-bezier(.2, .7, .6, 1)' },
+        { opacity: 1, transform: `translate(${side * wide * .7}px, -${tall}px)`, offset: .45, easing: 'cubic-bezier(.5, 0, .9, .6)' },
+        { opacity: 1, transform: `translate(${side * wide}px, 14px)`, offset: .99 },
+        { opacity: 0, transform: `translate(${side * wide}px, 14px)` }
+      ], { duration: 560 / speed, delay: 520 / speed });
+    });
+  }));
+});
+</script>

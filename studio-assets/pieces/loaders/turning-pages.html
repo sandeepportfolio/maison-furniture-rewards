@@ -1,0 +1,100 @@
+<!--
+{
+  "name": "Turning pages",
+  "about": "An open clothbound recipe book, tilted on the table, with leaves that turn one after another.",
+  "motion": "Each leaf lifts from the right, bends at the middle of the turn, catches a shadow and settles on the left before the next one starts.",
+  "notes": [
+    "Every leaf carries the same two pages as the book underneath, so the jump back to the start cannot be seen.",
+    "Keep preserve-3d on the book and never put opacity or a filter on it."
+  ],
+  "tags": ["loader", "book", "pages", "reading", "recipe", "menu", "3d"],
+  "size": "s",
+  "frame": [262, 216],
+  "ground": "blush",
+  "controls": [
+    { "var": "--c1", "label": "Cover", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Ink", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Paper", "type": "color" },
+    { "var": "--tilt", "label": "Tilt", "type": "range", "min": 0, "max": 55, "step": 1, "unit": "deg" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "credit": { "by": "Nawsome", "url": "https://uiverse.io/Nawsome/curly-goose-54", "license": "MIT", "copyright": "Copyright (c) 2023 Uiverse.io" }
+}
+-->
+<style>
+.turning-pages {
+  --c1: #1b7a55;
+  --c2: #ff5a36;
+  --c3: #fffaf0;
+  --tilt: 36deg;
+  --speed: 1;
+  --t: calc(5.4s / var(--speed));
+  position: relative;
+  width: 262px;
+  height: 216px;
+  perspective: 900px;
+}
+.turning-pages-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.turning-pages-book, .turning-pages-leaf { position: absolute; transform-style: preserve-3d; }
+.turning-pages-book { left: 10px; top: 40px; width: 242px; height: 164px; transform: rotateX(var(--tilt)) rotateZ(-7deg); }
+.turning-pages-cover { position: absolute; inset: 0; border-radius: 9px; background: linear-gradient(90deg, transparent 47%, #0003 49.5%, #fff3 50.5%, transparent 53%), linear-gradient(135deg, color-mix(in oklab, var(--c1) 88%, #fff), var(--c1)); box-shadow: 0 2px color-mix(in oklab, var(--c1) 72%, #000), 0 4px color-mix(in oklab, var(--c1) 72%, #000), 0 6px color-mix(in oklab, var(--c1) 66%, #000), 8px 26px 26px color-mix(in oklab, var(--c1) 34%, #0000); }
+.turning-pages-tail { position: absolute; left: 128px; top: 120px; width: 13px; height: 66px; background: linear-gradient(90deg, var(--c2) 60%, color-mix(in oklab, var(--c2) 80%, #000)); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 88%, 0 100%); transform: translateZ(-3px) rotate(-4deg); }
+.turning-pages-block { position: absolute; top: 8px; width: 112px; height: 145px; --e: color-mix(in oklab, var(--c3) 84%, #6b4a20); }
+.turning-pages-l { left: 9px; border-radius: 4px 0 0 4px; box-shadow: -1px 1px var(--c3), -2px 2px var(--e), -3px 3px var(--c3), -4px 4px var(--e), -5px 5px var(--c3); }
+.turning-pages-r { left: 121px; border-radius: 0 4px 4px 0; box-shadow: 1px 1px var(--c3), 2px 2px var(--e), 3px 3px var(--c3), 4px 4px var(--e), 5px 5px var(--c3); }
+.turning-pages-leaf { left: 121px; top: 8px; width: 112px; height: 145px; transform-origin: 0 50%; transform: translateZ(var(--z)); animation: turning-pages-turn var(--t) linear infinite; }
+.turning-pages-leaf:nth-of-type(1) { --z: .4px; }
+.turning-pages-leaf:nth-of-type(2) { --z: .8px; animation-delay: calc(var(--t) / 3); }
+.turning-pages-leaf:nth-of-type(3) { --z: 1.2px; animation-delay: calc(var(--t) / 1.5); }
+.turning-pages-page { position: absolute; inset: 0; overflow: hidden; background: var(--c3); border-radius: inherit; }
+.turning-pages-page svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.turning-pages-page::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #5a34102e, #5a34100a 16%, #fff0 40%); }
+.turning-pages-back::after { background: linear-gradient(270deg, #5a34102e, #5a34100a 16%, #fff0 40%); }
+.turning-pages-leaf .turning-pages-page { -webkit-backface-visibility: hidden; backface-visibility: hidden; border-radius: 0 4px 4px 0; }
+.turning-pages-leaf .turning-pages-back { transform: rotateY(180deg); border-radius: 4px 0 0 4px; }
+.turning-pages-page i { position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, #4a2a1000, #4a2a10); opacity: 0; animation: turning-pages-shade var(--t) linear infinite; animation-delay: inherit; }
+.turning-pages-leaf:nth-of-type(2) i { animation-delay: calc(var(--t) / 3); }
+.turning-pages-leaf:nth-of-type(3) i { animation-delay: calc(var(--t) / 1.5); }
+@keyframes turning-pages-turn {
+  from { transform: translateZ(var(--z)) rotateY(0); }
+  4% { transform: translateZ(var(--z)) rotateY(-9deg) skewY(-1.5deg); }
+  9% { transform: translateZ(var(--z)) rotateY(-36deg) skewY(-5deg); }
+  15% { transform: translateZ(var(--z)) rotateY(-86deg) skewY(-7deg); }
+  21% { transform: translateZ(var(--z)) rotateY(-138deg) skewY(-5deg); }
+  26% { transform: translateZ(var(--z)) rotateY(-166deg) skewY(-2deg); }
+  31%, 34% { transform: translateZ(var(--z)) rotateY(-180deg); }
+  34.01%, to { transform: translateZ(var(--z)) rotateY(0); }
+}
+@keyframes turning-pages-shade { from, 31%, to { opacity: 0; } 14% { opacity: .3; } 20% { opacity: .12; } }
+@media (prefers-reduced-motion: reduce) {
+  .turning-pages *, .turning-pages-page i { animation: none; }
+  .turning-pages-leaf:nth-of-type(3) { transform: translateZ(1px) rotateY(-52deg) skewY(-5deg); }
+}
+</style>
+
+<div class="turning-pages" role="status">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="turning-pages-a" viewBox="0 0 112 145">
+      <path d="M16 17h44" stroke="var(--c2)" stroke-width="6" stroke-linecap="round"/>
+      <g fill="none" stroke="var(--c2)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path fill="color-mix(in oklab, var(--c2) 26%, var(--c3))" d="M24 70q-9-3-8-13 2-17 40-17t40 17q1 10-8 13Z"/>
+        <path d="M36 54q4-8 11-9M53 56q4-9 11-11M70 57q3-8 9-10"/>
+      </g>
+      <path d="M16 86h80M16 97h72M16 108h78M16 119h46" stroke="#3a2b20" stroke-opacity=".42" stroke-width="3.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="turning-pages-b" viewBox="0 0 112 145">
+      <path fill="var(--c2)" d="M16 14h25v25H16z"/><path d="M23 33V20h6q5 0 5 3.4T29.5 26.5H23h7q5 0 5 3.4T30 33Z" fill="none" stroke="var(--c3)" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M50 17h44M50 27h40M50 37h43M16 50h78M16 61h72M16 72h76M16 94h78M16 105h70M16 116h74M16 127h38" stroke="#3a2b20" stroke-opacity=".42" stroke-width="3.4" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+  <div class="turning-pages-book" aria-hidden="true">
+    <b class="turning-pages-tail"></b>
+    <b class="turning-pages-cover"></b>
+    <span class="turning-pages-block turning-pages-l"><span class="turning-pages-page turning-pages-back"><svg><use href="#turning-pages-b"/></svg></span></span>
+    <span class="turning-pages-block turning-pages-r"><span class="turning-pages-page"><svg><use href="#turning-pages-a"/></svg></span></span>
+    <div class="turning-pages-leaf"><span class="turning-pages-page"><svg><use href="#turning-pages-a"/></svg><i></i></span><span class="turning-pages-page turning-pages-back"><svg><use href="#turning-pages-b"/></svg><i></i></span></div>
+    <div class="turning-pages-leaf"><span class="turning-pages-page"><svg><use href="#turning-pages-a"/></svg><i></i></span><span class="turning-pages-page turning-pages-back"><svg><use href="#turning-pages-b"/></svg><i></i></span></div>
+    <div class="turning-pages-leaf"><span class="turning-pages-page"><svg><use href="#turning-pages-a"/></svg><i></i></span><span class="turning-pages-page turning-pages-back"><svg><use href="#turning-pages-b"/></svg><i></i></span></div>
+  </div>
+  <span class="turning-pages-sr">Loading</span>
+</div>

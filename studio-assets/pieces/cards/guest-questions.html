@@ -1,0 +1,89 @@
+<!--
+{
+  "name": "Guest questions",
+  "about": "An accordion of questions for a guest house, built like a stack of colored index cards.",
+  "motion": "Open one and the cards below slide down to make room, while its picture springs up from behind the next card.",
+  "notes": ["Every card is always full height and simply covered by the next one, so opening is a transform and never a height change.", "Give --open more room if your answers run longer than three lines."],
+  "tags": ["accordion", "faq", "questions", "hotel", "guest house", "help", "disclosure"],
+  "size": "t",
+  "frame": [288, 474],
+  "ground": "plum",
+  "controls": [
+    { "var": "--c1", "label": "Front card", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Back card", "type": "color", "role": "accent" },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 30, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "max": 20 }
+  ],
+  "demo": { "click": ".guest-questions-ask", "every": 2700 }
+}
+-->
+<style>
+.guest-questions {
+  --c1: #ffdf8e;
+  --c2: #ff5a36;
+  --round: 22px;
+  --speed: 1;
+  --at: 2;
+  --open: 104px;
+  position: relative;
+  width: 288px;
+  height: 474px;
+}
+.guest-questions-stack { position: absolute; inset: 5px 11px 19px; overflow: hidden; border-radius: var(--round); }
+.guest-questions::before { content: ""; position: absolute; inset: 40px 22px 21px; border-radius: 22px; box-shadow: 0 16px 20px rgb(12 0 6 / .7); }
+.guest-questions-card, .guest-questions-title { position: absolute; left: 0; right: 0; border-radius: var(--round) var(--round) 0 0; background: var(--bg); color: #121211; color: oklch(from var(--bg) clamp(.17, (.62 - l) * 999, 1) 0 0); }
+.guest-questions-title { --bg: color-mix(in oklab, var(--c2) 82%, #2a0716); top: 0; height: 130px; margin: 0; padding: 17px 20px; font-size: 25px; line-height: 1.2; font-weight: 700; letter-spacing: -.03em; }
+.guest-questions-card { --bg: color-mix(in oklab, var(--c1) calc(var(--i) * 33.34%), var(--c2)); top: 62px; height: 240px; box-shadow: 0 -5px 9px rgb(60 8 20 / .2); transform: translateY(calc(var(--i) * 71px + clamp(0, var(--i) - var(--at), 1) * var(--open))); transition: transform calc(.7s / var(--speed)) cubic-bezier(.3, 1.22, .36, 1); }
+.guest-questions-ask { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; height: 71px; padding: 0 18px 0 20px; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; text-align: left; cursor: pointer; }
+.guest-questions-ask:focus-visible { outline: 3px solid currentColor; outline-offset: -7px; border-radius: var(--round); }
+.guest-questions-ask i { position: relative; flex: none; width: 20px; height: 20px; transition: transform calc(.5s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
+.guest-questions-ask i::before, .guest-questions-ask i::after { content: ""; position: absolute; left: 1px; top: 8.5px; width: 18px; height: 3px; border-radius: 2px; background: currentColor; transition: transform calc(.5s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
+.guest-questions-ask i::after { transform: rotate(90deg); }
+.guest-questions-ask:hover i { transform: rotate(90deg); }
+.guest-questions-ask[aria-expanded="true"] i { transform: rotate(180deg); }
+.guest-questions-ask[aria-expanded="true"] i::after { transform: none; }
+.guest-questions-answer { position: absolute; left: 20px; top: 65px; width: 136px; margin: 0; font-size: 15px; line-height: 1.35; visibility: hidden; opacity: 0; transform: translateY(12px); transition: opacity .15s, transform .15s, visibility 0s .15s; }
+.guest-questions-ask[aria-expanded="true"] ~ .guest-questions-answer { visibility: visible; opacity: 1; transform: none; transition: opacity .3s calc(.16s / var(--speed)), transform calc(.6s / var(--speed)) calc(.12s / var(--speed)) cubic-bezier(.22, 1, .36, 1), visibility 0s; }
+.guest-questions-card svg { position: absolute; right: 12px; top: 69px; width: 98px; height: 112px; transform: translateY(104px); transition: transform calc(.4s / var(--speed)) cubic-bezier(.5, 0, .8, .4); }
+.guest-questions-ask[aria-expanded="true"] ~ svg { transform: none; transition: transform calc(.8s / var(--speed)) calc(.1s / var(--speed)) cubic-bezier(.3, 1.45, .45, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .guest-questions * { transition: none !important; }
+}
+</style>
+
+<section class="guest-questions">
+  <div class="guest-questions-stack">
+    <h3 class="guest-questions-title" data-edit="title">Before you arrive</h3>
+    <div class="guest-questions-card" style="--i: 0">
+      <button class="guest-questions-ask" type="button" aria-expanded="false" aria-controls="guest-questions-1">When can we check in?<i></i></button>
+      <p class="guest-questions-answer" id="guest-questions-1">From three. The key hangs by the blue door.</p>
+      <svg viewBox="0 0 98 112" aria-hidden="true"><path d="M2 112V46a47 47 0 0 1 94 0v66z" fill="#fffaf1"/><path d="M9 112V46a40 40 0 0 1 80 0v66z" fill="#2034cb"/><path d="M52 6a40 40 0 0 1 37 40v66H70V46Q70 17 52 6z" fill="#000" fill-opacity=".16"/><path d="M27 33a22 22 0 0 1 44 0z" fill="#bfe0f2"/><path d="M49 45v9" stroke="#fffaf1" stroke-width="5" stroke-linecap="round"/><g fill="none" stroke="#ffdf8e"><circle cx="49" cy="66" r="11" stroke-width="7"/><path d="M49 77v32" stroke-width="7" stroke-linecap="round"/><path d="M50 93h11M50 105h9" stroke-width="6"/></g></svg>
+    </div>
+    <div class="guest-questions-card" style="--i: 1">
+      <button class="guest-questions-ask" type="button" aria-expanded="false" aria-controls="guest-questions-2">Is breakfast included?<i></i></button>
+      <p class="guest-questions-answer" id="guest-questions-2">Yes, eight to ten. Eggs, toast and good coffee.</p>
+      <svg viewBox="0 0 98 112" aria-hidden="true"><ellipse cx="49" cy="101" rx="42" ry="8" fill="#a33420"/><path d="M26 48h46q2 36-11 40v11H37V88q-13-4-11-40z" fill="#fffaf1"/><path d="M56 48h16q2 36-11 40v11h-9V88q8-8 4-40z" fill="#000" fill-opacity=".12"/><path d="M25 50q1-40 24-40t24 40q-24 9-48 0z" fill="#f0c79d"/><path d="M34 25q5-12 15-12t15 12l-6 5-5-4-5 5-5-4-4 4z" fill="#fffaf1"/><ellipse cx="49" cy="24" rx="9.5" ry="5" fill="#f2a71b"/><path d="M24 50q25 9 50 0" fill="none" stroke="#e2d5c0" stroke-width="4"/></svg>
+    </div>
+    <div class="guest-questions-card" style="--i: 2">
+      <button class="guest-questions-ask" type="button" aria-expanded="true" aria-controls="guest-questions-3">Can we bring the dog?<i></i></button>
+      <p class="guest-questions-answer" id="guest-questions-3">Please do. The beach is four minutes away.</p>
+      <svg viewBox="0 0 98 112" aria-hidden="true"><path d="M19 112q-2-38 30-38t30 38z" fill="#fffaf1"/><path d="M24 20q25-14 50 0 8 18 3 40-6 24-28 24T21 60q-5-22 3-40z" fill="#fffaf1"/><path d="M55 14q12 1 19 6 8 18 3 40-4 13-14 19 4-30-8-65z" fill="#7b4526"/><path d="M27 16Q8 14 5 34q-2 17 7 24 13-8 15-42zM71 16q19-2 22 18 2 17-7 24-13-8-15-42z" fill="#5e3219"/><circle cx="37" cy="42" r="4.5" fill="#1d1512"/><circle cx="62" cy="42" r="4.5" fill="#1d1512"/><path d="M41 54q8-5 16 0 1 7-8 9-9-2-8-9z" fill="#1d1512"/><path d="M49 63v5m-9 0q4 6 9 0 5 6 9 0" fill="none" stroke="#1d1512" stroke-width="3" stroke-linecap="round"/><path d="M29 82q20 13 40 0v9q-20 12-40 0z" fill="#2034cb"/><circle cx="49" cy="97" r="6" fill="#ffdf8e"/></svg>
+    </div>
+    <div class="guest-questions-card" style="--i: 3">
+      <button class="guest-questions-ask" type="button" aria-expanded="false" aria-controls="guest-questions-4">Where do we park?<i></i></button>
+      <p class="guest-questions-answer" id="guest-questions-4">Two free spaces behind the house.</p>
+      <svg viewBox="0 0 98 112" aria-hidden="true"><path d="M12 78h15v24H12zM71 78h15v24H71z" fill="#1d1b19"/><path d="M20 46l7-23q2-6 9-6h26q7 0 9 6l7 23z" fill="#1b7a55"/><path d="M27 46l6-19q1-3 4-3h24q3 0 4 3l6 19z" fill="#cfeafa"/><path d="M6 60q0-15 15-15h56q15 0 15 15v28H6z" fill="#1b7a55"/><path d="M70 45h7q15 0 15 15v28H74z" fill="#000" fill-opacity=".14"/><path d="M4 80h90v11H4z" fill="#e4ded2"/><circle cx="21" cy="64" r="8" fill="#fffaf1"/><circle cx="77" cy="64" r="8" fill="#fffaf1"/><path d="M36 60h26M36 68h26" stroke="#0f3324" stroke-width="4" stroke-linecap="round"/><path d="M0 104h98v8H0z" fill="#000" fill-opacity=".12"/></svg>
+    </div>
+  </div>
+</section>
+<script>
+document.querySelectorAll('.guest-questions').forEach(root => {
+  const asks = [...root.querySelectorAll('.guest-questions-ask')];
+  asks.forEach((ask, i) => ask.addEventListener('click', () => {
+    const open = ask.getAttribute('aria-expanded') !== 'true';
+    asks.forEach(other => other.setAttribute('aria-expanded', other === ask && open));
+    root.style.setProperty('--at', open ? i : 9);
+  }));
+});
+</script>

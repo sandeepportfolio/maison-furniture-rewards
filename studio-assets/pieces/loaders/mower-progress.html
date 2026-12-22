@@ -1,0 +1,109 @@
+<!--
+{
+  "name": "Mown lawn progress",
+  "about": "A progress bar made of turf. A ride-on mower cuts it from left to right and the number counts along.",
+  "motion": "The mower speeds up and slows like a real upload, wheels turning at the true rate, clippings flying. At the end it drives off and the grass grows back.",
+  "notes": [
+    "One number drives it all. Remove the animation from the root and set --mower-progress-at from 0 to 100 yourself.",
+    "Update aria-valuenow at the same time so screen readers hear the progress."
+  ],
+  "tags": ["progress", "progress bar", "lawn", "garden", "mower", "loader", "service", "upload"],
+  "size": "w",
+  "frame": [600, 212],
+  "ground": "sky",
+  "controls": [
+    { "var": "--c1", "label": "Grass", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Mower", "type": "color", "role": "accent" },
+    { "var": "--tall", "label": "Grass height", "type": "range", "min": 0.4, "max": 1.7, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "label", "label": "Label", "type": "text", "max": 30 }
+  ]
+}
+-->
+<style>
+@property --mower-progress-at { syntax: "<number>"; inherits: true; initial-value: 46; }
+@property --mower-progress-n { syntax: "<integer>"; inherits: true; initial-value: 0; }
+.mower-progress {
+  --c1: #3f9a4d;
+  --c2: #ff5a36;
+  --tall: 1;
+  --speed: 1;
+  --t: calc(9s / var(--speed));
+  --mower-progress-n: clamp(0, var(--mower-progress-at), 100);
+  position: relative;
+  width: 600px;
+  height: 212px;
+  color: #121211;
+  animation: mower-progress-run var(--t) infinite;
+}
+.mower-progress svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mower-progress-label, .mower-progress-num { position: absolute; top: 0; margin: 0; line-height: 1; }
+.mower-progress-label { left: 12px; font-size: 22px; font-weight: 600; top: 6px; }
+.mower-progress-num { top: -2px; right: 12px; font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.mower-progress-num::after { counter-reset: mower-progress var(--mower-progress-n); content: counter(mower-progress) "%"; }
+.mower-progress-long { clip-path: inset(-90px 0 -20px calc(var(--mower-progress-at) * 1%)); }
+.mower-progress-short { clip-path: inset(-20px calc(100% - var(--mower-progress-at) * 1%) -20px 0); }
+.mower-progress-grow { transform-origin: 0 152px; transform: scaleY(var(--tall)); animation: mower-progress-grow var(--t) infinite; }
+.mower-progress-sway { transform-origin: 0 152px; animation: mower-progress-sway 2.6s ease-in-out infinite alternate; }
+.mower-progress-sway + .mower-progress-sway { animation-duration: 3.3s; animation-delay: -1.2s; }
+.mower-progress-ride { transform: translateX(calc(var(--mower-progress-at) * 5.76px)); }
+.mower-progress-body { animation: mower-progress-rattle .32s ease-in-out infinite; }
+.mower-progress-big { transform: rotate(calc(var(--mower-progress-at) * 15.7deg)); }
+.mower-progress-small { transform: rotate(calc(var(--mower-progress-at) * 25.4deg)); }
+.mower-progress-bird { transform-origin: -48px -92px; animation: mower-progress-bird 2.1s infinite; }
+.mower-progress-bit { animation: mower-progress-bit .7s linear infinite; animation-delay: calc(var(--d) * -.1s); }
+@keyframes mower-progress-run {
+  from { --mower-progress-at: -15; animation-timing-function: cubic-bezier(.4, 0, .4, 1); }
+  30% { --mower-progress-at: 34; animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+  42% { --mower-progress-at: 41; animation-timing-function: cubic-bezier(.5, 0, .3, 1); }
+  64% { --mower-progress-at: 82; animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+  72% { --mower-progress-at: 86; animation-timing-function: cubic-bezier(.5, 0, .7, .6); }
+  88%, 90% { --mower-progress-at: 121; }
+  90.01%, to { --mower-progress-at: -15; }
+}
+@keyframes mower-progress-grow { from, 90% { transform: scaleY(var(--tall)); } 90.01% { transform: scaleY(0); animation-timing-function: cubic-bezier(.3, 1.5, .5, 1); } 99%, to { transform: scaleY(var(--tall)); } }
+@keyframes mower-progress-sway { from { transform: skewX(-4deg); } to { transform: skewX(5deg); } }
+@keyframes mower-progress-rattle { 50% { transform: translateY(-1.3px) rotate(-.25deg); } }
+@keyframes mower-progress-bird { from, 70%, to { transform: none; } 76% { transform: translateY(-9px) rotate(-8deg); } 82% { transform: none; } 86% { transform: scaleY(.9); } }
+@keyframes mower-progress-bit { from { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.2, .7, .6, 1); } 45% { transform: translate(calc(var(--x) * .5), var(--y)) rotate(200deg); animation-timing-function: cubic-bezier(.5, 0, .8, .4); } to { transform: translate(var(--x), 8px) rotate(420deg); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mower-progress, .mower-progress * { animation: none; } }
+</style>
+
+<div class="mower-progress" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100">
+  <svg viewBox="0 -8 600 212" aria-hidden="true">
+    <defs>
+      <path id="mower-progress-tuft" d="M0 0Q1 -20 9 -34Q5 -17 5 0ZM5 0Q6 -16 5 -26Q10 -13 10 0ZM10 0Q11 -16 8 -25Q15 -13 15 0ZM14 0Q15 -15 11 -24Q18 -12 18 0ZM19 0Q20 -19 28 -32Q23 -16 23 0ZM24 0Q25 -13 21 -20Q28 -10 28 0ZM27 0Q28 -16 29 -26Q31 -13 31 0ZM31 0Q32 -18 40 -30Q35 -15 35 0ZM36 0Q37 -17 40 -27Q41 -14 41 0ZM39 0Q40 -14 48 -22Q44 -11 44 0ZM43 0Q44 -14 46 -22Q48 -11 48 0ZM46 0Q47 -21 50 -36Q50 -18 50 0ZM49 0Q50 -15 56 -23Q53 -12 53 0ZM53 0Q54 -19 50 -32Q57 -16 57 0ZM58 0Q59 -13 59 -20Q62 -10 62 0ZM61 0Q62 -21 68 -35Q66 -18 66 0ZM65 0Q66 -14 66 -22Q70 -11 70 0ZM69 0Q70 -14 73 -22Q74 -11 74 0ZM72 0Q73 -20 70 -33Q76 -17 76 0ZM75 0Q76 -15 70 -23Q79 -12 79 0ZM79 0Q80 -21 79 -35Q83 -18 83 0ZM83 0Q84 -21 84 -36Q87 -18 87 0ZM87 0Q88 -19 85 -32Q92 -16 92 0ZM91 0Q92 -16 86 -26Q96 -13 96 0Z"/>
+      <g id="mower-progress-row"><use href="#mower-progress-tuft"/><use href="#mower-progress-tuft" x="96"/><use href="#mower-progress-tuft" x="192"/><use href="#mower-progress-tuft" x="288"/><use href="#mower-progress-tuft" x="384"/><use href="#mower-progress-tuft" x="480"/></g>
+      <clipPath id="mower-progress-bar"><path d="M12 150h576v24q0 16-16 16H28q-16 0-16-16Z"/></clipPath>
+    </defs>
+    <path d="M22 186h566q4 8-8 10H40q-14 0-18-10Z" fill="#1d3f63" fill-opacity=".2"/>
+    <g clip-path="url(#mower-progress-bar)">
+      <path d="M12 150h576v40H12z" fill="color-mix(in oklab, var(--c1) 70%, #06240f)"/>
+      <g class="mower-progress-short"><path d="M12 150h576v40H12z" fill="color-mix(in oklab, var(--c1) 84%, #e9ff9c)"/><path d="M36 150v40M132 150v40M228 150v40M324 150v40M420 150v40M516 150v40" stroke="color-mix(in oklab, var(--c1) 62%, #e9ff9c)" stroke-width="48"/></g>
+      <path d="M12 178h576v12H12z" fill="#000" fill-opacity=".16"/>
+    </g>
+    <g class="mower-progress-short"><path d="M12 140h576v14H12z" fill="none"/><g fill="color-mix(in oklab, var(--c1) 74%, #e9ff9c)" transform="translate(12 152) scale(1 .22)"><use href="#mower-progress-row"/></g></g>
+    <g class="mower-progress-long"><path d="M12 140h576v14H12z" fill="none"/><g class="mower-progress-grow">
+      <g class="mower-progress-sway"><g fill="color-mix(in oklab, var(--c1) 76%, #06240f)" transform="translate(588 153) scale(-1 1.1)"><use href="#mower-progress-row"/></g>
+        <g stroke="color-mix(in oklab, var(--c1) 76%, #06240f)" stroke-width="2"><path d="M92 152v-40M214 152v-34M297 152v-44M406 152v-36M523 152v-42"/><g fill="#fff" stroke="#ffc23d" stroke-width="4"><circle cx="92" cy="110" r="6.5"/><circle cx="214" cy="116" r="6"/><circle cx="297" cy="106" r="6.5"/><circle cx="406" cy="114" r="6"/><circle cx="523" cy="108" r="6.5"/></g></g></g>
+      <g class="mower-progress-sway" fill="var(--c1)"><use href="#mower-progress-row" x="12" y="153"/></g>
+    </g></g>
+    <g class="mower-progress-ride"><g transform="translate(-14 153)">
+      <g fill="color-mix(in oklab, var(--c1) 80%, #e9ff9c)"><path class="mower-progress-bit" style="--d:0;--x:-52px;--y:-30px" d="m-50-12 15-6-4 9Z"/><path class="mower-progress-bit" style="--d:2;--x:-70px;--y:-22px" d="m-52-10 17 1-8 7Z"/><path class="mower-progress-bit" style="--d:4;--x:-40px;--y:-40px" d="m-48-13 11-10v11Z"/><path class="mower-progress-bit" style="--d:5.5;--x:-60px;--y:-34px" d="m-50-8 15-6-4 9Z"/></g>
+      <ellipse cx="4" cy="0" rx="70" ry="4" fill="#06240f" fill-opacity=".4"/>
+      <g class="mower-progress-body">
+        <path d="M-52-34H56v12H-52z" fill="#17181f"/><path d="M-16-22H26l6 16q0 2-3 2h-48q-3 0-3-2Z" fill="#2b2d36"/><path d="M-21-8h52" stroke="#d7dade" stroke-width="3"/>
+        <path d="M6-34v-30q0-7 8-7h30q14 0 16 20l1 17Z" fill="var(--c2)"/><path d="M14-71h30q14 0 16 20H6v-13q0-7 8-7Z" fill="color-mix(in oklab, var(--c2) 78%, #fff)"/>
+        <path d="M18-45h18M18-39h18" stroke="color-mix(in oklab, var(--c2) 62%, #000)" stroke-width="3" stroke-linecap="round"/><rect x="51" y="-52" width="11" height="9" rx="3" fill="#ffdf8e"/>
+        <path d="M28-71v-13h6" stroke="#17181f" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <path d="M-62-30q2-27 28-27t28 27Z" fill="var(--c2)"/><path d="M-58-40q6-17 24-17t24 17" stroke="color-mix(in oklab, var(--c2) 70%, #fff)" stroke-width="3" fill="none"/>
+        <path d="M-52-60h28q5 0 5-5t-5-5h-24l-5-22q-1-5-6-4t-4 6l5 24q1 6 6 6Z" fill="#17181f"/><path d="M8-66-3-86" stroke="#17181f" stroke-width="5"/><path d="m-12-80 17-10" stroke="#17181f" stroke-width="6" stroke-linecap="round"/>
+        <g class="mower-progress-bird"><path d="m-72-104 14 4-2 6Z" fill="#5b4636"/><path d="M-66-102q0-13 13-13 12 0 12 11 0 13-14 13-9 0-11-11Z" fill="#7a5f4a"/><path d="M-50-106q9 0 9 4-1 11-12 11-4-7 3-15Z" fill="var(--c2)"/><path d="m-42-109 7 3-7 2Z" fill="#ffc23d"/><circle cx="-47" cy="-108" r="1.8" fill="#121211"/></g>
+      </g>
+      <g transform="translate(-34 -21)"><circle r="21" fill="#17181f"/><g class="mower-progress-big"><circle r="21" fill="none" stroke="#3a3d49" stroke-width="3" stroke-dasharray="5 6"/><circle r="11" fill="#ffdf8e"/><path d="M-8 0H8M0-8V8" stroke="#17181f" stroke-width="2.6"/></g></g>
+      <g transform="translate(42 -13)"><circle r="13" fill="#17181f"/><g class="mower-progress-small"><circle r="13" fill="none" stroke="#3a3d49" stroke-width="2.5" stroke-dasharray="4 4.2"/><circle r="6.5" fill="#ffdf8e"/><path d="M-5 0H5M0-5V5" stroke="#17181f" stroke-width="2"/></g></g>
+    </g></g>
+  </svg>
+  <p class="mower-progress-label" data-edit="label">Mowing your lawn</p>
+  <p class="mower-progress-num" aria-hidden="true"></p>
+</div>

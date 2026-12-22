@@ -1,0 +1,152 @@
+<!--
+{
+  "name": "Pool light",
+  "about": "The tiled floor of a swimming pool, seen through moving water with sunlight webbing across it.",
+  "motion": "The bright web keeps closing and opening while the tiles and the lane line bend under it.",
+  "notes": [
+    "One height field drives everything: its slope bends the tiles, its cell edges make the light.",
+    "White or very light type sits best on the darker water settings.",
+    "Pixel sizes suit a small panel and grow gently with the box."
+  ],
+  "tags": ["water", "pool", "caustics", "summer", "tiles", "swim", "hero"],
+  "size": "w",
+  "fill": true,
+  "ground": "sky",
+  "webgl": true,
+  "controls": [
+    { "var": "--c1", "label": "Water", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Lane line", "type": "color", "role": "accent" },
+    { "var": "--cell", "label": "Ripple size", "type": "range", "min": 60, "max": 260, "step": 5, "unit": "px" },
+    { "var": "--tile", "label": "Tile size", "type": "range", "min": 12, "max": 60, "step": 1, "unit": "px" },
+    { "var": "--sun", "label": "Sunlight", "type": "range", "min": 0.2, "max": 1.4, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "credit": { "by": "Kokonut UI (Dorian Baffier)", "url": "https://github.com/kokonut-labs/kokonutui", "license": "MIT", "copyright": "Copyright (c) 2025 kokonutUI" }
+}
+-->
+<style>
+.pool-light {
+  --c1: #3fa7cf;
+  --c2: #17305e;
+  --cell: 130px;
+  --tile: 24px;
+  --sun: 0.9;
+  --speed: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 140px;
+  overflow: hidden;
+  background: linear-gradient(160deg, color-mix(in oklab, var(--c1) 70%, #fff), var(--c1));
+}
+.pool-light canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
+@media (prefers-reduced-motion: reduce) {
+  .pool-light canvas { transition: none; }
+}
+</style>
+
+<div class="pool-light" aria-hidden="true"><canvas></canvas></div>
+
+<script>
+document.querySelectorAll('.pool-light').forEach(root => {
+  const COLORS = ['--c1', '--c2'], NUMBERS = ['--cell', '--tile', '--sun'];
+  const SCENE = `
+    vec2 hash(vec2 p) {
+      vec3 q = fract(vec3(p.xyx) * vec3(.1031, .103, .0973));
+      q += dot(q, q.yzx + 33.33);
+      return fract((q.xx + q.yz) * q.zy);
+    }
+    vec2 bend(vec2 p, float t) {
+      p += .3 * vec2(sin(p.y * 1.1 + t * .7), sin(p.x * 1.3 - t * .6));
+      p += .13 * vec2(sin(p.y * 2.9 - t * 1.1), cos(p.x * 2.5 + t * .9));
+      return p + .05 * vec2(sin(p.y * 6.1 + t * 1.3), cos(p.x * 5.3 - t * 1.2));
+    }
+    // Light gathers where two cells meet: the gap between the nearest two points.
+    float web(vec2 p, float t) {
+      vec2 n = floor(p), f = fract(p);
+      float a = 8., b = 8.;
+      for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec2 g = vec2(x, y), r = g + .5 + .42 * sin(t + 6.283 * hash(n + g)) - f;
+        float d = dot(r, r);
+        if (d < a) { b = a; a = d; } else b = min(b, d);
+      }
+      float edge = sqrt(b) - sqrt(a);
+      return .85 * pow(1. - smoothstep(0., .13, edge), 2.) + .24 * (1. - smoothstep(0., .42, edge));
+    }
+    void main() {
+      vec2 p = vec2(gl_FragCoord.x, size.y * size.z - gl_FragCoord.y) / size.z;
+      float t = time * .62;
+      vec2 u = bend(p / cell, t), slope = u - p / cell;
+      vec2 q = p + slope * cell * .16;
+      // The floor
+      vec2 id = floor(q / tile), g = abs(fract(q / tile) - .5) * tile;
+      vec2 lane = floor(size.y * vec2(.6, .8) / tile + .5) * tile;
+      float line = smoothstep(-.8, .8, q.y - lane.x) * smoothstep(-.8, .8, lane.y - q.y);
+      vec3 pale = mix(c1, vec3(1), .34), col = mix(pale, c1, .5 + .5 * hash(id).x);
+      col = mix(col, mix(c2, c1, .1 + .22 * hash(id + 9.).y), line);
+      float grout = smoothstep(tile * .5 - 1.7, tile * .5 - .7, max(g.x, g.y));
+      col = mix(col, mix(pale, vec3(1), .35), grout * (.55 - .3 * line));
+      col = mix(col, c1 * .8, .42 * smoothstep(.1, 1.3, p.x / size.x * .5 + p.y / size.y * .8));
+      // The light, split a touch by colour at its edges
+      vec3 glow = vec3(web(u + .006, t), web(u, t), web(u - .006, t));
+      glow += .3 * web(u * 1.83 + 7.3, t * .8 + 3.);
+      col = mix(col, mix(vec3(1, .995, .94), pale, .1), clamp(glow * sun * (.9 - .3 * line), 0., 1.));
+      col += glow * glow * sun * .22 * (1. - .4 * line);
+      ink = vec4(col, 1);
+    }`;
+  // One triangle covers the whole box. Settings are read a few times a second.
+  const canvas = root.querySelector('canvas');
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
+  if (!gl) return; // no WebGL: the CSS background stays
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const program = gl.createProgram();
+  const add = (type, code) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, '#version 300 es\n' + code);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  };
+  add(gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }');
+  add(gl.FRAGMENT_SHADER, `precision highp float;
+    uniform vec3 size, ${COLORS.map(n => n.slice(2))};
+    uniform float time, ${NUMBERS.map(n => n.slice(2))};
+    out vec4 ink;` + SCENE);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+  gl.useProgram(program);
+  const at = name => gl.getUniformLocation(program, name.replace('--', ''));
+  let time = 9, speed = 1, last = 0, next = 0, seen = true;
+  const read = () => {
+    const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+    const grow = Math.min(2, .7 + Math.min(root.clientWidth, root.clientHeight) / 900); // bigger box, bolder pattern
+    for (const name of COLORS) {
+      const n = parseInt(get(name).slice(1), 16);
+      gl.uniform3f(at(name), (n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+    }
+    for (const name of NUMBERS) gl.uniform1f(at(name), parseFloat(get(name)) * (/px$/.test(get(name)) ? grow : 1));
+    speed = parseFloat(get('--speed'));
+  };
+  const draw = () => { gl.uniform1f(at('time'), time); gl.drawArrays(gl.TRIANGLES, 0, 3); canvas.style.opacity = 1; };
+  new ResizeObserver(() => {
+    const ratio = Math.min(devicePixelRatio || 1, 1.5), w = root.clientWidth, h = root.clientHeight;
+    if (!w || !h) return;
+    canvas.width = w * ratio; canvas.height = h * ratio;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform3f(at('size'), w, h, canvas.width / w);
+    read(); draw();
+  }).observe(root);
+  new IntersectionObserver(list => { seen = list[0].isIntersecting; }).observe(root);
+  const frame = now => {
+    if (!root.isConnected) return;
+    requestAnimationFrame(frame);
+    const step = Math.min(now - last, 50) / 1000, due = now > next;
+    last = now;
+    if (!seen) return;
+    if (due) { next = now + 200; read(); }
+    if (!calm.matches) time += step * speed;
+    else if (!due) return;
+    draw();
+  };
+  requestAnimationFrame(frame);
+});
+</script>

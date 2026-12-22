@@ -1,0 +1,103 @@
+<!--
+{
+  "name": "Lawn care plans",
+  "about": "Three price plans for a lawn service. The one you pick opens up to show what is included.",
+  "motion": "Choose a plan and the rows slide apart while a robot mower crosses the picture, cutting the long grass as it goes.",
+  "notes": ["Rows move with transforms driven by one number, so nothing is measured and the layout never jumps.", "The plans are radio buttons, so arrow keys and form posts work."],
+  "tags": ["pricing", "plans", "subscription", "lawn", "garden", "price table", "accordion"],
+  "size": "t",
+  "frame": [284, 472],
+  "ground": "leaf",
+  "controls": [
+    { "var": "--c1", "label": "Mower and button", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Chosen plan", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Grass", "type": "color" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 },
+    { "key": "go", "label": "Button", "type": "text", "max": 22 }
+  ],
+  "demo": { "toggle": ".lawn-plans-row input", "every": 3400 }
+}
+-->
+<style>
+.lawn-plans {
+  --c1: #ff5a36;
+  --c2: #ffdf8e;
+  --c3: #3f9a55;
+  --speed: 1;
+  --sel: 0;
+  position: relative;
+  width: 284px;
+  height: 472px;
+  color: #121211;
+}
+.lawn-plans:has([value="weekly"]:checked) { --sel: 1; }
+.lawn-plans:has([value="garden"]:checked) { --sel: 2; }
+.lawn-plans-card { position: absolute; inset: 5px 11px 21px; border-radius: 24px; background: #fdfcf6; overflow: hidden; box-shadow: 0 22px 26px -14px rgb(34 66 12 / .55), 0 3px 7px rgb(34 66 12 / .18); }
+.lawn-plans-view { display: block; width: 262px; height: 130px; }
+.lawn-plans-long { transform-origin: 50% 130px; clip-path: inset(-20px 0 0 100%); }
+.lawn-plans-bot { transform: translateX(290px); }
+.lawn-plans-view.is-mowing .lawn-plans-long { animation: lawn-plans-grow calc(.55s / var(--speed)) cubic-bezier(.2, 1.3, .4, 1) both, lawn-plans-cut calc(1.9s / var(--speed)) calc(.4s / var(--speed)) cubic-bezier(.4, 0, .6, 1) both; }
+.lawn-plans-view.is-mowing .lawn-plans-bot { animation: lawn-plans-drive calc(1.9s / var(--speed)) calc(.4s / var(--speed)) cubic-bezier(.4, 0, .6, 1) both; }
+.lawn-plans-view.is-mowing .lawn-plans-wheel { transform-box: fill-box; transform-origin: center; animation: lawn-plans-wheel calc(1.9s / var(--speed)) calc(.4s / var(--speed)) cubic-bezier(.4, 0, .6, 1) both; }
+.lawn-plans-bloom { transform-box: fill-box; transform-origin: 50% 100%; transform: scale(0); transition: transform calc(.5s / var(--speed)) cubic-bezier(.3, 1.8, .5, 1); }
+.lawn-plans:has([value="garden"]:checked) .lawn-plans-bloom { transform: none; transition-delay: calc(var(--d) / var(--speed)); }
+.lawn-plans-rows { position: absolute; left: 11px; right: 11px; top: 140px; height: 240px; margin: 0; padding: 0; border: 0; }
+.lawn-plans-pick { position: absolute; inset: 0 0 auto; height: 122px; border-radius: 16px; background: var(--c2); transform: translateY(calc(var(--sel) * 59px)); transition: transform calc(.6s / var(--speed)) cubic-bezier(.5, 0, .1, 1); }
+.lawn-plans-row { position: absolute; inset: 0 0 auto; height: 53px; padding: 0 15px; cursor: pointer; transform: translateY(calc(var(--i) * 59px + clamp(0, var(--i) - var(--sel), 1) * 69px)); transition: transform calc(.6s / var(--speed)) cubic-bezier(.5, 0, .1, 1); }
+.lawn-plans-row::before { content: ""; position: absolute; inset: 0; border-radius: 16px; background: color-mix(in oklab, var(--c3) 13%, #fdfcf6); transition: opacity .25s; }
+.lawn-plans-row:has(:checked)::before { opacity: 0; }
+.lawn-plans-row:hover::before { background: color-mix(in oklab, var(--c3) 22%, #fdfcf6); }
+.lawn-plans-row:has(:focus-visible) { outline: 3px solid #121211; outline-offset: -2px; border-radius: 16px; }
+.lawn-plans-row input { position: absolute; opacity: 0; }
+.lawn-plans-row:has(:checked) { color: oklch(from var(--c2) clamp(.17, (.62 - l) * 999, 1) 0 0); }
+.lawn-plans-top { position: relative; display: flex; justify-content: space-between; align-items: center; height: 53px; font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.lawn-plans-top b { font-size: 21px; font-variant-numeric: tabular-nums; }
+.lawn-plans-list { position: relative; display: block; margin-top: -4px; font-size: 14.5px; line-height: 26px; pointer-events: none; }
+.lawn-plans-list span { display: flex; align-items: center; gap: 8px; opacity: 0; transform: translateY(-8px); transition: opacity .12s, transform .12s; }
+.lawn-plans-list svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.lawn-plans-row:has(:checked) .lawn-plans-list span { opacity: 1; transform: none; transition: opacity .3s calc(.26s / var(--speed)), transform calc(.5s / var(--speed)) calc(.26s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
+.lawn-plans-row:has(:checked) .lawn-plans-list span + span { transition-delay: calc(.34s / var(--speed)); }
+.lawn-plans-go { position: absolute; left: 11px; right: 11px; bottom: 11px; height: 46px; border: 0; border-radius: 16px; background: var(--c1); color: #121211; color: oklch(from var(--c1) clamp(.17, (.62 - l) * 999, 1) 0 0); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; transition: transform .16s cubic-bezier(.22, 1, .36, 1), background-color .16s; }
+.lawn-plans-go:hover { background: color-mix(in oklab, var(--c1) 88%, #fff); }
+.lawn-plans-go:active { transform: scale(.98); }
+.lawn-plans-go:focus-visible { outline: 3px solid #121211; outline-offset: -5px; }
+@keyframes lawn-plans-grow { from { transform: scaleY(0); } }
+@keyframes lawn-plans-cut { from { clip-path: inset(-20px 0 0 -12%); } to { clip-path: inset(-20px 0 0 118%); } }
+@keyframes lawn-plans-drive { from { transform: translateX(-88px); } to { transform: translateX(252px); } }
+@keyframes lawn-plans-wheel { from { transform: rotate(-1500deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .lawn-plans *, .lawn-plans .lawn-plans-view * { animation: none !important; transition: none !important; }
+}
+</style>
+
+<form class="lawn-plans">
+  <div class="lawn-plans-card">
+    <svg class="lawn-plans-view is-mowing" viewBox="0 0 262 130" aria-hidden="true">
+      <path d="M0 0h262v130H0z" fill="#cfe8f7"/><circle cx="222" cy="28" r="15" fill="#fffdf6"/>
+      <path d="M0 74q40-34 96-14t90-6 76-6v60H0z" fill="color-mix(in oklab, var(--c3) 42%, #e2f1ea)"/>
+      <path d="M0 70h262M0 86h262M12 98V60l6-6 6 6v38zM43 98V60l6-6 6 6v38zM74 98V60l6-6 6 6v38zM105 98V60l6-6 6 6v38zM136 98V60l6-6 6 6v38zM167 98V60l6-6 6 6v38zM198 98V60l6-6 6 6v38zM229 98V60l6-6 6 6v38z" fill="#fffdf6" stroke="#fffdf6" stroke-width="4"/>
+      <path d="M0 98h262v32H0z" fill="var(--c3)"/><path d="M-20 130l28-32h24l-16 32zM52 130l12-32h24l-4 32zM118 130l-2-32h24l10 32zM184 130l-14-32h24l22 32zM250 130l-28-32h24l36 32z" fill="color-mix(in oklab, var(--c3) 74%, #fff)"/>
+      <g class="lawn-plans-bloom" style="--d: 1s"><path d="M34 122v-30M50 124v-24M20 124v-20" stroke="#1d5b34" stroke-width="3.5"/><circle cx="34" cy="86" r="9" fill="var(--c1)"/><circle cx="50" cy="96" r="8" fill="var(--c2)"/><circle cx="20" cy="100" r="7.5" fill="#fffdf6"/><circle cx="34" cy="86" r="3.5" fill="var(--c2)"/><circle cx="20" cy="100" r="3" fill="var(--c2)"/><circle cx="50" cy="96" r="3" fill="var(--c1)"/></g>
+      <g class="lawn-plans-bloom" style="--d: 1.95s"><path d="M226 122v-28M242 124v-22M212 124v-18" stroke="#1d5b34" stroke-width="3.5"/><circle cx="226" cy="88" r="9" fill="var(--c2)"/><circle cx="242" cy="98" r="8" fill="var(--c1)"/><circle cx="212" cy="102" r="7.5" fill="#fffdf6"/><circle cx="226" cy="88" r="3.5" fill="var(--c1)"/><circle cx="242" cy="98" r="3" fill="var(--c2)"/><circle cx="212" cy="102" r="3" fill="var(--c2)"/></g>
+      <g class="lawn-plans-long"><path fill="color-mix(in oklab, var(--c3) 74%, #0b2a12)" d="M0 132L6 90L9 127L19 91L18 127L22 93L23 127L23 83L30 127L33 84L37 127L46 81L43 127L52 78L53 127L63 99L63 127L76 83L71 127L65 97L77 127L70 98L84 127L82 77L92 127L99 95L98 127L112 89L105 127L115 84L113 127L107 90L121 127L134 81L127 127L130 78L134 127L139 95L139 127L138 98L146 127L151 87L156 127L159 98L166 127L159 100L173 127L170 98L181 127L192 81L191 127L205 79L198 127L206 84L207 127L211 90L216 127L223 86L223 127L233 85L230 127L248 80L240 127L256 88L247 127L264 91L262 132Z"/><path fill="var(--c3)" d="M0 132L3 104L9 128L16 98L20 128L28 106L30 128L34 97L42 128L50 103L53 128L56 99L64 128L74 105L76 128L80 98L88 128L98 104L100 128L104 99L112 128L121 106L124 128L128 97L136 128L146 104L148 128L152 100L160 128L170 105L172 128L176 98L184 128L194 103L196 128L201 99L208 128L218 105L220 128L225 98L232 128L242 104L245 128L250 99L257 128L264 104V132Z"/></g>
+      <g class="lawn-plans-bot"><ellipse cx="34" cy="125" rx="36" ry="4" fill="#0b2a12" fill-opacity=".35"/><path d="M4 116q-2-22 20-26l22-3q16 0 21 15l3 14z" fill="var(--c1)"/><path d="M19 91l27-4q10 0 15 7-20 0-46 4 0-5 4-7z" fill="#fff" fill-opacity=".32"/><path d="M3 110h67l1 8H4z" fill="#232323"/><path d="M30 80h14v9H30z" fill="#232323"/><g class="lawn-plans-wheel"><circle cx="21" cy="112" r="13" fill="#232323"/><circle cx="21" cy="112" r="6" fill="#efeade"/><path d="M21 101v22M10 112h22" stroke="#efeade" stroke-width="2"/></g><circle cx="58" cy="118" r="7" fill="#232323"/><circle cx="58" cy="118" r="2.5" fill="#efeade"/></g>
+    </svg>
+    <fieldset class="lawn-plans-rows" aria-label="Plan">
+      <div class="lawn-plans-pick"></div>
+      <label class="lawn-plans-row" style="--i: 0"><input type="radio" name="lawn-plans" value="fortnight" checked><span class="lawn-plans-top">Fortnightly<b>$38</b></span><span class="lawn-plans-list"><span><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Mow and trim the edges</span><span><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Clippings taken away</span></span></label>
+      <label class="lawn-plans-row" style="--i: 1"><input type="radio" name="lawn-plans" value="weekly"><span class="lawn-plans-top">Weekly<b>$64</b></span><span class="lawn-plans-list"><span><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Mow, trim and sweep</span><span><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Weeds pulled by hand</span></span></label>
+      <label class="lawn-plans-row" style="--i: 2"><input type="radio" name="lawn-plans" value="garden"><span class="lawn-plans-top">Whole garden<b>$120</b></span><span class="lawn-plans-list"><span><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Everything in Weekly</span><span><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Flower beds and hedges</span></span></label>
+    </fieldset>
+    <button class="lawn-plans-go" type="button" data-edit="go">Book the first cut</button>
+  </div>
+</form>
+<script>
+document.querySelectorAll('.lawn-plans').forEach(root => {
+  const view = root.querySelector('.lawn-plans-view');
+  root.addEventListener('change', () => {
+    view.classList.remove('is-mowing');
+    view.getBoundingClientRect();
+    view.classList.add('is-mowing');
+  });
+});
+</script>

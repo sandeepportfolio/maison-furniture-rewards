@@ -1,0 +1,91 @@
+<!--
+{
+  "name": "Ready stamp",
+  "about": "A tailor's order slip and a wooden rubber stamp, seen from above.",
+  "motion": "The stamp drops from above with its shadow closing in, presses the slip flat, then lifts to show a print with patchy ink. A tap stamps it again.",
+  "notes": [
+    "The worn ink is an SVG turbulence filter turned into a mask, so any word prints unevenly.",
+    "The slip is a button. Call your own code when it is pressed, or make it a plain div."
+  ],
+  "tags": ["rubber stamp", "ink", "paid", "ready", "order", "tailor", "ticket", "print"],
+  "size": "s",
+  "frame": [300, 218],
+  "ground": "sky",
+  "controls": [
+    { "var": "--c1", "label": "Ink", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Stamp", "type": "color", "role": "accent" },
+    { "var": "--tilt", "label": "Tilt", "type": "range", "min": -20, "max": 20, "step": 1, "unit": "deg" },
+    { "key": "word", "label": "Stamp says", "type": "text", "max": 9 },
+    { "key": "job", "label": "Order", "type": "text", "max": 20 },
+    { "key": "who", "label": "Customer", "type": "text", "max": 20 }
+  ]
+}
+-->
+<style>
+.ready-stamp {
+  --c1: #c42f14;
+  --c2: #c98f62;
+  --tilt: -9deg;
+  position: relative;
+  width: 300px;
+  height: 218px;
+  color: #1d1b19;
+}
+.ready-stamp-slip { position: absolute; left: 8px; top: 8px; width: 284px; height: 194px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ready-stamp-slip:focus-visible { outline: 3px solid #121211; outline-offset: 4px; }
+.ready-stamp-paper { position: absolute; inset: 0; padding: 17px 20px; border-radius: 6px; background: linear-gradient(120deg, #fffefa, #f6f0e2); box-shadow: 0 1px 1px rgb(20 40 70 / .25), 6px 13px 16px -5px rgb(20 40 70 / .42); animation: ready-stamp-hit 4.6s infinite; }
+.ready-stamp-paper b { display: block; font-size: 24px; line-height: 30px; letter-spacing: -.03em; }
+.ready-stamp-paper > span { font-size: 16px; line-height: 22px; color: #57524a; }
+.ready-stamp-paper svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 22px; }
+.ready-stamp-print { position: absolute; left: 50%; top: 122px; transform: translate(-50%, -50%) rotate(var(--tilt)); }
+.ready-stamp-print > .ready-stamp-word { position: relative; display: block; padding: 5px 17px 7px; border: 5px solid var(--c1); border-radius: 11px; font-size: 58px; line-height: 58px; font-weight: 800; letter-spacing: -.02em; color: var(--c1); white-space: nowrap; filter: url(#ready-stamp-worn); animation: ready-stamp-ink 4.6s steps(1) infinite; }
+.ready-stamp-print > .ready-stamp-word::after { content: ""; position: absolute; inset: 3px; border: 1.5px solid var(--c1); border-radius: 5px; }
+.ready-stamp-tool, .ready-stamp-shade { position: absolute; inset: -17px -13px; }
+.ready-stamp-shade { border-radius: 16px; background: rgb(22 34 60 / .5); filter: blur(7px); opacity: 0; animation: ready-stamp-shade 4.6s infinite; }
+.ready-stamp-tool { opacity: 0; animation: ready-stamp-drop 4.6s infinite; }
+.ready-stamp-tool i { position: absolute; inset: 0; border-radius: 13px; background: repeating-linear-gradient(1deg, rgb(70 30 0 / .1) 0 1.500px, transparent 1.500px 7px, rgb(70 30 0 / .06) 7px 10px, transparent 10px 15px), linear-gradient(140deg, color-mix(in oklab, var(--c2) 72%, #fff), var(--c2) 60%, color-mix(in oklab, var(--c2) 82%, #3a1c00)); box-shadow: 0 2px 0 rgb(255 255 255 / .5) inset, 0 -3px 0 rgb(60 25 0 / .22) inset, 3px 5px 0 color-mix(in oklab, var(--c2) 58%, #2a1200); }
+.ready-stamp-tool b { position: absolute; left: 50%; top: 50%; width: 86px; height: 86px; margin: -43px; border-radius: 50%; background: radial-gradient(circle at 33% 27%, #fff8 0 5%, transparent 24%), radial-gradient(circle at 38% 34%, color-mix(in oklab, var(--c1) 74%, #fff), var(--c1) 46%, color-mix(in oklab, var(--c1) 58%, #000)); box-shadow: 9px 13px 12px rgb(50 20 0 / .5), 0 0 0 7px color-mix(in oklab, var(--c2) 80%, #3a1c00); }
+.ready-stamp-slip.is-again .ready-stamp-paper, .ready-stamp-slip.is-again .ready-stamp-print > .ready-stamp-word, .ready-stamp-slip.is-again .ready-stamp-shade, .ready-stamp-slip.is-again .ready-stamp-tool { animation: none; }
+@keyframes ready-stamp-drop {
+  0%, 5% { transform: translate(110px, -190px) rotate(14deg) scale(1.5); opacity: 0; }
+  9% { transform: translate(110px, -190px) rotate(14deg) scale(1.5); opacity: 1; animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
+  21% { transform: translate(6px, -14px) scale(1.24); animation-timing-function: cubic-bezier(.7, 0, 1, .7); }
+  26% { transform: none; animation-timing-function: ease-out; }
+  28% { transform: scale(.975); }
+  34% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.5, 0, .3, 1); }
+  48%, 100% { transform: translate(120px, -230px) rotate(16deg) scale(1.5); opacity: 0; }
+}
+@keyframes ready-stamp-shade {
+  0%, 9% { transform: translate(150px, -110px) scale(1.3); opacity: 0; animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
+  21% { transform: translate(38px, 46px) scale(1.1); opacity: .7; animation-timing-function: cubic-bezier(.7, 0, 1, .7); }
+  26%, 34% { transform: translate(5px, 8px); opacity: 1; animation-timing-function: cubic-bezier(.5, 0, .3, 1); }
+  46%, 100% { transform: translate(150px, -90px) scale(1.3); opacity: 0; }
+}
+@keyframes ready-stamp-hit {
+  0%, 25.500% { transform: none; animation-timing-function: ease-out; }
+  28% { transform: translateY(2px) scale(.982); animation-timing-function: linear(0, .5 12%, 1.18 30%, .94 52%, 1.02 74%, 1); }
+  42%, 100% { transform: none; }
+}
+@keyframes ready-stamp-ink { 0%, 27% { opacity: 0; } 27.500%, 96% { opacity: 1; } 97% { opacity: .6; } 98% { opacity: .3; } 99%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ready-stamp-paper, .ready-stamp-print > .ready-stamp-word, .ready-stamp-shade, .ready-stamp-tool { animation: none; }
+}
+</style>
+
+<div class="ready-stamp">
+  <button class="ready-stamp-slip" type="button">
+    <span class="ready-stamp-paper"><b data-edit="job">Two trousers, hemmed</b><span data-edit="who">Mr. Okafor, Saturday</span><svg viewBox="0 0 284 22" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1.500h284" stroke="#1d1b19" stroke-opacity=".3" stroke-width="1.500" stroke-dasharray="5 5"/></svg></span>
+    <span class="ready-stamp-print"><span class="ready-stamp-word" data-edit="word">READY</span><span class="ready-stamp-shade" aria-hidden="true"></span><span class="ready-stamp-tool" aria-hidden="true"><i></i><b></b></span></span>
+  </button>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ready-stamp-worn" x="-5%" y="-8%" width="110%" height="116%"><feTurbulence type="fractalNoise" baseFrequency=".045 .07" numOctaves="4" seed="11" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -7 0 0 0 4.950" result="m"/><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="1" seed="3" result="r"/><feDisplacementMap in="SourceGraphic" in2="r" scale="2.400" result="d"/><feComposite in="d" in2="m" operator="in"/></filter></svg>
+</div>
+<script>
+document.querySelectorAll('.ready-stamp').forEach(root => {
+  const slip = root.querySelector('.ready-stamp-slip');
+  slip.addEventListener('click', () => { // start the loop again from the drop
+    slip.classList.add('is-again');
+    slip.getBoundingClientRect();
+    slip.classList.remove('is-again');
+  });
+});
+</script>

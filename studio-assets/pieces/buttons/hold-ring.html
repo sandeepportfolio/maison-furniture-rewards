@@ -1,0 +1,117 @@
+<!--
+{
+  "name": "Hold to confirm",
+  "about": "A soft rubber button inside a ring of marks, for anything you would hate to press by accident.",
+  "motion": "Hold it and the rubber squashes while the marks light up one by one around it. Let go early and they run back. Hold on and it pops up with a tick.",
+  "notes": ["Listen for the held event on the button to run your action.", "Enter, Space and screen readers trigger the same full hold, so nobody is locked out."],
+  "tags": ["button", "hold", "confirm", "rubber", "progress", "ring", "delete"],
+  "size": "s",
+  "frame": [250, 158],
+  "ground": "night",
+  "controls": [
+    { "var": "--c1", "label": "Rubber", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Marks", "type": "color", "role": "accent" },
+    { "key": "label", "label": "Label", "type": "text", "max": 14 },
+    { "key": "done", "label": "Once held", "type": "text", "max": 12 },
+    { "var": "--hold", "label": "Hold for", "type": "range", "min": 0.5, "max": 4, "step": 0.1, "unit": "s" }
+  ],
+  "demo": { "click": ".hold-ring-btn", "every": 900 }
+}
+-->
+<style>
+.hold-ring {
+  --c1: #ff5a36;
+  --c2: #ffdf8e;
+  --hold: 1.6s;
+  position: relative;
+  width: 250px;
+  height: 158px;
+}
+.hold-ring-marks { position: absolute; inset: 0; width: 250px; height: 158px; fill: none; transition: transform .5s cubic-bezier(.34, 1.9, .5, 1); }
+.hold-ring-marks path { stroke-width: 9; }
+.hold-ring-off { stroke: color-mix(in srgb, var(--c2) 24%, transparent); }
+.hold-ring-on { stroke: var(--c2); }
+.hold-ring-sweep { stroke: #fff; stroke-dasharray: 100 200; stroke-dashoffset: 101; transition: stroke-dashoffset .38s cubic-bezier(.22, 1, .36, 1); }
+.hold-ring-btn {
+  position: absolute;
+  left: 28px;
+  top: 32px;
+  width: 194px;
+  height: 84px;
+  padding: 0;
+  border: 0;
+  border-radius: 42px;
+  font: inherit;
+  color: oklch(from var(--c1) clamp(.2, (.58 - l) * 99, .98) .05 h);
+  background: color-mix(in oklab, var(--c1) 58%, #14060a);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.hold-ring-pad {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 42px;
+  background: radial-gradient(120% 90% at 30% 0%, color-mix(in oklab, var(--c1) 66%, #fff), transparent 62%), linear-gradient(170deg, var(--c1) 40%, color-mix(in oklab, var(--c1) 82%, #14060a));
+  box-shadow: inset 0 2px 1px color-mix(in oklab, var(--c1) 46%, #fff), inset 0 -4px 5px color-mix(in oklab, var(--c1) 70%, #14060a);
+  transform: translateY(-9px);
+  transform-origin: 50% 100%;
+  transition: transform .45s cubic-bezier(.34, 1.9, .5, 1);
+}
+.hold-ring-word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 22px; font-weight: 700; letter-spacing: -.015em; white-space: nowrap; transition: transform .4s cubic-bezier(.22, 1, .36, 1), opacity .2s ease-out; }
+.hold-ring-word svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.hold-ring-word + .hold-ring-word { transform: translateY(40px); opacity: 0; }
+.hold-ring-btn:hover .hold-ring-pad { transform: translateY(-11px); }
+.hold-ring-btn:focus-visible { outline: 3px solid #fff; outline-offset: 22px; }
+.hold-ring.is-held .hold-ring-pad { transform: translateY(-1px) scale(1.02, .95); transition: transform .16s ease-out; }
+.hold-ring.is-held .hold-ring-sweep { stroke-dashoffset: 0; transition: stroke-dashoffset var(--hold) linear; }
+.hold-ring.is-done .hold-ring-sweep { stroke-dashoffset: 0; }
+.hold-ring.is-done .hold-ring-marks { transform: scale(1.045); }
+.hold-ring.is-done .hold-ring-word { transform: translateY(-40px); opacity: 0; }
+.hold-ring.is-done .hold-ring-word + .hold-ring-word { transform: none; opacity: 1; }
+.hold-ring.is-done .hold-ring-word svg { stroke-dashoffset: 0; transition: stroke-dashoffset .35s cubic-bezier(.22, 1, .36, 1) .15s; }
+@media (prefers-reduced-motion: reduce) {
+  .hold-ring *, .hold-ring.is-done * { transition-duration: .01s; }
+  .hold-ring.is-held .hold-ring-sweep { transition-duration: var(--hold); }
+}
+</style>
+
+<div class="hold-ring">
+  <svg class="hold-ring-marks" viewBox="0 0 250 158" aria-hidden="true">
+    <mask id="hold-ring-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="250" height="158"><path class="hold-ring-sweep" style="stroke-width:16" pathLength="100" d="M125 12H184A58 58 0 0 1 184 128H66A58 58 0 0 1 66 12Z" transform="translate(0 4)"/></mask>
+    <path class="hold-ring-off" pathLength="60" stroke-dasharray=".34 .66" d="M125 12H184A58 58 0 0 1 184 128H66A58 58 0 0 1 66 12Z" transform="translate(0 4)"/>
+    <g mask="url(#hold-ring-mask)"><path class="hold-ring-on" pathLength="60" stroke-dasharray=".34 .66" d="M125 12H184A58 58 0 0 1 184 128H66A58 58 0 0 1 66 12Z" transform="translate(0 4)"/></g>
+  </svg>
+  <button class="hold-ring-btn" type="button"><span class="hold-ring-pad">
+    <span class="hold-ring-word" data-edit="label">Hold to book</span>
+    <span class="hold-ring-word" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 12.5L9.5 18 20 6.5"/></svg><span data-edit="done">Booked</span></span>
+  </span></button>
+</div>
+<script>
+document.querySelectorAll('.hold-ring').forEach(root => {
+  const button = root.querySelector('.hold-ring-btn');
+  let timer = 0, reset = 0, byKey = false;
+  const seconds = () => parseFloat(getComputedStyle(root).getPropertyValue('--hold')) || 1.6;
+  const start = () => {
+    if (timer || root.classList.contains('is-done')) return;
+    root.classList.add('is-held');
+    timer = setTimeout(() => {
+      timer = 0;
+      root.classList.remove('is-held');
+      root.classList.add('is-done');
+      root.dispatchEvent(new CustomEvent('held', { bubbles: true }));
+      clearTimeout(reset);
+      reset = setTimeout(() => root.classList.remove('is-done'), 1500);
+    }, seconds() * 1000);
+  };
+  const stop = () => { if (byKey) return; clearTimeout(timer); timer = 0; root.classList.remove('is-held'); };
+  button.addEventListener('pointerdown', () => { byKey = false; start(); });
+  for (const name of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(name, stop);
+  button.addEventListener('contextmenu', event => event.preventDefault());
+  // A click with no pointer behind it comes from a keyboard or a screen reader.
+  button.addEventListener('click', event => { if (event.detail === 0) { byKey = true; start(); } });
+});
+</script>

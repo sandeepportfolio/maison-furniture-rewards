@@ -1,0 +1,129 @@
+<!--
+{
+  "name": "Silk drape",
+  "about": "A length of heavy silk hanging in soft folds, lit from the upper left.",
+  "motion": "A slow draft moves down the cloth, so folds gather, slide and open again.",
+  "notes": ["The folds are one height field. Its slope gives the light, the shade and the sheen."],
+  "tags": ["silk", "fabric", "curtain", "folds", "cloth", "satin", "salon"],
+  "size": "t",
+  "fill": true,
+  "ground": "brick",
+  "webgl": true,
+  "controls": [
+    { "var": "--c1", "label": "Silk", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Sheen", "type": "color", "role": "accent" },
+    { "var": "--fold", "label": "Fold size", "type": "range", "min": 60, "max": 320, "step": 5, "unit": "px" },
+    { "var": "--gloss", "label": "Gloss", "type": "range", "min": 0, "max": 1.5, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.silk-drape {
+  --c1: #8a2f5c;
+  --c2: #ffb9a3;
+  --fold: 122px;
+  --gloss: 0.8;
+  --speed: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 160px;
+  overflow: hidden;
+  background: repeating-linear-gradient(104deg, var(--c1) 0, color-mix(in oklab, var(--c1) 70%, var(--c2)) 60px, color-mix(in oklab, var(--c1) 60%, #000) 110px, var(--c1) 150px);
+}
+.silk-drape canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
+@media (prefers-reduced-motion: reduce) {
+  .silk-drape canvas { transition: none; }
+}
+</style>
+
+<div class="silk-drape" aria-hidden="true"><canvas></canvas></div>
+
+<script>
+document.querySelectorAll('.silk-drape').forEach(root => {
+  const COLORS = ['--c1', '--c2'], NUMBERS = ['--fold', '--gloss'];
+  const SCENE = `
+    // Height of the cloth: round crests, tight creases, all leaning the same way.
+    float crest(float x) { float s = sin(x); return pow(s * s + .004, .42); }
+    float cloth(vec2 p) {
+      float t = time * .34;
+      p.x += .46 * p.y + .42 * sin(p.y * .55 - t) + .12 * sin(p.y * 1.5 - t * 1.6 + p.x);
+      float h = .7 * crest(p.x * 1.2 + .45 * sin(p.y * .5 + t * .4));
+      h += .34 * crest(p.x * 2.1 + 1.1 + .9 * sin(p.y * .4 - t * .7)) * (.55 + .45 * sin(p.y * .7 + p.x));
+      return h + .07 * sin(p.x * 4.6 + sin(p.y * 1.2 - t));
+    }
+    void main() {
+      vec2 p = vec2(gl_FragCoord.x, size.y * size.z - gl_FragCoord.y) / size.z / fold;
+      float e = .01, h = cloth(p);
+      vec3 n = normalize(vec3(h - cloth(p + vec2(e, 0)), h - cloth(p + vec2(0, e)), e * .95));
+      vec3 l = normalize(vec3(-.66, -.42, .62));
+      float lit = dot(n, l), deep = smoothstep(.05, .6, h);
+      vec3 col = mix(c1 * c1 * .3, c1 * .82, smoothstep(-.55, .5, lit));
+      col = mix(col, mix(c1, c2, .38), smoothstep(.4, .98, lit) * .85 * deep);
+      // Satin glints where the thread turns toward the light
+      float glint = pow(max(dot(n, normalize(l + vec3(0, 0, 1))), 0.), 34.);
+      col = mix(col, mix(c2, vec3(1), .3), clamp(glint * gloss * deep, 0., 1.) * .9);
+      // A little of that light bounces back into the shaded side
+      col += c1 * .22 * smoothstep(-.2, -.75, lit) * deep;
+      col = mix(c1 * c1 * .4, col, .25 + .75 * deep);
+      col += sin((p.x * .9 - p.y * .42) * fold * 2.6) * .008;
+      col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5) - .5) * .018;
+      ink = vec4(col, 1);
+    }`;
+  // One triangle covers the whole box. Settings are read a few times a second.
+  const canvas = root.querySelector('canvas');
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
+  if (!gl) return; // no WebGL: the CSS background stays
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const program = gl.createProgram();
+  const add = (type, code) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, '#version 300 es\n' + code);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  };
+  add(gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }');
+  add(gl.FRAGMENT_SHADER, `precision highp float;
+    uniform vec3 size, ${COLORS.map(n => n.slice(2))};
+    uniform float time, ${NUMBERS.map(n => n.slice(2))};
+    out vec4 ink;` + SCENE);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+  gl.useProgram(program);
+  const at = name => gl.getUniformLocation(program, name.replace('--', ''));
+  let time = 6, speed = 1, last = 0, next = 0, seen = true;
+  const read = () => {
+    const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+    const grow = Math.min(2, .7 + Math.min(root.clientWidth, root.clientHeight) / 900); // bigger box, bolder pattern
+    for (const name of COLORS) {
+      const n = parseInt(get(name).slice(1), 16);
+      gl.uniform3f(at(name), (n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+    }
+    for (const name of NUMBERS) gl.uniform1f(at(name), parseFloat(get(name)) * (/px$/.test(get(name)) ? grow : 1));
+    speed = parseFloat(get('--speed'));
+  };
+  const draw = () => { gl.uniform1f(at('time'), time); gl.drawArrays(gl.TRIANGLES, 0, 3); canvas.style.opacity = 1; };
+  new ResizeObserver(() => {
+    const ratio = Math.min(devicePixelRatio || 1, 1.5), w = root.clientWidth, h = root.clientHeight;
+    if (!w || !h) return;
+    canvas.width = w * ratio; canvas.height = h * ratio;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform3f(at('size'), w, h, canvas.width / w);
+    read(); draw();
+  }).observe(root);
+  new IntersectionObserver(list => { seen = list[0].isIntersecting; }).observe(root);
+  const frame = now => {
+    if (!root.isConnected) return;
+    requestAnimationFrame(frame);
+    const step = Math.min(now - last, 50) / 1000, due = now > next;
+    last = now;
+    if (!seen) return;
+    if (due) { next = now + 200; read(); }
+    if (!calm.matches) time += step * speed;
+    else if (!due) return;
+    draw();
+  };
+  requestAnimationFrame(frame);
+});
+</script>

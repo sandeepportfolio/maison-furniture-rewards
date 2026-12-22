@@ -1,0 +1,103 @@
+<!--
+{
+  "name": "Slow rise",
+  "about": "A tall stack of words that all share one block, set in a font that can change weight.",
+  "motion": "One word at a time swells taller and heavier like dough, squeezing the others thin, then hands the space to the next.",
+  "notes": [
+    "The words are measured at six weights first, so each one always fills the full width while its weight changes.",
+    "It looks best with a variable font. With a normal font the words still grow and shrink."
+  ],
+  "tags": ["kinetic type", "variable font", "weight", "poster", "stack", "headline", "bakery", "stretch"],
+  "size": "t",
+  "frame": [290, 492],
+  "ground": "cobalt",
+  "controls": [
+    { "var": "--c1", "label": "Tall word", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Other words", "type": "color", "role": "accent" },
+    { "var": "--gap", "label": "Gap", "type": "range", "min": 4, "max": 24, "step": 1, "unit": "px" },
+    { "var": "--rise", "label": "Rise", "type": "range", "min": 1.5, "max": 7, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 },
+    { "key": "words", "label": "Words", "type": "text", "max": 40 }
+  ]
+}
+-->
+<style>
+.slow-rise {
+  --c1: #ffdf8e;
+  --c2: #bfd9ee;
+  --gap: 11px;
+  --rise: 4.4;
+  --speed: 1;
+  position: relative;
+  width: 290px;
+  height: 492px;
+}
+.slow-rise-words { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.slow-rise-word { position: absolute; left: 0; top: 0; font-size: 100px; line-height: 1; white-space: nowrap; color: var(--c2); transform-origin: 0 0; will-change: transform; }
+@media (prefers-reduced-motion: reduce) {
+  .slow-rise-word { will-change: auto; }
+}
+</style>
+
+<div class="slow-rise">
+  <h2 class="slow-rise-words" data-edit="words">Mix Fold Rest Bake</h2>
+</div>
+<script>
+document.querySelectorAll('.slow-rise').forEach(root => {
+  const source = root.querySelector('.slow-rise-words'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const pen = document.createElement('canvas').getContext('2d');
+  let rows = [], look = 0, key = '', gap = 11, rise = 4.4, speed = 1, c1, c2, time = 0, last = 0;
+  // Width of each word at six weights, plus where its ink starts, so it can be set flush to the box.
+  const build = () => {
+    const css = getComputedStyle(root);
+    rows.forEach(r => r.el.remove());
+    rows = source.textContent.trim().toUpperCase().split(/\s+/).slice(0, 6).map(word => {
+      const el = document.createElement('div'); el.className = 'slow-rise-word'; el.textContent = word; el.setAttribute('aria-hidden', 'true');
+      root.append(el);
+      const sizes = [300, 400, 500, 600, 700, 800].map(w => {
+        pen.font = `${w} 100px ${css.fontFamily}`;
+        const m = pen.measureText(word);
+        return [m.actualBoundingBoxLeft, m.actualBoundingBoxLeft + m.actualBoundingBoxRight];
+      });
+      pen.font = `700 100px ${css.fontFamily}`;
+      const cap = pen.measureText('H').actualBoundingBoxAscent, m = pen.measureText(word);
+      return { el, sizes, cap, top: (100 - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent - cap, weight: 0 };
+    });
+  };
+  const mix = (a, b, k) => 'rgb(' + [16, 8, 0].map(s => Math.round((a >> s & 255) * (1 - k) + (b >> s & 255) * k)).join() + ')';
+  const place = () => {
+    const n = rows.length, W = root.clientWidth, H = root.clientHeight - gap * (n - 1), turn = time / 1.75;
+    const grow = rows.map((_, i) => {
+      const at = Math.floor(turn), p = Math.min(1, (turn - at) / .62), s = 1 - (1 - p) ** 4 * Math.cos(p * 2.6); // quick rise, soft landing
+      return i === at % n ? s : i === (at - 1 + n) % n ? 1 - s : 0;
+    });
+    const total = grow.reduce((sum, g) => sum + 1 + g * (rise - 1), 0);
+    let y = 0;
+    rows.forEach((r, i) => {
+      const g = Math.max(0, Math.min(1, grow[i])), h = H * (1 + grow[i] * (rise - 1)) / total, k = g * 5, a = Math.min(4, Math.floor(k));
+      const lerp = j => r.sizes[a][j] + (r.sizes[a + 1][j] - r.sizes[a][j]) * (k - a), sx = W / lerp(1), sy = h / r.cap, w = Math.round(300 + g * 500);
+      if (w !== r.weight) { r.weight = w; r.el.style.fontWeight = w; r.el.style.color = mix(c2, c1, g); }
+      r.el.style.transform = `translate(${(lerp(0) * sx).toFixed(2)}px, ${(y - r.top * sy).toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+      y += h + gap;
+    });
+  };
+  const frame = now => {
+    if (!root.isConnected) return;
+    if (now > look) {
+      look = now + 300;
+      const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+      gap = parseFloat(get('--gap')) || 0; rise = parseFloat(get('--rise')) || 4; speed = parseFloat(get('--speed')) || 1;
+      const hex = name => parseInt(get(name).slice(1), 16), a = hex('--c1'), b = hex('--c2');
+      if (a !== c1 || b !== c2) { c1 = a; c2 = b; rows.forEach(r => { r.weight = 0; }); }
+      pen.font = `800 100px ${css.fontFamily}`;
+      const now2 = source.textContent + css.fontFamily + pen.measureText('MWR').width; // changes when a web font arrives
+      if (now2 !== key) { key = now2; build(); }
+    }
+    time += Math.min(.05, (now - last) / 1000) * speed; last = now;
+    if (calm.matches) time = 3.3;
+    place();
+    if (calm.matches) setTimeout(() => requestAnimationFrame(frame), 500); else requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+});
+</script>

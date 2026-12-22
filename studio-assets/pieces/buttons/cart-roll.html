@@ -1,0 +1,116 @@
+<!--
+{
+  "name": "Add to cart",
+  "about": "A shop button with a wire cart parked beside the label, a shelf of loaves above and a count on the corner.",
+  "motion": "The cart rolls to the middle, a loaf hops off the shelf, drops in and makes it bounce, then it drives off and comes back round to its spot.",
+  "notes": ["Swap the loaf for your own product: it is one small group, reused on the shelf and in the cart."],
+  "tags": ["button", "cart", "shop", "store", "bakery", "add to cart", "checkout"],
+  "size": "s",
+  "frame": [252, 164],
+  "ground": "leaf",
+  "controls": [
+    { "var": "--c1", "label": "Button", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Count", "type": "color", "role": "accent" },
+    { "key": "label", "label": "Label", "type": "text", "max": 13 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 39, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "click": ".cart-roll", "every": 1000 },
+  "credit": { "by": "vinodjangid07", "url": "https://uiverse.io/vinodjangid07/brave-goose-29", "license": "MIT", "copyright": "Copyright (c) 2023 Uiverse.io" }
+}
+-->
+<style>
+.cart-roll {
+  --c1: #0f3324;
+  --c2: #ff5a36;
+  --round: 18px;
+  --speed: 1;
+  --t: calc(2.9s / var(--speed));
+  --wire: oklch(from var(--c1) clamp(.24, (.58 - l) * 99, .91) .095 88);
+  position: relative;
+  display: block;
+  width: 252px;
+  height: 164px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cart-roll-face { position: absolute; left: 8px; top: 64px; width: 232px; height: 78px; border-radius: var(--round); background: linear-gradient(168deg, color-mix(in oklab, var(--c1) 82%, #fff), var(--c1) 48%); box-shadow: inset 0 1.5px 0 color-mix(in oklab, var(--c1) 55%, #fff), 0 7px 0 color-mix(in oklab, var(--c1) 62%, #000), 10px 19px 18px color-mix(in srgb, color-mix(in oklab, var(--c1) 40%, #000) 32%, transparent); transition: transform calc(.3s / var(--speed)) cubic-bezier(.34, 1.7, .5, 1); }
+.cart-roll-track { position: absolute; left: 8px; top: 64px; width: 232px; height: 78px; clip-path: inset(-80px 0 0 0 round 0 0 var(--round) var(--round)); color: oklch(from var(--c1) clamp(.2, (.58 - l) * 99, .98) .03 h); }
+.cart-roll-word { position: absolute; left: 84px; top: 0; line-height: 77px; font-size: 24px; font-weight: 700; letter-spacing: -.015em; white-space: nowrap; }
+.cart-roll-cart { position: absolute; left: 14px; top: 14px; width: 58px; height: 54px; overflow: visible; }
+.cart-roll-body { transform-box: fill-box; transform-origin: 50% 100%; }
+.cart-roll-wheel { transform-box: fill-box; transform-origin: 50% 50%; }
+.cart-roll-loaf { opacity: 0; }
+.cart-roll-shelf { position: absolute; left: 0; top: 0; width: 252px; height: 56px; overflow: visible; }
+.cart-roll-next { transform-box: fill-box; transform-origin: 50% 100%; }
+.cart-roll-count { position: absolute; right: 2px; top: 50px; min-width: 36px; height: 36px; padding: 0 8px; box-sizing: border-box; border-radius: 18px; line-height: 36px; text-align: center; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: oklch(from var(--c2) clamp(.2, (.58 - l) * 99, .98) .05 h); background: var(--c2); box-shadow: inset 0 1.5px 0 color-mix(in oklab, var(--c2) 60%, #fff), 3px 5px 0 color-mix(in srgb, var(--c1) 34%, transparent); }
+.cart-roll:hover .cart-roll-face { transform: translateY(-2px); }
+.cart-roll:active .cart-roll-face { transform: translateY(5px); transition-duration: .06s; }
+.cart-roll:focus-visible { outline: none; }
+.cart-roll:focus-visible .cart-roll-face { outline: 3px solid var(--c1); outline-offset: 4px; }
+.cart-roll.is-adding .cart-roll-cart { animation: cart-roll-drive var(--t) linear; }
+.cart-roll.is-adding .cart-roll-wheel { animation: cart-roll-spin var(--t) linear; }
+.cart-roll.is-adding .cart-roll-body { animation: cart-roll-bump var(--t) linear; }
+.cart-roll.is-adding .cart-roll-loaf { animation: cart-roll-drop var(--t) linear; }
+.cart-roll.is-adding .cart-roll-next { animation: cart-roll-next var(--t) linear; }
+.cart-roll.is-adding .cart-roll-word { animation: cart-roll-word var(--t) linear; }
+.cart-roll.is-counted .cart-roll-count { animation: cart-roll-pop calc(.5s / var(--speed)) cubic-bezier(.34, 1.6, .5, 1); }
+@keyframes cart-roll-drive {
+  0% { transform: none; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+  20%, 46% { transform: translateX(74px); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  49% { transform: translateX(70px); animation-timing-function: cubic-bezier(.6, 0, .9, .6); }
+  68% { transform: translateX(236px); animation-timing-function: step-end; }
+  68.1% { transform: translateX(-84px); animation-timing-function: cubic-bezier(.16, .9, .3, 1); }
+  94%, 100% { transform: none; }
+}
+@keyframes cart-roll-spin {
+  0% { transform: none; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+  20%, 46% { transform: rotate(430deg); animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  68% { transform: rotate(1390deg); animation-timing-function: cubic-bezier(.16, .9, .3, 1); }
+  94%, 100% { transform: rotate(1800deg); }
+}
+@keyframes cart-roll-bump { 0%, 31% { transform: none; } 34% { transform: scale(1.06, .84); } 38% { transform: scale(.97, 1.06); } 42%, 47% { transform: none; } 52%, 62% { transform: skewX(7deg); } 68%, 84% { transform: skewX(-6deg); } 92% { transform: skewX(4deg); } 97%, 100% { transform: none; } }
+@keyframes cart-roll-drop { 0%, 17.9% { opacity: 0; transform: translateY(-62px); } 18% { opacity: 1; transform: translateY(-62px); animation-timing-function: cubic-bezier(.2, .7, .4, 1); } 23% { transform: translateY(-74px) rotate(-10deg); animation-timing-function: cubic-bezier(.6, 0, .9, .5); } 32% { transform: translateY(6px) rotate(4deg); } 37% { transform: translateY(-5px) rotate(-4deg); } 42%, 68% { opacity: 1; transform: none; } 68.1%, 100% { opacity: 0; transform: none; } }
+@keyframes cart-roll-next { 0%, 17.9% { opacity: 1; transform: none; } 18%, 74% { opacity: 0; transform: scale(.2); } 75% { opacity: 1; transform: scale(.2); animation-timing-function: cubic-bezier(.34, 1.8, .5, 1); } 88%, 100% { opacity: 1; transform: none; } }
+@keyframes cart-roll-word { 0% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.4, 0, .6, 1); } 15%, 68% { transform: translateX(150px); opacity: 0; } 69% { transform: translateX(-14px); opacity: 0; animation-timing-function: cubic-bezier(.22, 1, .36, 1); } 92%, 100% { transform: none; opacity: 1; } }
+@keyframes cart-roll-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35) rotate(-8deg); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .cart-roll *, .cart-roll.is-adding * { animation: none; transition: none; }
+}
+</style>
+
+<button class="cart-roll" type="button">
+  <svg class="cart-roll-shelf" viewBox="0 0 252 56" aria-hidden="true">
+    <defs><g id="cart-roll-bread"><path d="M17 17C17 8 25 4 35 4S53 8 53 17C53 21 50 22 47 22H23C20 22 17 21 17 17Z" fill="#c9762b"/><path d="M19 15C20 9 27 6 35 6S50 9 51 14C44 12 26 12 19 15Z" fill="#e6a556"/><path d="M27 6L30 13M35 5L37 12M43 6L44 13" stroke="#fbe3b4" stroke-width="2.4" stroke-linecap="round"/></g></defs>
+    <path d="M34 44V52Q34 54 32 54H31V44ZM219 44V54H218Q216 54 216 52V44Z" fill="color-mix(in oklab, var(--c1) 80%, #000)"/>
+    <use href="#cart-roll-bread" x="10" y="16"/><use href="#cart-roll-bread" x="142" y="16"/><use class="cart-roll-next" href="#cart-roll-bread" x="76" y="16"/>
+    <path d="M16 37.5H234Q236 37.5 236 39.5V42.5Q236 44.5 234 44.5H16Q14 44.5 14 42.5V39.5Q14 37.5 16 37.5Z" fill="var(--c1)"/><path d="M16 38.6H234" stroke="color-mix(in oklab, var(--c1) 55%, #fff)" stroke-width="1.4"/>
+  </svg>
+  <span class="cart-roll-face"></span>
+  <span class="cart-roll-track">
+    <span class="cart-roll-word" data-edit="label">Add to cart</span>
+    <svg class="cart-roll-cart" viewBox="0 0 58 54" aria-hidden="true">
+      <use class="cart-roll-loaf" href="#cart-roll-bread"/>
+      <g class="cart-roll-body" fill="none" stroke="var(--wire)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 17H55L50 36H18Z" fill="color-mix(in oklab, var(--c1) 80%, var(--wire))"/><path d="M2 6H8.5C10 6 11 7 11.4 8.5L18.5 39C18.9 41 20.3 42 22 42H49"/><path d="M26 18L28.5 35M35 18V35M44 18L41.5 35" stroke-width="2.4"/></g>
+      <g class="cart-roll-wheel"><circle cx="24" cy="49" r="4.8" fill="var(--wire)"/><path d="M24 45.5V52.5" stroke="var(--c1)" stroke-width="1.8"/></g>
+      <g class="cart-roll-wheel"><circle cx="46" cy="49" r="4.8" fill="var(--wire)"/><path d="M46 45.5V52.5" stroke="var(--c1)" stroke-width="1.8"/></g>
+    </svg>
+  </span>
+  <span class="cart-roll-count" role="status">2</span>
+</button>
+<script>
+document.querySelectorAll('.cart-roll').forEach(root => {
+  const count = root.querySelector('.cart-roll-count');
+  root.addEventListener('click', () => {
+    if (root.classList.contains('is-adding')) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    root.classList.add('is-adding');
+    setTimeout(() => { count.textContent = Number(count.textContent) % 9 + 1; root.classList.add('is-counted'); }, 980 / speed);
+    setTimeout(() => root.classList.remove('is-adding', 'is-counted'), 2900 / speed);
+  });
+});
+</script>

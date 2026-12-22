@@ -1,0 +1,106 @@
+<!--
+{
+  "name": "Halftone swell",
+  "about": "One ink on colored stock, printed in dots that grow until they join up.",
+  "motion": "A long swell rolls through the screen, so dots swell into solid color and shrink back to pinpoints.",
+  "notes": [
+    "Dot area follows the tone, so the radius uses a square root. That keeps the swell even to the eye.",
+    "Pixel sizes suit a small panel and grow gently with the box."
+  ],
+  "tags": ["halftone", "dots", "print", "wave", "poster", "retro", "pattern"],
+  "size": "s",
+  "fill": true,
+  "ground": "ember",
+  "controls": [
+    { "var": "--c1", "label": "Stock", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Ink", "type": "color", "role": "accent" },
+    { "var": "--dot", "label": "Dot spacing", "type": "range", "min": 6, "max": 34, "step": 1, "unit": "px" },
+    { "var": "--angle", "label": "Screen angle", "type": "range", "min": 0, "max": 90, "step": 1, "unit": "deg" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.halftone-swell {
+  --c1: #ff5a36;
+  --c2: #ffdf8e;
+  --dot: 13px;
+  --angle: 32deg;
+  --speed: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 120px;
+  overflow: hidden;
+  background: var(--c1);
+}
+.halftone-swell canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .4s; }
+@media (prefers-reduced-motion: reduce) {
+  .halftone-swell canvas { transition: none; }
+}
+</style>
+
+<div class="halftone-swell" aria-hidden="true"><canvas></canvas></div>
+
+<script>
+document.querySelectorAll('.halftone-swell').forEach(root => {
+  const COLORS = ['--c1', '--c2'], NUMBERS = ['--dot', '--angle', '--speed'];
+  const canvas = root.querySelector('canvas'), ctx = canvas.getContext('2d');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let w = 0, h = 0, time = 8.6, last = 0, next = 0, seen = true, set = {};
+  const read = () => {
+    const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+    const grow = Math.min(2, .7 + Math.min(w, h) / 900); // bigger box, bolder pattern
+    set = {};
+    for (const name of COLORS) set[name.slice(2)] = parseInt(get(name).slice(1), 16);
+    for (const name of NUMBERS) set[name.slice(2)] = parseFloat(get(name)) * (/px$/.test(get(name)) ? grow : 1);
+  };
+  // Colors are plain numbers: mix() blends two, ink() turns one into a CSS color.
+  const mix = (a, b, k) => [16, 8, 0].reduce((n, s) => n | Math.round((a >> s & 255) * (1 - k) + (b >> s & 255) * k) << s, 0);
+  const ink = (n, alpha = '') => '#' + n.toString(16).padStart(6, '0') + alpha;
+  // Tone at a point, 0 to 1: two long waves leaning on each other, with a crisp crest.
+  const tone = (x, y) => {
+    const u = x / 118, v = y / 104;
+    const roll = Math.sin(v * 1.9 + .9 * Math.sin(u * .9 - time * .45) + u * .5 - time * .8);
+    const lean = Math.sin(u * 1.1 - v * .6 + time * .3);
+    return Math.max(0, Math.min(1, .4 + .38 * roll + .2 * lean)) ** 1.4;
+  };
+  const draw = () => {
+    const g = set.dot, a = set.angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), reach = Math.ceil(Math.hypot(w, h) / 2 / g) + 1;
+    ctx.fillStyle = ink(set.c1);
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = ink(set.c2);
+    ctx.beginPath();
+    for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) {
+      const x = w / 2 + (i * c - j * s) * g, y = h / 2 + (i * s + j * c) * g;
+      if (x < -g || y < -g || x > w + g || y > h + g) continue;
+      const r = g * (.05 + .68 * Math.sqrt(tone(x - w / 2, y - h / 2)));
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, 6.2832);
+    }
+    ctx.fill();
+  };
+  new ResizeObserver(() => {
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    w = root.clientWidth; h = root.clientHeight;
+    if (!w || !h) return;
+    canvas.width = w * ratio; canvas.height = h * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    read(); draw(0);
+    canvas.style.opacity = 1;
+  }).observe(root);
+  new IntersectionObserver(list => { seen = list[0].isIntersecting; }).observe(root);
+  const frame = now => {
+    if (!root.isConnected) return;
+    requestAnimationFrame(frame);
+    if (now - last < 22 || !seen || !w) return; // 40 frames a second is plenty here
+    const step = Math.min(now - last, 60) / 1000 * set.speed, due = now > next;
+    last = now;
+    if (due) { next = now + 200; read(); }
+    if (!calm.matches) time += step;
+    else if (!due) return;
+    draw(calm.matches ? 0 : step);
+  };
+  requestAnimationFrame(frame);
+});
+</script>

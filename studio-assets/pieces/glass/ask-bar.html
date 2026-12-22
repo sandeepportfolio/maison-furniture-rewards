@@ -1,0 +1,107 @@
+<!--
+{
+  "name": "Ask bar",
+  "about": "A wide frosted question field with a tandem riding along behind it.",
+  "motion": "The wheels and pedals keep turning through the frost. Type a question and a short answer slides up out of the bar.",
+  "notes": [
+    "The answers are a short list at the top of the script, matched on a word. Swap in your own, or call your own search there.",
+    "It is a real search form with a label, and the answer is announced to screen readers."
+  ],
+  "tags": ["search", "ask", "question", "chat", "input", "bike shop", "help", "glass"],
+  "size": "w",
+  "frame": [560, 204],
+  "ground": "sand",
+  "controls": [
+    { "var": "--c1", "label": "Bike", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Rims", "type": "color", "role": "accent" },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 2, "max": 24, "step": 1, "unit": "px" },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 6, "max": 36, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "type": ".ask-bar-input", "text": ["Can you fix a flat today?", "Do you rent tandems?", "Are you open Sunday?"], "within": [".ask-bar"] }
+}
+-->
+<style>
+.ask-bar {
+  --c1: #2034cb;
+  --c2: #ff5a36;
+  --frost: 9px;
+  --round: 36px;
+  --speed: 1;
+  --out: cubic-bezier(.22, 1, .36, 1);
+  position: relative;
+  width: 560px;
+  height: 204px;
+  margin: 0;
+  color: #121211;
+}
+.ask-bar-bike { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ask-bar-bike g { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ask-bar-wheel, .ask-bar-crank { transform-box: fill-box; transform-origin: center; animation: ask-bar-turn calc(5s / var(--speed)) linear infinite; }
+.ask-bar-crank { animation-duration: calc(3.4s / var(--speed)); }
+.ask-bar-ride { animation: ask-bar-bob calc(1.7s / var(--speed)) ease-in-out infinite alternate; }
+.ask-bar-road { stroke-dasharray: 46 26 14 26; animation: ask-bar-road calc(1.5s / var(--speed)) linear infinite; }
+.ask-bar-pane { position: absolute; left: 14px; top: 96px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 532px; height: 72px; padding: 0 10px 0 24px; border-radius: var(--round); background: linear-gradient(168deg, #ffffffc7, #ffffff80 48%, #ffffff9e); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.8); backdrop-filter: blur(var(--frost)) saturate(1.8); box-shadow: inset 0 1.5px 0 #fff, inset 1px 0 0 #ffffffa6, inset 0 -1px 0 #ffffff73, 0 0 0 0 #1212, 0 1px 2px #3a200040, 0 20px 24px -14px #4a2a08b3; transition: box-shadow .3s var(--out); }
+.ask-bar:focus-within .ask-bar-pane { box-shadow: inset 0 1.5px 0 #fff, inset 1px 0 0 #ffffffa6, inset 0 -1px 0 #ffffff73, 0 0 0 2.5px #121211, 0 1px 2px #3a200040, 0 24px 28px -14px #4a2a08cc; }
+.ask-bar-icon { flex: none; width: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.ask-bar-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 23px; font-weight: 500; letter-spacing: -.015em; }
+.ask-bar-input::placeholder { color: #121211; opacity: .74; }
+.ask-bar-input::-webkit-search-cancel-button { display: none; }
+.ask-bar-send { display: grid; place-items: center; flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: calc(var(--round) - 8px); background: #121211; color: #fff; cursor: pointer; box-shadow: inset 0 1px 0 #fff6, 0 7px 9px -4px #1218; transition: transform .2s var(--out); }
+.ask-bar-send:hover { transform: translateY(-2px); }
+.ask-bar-send:active { transform: scale(.94); }
+.ask-bar-send:focus-visible { outline: 2.5px solid #121211; outline-offset: 3px; }
+.ask-bar-send svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ask-bar-answer { position: absolute; left: 34px; top: 30px; box-sizing: border-box; min-height: 48px; margin: 0; padding: 12px 20px; border-radius: 24px 24px 24px 8px; background: #121211; color: #fff; font-size: 18px; line-height: 24px; white-space: nowrap; box-shadow: inset 0 1px 0 #fff5, 0 14px 16px -8px #4a2a08b3; transform: translateY(52px) scale(.9); transform-origin: 20px 100%; opacity: 0; transition: transform .3s var(--out), opacity .16s; }
+.ask-bar.has-answer .ask-bar-answer { opacity: 1; transform: none; transition: transform .6s linear(0, .46 14%, .92 28%, 1.06 40%, 1.04 52%, .99 72%, 1), opacity .16s; }
+.ask-bar-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@keyframes ask-bar-turn { to { transform: rotate(1turn); } }
+@keyframes ask-bar-bob { to { transform: translateY(-2.5px); } }
+@keyframes ask-bar-road { to { stroke-dashoffset: 112; } }
+@media (prefers-reduced-motion: reduce) {
+  .ask-bar-wheel, .ask-bar-crank, .ask-bar-ride, .ask-bar-road { animation: none; }
+  .ask-bar-answer, .ask-bar.has-answer .ask-bar-answer { transform: none; transition: opacity .2s; }
+}
+</style>
+
+<form class="ask-bar" role="search">
+  <svg class="ask-bar-bike" viewBox="0 0 560 204" aria-hidden="true">
+    <path class="ask-bar-road" d="M-20 199H580" fill="none" stroke="color-mix(in oklab, var(--c1) 40%, #4a2a08)" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+    <g class="ask-bar-ride">
+      <g stroke="#121211" stroke-width="9"><circle cx="86" cy="130" r="61"/><circle cx="472" cy="130" r="61"/></g>
+      <g class="ask-bar-wheel" stroke="var(--c2)" stroke-width="4"><circle cx="86" cy="130" r="54" stroke-width="6"/><path d="M86 78V182M34 130H138M49 93L123 167M123 93L49 167" stroke-width="2.5"/></g>
+      <g class="ask-bar-wheel" stroke="var(--c2)" stroke-width="4"><circle cx="472" cy="130" r="54" stroke-width="6"/><path d="M472 78V182M420 130H524M435 93L509 167M509 93L435 167" stroke-width="2.5"/></g>
+      <g stroke="#121211" stroke-width="3"><path d="M86 121L206 128M86 139L206 152M206 128H340M206 152H340"/></g>
+      <g stroke="var(--c1)" stroke-width="11"><path d="M86 130H206L180 44M86 130L184 56L420 50L428 74L472 130M206 140H340L312 38M340 140L426 68M188 74L340 140"/></g>
+      <g stroke="color-mix(in oklab, var(--c1) 45%, #fff)" stroke-width="3"><path d="M200 53L402 48M214 137H326"/></g>
+      <g stroke="#121211" stroke-width="7"><path d="M180 44L177 32M312 38L309 26M312 34L346 28C360 26 362 12 348 10M420 50L415 28L436 22C450 18 448 4 434 4"/></g>
+      <g fill="#121211"><path fill="#121211" d="M150 22C166 18 188 20 206 26C212 30 206 35 198 34C184 33 176 38 164 38C148 38 142 26 150 22zM282 16C298 12 320 14 338 20C344 24 338 29 330 28C316 27 308 32 296 32C280 32 274 20 282 16z"/></g>
+      <g stroke="#121211" stroke-width="6"><circle cx="206" cy="140" r="15" fill="var(--c2)"/><circle cx="340" cy="140" r="15" fill="var(--c2)"/></g>
+      <g class="ask-bar-crank" stroke="#121211" stroke-width="7"><path d="M206 112V168M196 112H216M196 168H216"/></g>
+      <g class="ask-bar-crank" stroke="#121211" stroke-width="7"><path d="M340 112V168M330 112H350M330 168H350"/></g>
+      <path d="M446 26H514L505 66H456z" fill="color-mix(in oklab, var(--c2) 72%, #fff)"/><path d="M449 40H511M452 53H508M463 26L467 66M480 26V66M497 26L493 66" fill="none" stroke="color-mix(in oklab, var(--c2) 80%, #000)" stroke-width="2.5"/><path d="M442 26H518" stroke="color-mix(in oklab, var(--c2) 80%, #000)" stroke-width="6" stroke-linecap="round"/>
+    </g>
+  </svg>
+  <p class="ask-bar-answer" role="status"></p>
+  <div class="ask-bar-pane">
+    <svg class="ask-bar-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/></svg>
+    <label class="ask-bar-name" for="ask-bar-q">Ask the bike shop</label>
+    <input class="ask-bar-input" id="ask-bar-q" type="search" autocomplete="off" placeholder="Ask the bike shop">
+    <button class="ask-bar-send" type="submit" aria-label="Ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
+  </div>
+</form>
+<script>
+document.querySelectorAll('.ask-bar').forEach(root => {
+  const replies = [[/flat|puncture|tire|fix/i, 'Yes. Bring it in before 4.'], [/tandem|rent|hire/i, 'Two of them, $30 a half day.'], [/open|sunday|hours/i, 'Sunday, 10 until 3.']];
+  const field = root.querySelector('.ask-bar-input'), answer = root.querySelector('.ask-bar-answer');
+  let wait;
+  const reply = () => {
+    if (field.value.trim().length < 4) return;
+    const hit = replies.find(([word]) => word.test(field.value));
+    answer.textContent = hit ? hit[1] : 'Good question. Call us and ask Sam.';
+    root.classList.add('has-answer');
+  };
+  field.addEventListener('input', () => { root.classList.remove('has-answer'); clearTimeout(wait); wait = setTimeout(reply, 600); });
+  root.addEventListener('submit', e => { e.preventDefault(); clearTimeout(wait); reply(); });
+});
+</script>

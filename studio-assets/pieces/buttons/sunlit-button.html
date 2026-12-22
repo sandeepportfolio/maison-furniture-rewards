@@ -1,0 +1,80 @@
+<!--
+{
+  "name": "Sunlit button",
+  "about": "A plaster button in a sunny room. Light falls through a paned window across the wall and the button.",
+  "motion": "The patch of sun travels slowly over the button while leaves stir outside, and the raised plaster catches it a step ahead of the wall.",
+  "notes": ["The same light is drawn twice, once on the wall and once shifted on the button. The shift is what makes the button look raised.", "The lit copy of the label has its own ink color, so the words stay readable in sun and in shade."],
+  "tags": ["button", "light", "window", "sun", "shadow", "guest house", "booking"],
+  "size": "s",
+  "frame": [262, 186],
+  "ground": "ember",
+  "controls": [
+    { "var": "--c1", "label": "Button", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Sunlight", "type": "color", "role": "accent" },
+    { "key": "label", "label": "Label", "type": "text", "max": 14 },
+    { "var": "--sun", "label": "Brightness", "type": "range", "min": 0.3, "max": 1, "step": 0.05 },
+    { "var": "--raise", "label": "Raised by", "type": "range", "min": 3, "max": 16, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.sunlit-button {
+  --c1: #d9482a;
+  --c2: #ffdf8e;
+  --sun: .85;
+  --raise: 9px;
+  --speed: 1;
+  position: relative;
+  display: block;
+  width: 262px;
+  height: 186px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sunlit-button-sun { position: absolute; left: -30px; top: -20px; width: 330px; height: 226px; opacity: calc(var(--sun) * .62); overflow: visible; }
+.sunlit-button-move { animation: sunlit-button-travel calc(8s / var(--speed)) cubic-bezier(.65, 0, .35, 1) infinite alternate; }
+.sunlit-button-cast { position: absolute; left: 21px; top: 50px; width: 220px; height: 90px; border-radius: 20px; background: color-mix(in oklab, var(--c1) 52%, #1c0410); opacity: .5; transform: translate(calc(var(--raise) * 1.1), calc(var(--raise) * 1.2)); transition: transform .3s cubic-bezier(.34, 1.6, .5, 1); }
+.sunlit-button-face { position: absolute; left: 21px; top: 50px; width: 220px; height: 90px; overflow: hidden; border-radius: 20px; background: linear-gradient(160deg, color-mix(in oklab, var(--c1) 90%, #fff), var(--c1) 60%); transition: transform .3s cubic-bezier(.34, 1.6, .5, 1); }
+.sunlit-button-art { position: absolute; left: -51px; top: -70px; width: 330px; height: 226px; }
+.sunlit-button-art g { transform: translate(calc(var(--raise) * -.9), calc(var(--raise) * -.9)); }
+.sunlit-button-art g path { fill-opacity: var(--sun); }
+.sunlit-button-art g text { transform: translate(calc(var(--raise) * .9), calc(var(--raise) * .9)); }
+.sunlit-button-face::after { content: ""; position: absolute; inset: 0; border-radius: 20px; box-shadow: inset 1.5px 1.5px 0 rgb(255 240 210 / .5), inset -2px -3px 1px color-mix(in oklab, var(--c1) 70%, #2a0410); }
+.sunlit-button-art text { font-size: 28px; font-weight: 700; letter-spacing: -.02em; text-anchor: middle; fill: oklch(from var(--c1) clamp(.2, (.58 - l) * 99, .98) .05 h); }
+.sunlit-button-art g text { fill: color-mix(in oklab, var(--c1) 16%, #1a0508); }
+.sunlit-button-leaf { transform-box: fill-box; transform-origin: 0 100%; animation: sunlit-button-stir calc(2.7s / var(--speed)) cubic-bezier(.65, 0, .35, 1) infinite alternate; }
+.sunlit-button-leaf + .sunlit-button-leaf { animation-duration: calc(3.5s / var(--speed)); }
+.sunlit-button:hover .sunlit-button-face { transform: translate(-1px, -2px); }
+.sunlit-button:hover .sunlit-button-cast { transform: translate(calc(var(--raise) * 1.4), calc(var(--raise) * 1.6)); }
+.sunlit-button:active .sunlit-button-face { transform: translate(3px, 4px); transition-duration: .06s; }
+.sunlit-button:active .sunlit-button-cast { transform: translate(5px, 6px); transition-duration: .06s; }
+.sunlit-button:focus-visible { outline: 3px solid var(--c2); outline-offset: -4px; border-radius: 20px; }
+@keyframes sunlit-button-travel { from { transform: translate(-46px, -10px) skewX(3deg); } to { transform: translate(48px, 10px) skewX(-7deg); } }
+@keyframes sunlit-button-stir { from { transform: rotate(-5deg); } to { transform: rotate(6deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .sunlit-button * { animation: none; transition-duration: .01ms; }
+}
+</style>
+
+<button class="sunlit-button" type="button">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <mask id="sunlit-button-panes" maskUnits="userSpaceOnUse" x="0" y="-20" width="340" height="266"><g class="sunlit-button-move">
+      <path d="M104 16L172 6 150 104 82 114ZM181 5L249 -5 227 93 159 103ZM80 124L148 114 126 212 58 222ZM157 112L225 102 203 200 135 210Z" fill="#fff"/>
+      <g class="sunlit-button-leaf"><path d="M40 236C78 190 112 168 164 152" stroke="#000" stroke-width="3" fill="none"/><path d="M76 194C62 170 70 152 84 142 96 160 92 180 76 194ZM100 176C94 150 106 134 122 128 130 148 120 168 100 176ZM128 164C130 142 144 132 160 130 160 148 148 160 128 164ZM84 190C104 186 122 190 130 204 112 212 96 206 84 190ZM114 172C132 164 152 166 162 178 146 188 128 186 114 172Z" fill="#000"/></g>
+      <g class="sunlit-button-leaf"><path d="M262 60C240 56 220 44 208 26" stroke="#000" stroke-width="3" fill="none"/><path d="M236 52C218 58 206 72 208 88 226 84 238 70 236 52ZM222 42C206 40 192 48 188 62 204 66 218 58 222 42ZM212 30C214 14 206 2 194 -4 190 12 198 26 212 30ZM230 48C240 34 238 18 228 8 216 20 218 38 230 48Z" fill="#000"/></g>
+    </g></mask>
+  </defs></svg>
+  <svg class="sunlit-button-sun" viewBox="0 0 330 226" aria-hidden="true"><path d="M0 -20H330V246H0Z" fill="var(--c2)" mask="url(#sunlit-button-panes)"/></svg>
+  <span class="sunlit-button-cast"></span>
+  <span class="sunlit-button-face">
+    <svg class="sunlit-button-art" viewBox="0 0 330 226">
+      <text x="161" y="125" data-edit="label">Book a room</text>
+      <g mask="url(#sunlit-button-panes)" aria-hidden="true"><path d="M0 -20H340V246H0Z" fill="var(--c2)"/><text x="161" y="125" data-edit="label">Book a room</text></g>
+    </svg>
+  </span>
+</button>

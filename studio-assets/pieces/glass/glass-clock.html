@@ -1,0 +1,80 @@
+<!--
+{
+  "name": "Glass clock",
+  "about": "A frosted wall clock hung on painted kitchen tiles. It tells the real time.",
+  "motion": "The second hand ticks with a small recoil, and every so often a tile turns a quarter and the pattern behind the frost changes.",
+  "notes": [
+    "The time comes from the visitor's own clock. Set data-zone on the outer element to show a place instead, such as America/Chicago.",
+    "The hands keep counting past 60 so they never spin backwards at the top of the minute."
+  ],
+  "tags": ["clock", "time", "opening hours", "tiles", "kitchen", "widget", "glass"],
+  "size": "s",
+  "frame": [280, 210],
+  "ground": "card",
+  "controls": [
+    { "var": "--c1", "label": "Tiles", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Second hand", "type": "color", "role": "accent" },
+    { "var": "--glaze", "label": "Glaze", "type": "color" },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 20, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Tile speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.glass-clock {
+  --c1: #2034cb;
+  --c2: #ff5a36;
+  --glaze: #ffdf8e;
+  --frost: 8px;
+  --speed: 1;
+  position: relative;
+  width: 280px;
+  height: 210px;
+  color: #121211;
+}
+.glass-clock-wall { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.glass-clock-tile { transform-box: fill-box; transform-origin: center; animation: glass-clock-quarter calc(16s / var(--speed)) cubic-bezier(.65, 0, .35, 1) infinite; animation-delay: calc(var(--i) * -1.35s / var(--speed)); }
+.glass-clock-face { position: absolute; left: 44px; top: 9px; width: 192px; height: 192px; border-radius: 50%; background: linear-gradient(150deg, #ffffffc4, #ffffff70 46%, #ffffff9c); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.7); backdrop-filter: blur(var(--frost)) saturate(1.7); box-shadow: inset 0 2px 1px #fff, inset 2px 0 1px #ffffffcc, inset 0 -2px 1px #ffffff99, inset 0 0 0 7px #ffffff4d, inset 0 0 0 8px #ffffff80, inset 7px 9px 14px -8px #0b124033, 0 1px 3px #0b124040, 12px 20px 24px -8px #0b1240a6; }
+.glass-clock-face svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.glass-clock-face text { font-size: 24px; font-weight: 600; letter-spacing: -.03em; text-anchor: middle; fill: currentColor; }
+.glass-clock-hand { transform-origin: 96px 96px; }
+.glass-clock-s { transition: transform .42s linear(0, .5 14%, 1.22 32%, .92 50%, 1.03 68%, .99 84%, 1); }
+@keyframes glass-clock-quarter { 0%, 19% { transform: none; } 25%, 44% { transform: rotate(90deg); } 50%, 69% { transform: rotate(180deg); } 75%, 94% { transform: rotate(270deg); } 100% { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .glass-clock-tile { animation: none; }
+  .glass-clock-s { transition: none; }
+}
+</style>
+
+<div class="glass-clock" role="img" aria-label="Clock">
+  <svg class="glass-clock-wall" viewBox="0 0 280 210" aria-hidden="true">
+    <defs><g id="glass-clock-t"><rect width="68" height="68" rx="4" fill="#fffaf0"/><path d="M0 4a4 4 0 0 1 4-4H34A34 34 0 0 1 0 34zM68 64a4 4 0 0 1-4 4H34A34 34 0 0 1 68 34z" fill="var(--c1)"/><path d="M34 0H64a4 4 0 0 1 4 4V34A34 34 0 0 1 34 68H4a4 4 0 0 1-4-4V34A34 34 0 0 0 34 0z" fill="var(--glaze)"/><path d="M34 14c2 12 8 18 20 20-12 2-18 8-20 20-2-12-8-18-20-20 12-2 18-8 20-20z" fill="var(--c1)"/><path d="M4 1.2H64" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".6"/></g></defs>
+    <rect x="1" y="1" width="278" height="208" rx="4" fill="color-mix(in oklab, var(--c1) 24%, #d8d2c4)"/><g id="glass-clock-rows"></g>
+  </svg>
+  <div class="glass-clock-face">
+    <svg viewBox="0 0 192 192" aria-hidden="true">
+      <g stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M136 26.7L132.5 32.8M165.3 56L159.2 59.5M165.3 136L159.2 132.5M136 165.3L132.5 159.2M56 165.3L59.5 159.2M26.7 136L32.8 132.5M26.7 56L32.8 59.5M56 26.7L59.5 32.8"/></g>
+      <text x="96" y="38">12</text><text x="164" y="104.5">3</text><text x="96" y="171">6</text><text x="28" y="104.5">9</text>
+      <g transform="translate(4 7)" stroke="#0b1240" stroke-opacity=".22" stroke-linecap="round"><path class="glass-clock-hand glass-clock-h" d="M96 96V56" stroke-width="10"/><path class="glass-clock-hand glass-clock-m" d="M96 96V34" stroke-width="7"/></g>
+      <g stroke="currentColor" stroke-linecap="round"><path class="glass-clock-hand glass-clock-h" d="M96 98V56" stroke-width="10"/><path class="glass-clock-hand glass-clock-m" d="M96 98V34" stroke-width="7"/></g>
+      <g class="glass-clock-hand glass-clock-s" stroke="var(--c2)" stroke-width="3.5" stroke-linecap="round"><path d="M96 116V30"/></g>
+      <circle cx="96" cy="96" r="8" fill="var(--c2)"/><circle cx="96" cy="96" r="3" fill="#fffaf0"/>
+    </svg>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.glass-clock').forEach(root => {
+  const rows = root.querySelector('#glass-clock-rows'), order = [0, 7, 3, 10, 5, 1, 8, 4, 11, 2, 9, 6];
+  rows.innerHTML = order.map((n, i) => `<g transform="translate(${i % 4 * 70 + 1} ${Math.floor(i / 4) * 70 + 1})"><use class="glass-clock-tile" style="--i:${n}" href="#glass-clock-t"/></g>`).join('');
+  const turn = (name, deg) => root.querySelectorAll('.glass-clock-' + name).forEach(hand => { hand.style.transform = `rotate(${deg}deg)`; });
+  const zone = root.dataset.zone;
+  const tick = () => {
+    const now = zone ? new Date(new Date().toLocaleString('en-US', { timeZone: zone })) : new Date();
+    const all = Math.floor((now - new Date(now).setHours(0, 0, 0, 0)) / 1000);
+    turn('s', all * 6); turn('m', all / 10); turn('h', all / 120);
+    root.setAttribute('aria-label', now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+  };
+  tick();
+  setInterval(() => { if (root.isConnected) tick(); }, 1000);
+});
+</script>

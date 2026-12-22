@@ -1,0 +1,95 @@
+<!--
+{
+  "name": "Appointment ticket",
+  "about": "A visit confirmation printed as a ticket, with a stub that tears off to check in.",
+  "motion": "The toothbrush does its rounds, then the stub rips along the perforation, swings loose and says you are checked in.",
+  "notes": ["The perforation is a radial-gradient mask on both halves, so the torn edge is real and works on any background."],
+  "tags": ["ticket", "appointment", "booking", "dentist", "pass", "confirmation", "tear"],
+  "size": "w",
+  "frame": [516, 194],
+  "ground": "cobalt",
+  "controls": [
+    { "var": "--c1", "label": "Stub", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Ticket", "type": "color", "role": "accent" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 },
+    { "key": "shop", "label": "Business", "type": "text", "max": 24 },
+    { "key": "time", "label": "Time", "type": "text", "max": 5 },
+    { "key": "note", "label": "Details", "type": "text", "max": 36 }
+  ],
+  "demo": { "click": ".visit-ticket-stub", "every": 2600 }
+}
+-->
+<style>
+.visit-ticket {
+  --c1: #ff5a36;
+  --c2: #ffdf8e;
+  --speed: 1;
+  position: relative;
+  width: 516px;
+  height: 194px;
+}
+.visit-ticket-main, .visit-ticket-stub { position: absolute; top: 9px; height: 168px; }
+.visit-ticket-main { left: 6px; width: 352px; color: #121211; color: oklch(from var(--c2) clamp(.17, (.62 - l) * 999, 1) 0 0); }
+.visit-ticket-stub { left: 358px; width: 144px; padding: 0; border: 0; background: none; font: inherit; color: #121211; color: oklch(from var(--c1) clamp(.17, (.62 - l) * 999, 1) 0 0); cursor: pointer; transform-origin: 0 100%; transition: transform calc(.95s / var(--speed)) linear(0, .33 7%, .87 16%, 1.13 24%, 1.17 29%, 1.08 40%, .97 53%, .97 62%, 1.01 78%, 1); }
+.visit-ticket-paper { position: absolute; inset: 0; }
+.visit-ticket-main::before, .visit-ticket-stub::before { content: ""; position: absolute; inset: 12px 10px 0; border-radius: 16px; box-shadow: 0 16px 20px -4px rgb(3 6 45 / .62); }
+.visit-ticket-main .visit-ticket-paper { --x: 100%; border-radius: 18px 0 0 18px; background: linear-gradient(100deg, color-mix(in oklab, var(--c2) 88%, #fff), var(--c2) 60%); }
+.visit-ticket-stub .visit-ticket-paper { --x: 0%; border-radius: 0 18px 18px 0; background: linear-gradient(100deg, var(--c1) 50%, color-mix(in oklab, var(--c1) 90%, #000)); }
+.visit-ticket-paper { -webkit-mask: radial-gradient(circle at var(--x) 7px, #0000 3.2px, #000 3.8px) 0 0 / 100% 14px, radial-gradient(circle at var(--x) 0, #0000 13px, #000 13.6px), radial-gradient(circle at var(--x) 100%, #0000 13px, #000 13.6px); -webkit-mask-composite: source-in; mask: radial-gradient(circle at var(--x) 7px, #0000 3.2px, #000 3.8px) 0 0 / 100% 14px, radial-gradient(circle at var(--x) 0, #0000 13px, #000 13.6px), radial-gradient(circle at var(--x) 100%, #0000 13px, #000 13.6px); mask-composite: intersect; }
+.visit-ticket-stub:hover { transform: translate(3px, 1px) rotate(1.6deg); }
+.visit-ticket-stub[aria-pressed="true"] { transform: translate(11px, -3px) rotate(6.5deg); }
+.visit-ticket-stub:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 12px; }
+.visit-ticket-main p { position: absolute; left: 22px; margin: 0; }
+.visit-ticket-main .visit-ticket-shop { top: 16px; font-size: 16px; line-height: 1.2; font-weight: 600; }
+.visit-ticket-main .visit-ticket-time { top: 37px; left: 19px; font-size: 80px; line-height: 1; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+.visit-ticket-main .visit-ticket-day { top: 54px; left: auto; right: 24px; width: 118px; font-size: 21px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; }
+.visit-ticket-main .visit-ticket-note { right: 24px; top: 126px; padding-top: 9px; border-top: 2px solid; font-size: 15px; line-height: 1.2; }
+.visit-ticket-stub svg { position: absolute; left: 12px; top: 8px; width: 124px; height: 114px; overflow: visible; }
+.visit-ticket-brush { animation: visit-ticket-brush calc(5.2s / var(--speed)) cubic-bezier(.45, 0, .55, 1) infinite; }
+.visit-ticket-foam circle { transform-box: fill-box; transform-origin: center; animation: visit-ticket-foam calc(5.2s / var(--speed)) cubic-bezier(.22, 1, .36, 1) infinite both; }
+.visit-ticket-foam circle:nth-child(2) { animation-delay: calc(.2s / var(--speed)); }
+.visit-ticket-foam circle:nth-child(3) { animation-delay: calc(.38s / var(--speed)); }
+.visit-ticket-foam circle:nth-child(4) { animation-delay: calc(.5s / var(--speed)); }
+.visit-ticket-say { position: absolute; left: 0; right: 0; bottom: 17px; font-size: 16px; line-height: 22px; font-weight: 700; text-align: center; transition: opacity .22s, transform calc(.45s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
+.visit-ticket-done, .visit-ticket-stub[aria-pressed="true"] .visit-ticket-ask { opacity: 0; transform: translateY(9px); }
+.visit-ticket-stub[aria-pressed="true"] .visit-ticket-done { opacity: 1; transform: none; }
+@keyframes visit-ticket-brush { 0%, 58%, 100% { transform: translate(5px, 1px); } 8% { transform: translate(-30px, 3px); } 16% { transform: translate(6px, 7px); } 24% { transform: translate(-31px, 10px); } 32% { transform: translate(5px, 13px); } 40% { transform: translate(-29px, 10px); } }
+@keyframes visit-ticket-foam { 0%, 9% { transform: scale(0); opacity: 1; } 22%, 62% { transform: none; opacity: 1; } 74%, 100% { transform: translateY(-9px) scale(1.25); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .visit-ticket *, .visit-ticket .visit-ticket-foam circle { animation: none; transition: none; }
+}
+</style>
+
+<div class="visit-ticket">
+  <button class="visit-ticket-stub" type="button" aria-pressed="false">
+    <span class="visit-ticket-paper"></span>
+    <svg viewBox="0 0 124 114" aria-hidden="true">
+      <path d="M31 20c12-9 24 0 32 0s20-9 32 0c14 11 11 32 4 45-6 12-6 37-16 37-9 0-7-25-20-25S52 102 43 102c-10 0-10-25-16-37-7-13-10-34 4-45z" fill="#fffdf8"/>
+      <path d="M82 16c5-1 9 1 13 4 14 11 11 32 4 45-6 12-6 37-16 37-4 0-6-6-7-12 9-10 8-22 13-34s7-28-7-40z" fill="#121211" fill-opacity=".13"/>
+      <path d="M33 32q4-7 13-6" fill="none" stroke="#fff" stroke-width="0"/><path d="M33 47q-3-12 5-18" fill="none" stroke="color-mix(in oklab, var(--c1) 26%, #fff)" stroke-width="6" stroke-linecap="round"/>
+      <g class="visit-ticket-foam" fill="#fffdf8" stroke="color-mix(in oklab, var(--c1) 40%, #fff)" stroke-width="2.4"><circle cx="24" cy="58" r="9"/><circle cx="38" cy="70" r="11"/><circle cx="19" cy="72" r="6"/><circle cx="54" cy="64" r="7"/></g>
+      <g class="visit-ticket-brush"><g transform="rotate(-24 60 44)"><path d="M43 47h6v13h-6zM51 47h6v14h-6zM59 47h6v14h-6zM67 47h6v13h-6z" fill="#dff2fb" stroke="#8db9d4" stroke-width="1.4"/><path d="M42 36h34q14 0 26-3l22-3a9 9 0 0 1 1 18l-23 1q-13 2-26 2H42a7.5 7.5 0 0 1 0-15z" fill="#2034cb"/><path d="M104 36.5l20-2.5" stroke="#fff" stroke-opacity=".5" stroke-width="3.6" stroke-linecap="round"/></g></g>
+    </svg>
+    <span class="visit-ticket-say visit-ticket-ask">Check in</span>
+    <span class="visit-ticket-say visit-ticket-done" aria-hidden="true">You are in</span>
+  </button>
+  <div class="visit-ticket-main">
+    <div class="visit-ticket-paper">
+      <p class="visit-ticket-shop" data-edit="shop">Quay Street Dental</p>
+      <p class="visit-ticket-time" data-edit="time">9:40</p>
+      <p class="visit-ticket-day">Wednesday 14 April</p>
+      <p class="visit-ticket-note" data-edit="note">Check-up with Dr. Osei, room 2</p>
+    </div>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.visit-ticket').forEach(root => {
+  const stub = root.querySelector('.visit-ticket-stub');
+  stub.addEventListener('click', () => {
+    const torn = stub.getAttribute('aria-pressed') !== 'true';
+    stub.setAttribute('aria-pressed', torn);
+    root.querySelector('.visit-ticket-ask').setAttribute('aria-hidden', torn);
+    root.querySelector('.visit-ticket-done').setAttribute('aria-hidden', !torn);
+  });
+});
+</script>

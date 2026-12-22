@@ -1,0 +1,116 @@
+<!--
+{
+  "name": "House seats",
+  "about": "The seating plan of a small theater, filling up as people book in pairs.",
+  "motion": "Two seats at a time pop up in the picked color, then settle as sold. When the house is nearly full, the rows clear in a wave.",
+  "notes": [
+    "The bookings are sample data. Mark a seat sold with the class house-seats-sold.",
+    "Every seat is a button with its row and number. Choosing one also picks the free seat beside it."
+  ],
+  "tags": ["seat map", "booking", "heat map", "theater", "cinema", "tickets", "occupancy", "seats"],
+  "size": "t",
+  "frame": [294, 494],
+  "ground": "plum",
+  "controls": [
+    { "var": "--c1", "label": "Picked", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Free", "type": "color" },
+    { "var": "--c3", "label": "Curtain", "type": "color", "role": "accent" },
+    { "var": "--curve", "label": "Row curve", "type": "range", "min": 0, "max": 2.2, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2.5, "step": 0.05 },
+    { "key": "show", "label": "Show", "type": "text", "max": 20 }
+  ]
+}
+-->
+<style>
+.house-seats {
+  --c1: #ffdf8e;
+  --c2: #f3cfc6;
+  --c3: #a43255;
+  --curve: 1.3;
+  --speed: 1;
+  position: relative;
+  width: 294px;
+  height: 494px;
+  color: #fff;
+}
+.house-seats-stage { position: absolute; left: 7px; top: 4px; width: 280px; height: 84px; overflow: visible; }
+.house-seats-stage p { position: absolute; left: 0; right: 0; top: 41px; margin: 0; font-size: 19px; line-height: 24px; font-weight: 700; letter-spacing: -.02em; text-align: center; color: #2b0f1c; }
+.house-seats-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.house-seats-rows { position: absolute; left: 0; right: 0; top: 100px; }
+.house-seats-row { position: absolute; left: 0; width: 100%; height: 34px; }
+.house-seats-seat { position: absolute; top: 0; width: 33px; height: 34px; padding: 0; border: 0; background: none; color: var(--c2); cursor: pointer; transform: translateY(var(--y)); -webkit-tap-highlight-color: transparent; }
+.house-seats-seat i { position: absolute; left: 3px; top: 2px; width: 27px; height: 28px; transform-origin: 50% 90%; }
+.house-seats-seat i::before { content: ""; position: absolute; left: 3px; right: 3px; top: 0; height: 21px; border-radius: 9px 9px 4px 4px; background: linear-gradient(color-mix(in oklab, currentColor 82%, #fff), currentColor 60%); transition: background-color .3s; }
+.house-seats-seat i::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 15px; border-radius: 5px 5px 7px 7px; background: linear-gradient(90deg, color-mix(in oklab, currentColor 84%, #30051a) 0 4px, transparent 4px 23px, color-mix(in oklab, currentColor 74%, #30051a) 23px), linear-gradient(transparent 5px, color-mix(in oklab, currentColor 74%, #30051a) 5px 6.500px, color-mix(in oklab, currentColor 94%, #fff) 6.500px); box-shadow: 1px 4px 4px rgb(16 0 8 / .5); }
+.house-seats-sold { color: color-mix(in oklab, var(--c3) 46%, #2b0f1c); cursor: default; }
+.house-seats-picked { color: var(--c1); }
+.house-seats-picked i { animation: house-seats-pop .62s linear(0, .42 10%, 1.02 22%, 1.19 32%, .95 52%, 1.03 70%, 1); }
+.house-seats-freed i { animation: house-seats-free .5s cubic-bezier(.22, 1, .36, 1); }
+.house-seats-seat:focus-visible { outline: 3px solid var(--c1); outline-offset: -1px; border-radius: 9px; }
+.house-seats-foot { position: absolute; left: 7px; right: 7px; bottom: 6px; height: 58px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; border-radius: 17px; background: #fffaf3; color: #2b0f1c; box-shadow: 5px 13px 16px -5px rgb(16 0 8 / .7); }
+.house-seats-foot b { font-size: 21px; line-height: 26px; letter-spacing: -.03em; }
+.house-seats-foot span { font-size: 17px; line-height: 24px; font-variant-numeric: tabular-nums; }
+@keyframes house-seats-pop { from { transform: scale(.45); } }
+@keyframes house-seats-free { from { transform: translateY(7px) scale(.8); } }
+@media (prefers-reduced-motion: reduce) {
+  .house-seats-picked i, .house-seats-freed i { animation: none; }
+}
+</style>
+
+<div class="house-seats" role="group" aria-label="Sample seating plan">
+  <div class="house-seats-stage">
+    <svg viewBox="0 0 280 84" aria-hidden="true"><path d="M8 28H272V72Q206 84 140 84T8 72z" fill="#fff3dc"/><path d="M8 66Q74 77 140 77T272 66V72Q206 84 140 84T8 72z" fill="#c98f62"/><path d="M0 0H280V60Q262 62 258 34H22Q18 62 0 60z" fill="color-mix(in oklab, var(--c3) 74%, #000)"/><path d="M0 0H12Q14 40 4 60H0zM18 0H28Q26 34 14 56 20 30 18 0zM280 0H268Q266 40 276 60H280zM262 0H252Q254 34 266 56 260 30 262 0z" fill="var(--c3)"/><path d="M22 0H258V20Q246 40 228.500 26 217 42 199 28 187 44 169.500 29 158 45 140 30 122 45 110.500 29 93 44 81 28 63 42 51.500 26 34 40 22 20z" fill="var(--c3)"/><path d="M22 14V20Q34 40 51.500 26 63 42 81 28 93 44 110.500 29 122 45 140 30 158 45 169.500 29 187 44 199 28 217 42 228.500 26 246 40 258 20V14Q246 34 228.500 20 217 36 199 22 187 38 169.500 23 158 39 140 24 122 39 110.500 23 93 38 81 22 63 36 51.500 20 34 34 22 14z" fill="var(--c1)"/></svg>
+    <p data-edit="show">Friday, 7:30</p>
+  </div>
+  <div class="house-seats-rows"></div>
+  <div class="house-seats-foot"><b>Pick two seats</b><span>$24</span></div>
+</div>
+<script>
+document.querySelectorAll('.house-seats').forEach(root => {
+  const ROWS = 'ABCDEFGH', SEATS = 8, PRICE = 12, PITCH = 40;
+  const rows = root.querySelector('.house-seats-rows'), foot = root.querySelector('.house-seats-foot');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  // Where the sample visitors sit: the first number is the row, the second the left seat of the pair
+  const ORDER = [[3, 3], [4, 5], [2, 1], [4, 1], [5, 3], [1, 5], [3, 5], [6, 1], [2, 5], [5, 6], [3, 0], [0, 3], [6, 4], [1, 1], [5, 0], [7, 2]];
+  const seats = [];
+  let touched = 0, at = 0;
+  Array.from(ROWS, (name, r) => {
+    const row = document.createElement('div'); row.className = 'house-seats-row'; row.style.top = r * PITCH + 'px';
+    for (let s = 0; s < SEATS; s++) {
+      const seat = document.createElement('button'), off = s - (SEATS - 1) / 2;
+      seat.type = 'button'; seat.className = 'house-seats-seat'; seat.append(document.createElement('i'));
+      seat.style.left = 8 + s * 33 + (s >= SEATS / 2 ? 14 : 0) + 'px';
+      seat.style.setProperty('--y', `calc(${(off * off * -.62 + 6).toFixed(2)}px * var(--curve))`);
+      seat.setAttribute('aria-label', `Row ${name}, seat ${s + 1}`);
+      seat.addEventListener('click', e => { if (e.isTrusted) touched = Date.now(); const pair = seats[r][s + 1] && open(r, s + 1) ? s : s - 1; if (open(r, s)) pick(r, pair >= 0 && open(r, pair) ? pair : s); });
+      row.append(seat); (seats[r] ||= []).push(seat);
+    }
+    rows.append(row);
+  });
+  const open = (r, s) => !seats[r][s].classList.contains('house-seats-sold');
+  const pick = (r, s) => {
+    const pair = [seats[r][s], seats[r][s + 1]].filter(seat => seat && !seat.classList.contains('house-seats-sold'));
+    seats.flat().forEach(seat => { const on = pair.includes(seat); seat.classList.remove('house-seats-freed'); seat.classList.toggle('house-seats-picked', on); seat.setAttribute('aria-pressed', on); });
+    foot.children[0].textContent = `Row ${ROWS[r]}, ` + (pair.length > 1 ? `seats ${s + 1} and ${s + 2}` : `seat ${s + 1}`);
+    foot.children[1].textContent = '$' + PRICE * pair.length;
+  };
+  const sell = () => seats.flat().forEach(seat => { if (seat.classList.contains('house-seats-picked')) { seat.classList.remove('house-seats-picked'); seat.classList.add('house-seats-sold'); seat.disabled = true; } });
+  const free = () => seats.forEach((row, r) => row.forEach((seat, s) => setTimeout(() => {
+    if (!seat.classList.contains('house-seats-sold')) return;
+    seat.classList.remove('house-seats-sold'); seat.classList.add('house-seats-freed'); seat.disabled = false;
+  }, r * 60 + Math.abs(s - 3.5) * 40)));
+  const next = () => {
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    let wait = 1150;
+    if (Date.now() - touched > 9000) {
+      sell();
+      if (at < ORDER.length) pick(...ORDER[at++]); else { at = 0; free(); wait = 1500; }
+    }
+    setTimeout(next, wait / speed);
+  };
+  // Start with some of the house already sold, so it never looks empty.
+  for (; at < 6; at++) { pick(...ORDER[at]); if (at < 5) sell(); }
+  if (!calm.matches) setTimeout(next, 900);
+});
+</script>

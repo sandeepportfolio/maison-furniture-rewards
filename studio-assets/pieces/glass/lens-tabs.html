@@ -1,0 +1,81 @@
+<!--
+{
+  "name": "Lens tabs",
+  "about": "A frosted tab bar across a café awning, with a clear lens that magnifies the tab you are on.",
+  "motion": "The lens slides to the chosen tab and overshoots a little, enlarging the stripes and the word under it as it goes.",
+  "notes": [
+    "The lens holds a second, larger copy of the awning and the labels. It moves one way while the copy moves the other, on the same timing.",
+    "These are real radio buttons, so arrow keys work."
+  ],
+  "tags": ["tabs", "navigation", "segmented control", "lens", "magnifier", "awning", "cafe", "glass"],
+  "size": "w",
+  "frame": [544, 192],
+  "ground": "sky",
+  "controls": [
+    { "var": "--c1", "label": "Stripes", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Cloth", "type": "color", "role": "accent" },
+    { "var": "--zoom", "label": "Magnify", "type": "range", "min": 1, "max": 1.6, "step": 0.02 },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 2, "max": 20, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "toggle": ".lens-tabs-input", "every": 2100 }
+}
+-->
+<style>
+.lens-tabs {
+  --c1: #ff5a36;
+  --c2: #fff8ea;
+  --zoom: 1.24;
+  --frost: 9px;
+  --speed: 1;
+  --at: 0;
+  --x: calc(var(--at) * 121px);
+  --slide: transform calc(.95s / var(--speed)) linear(0, .012 2%, .19 9%, .62 19%, .93 28%, 1.06 36%, 1.082 41%, 1.05 50%, 1.004 61%, .99 70%, .996 82%, 1);
+  position: relative;
+  width: 544px;
+  height: 192px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #121211;
+}
+.lens-tabs:has(.lens-tabs-input:nth-of-type(2):checked) { --at: 1; }
+.lens-tabs:has(.lens-tabs-input:nth-of-type(3):checked) { --at: 2; }
+.lens-tabs:has(.lens-tabs-input:nth-of-type(4):checked) { --at: 3; }
+.lens-tabs-cloth { position: absolute; inset: 0; width: 544px; height: 192px; overflow: visible; }
+.lens-tabs-main { filter: drop-shadow(0 14px 9px color-mix(in srgb, var(--c1) 22%, #1d3a5266)); }
+.lens-tabs-flap { transform-box: fill-box; transform-origin: 50% 0; animation: lens-tabs-flap calc(3.2s / var(--speed)) ease-in-out infinite; animation-delay: calc(var(--i) * .16s / var(--speed) - 3s); }
+.lens-tabs-bar { position: absolute; left: 24px; top: 32px; box-sizing: border-box; width: 496px; height: 74px; border-radius: 37px; background: linear-gradient(170deg, #ffffffbd, #ffffff78 48%, #ffffff9c); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.8); backdrop-filter: blur(var(--frost)) saturate(1.8); box-shadow: inset 0 1.5px 0 #fff, inset 1px 0 0 #ffffff99, inset 0 -1px 0 #ffffff66, 0 1px 2px #0003, 0 16px 20px -10px color-mix(in srgb, var(--c1) 45%, #1d1004b3); }
+.lens-tabs-input { position: absolute; opacity: 0; pointer-events: none; }
+.lens-tabs-words { position: absolute; left: 30px; top: 38px; display: grid; grid-template-columns: repeat(4, 121px); }
+.lens-tabs-words > * { display: grid; place-items: center; height: 62px; font-size: 19px; font-weight: 500; letter-spacing: -.01em; cursor: pointer; }
+.lens-tabs-lens { position: absolute; left: 26px; top: 25px; width: 129px; height: 88px; border-radius: 44px; overflow: hidden; transform: translateX(var(--x)); transition: var(--slide); pointer-events: none; }
+.lens-tabs-copy { position: absolute; left: 0; top: 0; width: 544px; height: 192px; transform-origin: 0 0; transform: translate(calc(64.5px - var(--zoom) * (90.5px + var(--x))), calc(44px - var(--zoom) * 69px)) scale(var(--zoom)); transition: var(--slide); }
+.lens-tabs-copy .lens-tabs-words { z-index: 1; }
+.lens-tabs-copy::after { content: ""; position: absolute; inset: 0; background: #ffffff8a; }
+.lens-tabs-rim { position: absolute; left: 26px; top: 25px; width: 129px; height: 88px; border-radius: 44px; transform: translateX(var(--x)); transition: var(--slide); pointer-events: none; background: linear-gradient(160deg, #ffffff8c, #fff0 34% 70%, #ffffff4d); box-shadow: inset 0 0 0 1px #ffffff80, inset 0 2px 1px #fff, inset 0 -2px 1px #ffffffd9, inset 7px 0 9px -6px #ffffffe6, inset -7px 0 9px -6px #ffffffb3, inset 0 -10px 14px -10px #00000040, 0 0 0 1px color-mix(in srgb, var(--c1) 30%, #00000026), 0 2px 3px #00000033, 0 20px 20px -10px #1d100480; }
+.lens-tabs-input:focus-visible ~ .lens-tabs-rim { outline: 3px solid #121211; outline-offset: 3px; }
+@keyframes lens-tabs-flap { 0%, 100% { transform: scaleY(1) skewX(0); } 30% { transform: scaleY(.9) skewX(-4deg); } 62% { transform: scaleY(1.05) skewX(3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .lens-tabs-flap { animation: none; }
+  .lens-tabs { --slide: none; }
+}
+</style>
+
+<fieldset class="lens-tabs" aria-label="Sections">
+  <input class="lens-tabs-input" type="radio" name="lens-tabs" id="lens-tabs-1" checked>
+  <input class="lens-tabs-input" type="radio" name="lens-tabs" id="lens-tabs-2">
+  <input class="lens-tabs-input" type="radio" name="lens-tabs" id="lens-tabs-3">
+  <input class="lens-tabs-input" type="radio" name="lens-tabs" id="lens-tabs-4">
+  <svg class="lens-tabs-cloth lens-tabs-main" viewBox="0 0 544 192" aria-hidden="true"><g id="lens-tabs-awning">
+    <path d="M22 4H522L544 124H0z" fill="var(--c2)"/>
+    <path d="M22 4H67.5L49.5 124H0zM113 4h45.5L148.4 124H98.9zM204 4h45.5l-1.7 120h-49.5zM295 4h45.5l6.2 120h-49.5zM386 4h45.5l14.2 120h-49.5zM477 4H522l22 120h-49.5z" fill="var(--c1)"/>
+    <path d="M22 4H522L525 20H19z" fill="#000" opacity=".12"/><path d="M4 102H540L544 124H0z" fill="#fff" opacity=".28"/>
+    <g fill="color-mix(in oklab, var(--c1) 86%, #000)"><path class="lens-tabs-flap" style="--i:0" d="M0 124h49.5v26a24.7 24.7 0 0 1-49.5 0z"/><path class="lens-tabs-flap" style="--i:2" d="M98.9 124h49.5v26a24.7 24.7 0 0 1-49.5 0z"/><path class="lens-tabs-flap" style="--i:4" d="M197.8 124h49.5v26a24.7 24.7 0 0 1-49.5 0z"/><path class="lens-tabs-flap" style="--i:6" d="M296.7 124h49.5v26a24.7 24.7 0 0 1-49.5 0z"/><path class="lens-tabs-flap" style="--i:8" d="M395.6 124h49.5v26a24.7 24.7 0 0 1-49.5 0z"/><path class="lens-tabs-flap" style="--i:10" d="M494.5 124H544v26a24.7 24.7 0 0 1-49.5 0z"/></g>
+    <g fill="color-mix(in oklab, var(--c2) 84%, #b98d52)"><path class="lens-tabs-flap" style="--i:1" d="M49.5 124h49.4v26a24.7 24.7 0 0 1-49.4 0z"/><path class="lens-tabs-flap" style="--i:3" d="M148.4 124h49.4v26a24.7 24.7 0 0 1-49.4 0z"/><path class="lens-tabs-flap" style="--i:5" d="M247.3 124h49.4v26a24.7 24.7 0 0 1-49.4 0z"/><path class="lens-tabs-flap" style="--i:7" d="M346.2 124h49.4v26a24.7 24.7 0 0 1-49.4 0z"/><path class="lens-tabs-flap" style="--i:9" d="M445.1 124h49.4v26a24.7 24.7 0 0 1-49.4 0z"/></g>
+  </g></svg>
+  <div class="lens-tabs-bar"></div>
+  <div class="lens-tabs-words"><label for="lens-tabs-1">Breakfast</label><label for="lens-tabs-2">Lunch</label><label for="lens-tabs-3">Cakes</label><label for="lens-tabs-4">Find us</label></div>
+  <div class="lens-tabs-lens" aria-hidden="true"><div class="lens-tabs-copy"><svg class="lens-tabs-cloth" viewBox="0 0 544 192"><use href="#lens-tabs-awning"/></svg><div class="lens-tabs-words"><b>Breakfast</b><b>Lunch</b><b>Cakes</b><b>Find us</b></div></div></div>
+  <i class="lens-tabs-rim" aria-hidden="true"></i>
+</fieldset>

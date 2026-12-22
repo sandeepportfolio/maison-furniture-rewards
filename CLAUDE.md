@@ -11,6 +11,7 @@ Read this file first, then the doc for whatever you are about to touch.
 | [docs/runbook.md](docs/runbook.md) | Architecture, routes, how to run and deploy |
 | [docs/guesty.md](docs/guesty.md) | The OAuth quota, the token handoff, the MCP |
 | [docs/adding-a-property.md](docs/adding-a-property.md) | Adding a listing (23 places) |
+| [docs/studio-assets.md](docs/studio-assets.md) | The component library at /studio/assets, and adding a piece |
 | [docs/policies.md](docs/policies.md) | Standing decisions the owner has made |
 | [docs/known-issues.md](docs/known-issues.md) | Traps, past incidents, environment quirks |
 

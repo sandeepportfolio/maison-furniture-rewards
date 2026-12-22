@@ -1,0 +1,115 @@
+<!--
+{
+  "name": "Page arriving",
+  "about": "A shop's home page that starts as soft placeholder shapes and fills in, piece by piece, where they stood.",
+  "motion": "A light passes over the placeholders, then type is wiped in line by line, the picture opens from the bottom, the button springs and the shelf of loaves rises in turn.",
+  "notes": [
+    "Placeholders and content share one grid, so nothing on the page moves when the real thing arrives.",
+    "The is-ready class does all of it. In your site, add it when the data is in and leave out the script, which only loops the show."
+  ],
+  "tags": ["skeleton", "loader", "placeholder", "page", "website", "bakery", "shop", "content"],
+  "size": "l",
+  "frame": [600, 474],
+  "ground": "pine",
+  "controls": [
+    { "var": "--c1", "label": "Brand", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Picture", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Page", "type": "color" },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 24, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "headline", "label": "Headline", "type": "text", "max": 13 }
+  ]
+}
+-->
+<style>
+.page-arrives {
+  --c1: #d03c1a;
+  --c2: #ffcf6b;
+  --c3: #fffcf5;
+  --round: 12px;
+  --speed: 1;
+  --bone: color-mix(in oklab, var(--c3) 88%, #7a5c3a);
+  position: relative;
+  width: 600px;
+  height: 474px;
+  color: #1f1a17;
+  line-height: 1.1;
+}
+.page-arrives p { margin: 0; }
+.page-arrives svg { display: block; }
+.page-arrives-win { position: absolute; left: 8px; top: 4px; width: 584px; height: 454px; border-radius: 16px; overflow: hidden; background: var(--c3); }
+.page-arrives-back { position: absolute; left: 20px; top: 20px; width: 576px; height: 450px; border-radius: 18px; background: #04140d; opacity: .5; }
+.page-arrives-bar { position: absolute; inset: 0 0 auto; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: color-mix(in oklab, var(--c3) 88%, #6b5a48); }
+.page-arrives-bar i { width: 11px; height: 11px; border-radius: 50%; background: color-mix(in oklab, var(--c3) 62%, #6b5a48); }
+.page-arrives-bar p { flex: 0 1 260px; margin: 0 auto; padding: 6px 0; border-radius: 8px; background: var(--c3); font-size: 13px; text-align: center; transform: translateX(-24px); }
+.page-arrives-line { position: absolute; left: 0; top: 40px; width: 100%; height: 3px; background: var(--c1); transform: scaleX(.7); transform-origin: 0 0; transition: transform calc(2.6s / var(--speed)) cubic-bezier(.1, .7, .3, 1); }
+.page-arrives-x { position: absolute; --wait: 0s; }
+.page-arrives-x > :not(u) { position: relative; opacity: 0; transition: opacity .3s, transform 0s .3s, clip-path 0s .3s; }
+.page-arrives-x u { position: absolute; inset: 0; border-radius: min(var(--round), 7px); background: var(--bone); transition: opacity calc(.3s / var(--speed)) ease var(--wait); }
+.page-arrives-round > u { border-radius: var(--round); }
+.page-arrives-wipe > :not(u) { clip-path: inset(-10% 100% -20% 0); transform: translateX(-10px); }
+.page-arrives-open > :not(u) { clip-path: inset(100% 0 0 0 round var(--round)); }
+.page-arrives-pop > :not(u) { transform: scale(.72); }
+.page-arrives-rise > :not(u) { transform: translateY(28px); }
+.page-arrives.is-ready .page-arrives-x { --wait: calc(var(--d) * .1s / var(--speed)); }
+.page-arrives.is-ready .page-arrives-x u { opacity: 0; transition-delay: calc(var(--wait) + .18s / var(--speed)); }
+.page-arrives.is-ready .page-arrives-x > :not(u) { opacity: 1; transform: none; transition: opacity .12s var(--wait), transform calc(.8s / var(--speed)) cubic-bezier(.22, 1, .36, 1) var(--wait), clip-path calc(.8s / var(--speed)) cubic-bezier(.22, 1, .36, 1) var(--wait); }
+.page-arrives.is-ready .page-arrives-wipe > :not(u) { clip-path: inset(-10% -4% -20% 0); }
+.page-arrives.is-ready .page-arrives-open > :not(u) { clip-path: inset(0 round var(--round)); transition-timing-function: linear, linear, cubic-bezier(.65, 0, .2, 1); }
+.page-arrives.is-ready .page-arrives-pop > :not(u) { transition-timing-function: linear, cubic-bezier(.3, 1.8, .5, 1), linear; }
+.page-arrives.is-ready .page-arrives-line { opacity: 0; transform: none; transition: transform .35s ease-out, opacity .3s .4s; }
+.page-arrives-h { font-size: 45px; font-weight: 700; letter-spacing: -.035em; line-height: 48px; white-space: nowrap; }
+.page-arrives-btn { display: grid; place-items: center; height: 100%; border-radius: var(--round); background: var(--c1); color: oklch(from var(--c1) clamp(.16, (.64 - l) * 999, 1) 0 0); font-size: 16px; font-weight: 600; }
+.page-arrives-pic { height: 100%; overflow: hidden; border-radius: var(--round); background: var(--c2); }
+.page-arrives-card { display: flex; align-items: center; gap: 12px; height: 100%; font-size: 15px; font-weight: 600; }
+.page-arrives-card svg { flex: none; border-radius: min(var(--round), 14px); background: color-mix(in oklab, var(--c2) 45%, var(--c3)); }
+.page-arrives-card span { display: block; margin-top: 5px; font-weight: 400; color: #5b4f47; }
+.page-arrives-light { position: absolute; top: 43px; bottom: 0; left: -240px; width: 200px; background: linear-gradient(100deg, #fff0, #ffffffb8 50%, #fff0); transition: opacity .2s; }
+.page-arrives:not(.is-ready) .page-arrives-light { animation: page-arrives-light calc(1.5s / var(--speed)) cubic-bezier(.4, 0, .5, 1) infinite; }
+.page-arrives.is-ready .page-arrives-light { opacity: 0; }
+.page-arrives-steam { stroke-dasharray: 30 90; animation: page-arrives-steam calc(3.6s / var(--speed)) linear infinite; }
+@keyframes page-arrives-light { to { transform: translateX(860px); } }
+@keyframes page-arrives-steam { from { stroke-dashoffset: 34; } to { stroke-dashoffset: -86; } }
+@media (prefers-reduced-motion: reduce) { .page-arrives *, .page-arrives .page-arrives-x u, .page-arrives.is-ready .page-arrives-x > :not(u) { animation: none; transition: none; } }
+</style>
+
+<div class="page-arrives is-ready" role="status" aria-label="Loading">
+  <div class="page-arrives-back"></div>
+  <div class="page-arrives-win" aria-hidden="true">
+    <div class="page-arrives-bar"><i></i><i></i><i></i><p>Hollis Bakery, Mill Lane</p></div>
+    <div class="page-arrives-line"></div>
+    <div class="page-arrives-x page-arrives-wipe" style="--d:4;left:28px;top:64px;width:96px;height:26px"><u></u><p style="font-size:22px;font-weight:700;letter-spacing:-.03em;line-height:26px;color:oklch(from var(--c1) min(l, .54) c h)">Hollis</p></div>
+    <div class="page-arrives-x page-arrives-wipe" style="--d:5;left:378px;top:67px;width:178px;height:20px"><u style="left:0px;top:3px;width:38px;height:14px;right:auto;bottom:auto"></u><u style="left:66px;top:3px;width:42px;height:14px;right:auto;bottom:auto"></u><u style="left:125px;top:3px;width:52px;height:14px;right:auto;bottom:auto"></u><p style="display:flex;justify-content:space-between;font-size:15px;line-height:20px"><span>Bread</span><span>Cakes</span><span>Visit us</span></p></div>
+    <div class="page-arrives-x page-arrives-wipe" style="--d:7;left:28px;top:124px;width:262px;height:42px"><u style="left:0px;top:6px;width:240px;height:34px;right:auto;bottom:auto"></u><p class="page-arrives-h" data-edit="headline">Bread is out</p></div>
+    <div class="page-arrives-x page-arrives-wipe" style="--d:9;left:28px;top:174px;width:216px;height:42px"><u style="left:0px;top:6px;width:184px;height:34px;right:auto;bottom:auto"></u><p class="page-arrives-h">by seven.</p></div>
+    <div class="page-arrives-x page-arrives-wipe" style="--d:11;left:28px;top:232px;width:246px;height:44px"><u style="left:0px;top:4px;width:244px;height:14px;right:auto;bottom:auto"></u><u style="left:0px;top:26px;width:122px;height:14px;right:auto;bottom:auto"></u><p style="font-size:16px;line-height:22px;color:#4a4039">Baked on Mill Lane every morning except Monday.</p></div>
+    <div class="page-arrives-x page-arrives-pop page-arrives-round" style="--d:14;left:28px;top:296px;width:146px;height:44px"><u></u><div class="page-arrives-btn">Order a loaf</div></div>
+    <div class="page-arrives-x page-arrives-open page-arrives-round" style="--d:8;left:314px;top:112px;width:242px;height:228px"><u><svg width="242" height="228" viewBox="0 0 242 228" fill="none" stroke="var(--c3)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M91 90h60q6 0 6 6v44q0 6-6 6H91q-6 0-6-6V96q0-6 6-6ZM87 138l20-20 16 16 10-9 22 18"/><circle cx="138" cy="108" r="3"/></svg></u><div class="page-arrives-pic">
+      <svg width="242" height="228" viewBox="0 0 242 228" fill="none" stroke-linecap="round">
+        <circle cx="178" cy="66" r="44" fill="color-mix(in oklab, var(--c2) 45%, #fff)"/>
+        <path d="M0 172h242v56H0z" fill="var(--c1)"/><path d="M0 172h242" stroke="color-mix(in oklab, var(--c1) 70%, #fff)" stroke-width="4"/>
+        <g stroke="#fff" stroke-width="6"><path class="page-arrives-steam" d="M86 86q-12-14 0-28t0-30"/><path class="page-arrives-steam" d="M120 80q-12-14 0-28t0-30" style="animation-delay:-1s"/></g>
+        <path d="M30 182h176q8 0 8 7t-8 7H30q-8 0-8-7t8-7Z" fill="#7a4a22"/><path d="M30 182h176" stroke="#a86a35" stroke-width="4"/>
+        <path d="M40 180q-14-4-12-26 5-50 92-50t92 50q2 22-12 26Z" fill="#c9772b"/><path d="M38 150q8-38 82-38 50 0 70 20-26-9-66-9-62 0-86 27Z" fill="#eba650"/>
+        <path d="M78 146q8-22 22-28M112 146q8-23 22-29M146 146q8-21 20-26" stroke="#ffe7b8" stroke-width="8"/>
+      </svg></div></div>
+    <div class="page-arrives-x page-arrives-rise page-arrives-round" style="--d:16;left:28px;top:368px;width:164px;height:60px"><u style="width:60px;right:auto"></u><u style="left:72px;top:13px;width:78px;height:14px;right:auto;bottom:auto"></u><u style="left:72px;top:35px;width:34px;height:14px;right:auto;bottom:auto"></u><div class="page-arrives-card"><svg width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="31" r="19" fill="#c9772b"/><path d="M19 27q11 5 22 0M19 36q11 5 22 0" fill="none" stroke="#ffe7b8" stroke-width="4" stroke-linecap="round"/></svg><p>Sourdough<span>$8</span></p></div></div>
+    <div class="page-arrives-x page-arrives-rise page-arrives-round" style="--d:18.5;left:210px;top:368px;width:164px;height:60px"><u style="width:60px;right:auto"></u><u style="left:72px;top:13px;width:78px;height:14px;right:auto;bottom:auto"></u><u style="left:72px;top:35px;width:34px;height:14px;right:auto;bottom:auto"></u><div class="page-arrives-card"><svg width="60" height="60" viewBox="0 0 60 60"><path d="M14 46V25q-5-12 9-12h14q14 0 9 12v21Z" fill="#8a4a1e"/><path d="M19 42V26q-3-8 5-8h12q8 0 5 8v16Z" fill="#e2a45c"/></svg><p>Rye tin<span>$9</span></p></div></div>
+    <div class="page-arrives-x page-arrives-rise page-arrives-round" style="--d:21;left:392px;top:368px;width:164px;height:60px"><u style="width:60px;right:auto"></u><u style="left:72px;top:13px;width:78px;height:14px;right:auto;bottom:auto"></u><u style="left:72px;top:35px;width:34px;height:14px;right:auto;bottom:auto"></u><div class="page-arrives-card"><svg width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="19" fill="#c9772b"/><path d="M30 30q4-7 9-1 3 10-9 11-13-1-12-13 3-12 16-10 9 3 10 11" fill="none" stroke="#ffe7b8" stroke-width="4" stroke-linecap="round"/></svg><p>Honey bun<span>$4</span></p></div></div>
+    <div class="page-arrives-light"></div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.page-arrives').forEach(root => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // Show the finished page, then the placeholders, then let it arrive again.
+  const next = (ready, wait) => setTimeout(() => {
+    if (!root.isConnected) return;
+    root.classList.toggle('is-ready', ready);
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    next(!ready, (ready ? 6400 : 2300) / speed);
+  }, wait);
+  next(false, 1300);
+});
+</script>

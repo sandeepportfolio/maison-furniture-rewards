@@ -1,0 +1,103 @@
+<!--
+{
+  "name": "Harbor sign-in",
+  "about": "A frosted sign-in form in front of a lighthouse at night.",
+  "motion": "The lamp swings its beam round to one side, flares as it faces you, then sweeps to the other. The swell rolls below.",
+  "notes": [
+    "The beam is one flat wedge scaled from 1 to -1, which reads as a turn. The flare is timed to the moment it is edge on.",
+    "Both fields have visible labels and the right autocomplete values, so password managers fill them."
+  ],
+  "tags": ["sign in", "login", "form", "password", "lighthouse", "guest house", "glass"],
+  "size": "t",
+  "frame": [272, 440],
+  "ground": "cobalt",
+  "controls": [
+    { "var": "--c1", "label": "Stripes", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Beam", "type": "color", "role": "accent" },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 2, "max": 28, "step": 1, "unit": "px" },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 6, "max": 36, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Heading", "type": "text", "max": 18 }
+  ],
+  "demo": { "type": ".sign-in-pane-email", "text": ["rosa@example.com"] }
+}
+-->
+<style>
+.sign-in-pane {
+  --c1: #ff5a36;
+  --c2: #ffdf8e;
+  --frost: 12px;
+  --round: 30px;
+  --speed: 1;
+  --turn: calc(7s / var(--speed));
+  --go: cubic-bezier(.45, 0, .55, 1);
+  position: relative;
+  width: 272px;
+  height: 440px;
+  color: #121211;
+}
+.sign-in-pane-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sign-in-pane-beam { transform-origin: 136px 66px; animation: sign-in-pane-beam var(--turn) var(--go) infinite; }
+.sign-in-pane-flare { transform-origin: 136px 66px; animation: sign-in-pane-flare calc(var(--turn) / 2) linear infinite; }
+.sign-in-pane-swell { animation: sign-in-pane-swell calc(5s / var(--speed)) var(--go) infinite alternate; }
+.sign-in-pane-swell + .sign-in-pane-swell { animation-direction: alternate-reverse; animation-duration: calc(6.5s / var(--speed)); }
+.sign-in-pane-glass { position: absolute; left: 6px; right: 6px; top: 142px; box-sizing: border-box; padding: 20px 16px 16px; border-radius: var(--round); background: linear-gradient(160deg, #ffffffc9, #ffffff80 46%, #ffffffa3); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.7); backdrop-filter: blur(var(--frost)) saturate(1.7); box-shadow: inset 0 1px 0 #fff, inset 1px 0 0 #ffffffb3, inset 0 -1px 0 #ffffff66, inset 0 -26px 28px -26px #fff, 0 1px 2px #0004, 0 26px 32px -16px #050a3ad9; }
+.sign-in-pane-glass h2 { margin: 0 4px 14px; font-size: 26px; font-weight: 600; line-height: 1.05; letter-spacing: -.03em; }
+.sign-in-pane-field { position: relative; display: block; margin-bottom: 8px; border-radius: calc(var(--round) * .52); background: #ffffffb8; box-shadow: inset 0 1.5px 2px #10164a33, inset 0 0 0 1px #10164a1f, 0 1px 0 #ffffffb3; transition: background-color .2s, box-shadow .2s; }
+.sign-in-pane-field span { position: absolute; left: 14px; top: 8px; font-size: 13px; line-height: 1.2; }
+.sign-in-pane-field input { box-sizing: border-box; width: 100%; height: 56px; padding: 22px 14px 6px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 17px; font-weight: 500; }
+.sign-in-pane-field:focus-within { background: #fff; box-shadow: inset 0 0 0 2.5px #121211; }
+.sign-in-pane-eye { position: absolute; right: 5px; top: 6px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: inherit; cursor: pointer; }
+.sign-in-pane-eye:focus-visible, .sign-in-pane-go:focus-visible { outline: 2.5px solid #121211; outline-offset: 2px; }
+.sign-in-pane-eye svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sign-in-pane-lid { stroke-dasharray: 26; stroke-dashoffset: 26; transition: stroke-dashoffset .3s cubic-bezier(.22, 1, .36, 1); }
+.sign-in-pane-eye[aria-pressed="false"] .sign-in-pane-lid { stroke-dashoffset: 0; }
+.sign-in-pane-go { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 54px; margin-top: 12px; padding: 0 18px; border: 0; border-radius: calc(var(--round) * .52); background: #121211; color: #fff; font: inherit; font-size: 18px; font-weight: 500; cursor: pointer; box-shadow: inset 0 1px 0 #fff5, 0 10px 12px -6px #0a0f3aa6; transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
+.sign-in-pane-go:active { transform: scale(.975); }
+.sign-in-pane-go svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
+.sign-in-pane-go:hover svg { transform: translateX(4px); }
+@keyframes sign-in-pane-beam { 0%, 26%, 100% { transform: scaleX(1); } 50%, 76% { transform: scaleX(-1); } }
+@keyframes sign-in-pane-flare { 0%, 64% { opacity: 0; transform: scale(.4); } 76% { opacity: 1; transform: scale(1); } 88%, 100% { opacity: 0; transform: scale(.4); } }
+@keyframes sign-in-pane-swell { from { transform: translateX(-9px); } to { transform: translateX(9px); } }
+@media (prefers-reduced-motion: reduce) {
+  .sign-in-pane-beam, .sign-in-pane-flare, .sign-in-pane-swell { animation: none; }
+  .sign-in-pane-flare { opacity: 0; }
+}
+</style>
+
+<form class="sign-in-pane">
+  <svg class="sign-in-pane-scene" viewBox="0 0 272 440" aria-hidden="true">
+    <defs>
+      <linearGradient id="sign-in-pane-a"><stop stop-color="var(--c2)"/><stop offset=".35" stop-color="var(--c2)" stop-opacity=".85"/><stop offset="1" stop-color="var(--c2)" stop-opacity="0"/></linearGradient>
+      <linearGradient id="sign-in-pane-b"><stop stop-color="#fff" stop-opacity=".22"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#05082e" stop-opacity=".42"/></linearGradient>
+      <clipPath id="sign-in-pane-c"><path d="M110 100H162L184 420H88z"/></clipPath>
+    </defs>
+    <path d="M24 30h.1M58 92h.1M210 20h.1M246 116h.1M84 14h.1M228 60h.1M18 128h.1" stroke="#fff" stroke-width="4.5" stroke-linecap="round" opacity=".8"/>
+    <path class="sign-in-pane-beam" d="M136 60L292 -6V122L136 78z" fill="url(#sign-in-pane-a)"/>
+    <path d="M40 424C44 402 76 392 104 396H168C200 390 228 404 232 424 226 436 46 436 40 424z" fill="#0b1258"/>
+    <g clip-path="url(#sign-in-pane-c)"><path d="M80 100H190V430H80z" fill="#fff8ea"/><path d="M80 100H190V146H80zM80 192H190V238H80zM80 284H190V330H80zM80 376H190V430H80z" fill="var(--c1)"/><path d="M80 100H190V430H80z" fill="url(#sign-in-pane-b)"/></g>
+    <path d="M129 120a7 7 0 0 1 14 0v12h-14z" fill="#0b1258"/>
+    <path d="M112 50H160V88H112z" fill="var(--c2)"/><path d="M112 50H160V88H112zM128 50V88M144 50V88" fill="none" stroke="#0b1258" stroke-width="4"/>
+    <path d="M106 50C108 26 126 18 136 18S164 26 166 50z" fill="var(--c1)"/><path d="M136 18C146 18 164 26 166 50H146C147 34 142 24 136 18z" fill="#05082e" opacity=".25"/><circle cx="136" cy="13" r="6" fill="#fff8ea"/>
+    <path d="M100 88H172V100H100z" fill="#0b1258"/><path d="M100 88V74H172V88" fill="none" stroke="#0b1258" stroke-width="3"/>
+    <path class="sign-in-pane-flare" d="M136 6L144 48 178 26 156 60 200 68 156 76 178 110 144 88 136 130 128 88 94 110 116 76 72 68 116 60 94 26 128 48z" fill="color-mix(in oklab, var(--c2) 45%, #fff)"/>
+    <g fill="none" stroke="color-mix(in oklab, var(--c2) 30%, #9fc0f5)" stroke-width="6" stroke-linecap="round"><path class="sign-in-pane-swell" d="M14 434q11-10 22 0t22 0M196 416q11-10 22 0t22 0"/><path class="sign-in-pane-swell" d="M22 414q11-10 22 0t22 0M92 437q11-10 22 0t22 0t22 0M212 436q11-10 22 0t22 0"/></g>
+  </svg>
+  <div class="sign-in-pane-glass">
+    <h2 data-edit="title">Welcome back</h2>
+    <label class="sign-in-pane-field"><span>Email</span><input class="sign-in-pane-email" type="email" autocomplete="email"></label>
+    <div class="sign-in-pane-field"><label for="sign-in-pane-word"><span>Password</span></label><input id="sign-in-pane-word" type="password" autocomplete="current-password" value="lantern22"><button class="sign-in-pane-eye" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path class="sign-in-pane-lid" d="M4 20L20 4"/></svg></button></div>
+    <button class="sign-in-pane-go" type="submit">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19M13 6l6 6-6 6"/></svg></button>
+  </div>
+</form>
+<script>
+document.querySelectorAll('.sign-in-pane').forEach(root => {
+  const eye = root.querySelector('.sign-in-pane-eye'), word = root.querySelector('#sign-in-pane-word');
+  eye.addEventListener('click', () => {
+    const open = word.type === 'password';
+    word.type = open ? 'text' : 'password';
+    eye.setAttribute('aria-pressed', open);
+  });
+  root.addEventListener('submit', e => e.preventDefault());
+});
+</script>

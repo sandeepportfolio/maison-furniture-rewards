@@ -1,0 +1,94 @@
+<!--
+{
+  "name": "Cake in progress",
+  "about": "An order tracker for a bakery that shows the cake itself being made, step by step.",
+  "motion": "Sponge drops onto the stand, filling and a second layer land on top, icing runs down the sides and the cherries bounce on. The line below keeps up.",
+  "notes": [
+    "The steps are sample data. Set data-step from 0 to 3 on the outer element to show a real order, and delete the timer in the script.",
+    "All the movement is CSS that answers to data-step."
+  ],
+  "tags": ["order tracker", "progress", "steps", "stepper", "cake", "bakery", "status", "delivery"],
+  "size": "s",
+  "frame": [300, 218],
+  "ground": "blush",
+  "controls": [
+    { "var": "--c1", "label": "Icing and line", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Sponge", "type": "color" },
+    { "var": "--c3", "label": "Cherries", "type": "color", "role": "accent" },
+    { "var": "--rest", "label": "Step time", "type": "range", "min": 0.8, "max": 4, "step": 0.1, "unit": "s" },
+    { "key": "who", "label": "First line", "type": "text", "max": 18 }
+  ]
+}
+-->
+<style>
+.cake-progress {
+  --c1: #8a2f5c;
+  --c2: #f0c677;
+  --c3: #e0321c;
+  --rest: 1.5s;
+  position: relative;
+  width: 300px;
+  height: 218px;
+  color: #35101f;
+}
+.cake-progress-text { position: absolute; left: 6px; top: 30px; }
+.cake-progress-text p { margin: 0; font-size: 18px; line-height: 24px; font-weight: 500; white-space: nowrap; }
+.cake-progress-now { position: relative; display: block; height: 50px; font-size: 46px; line-height: 50px; font-weight: 700; letter-spacing: -.05em; }
+.cake-progress-now b { position: absolute; left: 0; top: 0; opacity: 0; transform: translateY(14px); transition: opacity .16s, transform .2s; }
+.cake-progress-art { position: absolute; right: -2px; top: 0; width: 168px; height: 156px; overflow: visible; }
+.cake-progress-art g { transition: transform .7s cubic-bezier(.22, 1, .36, 1), opacity .2s; }
+.cake-progress-low, .cake-progress-high, .cake-progress-jam, .cake-progress-cherry { opacity: 0; transform: translateY(-46px); }
+.cake-progress-ice { clip-path: inset(0 0 100% 0); transition: clip-path .5s; }
+.cake-progress-line { position: absolute; left: 6px; right: 6px; bottom: 6px; margin: 0; padding: 0; display: flex; justify-content: space-between; list-style: none; }
+.cake-progress-line::before, .cake-progress-line::after { content: ""; position: absolute; left: 12px; right: 12px; top: 10px; height: 6px; border-radius: 3px; background: color-mix(in oklab, var(--c1) 26%, #fff); }
+.cake-progress-line::after { background: var(--c1); transform: scaleX(var(--done, 0)); transform-origin: 0 50%; transition: transform .8s cubic-bezier(.65, 0, .35, 1); }
+.cake-progress-line li { position: relative; z-index: 1; width: 26px; height: 46px; }
+.cake-progress-line li::before { content: ""; position: absolute; left: 0; top: 0; width: 26px; height: 26px; box-sizing: border-box; border: 6px solid color-mix(in oklab, var(--c1) 26%, #fff); border-radius: 50%; background: #fff; transition: background-color .3s .4s, border-color .3s .4s, transform .5s .4s linear(0, .6 25%, 1.25 48%, .95 72%, 1); }
+.cake-progress-line li span { position: absolute; top: 28px; left: 50%; font-size: 15px; line-height: 20px; font-weight: 600; transform: translateX(-50%); }
+.cake-progress-line li:first-child span { left: 0; transform: none; }
+.cake-progress-line li:last-child span { left: auto; right: 0; transform: none; }
+.cake-progress:not([data-step="new"]) .cake-progress-low { opacity: 1; transform: none; transition: transform .55s linear(0, .2 14%, 1 36%, .82 48%, 1 62%, .96 74%, 1), opacity .1s; }
+.cake-progress:not([data-step="new"]):not([data-step="0"]) .cake-progress-jam { opacity: 1; transform: none; transition: transform .4s cubic-bezier(.5, 0, .8, .5), opacity .1s; }
+.cake-progress:not([data-step="new"]):not([data-step="0"]) .cake-progress-high { opacity: 1; transform: none; transition: transform .6s .34s linear(0, .2 14%, 1 36%, .84 48%, 1 62%, .97 74%, 1), opacity .1s .34s; }
+.cake-progress[data-step="2"] .cake-progress-ice, .cake-progress[data-step="3"] .cake-progress-ice { clip-path: inset(0 0 -4% 0); transition: clip-path 1.300s cubic-bezier(.3, 0, .3, 1); }
+.cake-progress[data-step="3"] .cake-progress-cherry { opacity: 1; transform: none; transition: transform .62s calc(var(--i) * 90ms) linear(0, .2 13%, 1 33%, .74 46%, 1 60%, .93 71%, 1), opacity .1s calc(var(--i) * 90ms); }
+.cake-progress[data-step="0"] b:nth-child(1), .cake-progress[data-step="1"] b:nth-child(2), .cake-progress[data-step="2"] b:nth-child(3), .cake-progress[data-step="3"] b:nth-child(4) { opacity: 1; transform: none; transition: opacity .2s .15s, transform .5s .15s cubic-bezier(.22, 1, .36, 1); }
+.cake-progress[data-step="1"] .cake-progress-line { --done: .334; }
+.cake-progress[data-step="2"] .cake-progress-line { --done: .667; }
+.cake-progress[data-step="3"] .cake-progress-line { --done: 1; }
+.cake-progress[data-step="0"] li:nth-child(1)::before, .cake-progress[data-step="1"] li:nth-child(-n + 2)::before, .cake-progress[data-step="2"] li:nth-child(-n + 3)::before, .cake-progress[data-step="3"] li::before { border-color: var(--c1); background: #fff; }
+.cake-progress[data-step="0"] li:nth-child(1)::before, .cake-progress[data-step="1"] li:nth-child(2)::before, .cake-progress[data-step="2"] li:nth-child(3)::before, .cake-progress[data-step="3"] li:nth-child(4)::before { transform: scale(1.22); }
+@media (prefers-reduced-motion: reduce) {
+  .cake-progress *, .cake-progress *::before, .cake-progress *::after { transition: none !important; }
+}
+</style>
+
+<div class="cake-progress" data-step="0">
+  <div class="cake-progress-text"><p data-edit="who">Rosa's cake is</p><span class="cake-progress-now" aria-live="off"><b>baked</b><b>filled</b><b>iced</b><b>ready</b></span></div>
+  <svg class="cake-progress-art" viewBox="0 0 168 156" role="img" aria-label="Sample order: the cake so far">
+    <ellipse cx="92" cy="149" rx="60" ry="6" fill="#7a2c1c" fill-opacity=".28"/><path d="M76 122h22l5 24H71z" fill="#fff"/><path d="M88 122h10l5 24H90z" fill="#7a2c1c" fill-opacity=".16"/><rect x="8" y="111" width="156" height="13" rx="6.500" fill="#fff"/><path d="M8.500 119q2 5 6 5h143q5 0 6-5z" fill="#7a2c1c" fill-opacity=".16"/>
+    <g class="cake-progress-low"><rect x="22" y="79" width="128" height="32" rx="7" fill="var(--c2)"/><path d="M22 86q0-7 7-7h114q7 0 7 7v2H22z" fill="color-mix(in oklab, var(--c2) 70%, #7a3400)"/><path d="M36 97h.1M58 102h.1M83 96h.1M104 103h.1M127 97h.1M46 106h.1M118 107h.1" stroke="#7a3400" stroke-opacity=".34" stroke-width="4" stroke-linecap="round"/><path d="M134 79h9q7 0 7 7v18q0 7-7 7h-9z" fill="#7a3400" fill-opacity=".16"/></g>
+    <g class="cake-progress-jam"><rect x="19" y="69" width="134" height="13" rx="6.500" fill="#fffaf0"/><path d="M26 71h120" stroke="var(--c1)" stroke-width="5" stroke-linecap="round"/></g>
+    <g class="cake-progress-high"><rect x="22" y="38" width="128" height="32" rx="7" fill="var(--c2)"/><path d="M22 45q0-7 7-7h114q7 0 7 7v2H22z" fill="color-mix(in oklab, var(--c2) 70%, #7a3400)"/><path d="M36 57h.1M60 62h.1M85 56h.1M106 63h.1M129 57h.1M48 65h.1" stroke="#7a3400" stroke-opacity=".34" stroke-width="4" stroke-linecap="round"/><path d="M134 38h9q7 0 7 7v18q0 7-7 7h-9z" fill="#7a3400" fill-opacity=".16"/></g>
+    <g class="cake-progress-ice"><path d="M17 44q0-13 13-13h112q13 0 13 13v29q0 8-7 8t-7-8v-9q0-6-6-6t-6 6v22q0 8-7.500 8t-7.500-8V69q0-6-6-6t-6 6v5q0 8-7.500 8T81 74v-8q0-6-6-6t-6 6v26q0 8-7.500 8T54 92V67q0-6-5.500-6T43 67v7q0 8-7 8t-7-8v-3q0-5-5-6-7-1-7-9z" fill="var(--c1)"/><path d="M26 43q1-5 7-5h54" stroke="#fff" stroke-opacity=".5" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M141 31h1q13 0 13 13v29q0 8-7 8-4 0-6-4 5-1 5-8V46q0-9-6-15z" fill="#000" fill-opacity=".16"/></g>
+    <g class="cake-progress-cherry" style="--i:0"><circle cx="54" cy="23" r="10.500" fill="var(--c3)"/><circle cx="50.500" cy="19" r="3" fill="#fff" fill-opacity=".8"/><path d="M55 13q2-9 10-12" stroke="#35613a" stroke-width="2.500" stroke-linecap="round" fill="none"/></g>
+    <g class="cake-progress-cherry" style="--i:1"><circle cx="86" cy="22" r="10.500" fill="var(--c3)"/><circle cx="82.500" cy="18" r="3" fill="#fff" fill-opacity=".8"/><path d="M87 12q0-9 7-13" stroke="#35613a" stroke-width="2.500" stroke-linecap="round" fill="none"/></g>
+    <g class="cake-progress-cherry" style="--i:2"><circle cx="118" cy="23" r="10.500" fill="var(--c3)"/><circle cx="114.500" cy="19" r="3" fill="#fff" fill-opacity=".8"/><path d="M119 13q2-9 10-12" stroke="#35613a" stroke-width="2.500" stroke-linecap="round" fill="none"/></g>
+  </svg>
+  <ol class="cake-progress-line"><li><span>Baked</span></li><li><span>Filled</span></li><li><span>Iced</span></li><li><span>Ready</span></li></ol>
+</div>
+<script>
+document.querySelectorAll('.cake-progress').forEach(root => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let step = 0;
+  if (calm.matches) { root.dataset.step = 3; return; }
+  const next = () => {
+    if (!root.isConnected) return;
+    step = (step + 1) % 5;
+    root.dataset.step = step === 4 ? 'new' : step;
+    const rest = (parseFloat(getComputedStyle(root).getPropertyValue('--rest')) || 1.5) * 1000;
+    setTimeout(next, step === 4 ? 900 : step === 3 ? rest + 1100 : rest);
+  };
+  setTimeout(next, 900);
+});
+</script>

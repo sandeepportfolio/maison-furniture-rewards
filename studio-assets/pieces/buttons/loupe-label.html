@@ -1,0 +1,84 @@
+<!--
+{
+  "name": "Magnifying glass",
+  "about": "A search button with a brass magnifying glass that really does enlarge the label under it.",
+  "motion": "The glass slides along the words, pauses at each end and comes back. On hover it follows the pointer.",
+  "notes": ["The glass holds a second copy of the button, scaled up and moved the opposite way, so both must use the same text and colors.", "Transforms only, so it stays sharp and cheap."],
+  "tags": ["button", "glass", "lens", "search", "magnifier", "find", "booking"],
+  "size": "s",
+  "frame": [256, 172],
+  "ground": "mint",
+  "controls": [
+    { "var": "--c1", "label": "Button", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Frame", "type": "color", "role": "accent" },
+    { "key": "label", "label": "Label", "type": "text", "max": 15 },
+    { "var": "--zoom", "label": "Magnify", "type": "range", "min": 1.15, "max": 2.2, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.loupe-label {
+  --c1: #0f3324;
+  --c2: #e0a11b;
+  --zoom: 1.55;
+  --speed: 1;
+  --x: 0px;
+  --t: calc(3.2s / var(--speed));
+  --on: oklch(from var(--c1) clamp(.2, (.58 - l) * 99, .98) .04 h);
+  position: relative;
+  display: block;
+  width: 256px;
+  height: 172px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--on);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.loupe-label-pill { position: absolute; left: 10px; top: 34px; width: 236px; height: 78px; display: grid; place-items: center; border-radius: 39px; font-size: 27px; line-height: 1; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; background: linear-gradient(170deg, color-mix(in oklab, var(--c1) 80%, #fff), var(--c1) 46%); }
+.loupe-label-base { box-shadow: inset 0 1.5px 0 color-mix(in oklab, var(--c1) 52%, #fff), 0 6px 0 color-mix(in oklab, var(--c1) 62%, #000), 9px 18px 18px color-mix(in srgb, color-mix(in oklab, var(--c1) 40%, #000) 34%, transparent); transition: transform calc(.3s / var(--speed)) cubic-bezier(.34, 1.7, .5, 1); }
+.loupe-label-tool { position: absolute; left: 14px; top: 23px; width: 100px; height: 100px; animation: loupe-label-slide var(--t) cubic-bezier(.65, 0, .35, 1) infinite alternate; }
+.loupe-label-handle { position: absolute; left: 82px; top: 79px; width: 62px; height: 19px; border-radius: 4px 10px 10px 4px; transform-origin: 0 50%; transform: rotate(45deg); background: linear-gradient(180deg, color-mix(in oklab, var(--c1) 58%, #fff) 6%, color-mix(in oklab, var(--c1) 86%, #6b3a16) 34%, color-mix(in oklab, var(--c1) 70%, #000)); box-shadow: 5px 1px 9px rgb(4 20 14 / .34); }
+.loupe-label-handle::before { content: ""; position: absolute; left: -3px; top: -1px; width: 17px; height: 21px; border-radius: 3px; background: linear-gradient(180deg, color-mix(in oklab, var(--c2) 40%, #fff), var(--c2) 38%, color-mix(in oklab, var(--c2) 56%, #2a1200)); }
+.loupe-label-lens { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; background: color-mix(in srgb, #fff 34%, transparent); box-shadow: 8px 14px 14px rgb(4 20 14 / .34); }
+.loupe-label-view { position: absolute; left: 0; top: 0; width: 256px; height: 172px; transform-origin: 0 0; transform: translate(calc(50px - var(--zoom) * 64px), calc(50px - var(--zoom) * 73px)) scale(var(--zoom)); animation: loupe-label-view var(--t) cubic-bezier(.65, 0, .35, 1) infinite alternate; }
+.loupe-label-view .loupe-label-pill { background: linear-gradient(170deg, color-mix(in oklab, var(--c1) 66%, #fff), color-mix(in oklab, var(--c1) 86%, #fff) 60%); }
+.loupe-label-ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 5px 7px 9px rgb(4 20 14 / .34), inset -4px -5px 8px rgb(255 255 255 / .4); }
+.loupe-label-ring::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: conic-gradient(from -52deg, color-mix(in oklab, var(--c2) 30%, #fff), var(--c2) 18%, color-mix(in oklab, var(--c2) 60%, #fff) 30%, color-mix(in oklab, var(--c2) 62%, #2a1200) 47%, color-mix(in oklab, var(--c2) 78%, #2a1200) 60%, var(--c2) 72%, color-mix(in oklab, var(--c2) 30%, #fff)); -webkit-mask: radial-gradient(farthest-side, #0000 calc(100% - 10px), #000 calc(100% - 9.5px)); mask: radial-gradient(farthest-side, #0000 calc(100% - 10px), #000 calc(100% - 9.5px)); }
+.loupe-label-ring::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; background: radial-gradient(farthest-side, #0000 calc(100% - 11.5px), color-mix(in oklab, var(--c2) 44%, #2a1200) calc(100% - 11px) calc(100% - 10px), #0000 calc(100% - 9.5px) calc(100% - 1.5px), color-mix(in oklab, var(--c2) 50%, #2a1200) calc(100% - 1px)); }
+.loupe-label-gleam { position: absolute; inset: 0; width: 100px; height: 100px; fill: none; stroke: #fff; stroke-linecap: round; }
+.loupe-label.is-held .loupe-label-tool { animation: none; transform: translateX(var(--x)); transition: transform .12s ease-out; }
+.loupe-label.is-held .loupe-label-view { animation: none; transform: translate(calc(50px - var(--zoom) * (64px + var(--x))), calc(50px - var(--zoom) * 73px)) scale(var(--zoom)); transition: transform .12s ease-out; }
+.loupe-label:active .loupe-label-base { transform: translateY(4px); transition-duration: .06s; }
+.loupe-label:focus-visible { outline: none; }
+.loupe-label:focus-visible .loupe-label-base { outline: 3px solid var(--c1); outline-offset: 5px; }
+@keyframes loupe-label-slide { 0%, 10% { transform: none; } 90%, 100% { transform: translateX(118px); } }
+@keyframes loupe-label-view { 0%, 10% { transform: translate(calc(50px - var(--zoom) * 64px), calc(50px - var(--zoom) * 73px)) scale(var(--zoom)); } 90%, 100% { transform: translate(calc(50px - var(--zoom) * 182px), calc(50px - var(--zoom) * 73px)) scale(var(--zoom)); } }
+@media (prefers-reduced-motion: reduce) {
+  .loupe-label .loupe-label-tool, .loupe-label .loupe-label-view { animation: none; transition: none; }
+}
+</style>
+
+<button class="loupe-label" type="button">
+  <span class="loupe-label-pill loupe-label-base" data-edit="label">Find a dentist</span>
+  <span class="loupe-label-tool" aria-hidden="true">
+    <span class="loupe-label-handle"></span>
+    <span class="loupe-label-lens"><span class="loupe-label-view"><span class="loupe-label-pill" data-edit="label">Find a dentist</span></span></span>
+    <span class="loupe-label-ring"></span>
+    <svg class="loupe-label-gleam" viewBox="0 0 100 100"><path d="M17 43A34 34 0 0 1 40 18" stroke-width="5" stroke-opacity=".85"/><path d="M85 58A36 36 0 0 1 62 84" stroke-width="2.5" stroke-opacity=".5"/></svg>
+  </span>
+</button>
+<script>
+document.querySelectorAll('.loupe-label').forEach(root => {
+  root.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse') return;
+    const box = root.getBoundingClientRect(), at = (event.clientX - box.left) / box.width * 256 - 64;
+    root.style.setProperty('--x', Math.max(-8, Math.min(128, at)).toFixed(1) + 'px');
+    root.classList.add('is-held');
+  });
+  root.addEventListener('pointerleave', () => root.classList.remove('is-held'));
+});
+</script>

@@ -1,0 +1,175 @@
+<!--
+{
+  "name": "Rainy window",
+  "about": "Rain on a fogged window at dusk, with the lamps of the street behind it out of focus.",
+  "motion": "Drops cling, let go and run, each one clearing a line through the fog that slowly mists over again.",
+  "notes": ["Inside a drop the street is drawn upside down and sharper, which is what makes it read as water."],
+  "tags": ["rain", "window", "glass", "fog", "night", "drops", "cozy", "cafe"],
+  "size": "w",
+  "fill": true,
+  "ground": "night",
+  "webgl": true,
+  "controls": [
+    { "var": "--c1", "label": "Dusk", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Lamps", "type": "color", "role": "accent" },
+    { "var": "--drop", "label": "Drop size", "type": "range", "min": 40, "max": 160, "step": 2, "unit": "px" },
+    { "var": "--rain", "label": "Rain", "type": "range", "min": 0.1, "max": 1, "step": 0.05 },
+    { "var": "--fog", "label": "Fog", "type": "range", "min": 0, "max": 1, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.rainy-window {
+  --c1: #234a7d;
+  --c2: #ffb45e;
+  --drop: 74px;
+  --rain: 0.7;
+  --fog: 0.55;
+  --speed: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 140px;
+  overflow: hidden;
+  background: radial-gradient(circle at 70% 70%, color-mix(in oklab, var(--c2) 60%, var(--c1)), transparent 40%), linear-gradient(color-mix(in oklab, var(--c1) 60%, #fff), color-mix(in oklab, var(--c1) 60%, #000));
+}
+.rainy-window canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
+@media (prefers-reduced-motion: reduce) {
+  .rainy-window canvas { transition: none; }
+}
+</style>
+
+<div class="rainy-window" aria-hidden="true"><canvas></canvas></div>
+
+<script>
+document.querySelectorAll('.rainy-window').forEach(root => {
+  const COLORS = ['--c1', '--c2'], NUMBERS = ['--drop', '--rain', '--fog'];
+  const SCENE = `
+    vec3 hash(vec2 p) {
+      vec3 q = fract(vec3(p.xyx) * vec3(.1031, .103, .0973));
+      q += dot(q, q.yxz + 33.33);
+      return fract((q.xxy + q.yzz) * q.zyx);
+    }
+    // The street: a dusk sky, a dark row of shops and round lamps. blur 0 is sharp.
+    vec3 street(vec2 q, float blur) {
+      vec3 high = mix(c1, vec3(1), .3), col = mix(high, c1, smoothstep(-.6, .15, q.y));
+      float roof = .1 + .05 * sin(q.x * 2.3 + 1.) + .03 * sin(q.x * 5.1);
+      col = mix(col, c1 * .38, smoothstep(-.03 - blur * 1.4, .03 + blur * 1.4, q.y - roof));
+      for (int i = 0; i < 11; i++) {
+        vec3 r = hash(vec2(i, 3.7));
+        vec2 at = vec2((r.x - .5) * 3.1, .02 + r.y * .42);
+        float s = .045 + .06 * r.z, d = length(q - at);
+        vec3 tone = i % 4 == 0 ? mix(c2, vec3(1), .5) : i % 4 == 1 ? mix(c2, vec3(1, .2, .12), .55) : c2;
+        float on = smoothstep(s + .012 + blur, s - blur * .7, d) / (1. + blur * 1.6);
+        col = mix(col, tone, on * (.75 + .25 * sin(time * .7 + r.x * 40.)));
+      }
+      return col;
+    }
+    // xy: tilt of the water, z: how much fog has been wiped
+    vec3 run(vec2 p, float t) {
+      vec2 grid = vec2(1., .42), u = p * grid;
+      float col = floor(u.x);
+      vec3 r = hash(vec2(col, 11.));
+      u.y += -t * (.16 + .1 * r.y) + r.x * 7.;
+      vec2 id = vec2(col, floor(u.y));
+      vec3 k = hash(id + 3.);
+      if (k.z > rain) return vec3(0);
+      vec2 f = fract(u) - .5;
+      float s = fract(t * (.17 + .12 * k.y) + k.x);
+      // Hold, then let go: the drop slips most of the way at the end of its wait
+      float y = mix(-.38, .4, smoothstep(.0, 1., s * s * s)) , sway = .26 * (k.x - .5) + .05 * sin(p.y * 5. + k.y * 9.);
+      vec2 d = vec2(f.x - sway, (f.y - y) / grid.y);
+      float body = .15 + .06 * k.y, len = length(d * vec2(1., d.y < 0. ? .72 : 1.05));
+      float in1 = smoothstep(body, body * .72, len);
+      vec2 tilt = in1 * d / body;
+      float above = smoothstep(.02, -.02, f.y - y) * smoothstep(-.52, y, f.y);
+      float path = smoothstep(body * .8, body * .4, abs(f.x - sway)) * above;
+      // Beads left behind in the trail
+      vec2 b = vec2(f.x - sway, (fract(p.y * 5.) - .5) / 5.);
+      float bead = smoothstep(.05, .03, length(b) / (.3 + above)) * above;
+      tilt += bead * b / .05 * (1. - in1);
+      return vec3(tilt, max(path, in1));
+    }
+    vec3 still(vec2 p, float t) {
+      vec2 id = floor(p), f = fract(p) - .5;
+      vec3 r = hash(id);
+      float life = fract(t * .06 + r.z), s = (.1 + .2 * r.y) * smoothstep(0., .1, life) * smoothstep(1., .8, life);
+      vec2 d = f - (r.xy - .5) * .55;
+      d.x += .03 * sin(d.y * 20. + r.x * 9.);
+      float on = smoothstep(s, s * .7, length(d)) * step(r.z, rain);
+      return vec3(d / max(s, .01) * on, on);
+    }
+    void main() {
+      vec2 p = vec2(gl_FragCoord.x, size.y * size.z - gl_FragCoord.y) / size.z;
+      vec2 q = (p - size.xy * .5) / min(size.x, size.y), u = p / drop;
+      vec3 water = run(u, time);
+      vec3 more = run(u * 1.7 + 5.3, time * 1.15); if (length(water.xy) < .01) water = vec3(more.xy, max(water.z, more.z));
+      vec3 dew = still(u * 2.6, time) ; if (water.z < .2) water = vec3(dew.xy, max(water.z, dew.z));
+      vec3 mist = still(u * 5.2 + 2., time * .7); if (water.z < .1) water = vec3(mist.xy * .3, max(water.z, mist.z * .4));
+      float wet = smoothstep(0., .5, length(water.xy));
+      vec3 haze = mix(street(q, .05 + .16 * fog), mix(c1, vec3(1), .4), .06 + .4 * fog);
+      haze += (hash(gl_FragCoord.xy).x - .5) * .03;
+      vec3 clear = street(q * mix(1., -.55, wet) + water.xy * .5, .03);
+      vec3 col = mix(haze, clear, smoothstep(.05, .8, water.z));
+      float up = dot(water.xy, normalize(vec2(-.6, -.8)));
+      col *= 1. - .34 * smoothstep(.35, 1., -up);
+      col += .7 * smoothstep(.52, .74, up) * smoothstep(1., .8, length(water.xy));
+      ink = vec4(col, 1);
+    }`;
+  // One triangle covers the whole box. Settings are read a few times a second.
+  const canvas = root.querySelector('canvas');
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
+  if (!gl) return; // no WebGL: the CSS background stays
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const program = gl.createProgram();
+  const add = (type, code) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, '#version 300 es\n' + code);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  };
+  add(gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }');
+  add(gl.FRAGMENT_SHADER, `precision highp float;
+    uniform vec3 size, ${COLORS.map(n => n.slice(2))};
+    uniform float time, ${NUMBERS.map(n => n.slice(2))};
+    out vec4 ink;` + SCENE);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+  gl.useProgram(program);
+  const at = name => gl.getUniformLocation(program, name.replace('--', ''));
+  let time = 21, speed = 1, last = 0, next = 0, seen = true;
+  const read = () => {
+    const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+    const grow = Math.min(2, .7 + Math.min(root.clientWidth, root.clientHeight) / 900); // bigger box, bolder pattern
+    for (const name of COLORS) {
+      const n = parseInt(get(name).slice(1), 16);
+      gl.uniform3f(at(name), (n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+    }
+    for (const name of NUMBERS) gl.uniform1f(at(name), parseFloat(get(name)) * (/px$/.test(get(name)) ? grow : 1));
+    speed = parseFloat(get('--speed'));
+  };
+  const draw = () => { gl.uniform1f(at('time'), time); gl.drawArrays(gl.TRIANGLES, 0, 3); canvas.style.opacity = 1; };
+  new ResizeObserver(() => {
+    const ratio = Math.min(devicePixelRatio || 1, 1.5), w = root.clientWidth, h = root.clientHeight;
+    if (!w || !h) return;
+    canvas.width = w * ratio; canvas.height = h * ratio;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform3f(at('size'), w, h, canvas.width / w);
+    read(); draw();
+  }).observe(root);
+  new IntersectionObserver(list => { seen = list[0].isIntersecting; }).observe(root);
+  const frame = now => {
+    if (!root.isConnected) return;
+    requestAnimationFrame(frame);
+    const step = Math.min(now - last, 50) / 1000, due = now > next;
+    last = now;
+    if (!seen) return;
+    if (due) { next = now + 200; read(); }
+    if (!calm.matches) time += step * speed;
+    else if (!due) return;
+    draw();
+  };
+  requestAnimationFrame(frame);
+});
+</script>

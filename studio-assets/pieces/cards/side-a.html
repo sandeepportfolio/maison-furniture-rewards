@@ -1,0 +1,112 @@
+<!--
+{
+  "name": "Shop mixtape",
+  "about": "A cassette in its case that works as a play button for a playlist, a voice note or a podcast.",
+  "motion": "The printed lid of the case drops open and bounces, the reels turn while tape winds across, then the lid claps shut. Press the tape to pause.",
+  "notes": ["The full reel turns slower than the empty one, as on a real tape, and rewinds while the lid hides it.", "The whole cassette is one button with aria-pressed. Start your audio from its click."],
+  "tags": ["cassette", "music", "audio", "player", "playlist", "retro", "podcast"],
+  "size": "s",
+  "frame": [330, 250],
+  "ground": "clay",
+  "controls": [
+    { "var": "--c1", "label": "Shell", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Stripe", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Label", "type": "color" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "max": 20 },
+    { "key": "side", "label": "Side", "type": "text", "max": 3 }
+  ],
+  "credit": { "by": "Praashoo7", "url": "https://uiverse.io/Praashoo7/jolly-bulldog-31", "license": "MIT", "copyright": "Copyright (c) 2023 Uiverse.io" }
+}
+-->
+<style>
+.side-a {
+  --c1: #0f3324;
+  --c2: #ff5a36;
+  --c3: #ffdf8e;
+  --speed: 1;
+  position: relative;
+  width: 330px;
+  height: 250px;
+  perspective: 2400px;
+  perspective-origin: 50% 20%;
+}
+.side-a-case { position: absolute; left: 10px; top: 5px; width: 310px; height: 204px; border-radius: 15px; background: linear-gradient(150deg, rgb(255 252 242 / .8), rgb(255 246 228 / .42)); box-shadow: 0 22px 20px -9px rgb(66 28 4 / .62), 0 4px 6px rgb(66 28 4 / .3); }
+.side-a-tape { position: absolute; left: 15px; top: 10px; width: 300px; height: 194px; padding: 0; border: 0; background: none; font: inherit; color: #121211; cursor: pointer; border-radius: 14px; box-shadow: 0 2px 5px rgb(66 28 4 / .5); transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
+.side-a-tape:active { transform: scale(.985); }
+.side-a-tape:focus-visible { outline: 3px solid #fffdf6; outline-offset: 3px; }
+.side-a-tape > svg { display: block; width: 300px; height: 194px; }
+.side-a-title { position: absolute; left: 41px; top: 25px; width: 190px; font-size: 20px; line-height: 24px; font-weight: 700; letter-spacing: -.02em; text-align: left; white-space: nowrap; }
+.side-a-side { position: absolute; right: 38px; top: 22px; min-width: 22px; height: 28px; font-size: 24px; line-height: 28px; font-weight: 700; text-align: center; }
+.side-a-pack { transform-box: fill-box; transform-origin: center; animation: side-a-empty calc(12s / var(--speed)) infinite; }
+.side-a-pack-r { animation-name: side-a-fill; }
+.side-a-reel { transform-box: fill-box; transform-origin: center; animation: side-a-turn calc(12s / var(--speed)) infinite; }
+.side-a-reel-l { --turns: 1080deg; }
+.side-a-reel-r { --turns: 1440deg; }
+.side-a-tape[aria-pressed="false"] * { animation-play-state: paused; }
+.side-a-play { opacity: 0; transition: opacity .2s; }
+.side-a-tape[aria-pressed="false"] .side-a-play, .side-a-stop { opacity: 1; }
+.side-a-tape[aria-pressed="false"] .side-a-stop { opacity: 0; }
+.side-a-lid { position: absolute; left: 10px; top: 5px; width: 310px; height: 204px; pointer-events: none; transform-style: preserve-3d; transform-origin: 50% 100%; animation: side-a-lid calc(12s / var(--speed)) infinite; }
+.side-a-lid svg, .side-a-lid i { position: absolute; inset: 0; width: 310px; height: 204px; border-radius: 15px; backface-visibility: hidden; }
+.side-a-lid i { transform: rotateX(180deg); background: repeating-linear-gradient(#0000 0 24px, rgb(18 18 17 / .3) 24px 27px) 0 14px / 100% 170px no-repeat, linear-gradient(90deg, #f3e9d2, #fffaf0 40%, #efe3c8); box-shadow: inset 0 0 0 5px rgb(255 255 255 / .7); }
+.side-a-tape[aria-pressed="false"] ~ .side-a-lid { animation-play-state: paused; }
+@keyframes side-a-lid {
+  0%, 7% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .9, .5); }
+  13% { transform: rotateX(-95deg); animation-timing-function: cubic-bezier(.2, .6, .5, 1); }
+  15% { transform: rotateX(-82deg); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  17% { transform: rotateX(-95deg); animation-timing-function: cubic-bezier(.2, .6, .5, 1); }
+  18.2% { transform: rotateX(-91deg); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  19.4%, 85% { transform: rotateX(-95deg); animation-timing-function: cubic-bezier(.6, 0, .75, .5); }
+  91% { transform: none; animation-timing-function: cubic-bezier(.2, .6, .5, 1); }
+  92.4% { transform: rotateX(-7deg); animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
+  93.8%, 100% { transform: none; }
+}
+@keyframes side-a-turn { 0%, 14% { transform: none; animation-timing-function: cubic-bezier(.2, .1, .8, .9); } 92% { transform: rotate(calc(var(--turns) * -1)); } 97%, 100% { transform: none; } }
+@keyframes side-a-empty { 0%, 14% { transform: none; } 92% { transform: scale(.52); } 97%, 100% { transform: none; } }
+@keyframes side-a-fill { 0%, 14% { transform: scale(.52); } 92% { transform: none; } 97%, 100% { transform: scale(.52); } }
+@media (prefers-reduced-motion: reduce) {
+  .side-a-tape *, .side-a-lid { animation: none !important; }
+  .side-a .side-a-lid { transform: rotateX(-95deg); }
+  .side-a-tape .side-a-pack-r { transform: scale(.62); }
+}
+</style>
+
+<div class="side-a">
+  <div class="side-a-case"></div>
+  <button class="side-a-tape" type="button" aria-pressed="true" aria-label="Play the shop mixtape">
+    <svg viewBox="0 0 300 194" aria-hidden="true">
+      <defs>
+        <linearGradient id="side-a-shell" x2=".25" y2="1"><stop stop-color="color-mix(in oklab, var(--c1) 80%, #fff)"/><stop offset=".5" stop-color="var(--c1)"/></linearGradient>
+        <clipPath id="side-a-window"><rect x="78" y="75" width="144" height="46" rx="23"/></clipPath>
+        <g id="side-a-screw"><circle r="6" fill="#d8d4ca"/><circle r="6" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.5"/><path d="M-3-3l6 6M3-3l-6 6" stroke="#5b5850" stroke-width="2"/></g>
+        <g id="side-a-hub"><circle r="16.5" fill="#fffdf6"/><circle r="10" fill="#1b1a19"/><path d="M0-11v5M0 11V6M9.5-5.5l-4.3 2.5M-9.5 5.5l4.3-2.5M9.5 5.5L5.2 3M-9.5-5.5L-5.2-3" stroke="#fffdf6" stroke-width="4"/></g>
+      </defs>
+      <rect width="300" height="194" rx="14" fill="url(#side-a-shell)"/><path d="M14 1.2h266" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/><path d="M0 176h300v4a14 14 0 0 1-14 14H14a14 14 0 0 1-14-14z" fill="#000" fill-opacity=".2"/>
+      <rect x="24" y="17" width="252" height="124" rx="9" fill="var(--c3)"/>
+      <path d="M24 66h252v64H24z" fill="var(--c2)"/><path d="M24 66h252v9H24zM24 121h252v5H24z" fill="color-mix(in oklab, var(--c2) 62%, var(--c3))"/><path d="M38 52h224" stroke="#121211" stroke-opacity=".5" stroke-width="1.6"/>
+      <rect x="66" y="68" width="168" height="60" rx="30" fill="color-mix(in oklab, var(--c1) 72%, #000)"/>
+      <rect x="78" y="75" width="144" height="46" rx="23" fill="#d9ccb4"/>
+      <g clip-path="url(#side-a-window)"><circle class="side-a-pack" cx="104" cy="98" r="50" fill="#4a2a1b"/><circle class="side-a-pack side-a-pack-r" cx="196" cy="98" r="50" fill="#4a2a1b"/><path d="M96 75l-26 46h18l26-46zM118 75l-26 46h7l26-46z" fill="#fff" fill-opacity=".17"/></g>
+      <g transform="translate(104 98)"><g class="side-a-reel side-a-reel-l"><use href="#side-a-hub"/></g></g><g transform="translate(196 98)"><g class="side-a-reel side-a-reel-r"><use href="#side-a-hub"/></g></g>
+      <path d="M62 194l11-42a5 5 0 0 1 5-4h144a5 5 0 0 1 5 4l11 42z" fill="color-mix(in oklab, var(--c1) 86%, #fff)"/><path d="M78 149.5h144" stroke="#fff" stroke-opacity=".4" stroke-width="2"/>
+      <g fill="#000" fill-opacity=".55"><circle cx="92" cy="178" r="6"/><circle cx="208" cy="178" r="6"/><rect x="115" y="167" width="10" height="10" rx="2"/><rect x="175" y="167" width="10" height="10" rx="2"/></g>
+      <path class="side-a-stop" d="M143 163h5v16h-5zM152 163h5v16h-5z" fill="var(--c3)"/><path class="side-a-play" d="M144 162l15 9-15 9z" fill="var(--c3)"/>
+      <use href="#side-a-screw" x="13" y="13"/><use href="#side-a-screw" x="287" y="13"/><use href="#side-a-screw" x="13" y="181"/><use href="#side-a-screw" x="287" y="181"/>
+    </svg>
+    <span class="side-a-title" data-edit="title">Barber shop radio</span>
+    <span class="side-a-side" data-edit="side">A</span>
+  </button>
+  <div class="side-a-lid" aria-hidden="true"><i></i><svg viewBox="0 0 310 204">
+    <path d="M0 0h310v204H0z" fill="var(--c2)"/><circle cx="155" cy="66" r="172" fill="color-mix(in oklab, var(--c2) 80%, #fff)"/><circle cx="155" cy="66" r="134" fill="var(--c2)"/><circle cx="155" cy="66" r="98" fill="var(--c3)"/><circle cx="155" cy="66" r="63" fill="color-mix(in oklab, var(--c2) 80%, #fff)"/><circle cx="155" cy="66" r="35" fill="#fffaf0"/>
+    <path d="M126 96h58v84h-58z" fill="#fffaf0"/><path d="M126 116l58-29v19l-58 29zM126 154l58-29v19l-58 29zM126 192l58-29v17h-34z" fill="var(--c1)"/><path d="M166 96h18v84h-18z" fill="#000" fill-opacity=".16"/><path d="M132 100v76" stroke="#fff" stroke-opacity=".7" stroke-width="4"/>
+    <circle cx="155" cy="62" r="17" fill="var(--c1)"/><circle cx="149" cy="56" r="4.5" fill="#fff" fill-opacity=".6"/><path d="M120 98q0-19 35-19t35 19z" fill="color-mix(in oklab, var(--c1) 82%, #fff)"/><path d="M114 94h82v9h-82zM114 176h82v11h-82zM124 187h62v17h-62z" fill="var(--c1)"/>
+    <path d="M52 0h40L0 122V70zM112 0h16L0 170v-22z" fill="#fff" fill-opacity=".17"/><rect x="2.5" y="2.5" width="305" height="199" rx="12.5" fill="none" stroke="#fffaf0" stroke-opacity=".75" stroke-width="5"/>
+  </svg></div>
+</div>
+<script>
+document.querySelectorAll('.side-a').forEach(root => {
+  const tape = root.querySelector('.side-a-tape');
+  tape.addEventListener('click', () => tape.setAttribute('aria-pressed', tape.getAttribute('aria-pressed') !== 'true'));
+});
+</script>

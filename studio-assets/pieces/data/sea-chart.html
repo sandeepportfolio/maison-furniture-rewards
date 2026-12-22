@@ -1,0 +1,131 @@
+<!--
+{
+  "name": "Sea temperature",
+  "about": "A year of water temperature drawn as the sea itself, with a small sailing boat reading it month by month.",
+  "motion": "The tide comes in to the shape of the chart. The boat then sails from month to month, leaning into each slope while the number follows.",
+  "notes": [
+    "The twelve temperatures are sample data, in the list at the top of the script.",
+    "A real range input sits over the water. Moving along it, or using the arrow keys, sends the boat to that month."
+  ],
+  "tags": ["area chart", "line chart", "year", "months", "sea", "guest house", "boat", "weather", "season"],
+  "size": "l",
+  "frame": [600, 486],
+  "ground": "sand",
+  "controls": [
+    { "var": "--c1", "label": "Sea", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Sail", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Sun", "type": "color" },
+    { "var": "--swell", "label": "Swell", "type": "range", "min": 0, "max": 8, "step": 0.5 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "max": 26 }
+  ]
+}
+-->
+<style>
+.sea-chart {
+  --c1: #2034cb;
+  --c2: #ff5a36;
+  --c3: #ffdf8e;
+  --swell: 2.5;
+  --speed: 1;
+  position: relative;
+  width: 600px;
+  height: 486px;
+  color: color-mix(in oklab, var(--c1) 55%, #06060c);
+}
+.sea-chart-card { position: absolute; left: 6px; top: 4px; width: 588px; height: 464px; overflow: hidden; border-radius: 30px; background: linear-gradient(color-mix(in oklab, var(--c1) 17%, #fff), color-mix(in oklab, var(--c1) 5%, #fffaf0) 62%); box-shadow: 0 1px 0 #fff inset, 0 1px 2px rgb(72 40 10 / .3), 8px 20px 24px -8px rgb(72 40 10 / .5); }
+.sea-chart-card > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sea-chart-title { position: absolute; left: 30px; top: 24px; margin: 0; font-size: 25px; line-height: 32px; font-weight: 700; letter-spacing: -.025em; }
+.sea-chart-now { position: absolute; left: 28px; top: 53px; margin: 0; font-size: 112px; line-height: 112px; font-weight: 700; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
+.sea-chart-now span { position: relative; top: -.02em; margin-left: .14em; font-size: 34px; letter-spacing: -.03em; font-weight: 600; }
+.sea-chart-pick { position: absolute; left: 10px; right: 10px; bottom: 0; width: calc(100% - 20px); height: 280px; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.sea-chart-pick:focus-visible ~ .sea-chart-ring { opacity: 1; }
+.sea-chart-ring { position: absolute; inset: 5px; border: 3px solid var(--c2); border-radius: 26px; opacity: 0; pointer-events: none; }
+.sea-chart text { font-size: 17px; font-weight: 700; fill: #fff; text-anchor: middle; }
+.sea-chart .sea-chart-rule { font-size: 14px; font-weight: 600; fill: currentColor; fill-opacity: .72; text-anchor: end; }
+@media (prefers-reduced-motion: reduce) {
+  .sea-chart-ring { transition: none; }
+}
+</style>
+
+<div class="sea-chart">
+  <div class="sea-chart-card">
+    <svg viewBox="0 0 588 464" role="img" aria-label="Sample chart: sea temperature through the year, from 8 degrees in February to 18 in August.">
+      <circle class="sea-chart-sun" r="44" cx="0" cy="0" fill="var(--c3)"/>
+      <g stroke="currentColor" stroke-opacity=".26" stroke-width="1.500" stroke-dasharray="2 6" stroke-linecap="round"><path d="M30 221h490M30 277h490"/></g>
+      <text class="sea-chart-rule" x="560" y="226">20°</text><text class="sea-chart-rule" x="560" y="282">15°</text>
+      <path class="sea-chart-back" fill="color-mix(in oklab, var(--c1) 46%, #fff)"/>
+      <g class="sea-chart-boat"><path d="M-34-3H36Q30 17 18 17H-18Q-30 17-34-3z" fill="color-mix(in oklab, var(--c2) 52%, #1a0a08)"/><path d="M-34-3H36l-2 6H-32z" fill="#fff" fill-opacity=".85"/><path d="M0-4V-88" stroke="#3b2a20" stroke-width="3.500" stroke-linecap="round"/><path d="M3-86Q37-46 35-11H3z" fill="var(--c2)"/><path d="M3-86Q15-46 13-11H3z" fill="#fff" fill-opacity=".28"/><path d="M-4-76Q-27-40-29-11H-4z" fill="color-mix(in oklab, var(--c3) 82%, #fff)"/><path d="M-4-76Q-10-40-11-11H-4z" fill="#000" fill-opacity=".08"/></g>
+      <path class="sea-chart-front" fill="var(--c1)"/><path class="sea-chart-foam" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="3" stroke-linecap="round"/>
+      <g class="sea-chart-mark"><path d="M0 0V-300" stroke="#fff" stroke-opacity=".55" stroke-width="1.500" stroke-dasharray="2 5" stroke-linecap="round" class="sea-chart-drop"/><circle r="17" fill="#fff"/></g>
+      <g class="sea-chart-months"></g>
+    </svg>
+    <p class="sea-chart-title" data-edit="title">Sea temperature</p>
+    <p class="sea-chart-now" aria-hidden="true"><b>8°</b><span>in January</span></p>
+    <input class="sea-chart-pick" type="range" min="0" max="11" step="1" value="0" aria-label="Month">
+    <span class="sea-chart-ring"></span>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.sea-chart').forEach(root => {
+  const TEMPS = [9, 8, 9, 10, 12, 15, 17, 18, 17, 15, 12, 10];
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const W = 588, H = 464, LEFT = 38, GAP = 46.5, NS = 'http://www.w3.org/2000/svg', $ = name => root.querySelector('.sea-chart-' + name);
+  const yOf = t => 445 - t * 11.2, xOf = i => LEFT + i * GAP;
+  const back = $('back'), front = $('front'), foam = $('foam'), boat = $('boat'), mark = $('mark'), drop = $('drop'), sun = $('sun'), pick = $('pick'), now = $('now').children;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const names = MONTHS.map((m, i) => {
+    const t = document.createElementNS(NS, 'text'); t.textContent = m[0]; t.setAttribute('x', xOf(i)); t.setAttribute('y', 440); $('months').append(t); return t;
+  });
+  // A smooth curve through the twelve points
+  const temp = x => {
+    const f = Math.max(-1, Math.min(12, (x - LEFT) / GAP)), i = Math.floor(f), k = f - i, at = n => TEMPS[Math.max(0, Math.min(11, n))];
+    const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
+    return b + .5 * k * (c - a + k * (2 * a - 5 * b + 4 * c - d + k * (3 * (b - c) + d - a)));
+  };
+  let swell = 2.5, speed = 1, look = 0, last = 0, clock = 0, tide = 0, x = xOf(0), from = x, to = x, left = 0, step = 0, wait = 1.5, busy = 0, lean = 0, shown = -1;
+  const wave = (x, t) => Math.sin(x / 34 + t * 1.5) * swell + Math.sin(x / 61 - t) * swell * .7;
+  const level = (px, t) => yOf(temp(px)) + wave(px, t) + (1 - tide) * 250;
+  const line = (t, dy) => { let d = ''; for (let px = 0; px <= W; px += 7) d += (d ? 'L' : 'M') + px + ' ' + (level(px, t) + dy).toFixed(1); return d; };
+  const go = i => { from = x; to = i > 11 ? W + 60 : xOf(i); step = i; left = 1; };
+  const ask = i => { busy = 5; if (i !== step) { go(i); pick.value = i; } };
+  pick.addEventListener('input', () => ask(+pick.value));
+  pick.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { const box = root.getBoundingClientRect(); ask(Math.max(0, Math.min(11, Math.round(((e.clientX - box.left) / box.width * 600 - 6 - LEFT) / GAP)))); } });
+  const frame = ms => {
+    if (!root.isConnected) return;
+    const dt = Math.min(.05, (ms - last) / 1000); last = ms;
+    if (ms > look) {
+      look = ms + 300;
+      const css = getComputedStyle(root), n = name => parseFloat(css.getPropertyValue(name));
+      swell = n('--swell') || 0; speed = n('--speed') || 1;
+    }
+    clock += dt * speed; busy -= dt;
+    tide = calm.matches ? 1 : Math.min(1, tide + dt / 1.7);
+    if (calm.matches && busy <= 0 && step !== 7) go(7);
+    if (left > 0) {
+      left = calm.matches ? 0 : Math.max(0, left - dt * (busy > 0 ? 2.2 : 1.15) * speed);
+      const p = 1 - left; x = from + (to - from) * (p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2);
+      if (!left) { wait = .75; if (step > 11) { x = -60; go(0); } }
+    } else if (busy <= 0 && !calm.matches && (wait -= dt * speed) < 0) { go(step + 1); }
+    const ease = 1 - (1 - tide) ** 3; const keep = tide; tide = ease;
+    const top = line(clock, 0);
+    front.setAttribute('d', top + `V${H}H0Z`); foam.setAttribute('d', top);
+    back.setAttribute('d', line(clock * .8 + 9, -11) + `V${H}H0Z`);
+    const y = level(x, clock), slope = Math.atan2(level(x + 26, clock) - level(x - 26, clock), 52) * 57.3;
+    lean += (slope * .9 - lean) * Math.min(1, dt * 6);
+    tide = keep;
+    boat.setAttribute('transform', `translate(${x.toFixed(1)} ${(y - 13).toFixed(1)}) rotate(${lean.toFixed(1)})`);
+    mark.setAttribute('transform', `translate(${x.toFixed(1)} 434)`); drop.setAttribute('d', `M0-20V${(y - 422).toFixed(0)}`);
+    const year = (x - LEFT) / GAP; sun.setAttribute('cx', (430 + Math.sin((year - 6) * .4) * 34).toFixed(1)); sun.setAttribute('cy', (118 - Math.cos((year - 6.3) * .52) * 34).toFixed(1));
+    const i = Math.max(0, Math.min(11, Math.round(year)));
+    now[0].textContent = Math.round(temp(x)) + '°';
+    if (i !== shown) {
+      shown = i; now[1].textContent = 'in ' + MONTHS[i];
+      pick.value = i; pick.setAttribute('aria-valuetext', `${MONTHS[i]}, ${TEMPS[i]} degrees`);
+    }
+    names.forEach((t, n) => { t.style.fill = Math.abs(x - xOf(n)) < 11 ? 'var(--c1)' : ''; });
+    if (calm.matches) setTimeout(() => requestAnimationFrame(frame), 400); else requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+});
+</script>

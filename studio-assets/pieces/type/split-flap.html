@@ -1,0 +1,133 @@
+<!--
+{
+  "name": "Oven departures",
+  "about": "A split-flap station board, set up as a bakery's list of what comes out of the oven next.",
+  "motion": "Every few seconds the top line leaves and the rest move up, each tile clattering through the alphabet until it lands on its letter.",
+  "notes": [
+    "The board is built from the plain list in the markup. Change the list items and the tiles follow, nine letters for the name and five for the time.",
+    "The list stays in the page for screen readers, and the tiles are hidden from them."
+  ],
+  "tags": ["split flap", "departures", "board", "schedule", "menu", "times", "headline", "bakery"],
+  "size": "l",
+  "frame": [600, 474],
+  "ground": "ember",
+  "controls": [
+    { "var": "--c1", "label": "Board", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Times", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Letters", "type": "color" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 },
+    { "key": "title", "label": "Heading", "type": "text", "max": 22 },
+    { "key": "first", "label": "First line", "type": "text", "max": 9 }
+  ],
+  "credit": { "by": "Kokonut UI (Dorian Baffier)", "url": "https://github.com/kokonut-labs/kokonutui/blob/main/components/kokonutui/split-flap-text.tsx", "license": "MIT", "copyright": "Copyright (c) 2025 kokonutUI" }
+}
+-->
+<style>
+.split-flap {
+  --c1: #0f3324;
+  --c2: #ffdf8e;
+  --c3: #f3f0e9;
+  --speed: 1;
+  --tile: color-mix(in oklab, var(--c1) 34%, #0b0b0c);
+  position: relative;
+  width: 600px;
+  height: 474px;
+}
+.split-flap-case { position: absolute; inset: 8px 8px 22px; border-radius: 26px; background: linear-gradient(150deg, color-mix(in oklab, var(--c1) 82%, #fff), var(--c1) 26%, color-mix(in oklab, var(--c1) 84%, #000)); box-shadow: 0 1.5px 0 rgb(255 255 255 / .34) inset, 0 -5px 0 rgb(0 0 0 / .32) inset, 0 4px 0 color-mix(in oklab, var(--c1) 52%, #000), 10px 26px 26px -10px rgb(92 18 0 / .55); }
+.split-flap-title { position: absolute; left: 30px; top: 17px; margin: 0; font-size: 29px; line-height: 36px; font-weight: 700; letter-spacing: -.025em; color: var(--c3); }
+.split-flap-lamp { position: absolute; right: 30px; top: 27px; width: 16px; height: 16px; border-radius: 50%; background: var(--c2); box-shadow: 0 2px 2px rgb(255 255 255 / .6) inset, 0 -2px 2px rgb(0 0 0 / .25) inset; animation: split-flap-lamp calc(2s / var(--speed)) steps(1) infinite; }
+.split-flap-well { position: absolute; left: 18px; right: 18px; top: 68px; bottom: 20px; padding: 10px 0 0 10px; border-radius: 14px; background: color-mix(in oklab, var(--c1) 24%, #050506); box-shadow: 0 5px 10px rgb(0 0 0 / .55) inset, 0 1.5px 0 rgb(255 255 255 / .2); }
+.split-flap-list { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.split-flap-row { display: flex; gap: 3px; height: 58px; margin-bottom: 9px; }
+.split-flap-tile { position: relative; width: 33.6px; height: 58px; perspective: 260px; font-size: 40px; font-weight: 700; color: var(--c3); }
+.split-flap-tile:nth-child(10) { margin-left: 13px; }
+.split-flap-tile:nth-child(n + 10) { color: var(--c2); }
+.split-flap-tile::before, .split-flap-tile::after, .split-flap-tile i::before, .split-flap-tile i::after { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; text-align: center; }
+.split-flap-tile::before, .split-flap-tile i::before { top: 0; line-height: 58px; border-radius: 6px 6px 1px 1px; background: linear-gradient(color-mix(in oklab, var(--tile) 80%, #fff), color-mix(in oklab, var(--tile) 90%, #fff)); }
+.split-flap-tile::after, .split-flap-tile i::after { bottom: 0; line-height: 0; border-radius: 1px 1px 6px 6px; background: linear-gradient(color-mix(in oklab, var(--tile) 98%, #fff), color-mix(in oklab, var(--tile) 90%, #fff)); }
+.split-flap-tile::before { content: attr(data-next); }
+.split-flap-tile::after { content: attr(data-now); }
+.split-flap-tile i { position: absolute; z-index: 1; inset: 0; font-style: normal; transform-style: preserve-3d; }
+.split-flap-tile i::before, .split-flap-tile i::after { -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.split-flap-tile i::before { content: attr(data-now); }
+.split-flap-tile i::after { content: attr(data-next); transform: rotateX(180deg); }
+.split-flap-tile b { position: absolute; z-index: 2; left: -1px; right: -1px; top: 50%; height: 2px; margin-top: -1px; background: linear-gradient(90deg, color-mix(in oklab, var(--c2) 45%, #000) 4px, #050506 4px calc(100% - 4px), color-mix(in oklab, var(--c2) 45%, #000) 0); }
+@keyframes split-flap-lamp { 0% { opacity: 1; } 62%, 100% { opacity: .28; } }
+@media (prefers-reduced-motion: reduce) {
+  .split-flap-lamp { animation: none; }
+}
+</style>
+
+<div class="split-flap">
+  <div class="split-flap-case">
+    <h3 class="split-flap-title" data-edit="title">Out of the oven next</h3>
+    <span class="split-flap-lamp"></span>
+    <div class="split-flap-well" aria-hidden="true"></div>
+    <ul class="split-flap-list">
+      <li><span data-edit="first">Sourdough</span> <time>8:10</time></li>
+      <li><span>Rye loaf</span> <time>8:40</time></li>
+      <li><span>Croissant</span> <time>9:05</time></li>
+      <li><span>Cardamom</span> <time>9:30</time></li>
+      <li><span>Focaccia</span> <time>10:15</time></li>
+      <li><span>Plum cake</span> <time>11:00</time></li>
+      <li><span>Baguette</span> <time>11:20</time></li>
+    </ul>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.split-flap').forEach(root => {
+  const LETTERS = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:.-&\'', ROWS = 5, NAME = 9, TIME = 5;
+  const well = root.querySelector('.split-flap-well'), list = root.querySelector('.split-flap-list');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const tiles = [];
+  for (let r = 0; r < ROWS; r++) {
+    const row = document.createElement('div'); row.className = 'split-flap-row';
+    for (let c = 0; c < NAME + TIME; c++) {
+      const el = document.createElement('span'), flap = document.createElement('i'), pin = document.createElement('b');
+      el.className = 'split-flap-tile'; el.append(flap, pin); row.append(el);
+      tiles.push({ el, flap, at: 0, to: 0, start: 0, step: -1 });
+      show(tiles[tiles.length - 1], 0);
+    }
+    well.append(row);
+  }
+  function show(t, next) { // the leaf in front carries the old letter, the tile behind it the new one
+    for (const el of [t.el, t.flap]) { el.dataset.now = LETTERS[t.at]; el.dataset.next = LETTERS[next]; }
+  }
+  const lines = () => Array.from(list.children, li => {
+    const [name, time] = Array.from(li.children, n => n.textContent.toUpperCase().trim());
+    return name.slice(0, NAME).padEnd(NAME) + time.slice(0, TIME).padStart(TIME);
+  });
+  let top = 0, speed = 1, wait = 0, key = '';
+  const aim = now => {
+    const text = lines();
+    key = text.join();
+    tiles.forEach((t, i) => {
+      const r = Math.floor(i / (NAME + TIME)), c = i % (NAME + TIME);
+      const to = Math.max(0, LETTERS.indexOf(text[(top + r) % text.length][c]));
+      if (to === t.to) return;
+      t.to = to;
+      if (calm.matches) { t.at = to; show(t, to); }
+      else if (t.step < 0) { t.start = now + (r * 90 + c * 34) / speed; t.step = 0; }
+    });
+  };
+  const frame = now => {
+    if (!root.isConnected) return;
+    if (now > wait) {
+      speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+      if (wait) top = (top + 1) % list.children.length;
+      wait = now + 5200 / speed;
+      aim(now);
+    } else if (lines().join() !== key) aim(now);
+    const flip = 52 / speed;
+    for (const t of tiles) {
+      if (t.step < 0 || now < t.start) continue;
+      let p = (now - t.start) / flip;
+      while (p >= 1) { t.at = (t.at + 1) % LETTERS.length; p--; t.start += flip; if (t.at === t.to) { t.step = -1; break; } }
+      show(t, t.step < 0 ? t.at : (t.at + 1) % LETTERS.length);
+      t.flap.style.transform = t.step < 0 ? 'none' : `rotateX(${-180 * p * p}deg)`;
+    }
+    if (calm.matches) setTimeout(() => requestAnimationFrame(frame), 600); else requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+});
+</script>

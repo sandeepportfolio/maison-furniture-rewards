@@ -1,0 +1,139 @@
+<!--
+{
+  "name": "Letter blocks",
+  "about": "A wide button built from a row of enamel blocks, one letter on each, with a second line waiting on their top faces.",
+  "motion": "On hover the blocks roll forward one after another, overshoot a touch, and spell the second line.",
+  "notes": ["The label is split into blocks by the script, which rebuilds them whenever the text changes.", "Keep both lines about the same length so few blocks end up blank."],
+  "tags": ["button", "blocks", "3d", "letters", "rolling", "hero", "booking"],
+  "size": "w",
+  "frame": [448, 152],
+  "ground": "cobalt",
+  "controls": [
+    { "var": "--c1", "label": "Blocks", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Second side", "type": "color", "role": "accent" },
+    { "key": "one", "label": "First line", "type": "text", "max": 14 },
+    { "key": "two", "label": "Second line", "type": "text", "max": 14 },
+    { "var": "--stagger", "label": "Stagger", "type": "range", "min": 0, "max": 110, "step": 5, "unit": "ms" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "hover": ".letter-blocks", "every": 1900 }
+}
+-->
+<style>
+.letter-blocks {
+  --c1: #ffdf8e;
+  --c2: #ff5a36;
+  --stagger: 45ms;
+  --speed: 1;
+  --h: 66px;
+  --on1: oklch(from var(--c1) clamp(.2, (.58 - l) * 99, .98) .05 h);
+  --on2: oklch(from var(--c2) clamp(.2, (.58 - l) * 99, .98) .05 h);
+  position: relative;
+  display: block;
+  width: 424px;
+  height: 118px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  perspective: 1100px;
+  -webkit-tap-highlight-color: transparent;
+}
+.letter-blocks-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.letter-blocks-row {
+  position: absolute;
+  inset: 34px 6px auto;
+  height: var(--h);
+  display: flex;
+  gap: 2px;
+  transform-style: preserve-3d;
+  transform: rotateX(-24deg) rotateY(-13deg);
+  transition: transform calc(.16s / var(--speed)) cubic-bezier(.22, 1, .36, 1);
+}
+.letter-blocks-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+  height: calc(var(--h) * 1.15);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--c1) 12%, #000);
+  opacity: .34;
+  filter: blur(7px);
+  transform: translate3d(12px, calc(var(--h) * .56), 6px) rotateX(90deg);
+}
+.letter-blocks-cube {
+  position: relative;
+  flex: 1;
+  transform-style: preserve-3d;
+  transition: transform calc(.72s / var(--speed)) cubic-bezier(.34, 1.42, .5, 1) calc(var(--i) * var(--stagger) / var(--speed));
+}
+.letter-blocks-cube i {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 34px;
+  line-height: 1;
+  color: var(--on1);
+  background: linear-gradient(155deg, color-mix(in oklab, var(--c1) 82%, #fff), var(--c1) 46%, color-mix(in oklab, var(--c1) 92%, #000));
+  box-shadow: inset 1.5px 1.5px 0 color-mix(in oklab, var(--c1) 40%, #fff), inset -1px -1.5px 0 color-mix(in oklab, var(--c1) 76%, #000);
+  transform: translateZ(calc(var(--h) / 2));
+}
+.letter-blocks-cube i:nth-child(2) {
+  color: var(--on2);
+  background: linear-gradient(155deg, color-mix(in oklab, var(--c2) 84%, #fff), var(--c2) 46%, color-mix(in oklab, var(--c2) 92%, #000));
+  box-shadow: inset 1.5px 1.5px 0 color-mix(in oklab, var(--c2) 50%, #fff), inset -1px -1.5px 0 color-mix(in oklab, var(--c2) 76%, #000);
+  transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
+}
+.letter-blocks-cube i:nth-child(3) { transform: rotateX(180deg) translateZ(calc(var(--h) / 2)); }
+.letter-blocks-cube i:nth-child(n+4) {
+  left: 50%;
+  right: auto;
+  width: var(--h);
+  margin-left: calc(var(--h) / -2);
+  background: color-mix(in oklab, var(--c1) 66%, #000);
+  box-shadow: none;
+  transform: rotateY(90deg) translateZ(var(--half, 17px));
+}
+.letter-blocks-cube i:nth-child(5) { background: color-mix(in oklab, var(--c1) 84%, #000); transform: rotateY(-90deg) translateZ(var(--half, 17px)); }
+.letter-blocks:hover .letter-blocks-cube { transform: rotateX(-90deg); }
+.letter-blocks:active .letter-blocks-row { transform: translateY(5px) rotateX(-20deg) rotateY(-13deg); }
+.letter-blocks:focus-visible:not(:active) { outline: 3px solid var(--c1); outline-offset: 4px; border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) {
+  .letter-blocks-row, .letter-blocks-cube { transition: none; }
+}
+</style>
+
+<button class="letter-blocks" type="button">
+  <span class="letter-blocks-text" data-edit="one">Book a table</span>
+  <span class="letter-blocks-text" data-edit="two" aria-hidden="true">Tonight at 7</span>
+  <span class="letter-blocks-row" aria-hidden="true"></span>
+</button>
+<script>
+document.querySelectorAll('.letter-blocks').forEach(root => {
+  const row = root.querySelector('.letter-blocks-row');
+  const [one, two] = root.querySelectorAll('.letter-blocks-text');
+  const build = () => {
+    const a = [...one.textContent.trim()], b = [...two.textContent.trim()], n = Math.max(a.length, b.length, 1);
+    row.style.setProperty('--half', ((412 - (n - 1) * 2) / n / 2).toFixed(2) + 'px');
+    row.replaceChildren(...Array.from({ length: n }, (_, i) => {
+      const cube = document.createElement('span');
+      cube.className = 'letter-blocks-cube';
+      cube.style.setProperty('--i', i);
+      for (const text of [a[i], b[i], '', '', '']) {
+        const face = document.createElement('i');
+        face.textContent = (text || '').trim();
+        cube.append(face);
+      }
+      return cube;
+    }));
+  };
+  build();
+  new MutationObserver(build).observe(one, { childList: true, characterData: true, subtree: true });
+  new MutationObserver(build).observe(two, { childList: true, characterData: true, subtree: true });
+});
+</script>

@@ -1,0 +1,138 @@
+<!--
+{
+  "name": "Lemonade level",
+  "about": "A gauge for how much is left, shown as a glass jar of lemonade with a slice of lemon on top.",
+  "motion": "The level drops or fills with a slosh, waves run into the walls and settle, bubbles rise and the lemon slice rides the surface.",
+  "notes": [
+    "The levels are sample data, in the list at the top of the script. Set your own number there.",
+    "The surface is 29 points joined by springs. Moving a pointer over the jar stirs it."
+  ],
+  "tags": ["gauge", "liquid", "percent", "progress", "stock", "level", "drink", "cafe", "water"],
+  "size": "s",
+  "frame": [292, 210],
+  "ground": "pine",
+  "controls": [
+    { "var": "--c1", "label": "Drink", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Slice", "type": "color", "role": "accent" },
+    { "var": "--slosh", "label": "Slosh", "type": "range", "min": 0, "max": 2, "step": 0.05 },
+    { "var": "--bubbles", "label": "Bubbles", "type": "range", "min": 0, "max": 14, "step": 1 },
+    { "key": "label", "label": "Label", "type": "text", "max": 20 }
+  ],
+  "credit": { "by": "Kokonut UI (Dorian Baffier)", "url": "https://github.com/kokonut-labs/kokonutui/blob/main/components/kokonutui/liquid-gauge.tsx", "license": "MIT", "copyright": "Copyright (c) 2025 kokonutUI" }
+}
+-->
+<style>
+.lemonade-level {
+  --c1: #f4b926;
+  --c2: #ffdf8e;
+  --slosh: 1;
+  --bubbles: 9;
+  position: relative;
+  width: 292px;
+  height: 210px;
+  --word: color-mix(in oklab, var(--c1) 14%, #080502);
+}
+.lemonade-level svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.lemonade-level-read { position: absolute; left: 44px; bottom: 32px; margin: 0; color: var(--word); pointer-events: none; }
+.lemonade-level-read b { display: block; font-size: 78px; line-height: 68px; font-weight: 700; letter-spacing: -.06em; font-variant-numeric: tabular-nums; }
+.lemonade-level-read b small { margin-left: .04em; font-size: .5em; letter-spacing: 0; }
+.lemonade-level-read span { display: block; margin-top: 5px; font-size: 18px; line-height: 22px; font-weight: 600; letter-spacing: -.01em; }
+@media (prefers-reduced-motion: reduce) {
+  .lemonade-level svg { transition: none; }
+}
+</style>
+
+<div class="lemonade-level">
+  <svg viewBox="0 0 292 210" role="img" aria-label="Sample gauge: how much lemonade is left">
+    <defs>
+      <clipPath id="lemonade-level-in"><path d="M20 30H272V158Q272 188 242 188H50Q20 188 20 158z"/></clipPath>
+      <linearGradient id="lemonade-level-deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 82%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 88%, #f0a35a)"/></linearGradient>
+      <filter id="lemonade-level-soft" x="-20%" y="-60%" width="140%" height="260%"><feGaussianBlur stdDeviation="7"/></filter>
+    </defs>
+    <ellipse cx="156" cy="194" rx="126" ry="9" fill="#000" fill-opacity=".5" filter="url(#lemonade-level-soft)"/>
+    <path d="M11 14H281V160Q281 197 244 197H48Q11 197 11 160z" fill="#eef7f1" fill-opacity=".9"/>
+    <path d="M20 22H272V158Q272 188 242 188H50Q20 188 20 158z" fill="#fdfefb"/>
+    <g clip-path="url(#lemonade-level-in)">
+      <path class="lemonade-level-back" fill="color-mix(in oklab, var(--c1) 62%, #fff)"/>
+      <g class="lemonade-level-slice"><circle r="33" fill="color-mix(in oklab, var(--c1) 88%, #b05a00)"/><circle r="30" fill="#fffbe9"/><g class="lemonade-level-wedges" fill="color-mix(in oklab, var(--c2) 88%, #ffb400)"></g></g>
+      <path class="lemonade-level-front" fill="url(#lemonade-level-deep)" fill-opacity=".9"/>
+      <g class="lemonade-level-fizz" fill="#fff" fill-opacity=".6"></g>
+      <path class="lemonade-level-skin" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <path d="M28 36V128" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-opacity=".75"/><path d="M264 60V146" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-opacity=".6"/>
+    <rect x="4" y="8" width="284" height="17" rx="8.500" fill="#dcebe2"/><rect x="10" y="10.500" width="272" height="5" rx="2.500" fill="#fff"/><path d="M12 25H280" stroke="#0b1f16" stroke-opacity=".28" stroke-width="2"/>
+  </svg>
+  <p class="lemonade-level-read"><b><span class="lemonade-level-number" style="display:inline;margin:0;font:inherit;letter-spacing:inherit">0</span><small>%</small></b><span data-edit="label">lemonade left</span></p>
+</div>
+<script>
+document.querySelectorAll('.lemonade-level').forEach(root => {
+  const LEVELS = [82, 57, 34, 16], N = 29, STEP = 1 / 120, LEFT = 20, WIDE = 252, FLOOR = 188, TALL = 142;
+  const $ = name => root.querySelector('.lemonade-level-' + name), NS = 'http://www.w3.org/2000/svg';
+  const back = $('back'), front = $('front'), skin = $('skin'), slice = $('slice'), fizz = $('fizz'), number = $('number');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  for (let i = 0; i < 9; i++) { // lemon wedges
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', 'M0-5L7.500-22Q0-29-7.500-22z'); p.setAttribute('transform', `rotate(${i * 40})`); p.setAttribute('stroke', p.getAttribute('fill') || 'none');
+    $('wedges').append(p);
+  }
+  const h = new Float32Array(N), v = new Float32Array(N), bubbles = [];
+  let level = 0, rush = 0, turn = 0, spare = 0, last = 0, look = 0, next = 0, slosh = 1, most = 9, spin = 0, clock = 0, said = '';
+  root.addEventListener('pointermove', e => {
+    const box = root.getBoundingClientRect(), i = Math.round(((e.clientX - box.left) / box.width * 292 - LEFT) / WIDE * (N - 1));
+    const push = Math.max(-1, Math.min(1, e.movementX / 14));
+    for (let n = -3; n <= 3; n++) if (i + n >= 0 && i + n < N) v[i + n] += push * n * (4 - Math.abs(n)) * 11 * slosh;
+  });
+  const step = () => {
+    rush += ((LEVELS[turn] - level) * 26 - rush * 7.6) * STEP; level += rush * STEP;
+    for (let i = 0; i < N; i++) {
+      const l = h[i ? i - 1 : 0], r = h[i < N - 1 ? i + 1 : i];
+      v[i] += ((l + r - 2 * h[i]) * 1500 - h[i] * 16 - v[i] * 1.5) * STEP;
+    }
+    let sum = 0; for (let i = 0; i < N; i++) { h[i] = Math.max(-20, Math.min(20, h[i] + v[i] * STEP)); sum += h[i]; }
+    for (let i = 0; i < N; i++) h[i] -= sum / N;
+  };
+  const at = x => { const f = Math.max(0, Math.min(N - 1.001, (x - LEFT) / WIDE * (N - 1))), i = Math.floor(f); return FLOOR - level / 100 * TALL - (h[i] + (h[i + 1] - h[i]) * (f - i)); };
+  const draw = dt => {
+    const flat = FLOOR - level / 100 * TALL, gap = WIDE / (N - 1);
+    const curve = y => { // bends through the middle of each gap, so the surface has no corners
+      let d = `M${LEFT} ${y(0).toFixed(1)}`;
+      for (let i = 0; i < N - 1; i++) d += `Q${(LEFT + i * gap).toFixed(1)} ${y(i).toFixed(1)} ${(LEFT + (i + .5) * gap).toFixed(1)} ${((y(i) + y(i + 1)) / 2).toFixed(1)}`;
+      return d + `L${LEFT + WIDE} ${y(N - 1).toFixed(1)}`;
+    };
+    const top = curve(i => flat - h[i]), far = curve(i => flat - 8 + h[N - 1 - i] * .7);
+    front.setAttribute('d', top + 'V200H20Z'); back.setAttribute('d', far + 'V200H20Z'); skin.setAttribute('d', top);
+    const x = 214 + Math.sin(clock * .5) * 9, lean = Math.atan2(at(x + 24) - at(x - 24), 48) * 57.3;
+    spin += (rush * .5 + 4) * dt;
+    slice.setAttribute('transform', `translate(${x.toFixed(1)} ${(at(x) - 6).toFixed(1)}) rotate(${(lean + spin).toFixed(1)})`);
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const b = bubbles[i]; b.y -= b.s * dt; b.x += Math.sin(clock * 5 + b.p) * 9 * dt;
+      if (b.y < at(b.x) + b.r) { b.el.remove(); bubbles.splice(i, 1); const n = Math.round((b.x - LEFT) / WIDE * (N - 1)); if (n >= 0 && n < N) v[n] -= 22; continue; }
+      b.el.setAttribute('cx', b.x.toFixed(1)); b.el.setAttribute('cy', b.y.toFixed(1));
+    }
+    const text = String(Math.max(0, Math.round(level))); if (text !== said) number.textContent = said = text;
+  };
+  const frame = now => {
+    if (!root.isConnected) return;
+    const dt = Math.min(.04, (now - last) / 1000); last = now; clock += dt;
+    if (now > look) {
+      look = now + 260;
+      const css = getComputedStyle(root); slosh = parseFloat(css.getPropertyValue('--slosh')) || 0; most = parseFloat(css.getPropertyValue('--bubbles')) || 0;
+      if (!calm.matches && bubbles.length < most && level > 12) {
+        const el = document.createElementNS(NS, 'circle'), r = 1.8 + Math.random() * 3.4;
+        el.setAttribute('r', r.toFixed(1)); fizz.append(el); bubbles.push({ el, r, x: 36 + Math.random() * 220, y: 184, s: 26 + r * 9, p: Math.random() * 6 });
+      }
+    }
+    if (calm.matches) { level = LEVELS[0]; h.fill(0); draw(0); return void setTimeout(() => requestAnimationFrame(frame), 600); }
+    if (!next) next = now + 3200;
+    if (now > next) { // someone pours a glass, or the jar is filled again
+      next = now + 3400; turn = (turn + 1) % LEVELS.length;
+      for (let i = 0; i < N; i++) v[i] += (turn ? -1 : 1) * slosh * 150 * Math.cos(i / (N - 1) * Math.PI);
+    }
+    spare += dt; while (spare > STEP) { step(); spare -= STEP; }
+    draw(dt);
+    requestAnimationFrame(frame);
+  };
+  for (let i = 0; i < N; i++) v[i] = 110 * Math.cos(i / (N - 1) * Math.PI);
+  requestAnimationFrame(frame);
+});
+</script>

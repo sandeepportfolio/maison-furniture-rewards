@@ -1,0 +1,88 @@
+<!--
+{
+  "name": "Opening list",
+  "about": "A shop's morning checklist on a torn order slip, with pen ticks and one box that ticks or clears them all.",
+  "motion": "The pen draws each tick and strikes the line through, then the last box signs the whole list off.",
+  "notes": [
+    "The ticks are SVG strokes with pathLength set to 1, drawn by moving stroke-dashoffset.",
+    "The All done box shows a dash when only some lines are ticked, using the native indeterminate state."
+  ],
+  "tags": ["checkbox", "checklist", "todo", "tasks", "paper", "form"],
+  "size": "s",
+  "frame": [218, 172],
+  "ground": "leaf",
+  "controls": [
+    { "var": "--c1", "label": "Pen", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Paper", "type": "color" },
+    { "key": "a", "label": "First line", "type": "text", "max": 18 },
+    { "key": "b", "label": "Second line", "type": "text", "max": 18 },
+    { "key": "c", "label": "Third line", "type": "text", "max": 18 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "toggle": ".opening-list-box", "every": 1150 },
+  "credit": { "by": "JkHuger", "url": "https://uiverse.io/JkHuger/warm-panther-74", "license": "MIT", "copyright": "Copyright (c) 2023 Uiverse.io" }
+}
+-->
+<style>
+.opening-list {
+  --c1: #ff5a36;
+  --c2: #fffdf6;
+  --speed: 1;
+  --ink: #26251f;
+  position: relative;
+  width: 200px;
+  height: 160px;
+  margin: 0 0 0 2px;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: var(--ink);
+  transform: rotate(-2deg);
+  filter: drop-shadow(1px 1px 0 color-mix(in oklab, var(--c2) 72%, #6b5b34)) drop-shadow(6px 11px 8px rgb(38 52 16 / .32));
+}
+.opening-list-slip { box-sizing: border-box; height: 100%; padding: 13px 14px 0 13px; background: linear-gradient(118deg, rgb(255 255 255 / .7), transparent 40%, rgb(120 96 30 / .09)), var(--c2); clip-path: polygon(0 0, 100% 0, 100% 95.5%, 96.6% 100%, 93.3% 95.5%, 90% 100%, 86.6% 95.5%, 83.3% 100%, 80% 95.5%, 76.6% 100%, 73.3% 95.5%, 70% 100%, 66.6% 95.5%, 63.3% 100%, 60% 95.5%, 56.6% 100%, 53.3% 95.5%, 50% 100%, 46.6% 95.5%, 43.3% 100%, 40% 95.5%, 36.6% 100%, 33.3% 95.5%, 30% 100%, 26.6% 95.5%, 23.3% 100%, 20% 95.5%, 16.6% 100%, 13.3% 95.5%, 10% 100%, 6.6% 95.5%, 3.3% 100%, 0 95.5%); }
+.opening-list-line { position: relative; display: flex; align-items: center; gap: 9px; height: 33px; font-size: 17px; font-weight: 500; white-space: nowrap; cursor: pointer; border-radius: 6px; }
+.opening-list-line:has(.opening-list-box:focus-visible) { outline: 2.5px solid var(--c1); outline-offset: -1px; }
+.opening-list-box { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.opening-list-mark { flex: none; width: 27px; height: 27px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.opening-list-square { stroke: var(--ink); stroke-width: 1.9; opacity: .62; }
+.opening-list-tick { stroke: var(--c1); stroke-width: 4; stroke-dasharray: 1; stroke-dashoffset: 1.02; opacity: 0; transition: stroke-dashoffset calc(.2s / var(--speed)) ease-in, opacity .01s calc(.2s / var(--speed)); }
+.opening-list-dash { stroke: var(--c1); stroke-width: 4; opacity: 0; transition: opacity .15s; }
+.opening-list-text { position: relative; transition: opacity calc(.35s / var(--speed)), transform calc(.6s / var(--speed)) linear(0, .5 18%, 1.14 40%, .96 64%, 1); }
+.opening-list-text::after { content: ""; position: absolute; left: -3px; right: -5px; top: 48%; height: 5px; background: linear-gradient(var(--c1), var(--c1)) 0 0 / 100% 2.4px no-repeat; border-radius: 50% / 0 0 100% 60%; transform: rotate(-1.4deg); clip-path: inset(-3px 100% -3px 0); transition: clip-path calc(.25s / var(--speed)) ease-in; }
+.opening-list-box:checked ~ .opening-list-mark .opening-list-tick { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset calc(.36s / var(--speed)) cubic-bezier(.65, 0, .35, 1), opacity .01s; }
+.opening-list-box:checked ~ .opening-list-text { opacity: .74; transform: translateX(3px); }
+.opening-list-box:checked ~ .opening-list-text::after { clip-path: inset(-3px 0 -3px 0); transition: clip-path calc(.42s / var(--speed)) cubic-bezier(.65, 0, .2, 1) calc(.24s / var(--speed)); }
+.opening-list-box:indeterminate ~ .opening-list-mark .opening-list-dash { opacity: 1; }
+.opening-list-all { height: 36px; margin-top: 3px; font-weight: 700; border-radius: 0; background: linear-gradient(90deg, rgb(38 37 31 / .42) 62%, transparent 0) 0 0 / 7px 1.5px repeat-x; }
+.opening-list-all .opening-list-text::after { content: none; }
+.opening-list-all .opening-list-box:checked ~ .opening-list-text { opacity: 1; }
+.opening-list-swash { position: absolute; left: -2px; top: 19px; width: 74px; height: 11px; overflow: visible; fill: none; stroke: var(--c1); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1.02; opacity: 0; transition: opacity .2s; }
+.opening-list-box:checked ~ .opening-list-text .opening-list-swash { opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset calc(.55s / var(--speed)) cubic-bezier(.65, 0, .35, 1) calc(.35s / var(--speed)), opacity .01s calc(.35s / var(--speed)); }
+@media (prefers-reduced-motion: reduce) {
+  .opening-list *, .opening-list *::after { transition-duration: .01s; transition-delay: 0s; }
+}
+</style>
+
+<fieldset class="opening-list" aria-label="Before we open">
+  <div class="opening-list-slip">
+    <label class="opening-list-line"><input class="opening-list-box" type="checkbox"><svg class="opening-list-mark" viewBox="0 0 27 27" aria-hidden="true"><path class="opening-list-square" d="M5.4 5.2C10 4.5 17 4.7 21.6 5.1C22.3 10 22 16 21.7 21.8C16 22.4 10 22.2 5 21.7C4.7 16 4.9 10 5.4 4.6"/><path class="opening-list-tick" pathLength="1" d="M7.4 13.4C9.4 15 10.8 17.2 12 19.6C14.6 12.4 19.4 6 25.6 1.8"/></svg><span class="opening-list-text" data-edit="a">Lights on</span></label>
+    <label class="opening-list-line"><input class="opening-list-box" type="checkbox"><svg class="opening-list-mark" viewBox="0 0 27 27" aria-hidden="true"><path class="opening-list-square" d="M5 5.4C11 4.7 16 4.9 21.9 4.8C22 10 22.4 16 21.6 21.9C16 21.7 10 22.5 5.3 21.9C4.9 16 5.2 10 5 4.9"/><path class="opening-list-tick" pathLength="1" d="M6.8 12.6C9 14.4 10.6 17 11.6 19.8C14 13 18.4 6.8 24.2 3"/></svg><span class="opening-list-text" data-edit="b">Bread in the oven</span></label>
+    <label class="opening-list-line"><input class="opening-list-box" type="checkbox"><svg class="opening-list-mark" viewBox="0 0 27 27" aria-hidden="true"><path class="opening-list-square" d="M5.5 4.9C11 5 16 4.5 21.5 5.2C22.2 10 21.8 16 22 21.6C16 22.2 10 21.9 5.2 22C5 16 4.6 10 5.4 4.4"/><path class="opening-list-tick" pathLength="1" d="M7 13.8C9.2 15.4 10.8 17.4 11.9 20C14.8 12.8 20 6.8 26 2.6"/></svg><span class="opening-list-text" data-edit="c">Sign out front</span></label>
+    <label class="opening-list-line opening-list-all"><input class="opening-list-box" type="checkbox"><svg class="opening-list-mark" viewBox="0 0 27 27" aria-hidden="true"><path class="opening-list-square" d="M5.2 5.3C11 4.6 16 4.7 21.7 5C22.2 10 22 16 21.8 21.7C16 22.3 10 22.1 5.1 21.8C4.7 16 5 10 5.2 4.7"/><path class="opening-list-dash" d="M9 13.9L18 13.2"/><path class="opening-list-tick" pathLength="1" d="M7.2 13.2C9.2 15 10.8 17.2 11.8 19.8C14.6 12.6 19 6.2 25 2.2"/></svg><span class="opening-list-text">All done<svg class="opening-list-swash" viewBox="0 0 74 11" aria-hidden="true"><path pathLength="1" d="M2 6C20 1.6 46 1 71 3.4C54 3.8 40 5.4 30 8.6"/></svg></span></label>
+  </div>
+</fieldset>
+
+<script>
+document.querySelectorAll('.opening-list').forEach(root => {
+  const boxes = [...root.querySelectorAll('.opening-list-box')], all = boxes.pop();
+  root.addEventListener('change', event => {
+    if (event.target === all) boxes.forEach((box, i) => setTimeout(() => { box.checked = all.checked; }, i * 90));
+    else {
+      const done = boxes.filter(box => box.checked).length;
+      all.checked = done === boxes.length;
+      all.indeterminate = done > 0 && done < boxes.length;
+    }
+  });
+});
+</script>

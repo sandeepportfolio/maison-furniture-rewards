@@ -1,0 +1,95 @@
+<!--
+{
+  "name": "Poolside card",
+  "about": "A clear payment card floating over a pool, with a swim ring drifting under it.",
+  "motion": "The card tips slowly on two axes while a band of light crosses it, and it leans toward your pointer. The ring drifts and turns below.",
+  "notes": [
+    "The light band moves the opposite way to the tilt. That is what sells the glass.",
+    "Keep the perspective in the card's own transform so the frost keeps working while it tips."
+  ],
+  "tags": ["payment", "card", "credit card", "membership", "tilt", "pool", "glass"],
+  "size": "s",
+  "frame": [284, 206],
+  "ground": "mint",
+  "controls": [
+    { "var": "--c1", "label": "Swim ring", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Chip", "type": "color", "role": "accent" },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 20, "step": 1, "unit": "px" },
+    { "var": "--tilt", "label": "Tilt", "type": "range", "min": 0, "max": 24, "step": 1, "unit": "deg" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "name", "label": "Name", "type": "text", "max": 16 }
+  ]
+}
+-->
+<style>
+.pay-card {
+  --c1: #ff5a36;
+  --c2: #e0a11b;
+  --frost: 6px;
+  --tilt: 13deg;
+  --speed: 1;
+  --beat: calc(7s / var(--speed));
+  --go: cubic-bezier(.45, 0, .55, 1);
+  position: relative;
+  width: 284px;
+  height: 206px;
+  color: #121211;
+}
+.pay-card-pool { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pay-card-drift { animation: pay-card-drift calc(9s / var(--speed)) var(--go) infinite alternate; }
+.pay-card-ring { transform-origin: 194px 78px; animation: pay-card-turn calc(13s / var(--speed)) var(--go) infinite alternate; }
+.pay-card-wave { animation: pay-card-wave calc(4.6s / var(--speed)) var(--go) infinite alternate; }
+.pay-card-wave + .pay-card-wave { animation-direction: alternate-reverse; animation-duration: calc(6s / var(--speed)); }
+.pay-card-glass { position: absolute; left: 6px; top: 38px; box-sizing: border-box; display: flex; flex-direction: column; width: 252px; height: 158px; padding: 16px 18px 15px 20px; overflow: hidden; border-radius: 20px; background: linear-gradient(150deg, #ffffffb8, #ffffff78 46%, #ffffff94); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.7) brightness(1.04); backdrop-filter: blur(var(--frost)) saturate(1.7) brightness(1.04); box-shadow: inset 0 1.5px 0 #fff, inset 1.5px 0 0 #ffffffb3, inset 0 -1px 0 #ffffffa6, inset -1px 0 0 #ffffff59, 0 1px 2px #06402f40, 0 22px 22px -12px #06402f8c; transform: perspective(620px) rotate(-5deg) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.22, 1, .36, 1); animation: pay-card-tip var(--beat) var(--go) infinite; }
+.pay-card-glass::before { content: ""; position: absolute; inset: -60px -40px; background: linear-gradient(108deg, #fff0 38%, #ffffff94 46%, #ffffff2e 51%, #ffffff7a 54%, #fff0 60%); transform: translateX(var(--lx, 0px)); animation: pay-card-light var(--beat) var(--go) infinite; }
+.pay-card.is-held .pay-card-glass, .pay-card.is-held .pay-card-glass::before { animation: none; }
+.pay-card-glass > * { position: relative; }
+.pay-card-top { display: flex; align-items: flex-start; justify-content: space-between; }
+.pay-card-top b { font-size: 22px; font-weight: 600; line-height: 1.1; letter-spacing: -.025em; }
+.pay-card-top svg { width: 25px; margin: -1px -2px 0 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.pay-card-chip { display: block; width: 42px; margin: auto 0; border-radius: 7px; filter: drop-shadow(0 2px 2px #06402f4d); }
+.pay-card-low { display: flex; align-items: baseline; justify-content: space-between; margin: 0; font-size: 18px; font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.pay-card-low span:first-child { letter-spacing: .02em; }
+.pay-card-low span:last-child { font-size: 15px; }
+.pay-card-dots { letter-spacing: .1em; }
+@keyframes pay-card-tip { 0%, 100% { transform: perspective(620px) rotate(-5deg) rotateX(calc(var(--tilt) * -.45)) rotateY(calc(var(--tilt) * -1)); } 50% { transform: perspective(620px) rotate(-5deg) translateY(-5px) rotateX(calc(var(--tilt) * .55)) rotateY(var(--tilt)); } }
+@keyframes pay-card-light { 0%, 100% { transform: translateX(170px); } 50% { transform: translateX(-170px); } }
+@keyframes pay-card-drift { from { transform: translate(8px, -4px); } to { transform: translate(-30px, 12px); } }
+@keyframes pay-card-turn { from { transform: rotate(-26deg); } to { transform: rotate(74deg); } }
+@keyframes pay-card-wave { from { transform: translateX(-10px); } to { transform: translateX(12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .pay-card *, .pay-card-glass::before { animation: none !important; }
+  .pay-card-glass { --rx: 4deg; --ry: -7deg; --lx: 40px; transition: none; }
+}
+</style>
+
+<div class="pay-card">
+  <svg class="pay-card-pool" viewBox="0 0 284 206" aria-hidden="true">
+    <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"><path class="pay-card-wave" d="M4 20q12-11 24 0t24 0t24 0M214 192q12-11 24 0t24 0"/><path class="pay-card-wave" d="M92 12q10-9 20 0t20 0M252 168q10-9 20 0M4 200q10-9 20 0t20 0"/></g>
+    <g class="pay-card-drift">
+      <circle cx="204" cy="94" r="58" fill="none" stroke="#1f8a68" stroke-width="38" opacity=".4"/>
+      <g class="pay-card-ring" fill="none" stroke-width="40"><circle cx="194" cy="78" r="58" stroke="#fffaf0"/><circle cx="194" cy="78" r="58" stroke="var(--c1)" stroke-dasharray="45.55"/></g>
+      <g fill="none" stroke-linecap="round"><circle cx="194" cy="78" r="75" stroke="#000" stroke-opacity=".16" stroke-width="6" stroke-dasharray="190 400" stroke-dashoffset="20"/><path d="M137 60A60 60 0 0 1 176 20" stroke="#fff" stroke-width="7" opacity=".8"/><circle cx="194" cy="78" r="40" stroke="#000" stroke-opacity=".2" stroke-width="4"/></g>
+    </g>
+  </svg>
+  <div class="pay-card-glass">
+    <div class="pay-card-top"><b data-edit="name">Palm Court</b><svg viewBox="0 0 24 24" role="img" aria-label="Contactless"><path d="M7 9.5a6 6 0 0 1 0 5M11 7a11 11 0 0 1 0 10M15 4.5a16 16 0 0 1 0 15"/></svg></div>
+    <svg class="pay-card-chip" viewBox="0 0 42 32" aria-hidden="true"><rect width="42" height="32" rx="7" fill="color-mix(in oklab, var(--c2) 72%, #fff)"/><path d="M0 11H13V21H0M42 11H29V21H42M13 0V32M29 0V32" fill="none" stroke="color-mix(in oklab, var(--c2) 62%, #000)" stroke-width="1.5"/></svg>
+    <p class="pay-card-low"><span><span class="pay-card-dots" aria-label="ending in">&bull;&bull;&bull;&bull;</span> 2041</span><span>08/29</span></p>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.pay-card').forEach(root => {
+  const card = root.querySelector('.pay-card-glass');
+  root.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    const b = root.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - .5, y = (e.clientY - b.top) / b.height - .5;
+    const tilt = parseFloat(getComputedStyle(root).getPropertyValue('--tilt')) * 1.7;
+    root.classList.add('is-held');
+    card.style.setProperty('--ry', x * tilt + 'deg');
+    card.style.setProperty('--rx', -y * tilt + 'deg');
+    card.style.setProperty('--lx', -x * 320 + 'px');
+  });
+  root.addEventListener('pointerleave', () => root.classList.remove('is-held'));
+});
+</script>

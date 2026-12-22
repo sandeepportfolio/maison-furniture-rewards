@@ -1,0 +1,988 @@
+// Regent Studio Assets: the sentence, the wall and the editor.
+// One sentence runs everything. Its words are the controls, in the opening, in the
+// dock and in the editor, and every change shows first and is saved afterwards.
+(() => {
+'use strict';
+const P = self.RSAPrompt;
+const BOOT = JSON.parse(document.getElementById('boot').textContent);
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const small = matchMedia('(max-width: 699px)');
+const HEX = /^#[0-9a-f]{6}$/i;
+document.documentElement.classList.add('js');
+
+const ICON = {
+  close: '<path d="M5 5l10 10M15 5L5 15"/>', prev: '<path d="M12.2 4.5L6.7 10l5.5 5.5"/>', next: '<path d="M7.8 4.5l5.5 5.5-5.5 5.5"/>',
+  pause: '<path d="M7 4.5v11M13 4.5v11"/>', play: '<path class="fillable" d="M6.5 4.2v11.6L15.6 10z"/>',
+  save: '<path class="fillable" d="M5.5 3.5h9v13L10 13l-4.5 3.5z"/>', link: '<path d="M8.4 11.6a3 3 0 0 0 4.3 0l2.4-2.4a3 3 0 0 0-4.3-4.3l-.9.9M11.6 8.4a3 3 0 0 0-4.3 0l-2.4 2.4a3 3 0 0 0 4.3 4.3l.9-.9"/>'
+};
+const icon = name => `<svg viewBox="0 0 20 20" aria-hidden="true">${ICON[name]}</svg>`;
+
+// ── State ──────────────────────────────────────────────────────────────────
+const KEY = 'regent-studio-assets';
+const blank = () => ({ edits: {}, grounds: {}, saved: [], tint: null, pace: null, pick: null, paused: null, format: 'prompt' });
+function load() {
+  const out = blank();
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (raw && typeof raw === 'object') {
+      if (raw.edits && typeof raw.edits === 'object') out.edits = raw.edits;
+      if (raw.grounds && typeof raw.grounds === 'object') for (const [id, g] of Object.entries(raw.grounds)) if (HEX.test(g)) out.grounds[id] = g;
+      if (Array.isArray(raw.saved)) out.saved = raw.saved.filter(id => typeof id === 'string');
+      if (HEX.test(raw.tint)) out.tint = raw.tint;
+      if (Number.isFinite(raw.pace) && raw.pace >= .25 && raw.pace <= 2.5) out.pace = raw.pace;
+      if (typeof raw.pick === 'string') out.pick = raw.pick;
+      if (typeof raw.paused === 'boolean') out.paused = raw.paused;
+      if (['prompt', 'html', 'react'].includes(raw.format)) out.format = raw.format;
+    }
+  } catch { /* private window or damaged entry: start clean */ }
+  return out;
+}
+let state = load();
+let saveTimer = 0, warned = false;
+function persist() {
+  clearTimeout(saveTimer); saveTimer = 0;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch { if (!warned) { warned = true; toast('Your browser is not saving changes. They will last until you close this tab.'); } }
+}
+const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(persist, 180); };
+addEventListener('pagehide', () => { if (saveTimer) persist(); });
+addEventListener('storage', e => { if (e.key === KEY) { state = load(); applyAll(); renderDock(); syncSays(); if (bench.piece) renderPanel(); } });
+addEventListener('pageshow', e => { if (e.persisted) { state = load(); applyAll(); renderDock(); syncSays(); } });
+
+// ── Library data ───────────────────────────────────────────────────────────
+const byId = new Map();
+for (const piece of [BOOT.hero, BOOT.piece]) if (piece) byId.set(piece.id, piece);
+const order = $$('.tile').map(t => t.dataset.id);
+const tiles = new Map($$('.tile').map(t => [t.dataset.id, t]));
+let ready = fetchCatalog();
+async function fetchCatalog(tries = 0) {
+  try {
+    const res = await fetch(BOOT.catalog, { credentials: 'same-origin' });
+    if (!res.ok) throw new Error(res.status);
+    for (const piece of (await res.json()).pieces) byId.set(piece.id, piece);
+    return true;
+  } catch (error) {
+    if (tries < 2) { await new Promise(r => setTimeout(r, 500 * 3 ** tries)); return fetchCatalog(tries + 1); }
+    throw error;
+  }
+}
+function whenReady(then) {
+  ready.then(then, () => toast('The library did not finish loading.', 'Try again', () => { ready = fetchCatalog(); whenReady(() => { near.forEach(mountTile); then(); }); }));
+}
+
+// ── Color and speed for the whole wall ─────────────────────────────────────
+/** A second color that sits beside the visitor's: a short step round the wheel, and lighter. Only a pale color gets a deeper one, because a dark orange is brown. */
+const partner = hex => { const [L, C, h] = P.toLch(hex); return P.toHex(L > .78 ? [L - .24, Math.max(C, .16), h - .85] : L > .6 ? [Math.min(.92, L + .2), Math.min(C, .11), h + .7] : [L + .28, Math.min(C, .16), h + .7]); };
+function shared(piece, tint = state.tint) {
+  const out = {}, speed = piece.controls.find(P.isSpeed);
+  if (tint) {
+    const main = P.mainOf(piece), accent = P.accentOf(piece);
+    if (main) out[main.var] = tint;
+    if (accent && accent !== main) out[accent.var] = partner(tint);
+  }
+  if (state.pace && speed) out[speed.var] = state.pace;
+  return P.clean(piece, out);
+}
+const valuesOf = piece => ({ ...shared(piece), ...P.clean(piece, state.edits[piece.id]) });
+function groundOf(piece) {
+  if (state.grounds[piece.id]) return state.grounds[piece.id];
+  // A brand color the same as the ground would hide the piece, so move the ground. Light stays
+  // light and dark stays dark, because the words in a piece were chosen for one or the other.
+  if (state.tint && !piece.fill && P.gap(state.tint, piece.ground) < .2) {
+    const spare = P.toLch(piece.ground)[0] > .6 ? ['#e9e5dc', '#a9d3f7', '#ffdb72'] : ['#1c2148', '#0d3d2c', '#17171c'];
+    return spare.find(g => P.gap(state.tint, g) >= .2) || spare[2];
+  }
+  return piece.ground.toLowerCase();
+}
+function tone(el, ground) {
+  if (el.ground === ground) return; el.ground = ground;
+  const { ink, soft, pill } = P.inkOf(ground);
+  el.style.setProperty('--g', ground); el.style.setProperty('--i', ink); el.style.setProperty('--s', soft); el.style.setProperty('--p', pill);
+}
+
+// ── Live previews ──────────────────────────────────────────────────────────
+// Each one lives in a shadow root, so 100+ sets of styles never meet. A preview
+// starts just before it scrolls into view and stops when it leaves.
+const paused = () => state.paused === true;
+const quiet = () => paused() || (calm.matches && state.paused !== false);
+
+class Preview {
+  constructor(piece, host, editable, values) {
+    this.piece = piece; this.host = host; this.editable = editable; this.values = values || (() => valuesOf(piece)); this.on = true;
+    this.tasks = new Map(); this.seq = 0; this.frames = 0;
+    const old = host.querySelector(':scope > template'); if (old) old.remove();
+    // A piece that presses its own button must not press the page, and its links lead nowhere.
+    host.addEventListener('click', e => { if (e.composedPath().some(n => n.tagName === 'A' && host.shadowRoot.contains(n))) e.preventDefault(); if (!e.isTrusted) e.stopPropagation(); });
+    this.root = host.shadowRoot || host.attachShadow({ mode: 'open' });
+    if (!this.root.firstChild) this.root.innerHTML = `<style>${BOOT.shadow}</style><style>${piece.css}</style>${piece.html}`;
+    this.el = this.root.querySelector('.' + piece.id);
+    if (!editable) this.root.querySelectorAll('a,button,input,select,textarea,summary,[tabindex]').forEach(n => { n.tabIndex = -1; });
+    this.apply();
+    this.script();
+    this.demo();
+    this.sync();
+  }
+  apply() {
+    if (!this.el) return;
+    const values = this.values();
+    for (const control of this.piece.controls) {
+      const key = P.keyOf(control), has = key in values;
+      if (control.type === 'text') {
+        const text = String(has ? values[key] : control.value);
+        this.root.querySelectorAll(`[data-edit="${key}"]`).forEach(n => { if (n.textContent !== text) n.textContent = text; });
+      } else if (has) this.el.style.setProperty(key, P.cssValue(control, values[key]));
+      else this.el.style.removeProperty(key);
+    }
+    if (this.frames) { this.frames = 0; this.wake(); } // a still page redraws for a moment, so a change shows
+  }
+  // Timers handed to a piece's script. They stop with the preview.
+  later(kind, fn, ms) {
+    const id = ++this.seq, task = { kind, fn, ms, native: 0, due: false };
+    this.tasks.set(id, task); this.arm(id, task); return id;
+  }
+  arm(id, task) {
+    const go = value => {
+      if (this.dead || this.tasks.get(id) !== task) return;
+      if (!this.live()) { task.due = true; task.native = 0; return; }
+      if (task.kind !== 'every') this.tasks.delete(id);
+      if (task.kind === 'frame') this.frames++;
+      task.fn(value);
+    };
+    if (task.kind === 'frame') task.native = requestAnimationFrame(go);
+    else if (task.kind === 'every') task.native = setInterval(() => { if (this.live()) task.fn(); }, Math.max(30, task.ms));
+    else task.native = setTimeout(go, task.ms);
+  }
+  drop(id) {
+    const task = this.tasks.get(id); if (!task) return;
+    this.tasks.delete(id);
+    if (task.kind === 'frame') cancelAnimationFrame(task.native); else if (task.kind === 'every') clearInterval(task.native); else clearTimeout(task.native);
+  }
+  live() { return this.on && !this.dead && (!quiet() || this.frames < 90 && !this.demoing); }
+  script() {
+    const run = self.RSA_PIECES && self.RSA_PIECES[this.piece.id];
+    if (!run) return;
+    const root = this.root;
+    const doc = {
+      querySelector: s => root.querySelector(s), querySelectorAll: s => root.querySelectorAll(s), getElementById: id => root.getElementById(id),
+      createElement: (...a) => document.createElement(...a), createElementNS: (...a) => document.createElementNS(...a), createTextNode: t => document.createTextNode(t), createDocumentFragment: () => document.createDocumentFragment(),
+      addEventListener() {}, removeEventListener() {}, documentElement: document.documentElement, body: document.body, get hidden() { return document.hidden; }
+    };
+    const drop = id => this.drop(id);
+    try { run(doc, f => this.later('frame', f), drop, (f, ms = 0) => this.later('once', f, ms), drop, (f, ms = 0) => this.later('every', f, ms), drop); }
+    catch (error) { console.warn('[assets]', this.piece.id, error); }
+  }
+  // Pieces that answer to a pointer play themselves on the wall, so nobody has
+  // to hover 100 tiles to see what they do.
+  demo() {
+    const d = this.piece.demo; if (!d) return;
+    const all = s => Array.from(this.root.querySelectorAll(s));
+    const every = d.every || 2400;
+    let step = 0;
+    const tick = fn => this.ticker = setInterval(() => { if (this.on && !quiet() && !this.touched && !document.hidden) fn(step++); }, every);
+    if (d.hover || d.cycle || d.type) this.ghost();
+    if (d.hover) tick(n => all(d.hover).forEach(e => e.classList.toggle('is-demo', n % 2 === 0)));
+    else if (d.cycle) tick(n => { const set = all(d.cycle); set.forEach((e, i) => e.classList.toggle('is-demo', i === n % set.length)); });
+    else if (d.click) tick(n => { const set = all(d.click); const e = set[n % set.length]; if (e) e.click(); });
+    else if (d.toggle) tick(n => {
+      const set = all(d.toggle); if (!set.length) return;
+      const e = set[(n + (set[0].type === 'radio' ? 1 : 0)) % set.length];
+      e.checked = e.type === 'radio' ? true : !e.checked;
+      e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    else if (d.type) {
+      const words = [].concat(d.text || 'hello');
+      let at = 0, word = 0, hold = 0;
+      this.ticker = setInterval(() => {
+        const field = this.root.querySelector(d.type); if (!field || !this.on || quiet() || this.touched || document.hidden) return;
+        const marks = [field, ...(d.within ? all(d.within) : [])];
+        if (hold > 0) { if (--hold === 8) { field.value = ''; marks.forEach(m => m.classList.remove('is-demo')); field.dispatchEvent(new Event('input', { bubbles: true })); } return; }
+        marks.forEach(m => m.classList.add('is-demo'));
+        this.typed = true; field.value = words[word].slice(0, ++at); field.dispatchEvent(new Event('input', { bubbles: true }));
+        if (at >= words[word].length) { at = 0; word = (word + 1) % words.length; hold = 24; }
+      }, 110);
+    }
+    const stop = () => { if (this.touched) return; this.touched = true;
+      if (d.type && this.typed) { const field = this.root.querySelector(d.type); this.typed = false; if (field) { field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); } } this.root.querySelectorAll('.is-demo').forEach(e => e.classList.remove('is-demo')); };
+    this.host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') stop(); });
+    this.host.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.used) this.touched = false; });
+    // In the editor the piece keeps playing until someone really uses it. The dialog's own first focus does not count.
+    const use = () => { this.used = true; stop(); };
+    if (this.editable) { this.host.addEventListener('pointerdown', use); this.host.addEventListener('focusin', () => { if (!bench.opening) use(); }); }
+  }
+  /** Copy every :hover and :focus rule onto .is-demo. Done here so copied code stays clean. */
+  ghost() {
+    const out = [];
+    const walk = (rules, wrap) => { for (const r of rules) {
+      if (r.selectorText) {
+        if (/:(hover|focus)/.test(r.selectorText) && !/:active|:not\([^)]*:(hover|focus)/.test(r.selectorText))
+          out.push(wrap(r.selectorText.replace(/:(hover|focus-visible|focus-within|focus)(?![\w-])/g, '.is-demo') + '{' + r.style.cssText + '}'));
+      } else if (r.media) {
+        const m = r.media.mediaText; if (/reduced-motion/.test(m)) continue;
+        walk(r.cssRules, /hover|pointer/.test(m) ? wrap : s => wrap(`@media ${m}{${s}}`));
+      }
+    } };
+    const styles = this.root.querySelectorAll('style');
+    try { walk(styles[1].sheet.cssRules, s => s); } catch { return; }
+    if (!out.length) return;
+    const extra = document.createElement('style'); extra.textContent = out.join('\n'); styles[1].after(extra);
+  }
+  sync() {
+    this.host.toggleAttribute('data-off', !this.on);
+    const still = paused();
+    if (still && !this.host.hasAttribute('data-still') && this.root.getAnimations) {
+      // Paused before it ever ran: show a frame from the middle, not an empty first one.
+      if (!this.ran) this.root.getAnimations().forEach(a => { try { a.currentTime = 2600; } catch { /* not seekable */ } });
+    }
+    if (!still) this.ran = true;
+    this.host.toggleAttribute('data-still', still);
+    this.wake();
+  }
+  wake() { if (this.live()) for (const [id, task] of this.tasks) if (task.due) { task.due = false; this.arm(id, task); } }
+  show(on) { if (this.on !== on) { this.on = on; this.sync(); } }
+  end() {
+    this.dead = true; clearInterval(this.ticker);
+    for (const id of [...this.tasks.keys()]) this.drop(id);
+    // Browsers keep only about 16 WebGL contexts per page, so hand this one back.
+    this.root.querySelectorAll('canvas').forEach(c => { try { const gl = c.getContext('webgl2') || c.getContext('webgl'); const x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch { /* 2D canvas */ } });
+    this.root.textContent = '';
+  }
+}
+
+const previews = new Map();
+const near = new Set();
+const queue = [];
+let draining = 0;
+function mountTile(id) {
+  if (previews.has(id) || queue.includes(id)) return;
+  queue.push(id);
+  if (!draining) draining = requestAnimationFrame(drain);
+}
+function drain() {
+  draining = 0;
+  const until = performance.now() + 6;
+  while (queue.length && performance.now() < until) {
+    const id = queue.shift(), piece = byId.get(id);
+    if (!piece || !near.has(id) || previews.has(id)) continue;
+    const tile = tiles.get(id), view = new Preview(piece, $('.host', tile), false);
+    view.show(!!tile.seen && !bench.open); previews.set(id, view); dressTile(id);
+  }
+  if (queue.length) draining = requestAnimationFrame(drain);
+}
+const mountWatch = new IntersectionObserver(entries => { for (const e of entries) {
+  const id = e.target.dataset.id;
+  if (e.isIntersecting) { near.add(id); if (byId.has(id)) mountTile(id); }
+  else { near.delete(id); const view = previews.get(id); if (view && view.piece.webgl) { view.end(); previews.delete(id); } }
+} }, { rootMargin: '700px 0px' });
+const runWatch = new IntersectionObserver(entries => { for (const e of entries) {
+  e.target.seen = e.isIntersecting; const view = previews.get(e.target.dataset.id); if (view) view.show(e.isIntersecting && !bench.open);
+} }, { rootMargin: '80px 0px' });
+tiles.forEach(t => { mountWatch.observe(t); runWatch.observe(t); });
+whenReady(() => near.forEach(mountTile));
+
+function dressTile(id) { const piece = byId.get(id), tile = tiles.get(id); if (piece && tile) tone(tile, groundOf(piece)); }
+function applyPiece(id) {
+  const view = previews.get(id); if (view) view.apply(); dressTile(id);
+  if (open.view && open.piece.id === id) open.view.apply();
+  if (bench.view && bench.piece.id === id) bench.view.apply();
+}
+function applyAll() {
+  previews.forEach((view, id) => { view.apply(); view.sync(); dressTile(id); });
+  for (const view of [open.view, bench.view]) if (view) { view.apply(); view.sync(); }
+  document.body.classList.toggle('still', quiet());
+}
+let wallFrame = 0;
+/** A drag can ask for this many times a frame. The wall answers once. */
+const soonWall = () => { if (!wallFrame) wallFrame = requestAnimationFrame(() => { wallFrame = 0; previews.forEach((v, id) => { v.apply(); dressTile(id); }); }); };
+calm.addEventListener('change', () => { applyAll(); renderDock(); });
+
+// ── The sentence ───────────────────────────────────────────────────────────
+/** Change the words in place, so a word keeps its focus and the finger that is on it. */
+function sayInto(box, parts, piece, values, ground) {
+  const shape = parts.map(p => p.key || p.text).join('|');
+  if (box.shape !== shape) {
+    const had = box.contains(document.activeElement) && document.activeElement.dataset.w;
+    box.innerHTML = P.say(parts, true, `${BOOT.base}/${piece.id}`); box.shape = shape;
+    if (had) { const el = $(`[data-w="${CSS.escape(had)}"]`, box); if (el) el.focus({ preventScroll: true }); }
+  }
+  const list = $$('.w', box), keyed = parts.filter(p => p.key);
+  keyed.forEach((p, i) => {
+    const el = list[i], text = el.firstChild;
+    if (text.nodeValue !== p.text) text.nodeValue = p.text;
+    if (p.kind === 'piece') el.setAttribute('href', `${BOOT.base}/${piece.id}`);
+    if (p.kind === 'color') el.classList.toggle('near', P.gap(p.color.toLowerCase(), ground) < .09);
+    if (p.kind === 'color' && el.paint !== p.color) { el.paint = p.color; el.style.setProperty('--c', p.color); el.style.setProperty('--ci', P.inkOf(p.color).ink); }
+    if (p.kind === 'speed') el.style.setProperty('--rate', P.valueOf(piece.controls.find(P.isSpeed), values));
+  });
+}
+
+/** A short last line leaves room beside it. The piece rises into that room. */
+function fitOpen() {
+  const box = open.say, r = document.createRange(); r.selectNodeContents(box);
+  let lift = 0, push = 0;
+  if (innerWidth >= 1000) {
+    const rects = [...r.getClientRects()].filter(x => x.width), size = parseFloat(getComputedStyle(box).fontSize), end = Math.max(...rects.map(x => x.bottom));
+    const right = Math.max(...rects.filter(x => x.bottom > end - size * .5).map(x => x.right)), left = box.offsetLeft + box.offsetWidth * .31;
+    if (right < innerWidth * .66) { lift = size * 1.08; push = Math.max(0, right + size * .2 - left); }
+  }
+  open.stage.style.setProperty('--lift', lift + 'px'); open.stage.style.setProperty('--push', push + 'px');
+}
+
+// The opening and the dock hold the same sentence, about the same piece.
+const open = { el: $('#open'), say: $('#say'), stage: $('#openStage'), piece: BOOT.hero, view: null, seen: true, show: null };
+const openValues = () => ({ ...valuesOf(open.piece), ...(open.show || {}) });
+function syncSays() {
+  const piece = open.piece, values = openValues(), ground = groundOf(piece), parts = P.lead(piece, values, ground);
+  sayInto(open.say, parts, piece, values, ground); sayInto($('#dockSay'), parts, piece, values, '#ffffff');
+  if (!bench.open) fitOpen();
+  tone(open.el, ground); if (!bench.open) $('meta[name=theme-color]').content = ground;
+  if (bench.open) syncBench();
+}
+function fillOpen(again) {
+  if (!open.seen || bench.open) { open.stale = true; return; }
+  open.stale = false;
+  if (open.view) open.view.end();
+  let host = $('.host', open.stage);
+  if (again) { host.remove(); host = hostFor(open.piece); open.stage.append(host); open.stage.classList.remove('in'); void open.stage.offsetWidth; open.stage.classList.add('in'); }
+  open.view = new Preview(open.piece, host, false, openValues);
+}
+function hostFor(piece) {
+  const host = document.createElement('div');
+  host.className = 'host' + (piece.fill ? ' fill' : ''); host.setAttribute('aria-hidden', 'true');
+  if (piece.frame) { host.style.setProperty('--w', piece.frame[0]); host.style.setProperty('--h', piece.frame[1]); }
+  return host;
+}
+/** Put a piece in the sentence. */
+function setPick(id) {
+  const piece = byId.get(id); if (!piece) return;
+  state.pick = id;
+  if (open.piece.id !== id) { open.piece = piece; open.show = null; open.el.style.setProperty('--len', P.plain(P.lead(piece, openValues(), groundOf(piece))).length); fillOpen(true); }
+  syncSays(); save();
+}
+open.stage.addEventListener('click', e => whenReady(() => openBench(open.piece.id, { push: true, from: open.stage })));
+new IntersectionObserver(([e]) => { open.seen = e.isIntersecting; if (!open.seen) stopShow(); if (open.seen && open.stale) fillOpen(true); if (open.view) open.view.show(open.seen && !bench.open); }).observe(open.stage);
+
+/** The one way a word changes, wherever it was touched. On the wall, color and speed
+    belong to every piece. In the editor they belong to the piece in front of you. */
+function change(scope, key, value) {
+  const wall = scope === 'wall', piece = wall ? open.piece : bench.piece, id = piece.id;
+  stopShow();
+  if (key === '@piece') { if (wall) setPick(value); else goTo(value); return true; }
+  if (key === '@ground') {
+    if (!HEX.test(value)) return false; value = value.toLowerCase();
+    if (value === piece.ground.toLowerCase()) delete state.grounds[id]; else state.grounds[id] = value;
+    dressTile(id); syncSays(); save(); return true;
+  }
+  const control = piece.controls.find(c => P.keyOf(c) === key), next = P.clean(piece, { ...(state.edits[id] || {}), [key]: value });
+  if (!control || !(key in next)) return false;
+  if (wall && (control === P.mainOf(piece) || P.isSpeed(control))) {
+    if (state.edits[id]) { delete state.edits[id][key]; if (!Object.keys(state.edits[id]).length) delete state.edits[id]; }
+    if (P.isSpeed(control)) state.pace = next[key] === 1 ? null : next[key]; else { state.tint = next[key]; markDots(); }
+    if (open.view) open.view.apply(); soonWall();
+  } else { state.edits[id] = next; applyPiece(id); }
+  syncSays(); save(); return true;
+}
+const currentOf = (scope, key) => {
+  const piece = scope === 'wall' ? open.piece : bench.piece;
+  if (key === '@piece') return piece.id; if (key === '@ground') return groundOf(piece);
+  return P.valueOf(piece.controls.find(c => P.keyOf(c) === key), scope === 'wall' ? openValues() : valuesOf(piece));
+};
+
+// ── Slide a word ───────────────────────────────────────────────────────────
+const RING = ['#ff5a36', '#ff8a1f', '#f2b01e', '#ffd93b', '#a8cf2a', '#4fa83d', '#1b7a55', '#12908e', '#35c4c0', '#3f9bf0', '#2034cb', '#6a45d8', '#cbc2ff', '#8a2f5c', '#e8457a', '#ff8fb5', '#d2243c'];
+const byHue = [...BOOT.grounds].sort((a, b) => { const x = P.toLch(a), y = P.toLch(b); return (x[1] < .03) - (y[1] < .03) || x[2] - y[2]; });
+const nearest = (list, hex) => list.reduce((best, c, i) => P.gap(c, hex) < P.gap(list[best], hex) ? i : best, 0);
+const snap = (c, v) => Math.min(c.max, Math.max(c.min, Math.round((Math.round((v - c.min) / c.step) * c.step + c.min) * 1000) / 1000));
+/** Every value a word can step through, and where it is now. */
+function ladder(scope, key) {
+  const now = currentOf(scope, key), piece = scope === 'wall' ? open.piece : bench.piece;
+  if (key === '@piece') { const list = order.filter(id => byId.has(id) && !tiles.get(id).hidden); return { list, at: Math.max(0, list.indexOf(now)), px: 46, wrap: true }; }
+  if (key === '@ground') return { list: byHue, at: nearest(byHue, now), px: 26, wrap: true };
+  const c = piece.controls.find(x => P.keyOf(x) === key);
+  if (c.type === 'color') return { list: RING, at: nearest(RING, now), px: 24, wrap: true };
+  if (P.isSpeed(c)) { const list = P.PACES.map(p => p[0]); return { list, at: list.reduce((b, v, i) => Math.abs(v - now) < Math.abs(list[b] - now) ? i : b, 0), px: 38 }; }
+  if (c.type === 'range') { const n = Math.min(24, Math.round((c.max - c.min) / c.step)), list = Array.from({ length: n + 1 }, (_, i) => snap(c, c.min + (c.max - c.min) * i / n)); return { list, at: Math.round((now - c.min) / (c.max - c.min) * n), px: 200 / n }; }
+  if (c.type === 'select') { const list = c.options.map(o => o.value); return { list, at: list.indexOf(now), px: 40, wrap: true }; }
+  return null;
+}
+const rung = (l, by) => l.wrap ? l.list[((l.at + by) % l.list.length + l.list.length) % l.list.length] : l.list[Math.min(l.list.length - 1, Math.max(0, l.at + by))];
+const scopeOf = el => el.closest('#say,#dockSay') ? 'wall' : el.closest('.bench-name') && bench.open ? 'bench' : null;
+let slid = 0;
+addEventListener('pointerdown', e => {
+  const word = e.target.closest && e.target.closest('.w[data-w]'), scope = word && scopeOf(word);
+  if (!scope || e.button) return;
+  stopShow();
+  const box = word.closest('.say,.bench-name'), key = word.dataset.w, x = e.clientX, y = e.clientY; let steps = null, last = 0, off = false;
+  const find = () => $(`[data-w="${CSS.escape(key)}"]`, box);
+  const move = ev => {
+    if (ev.pointerId !== e.pointerId || off) return;
+    const dx = ev.clientX - x;
+    if (!steps) {
+      if (Math.abs(ev.clientY - y) > 12 && Math.abs(dx) < 8) { off = true; return; }
+      if (Math.abs(dx) < 7) return;
+      steps = ladder(scope, key); if (!steps) { off = true; return; }
+      // The sentence holds the finger, because the word itself may be redrawn.
+      try { box.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
+      hidePop();
+    }
+    const by = Math.round(dx / steps.px); if (by === last) return; last = by;
+    change(scope, key, rung(steps, by));
+    $$('.held', box).forEach(w => w.classList.remove('held')); const el = find(); if (el) el.classList.add('held');
+    if (scope === 'bench' && bench.key !== key) selectWord(key);
+  };
+  const end = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    $$('.held', box).forEach(w => w.classList.remove('held'));
+    if (steps) { slid = performance.now(); $('#status').textContent = (find() || word).textContent; }
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+});
+addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('.w')) e.preventDefault(); });
+addEventListener('click', e => {
+  const word = e.target.closest && e.target.closest('.w[data-w]'), scope = word && scopeOf(word);
+  // The sentence held the pointer, so the click lands on it, not on a word.
+  if (performance.now() - slid < 60) { e.preventDefault(); e.stopPropagation(); return; }
+  if (!scope || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  whenReady(() => scope === 'bench' ? selectWord(word.dataset.w, e.detail === 0) : openPop(word));
+}, true);
+addEventListener('keydown', e => {
+  if (!/^Arrow(Up|Down)$/.test(e.key) || !e.target.closest) return;
+  const word = e.target.closest('.w[data-w]'), scope = word && scopeOf(word); if (!scope) return;
+  const steps = ladder(scope, word.dataset.w); if (!steps) return;
+  e.preventDefault(); change(scope, word.dataset.w, rung(steps, e.key === 'ArrowUp' ? 1 : -1)); $('#status').textContent = word.textContent;
+});
+
+// Once, before anyone touches anything, a word slides by itself and the piece answers.
+let showTimers = [];
+function stopShow() { if (!showTimers.length) return; showTimers.forEach(clearTimeout); showTimers = []; $$('.held', open.say).forEach(w => w.classList.remove('held')); if (open.show) { open.show = null; if (open.view) open.view.apply(); syncSays(); } }
+function playShow() {
+  const main = P.mainOf(open.piece);
+  if (quiet() || bench.open || query || location.search || state.tint || state.edits[open.piece.id] || !open.seen || !main) return;
+  const at = nearest(RING, main.value), n = RING.length, put = hex => {
+    open.show = hex ? shared(open.piece, hex) : null; if (open.view) open.view.apply(); syncSays();
+    const el = $(`[data-w="${CSS.escape(main.var)}"]`, open.say); if (el) el.classList.toggle('held', !!hex);
+  };
+  const path = [1, 2, 3, 4, 5, 6, 7]; // round to coral, one name at a time
+  path.forEach((k, i) => showTimers.push(setTimeout(() => put(RING[(at + k) % n]), 1300 + i * 95)));
+  showTimers.push(setTimeout(() => { const el = $('.held', open.say); if (el) el.classList.remove('held'); }, 2150));
+  path.slice(0, -1).reverse().forEach((k, i) => showTimers.push(setTimeout(() => put(RING[(at + k) % n]), 3900 + i * 80)));
+  showTimers.push(setTimeout(stopShow, 4400));
+}
+for (const type of ['wheel', 'touchmove', 'keydown', 'scroll']) addEventListener(type, stopShow, { passive: true, once: true });
+
+// ── Controls for one word ──────────────────────────────────────────────────
+const PAINTS = ['#ff5a36', '#f2b01e', '#a8cf2a', '#1b7a55', '#35c4c0', '#3f9bf0', '#2034cb', '#8a2f5c', '#e8457a', '#17171c', '#ffffff'];
+const hueOf = hex => { const [, C, h] = P.toLch(hex); return C < .01 ? 0 : (h * 180 / Math.PI + 360) % 360; };
+const picker = (scope, key) => {
+  const piece = scope === 'wall' ? open.piece : bench.piece, value = currentOf(scope, key);
+  if (key === '@piece') return pieceHtml(piece);
+  if (key === '@ground') return colorHtml({ key, label: 'Background' }, value, [...new Set([piece.ground.toLowerCase(), ...byHue])]);
+  const c = piece.controls.find(x => P.keyOf(x) === key);
+  if (c.type === 'color') return colorHtml({ key, label: c.label }, value, [...new Set([String(c.value).toLowerCase(), ...PAINTS])]);
+  if (c.type === 'range') return rangeHtml(c, value);
+  if (c.type === 'select') return `<div class="ctl" data-key="${esc(key)}"><div class="seg" role="radiogroup" aria-label="${esc(c.label)}">${c.options.map(o => `<label><input type="radio" name="opt" value="${esc(o.value)}"${o.value === value ? ' checked' : ''}><span>${esc(o.label)}</span></label>`).join('')}</div></div>`;
+  return `<div class="ctl" data-key="${esc(key)}"><input class="txt-in" type="text" value="${esc(value)}" maxlength="${c.max || 60}" autocomplete="off" enterkeyhint="done" aria-label="${esc(c.label)}"></div>`;
+};
+function colorHtml(c, value, paints) {
+  const hue = hueOf(value), label = esc(c.label);
+  return `<div class="ctl" data-key="${esc(c.key)}"><div class="slide hue" style="--c:${value};--p:${hue / 360}"><input type="range" min="0" max="360" step="1" value="${Math.round(hue)}" aria-label="${label}, hue" aria-valuetext="${esc(P.nameOf(value))}"></div>` +
+    `<div class="row"><div class="paints" role="radiogroup" aria-label="${label}">${paints.map((p, i) => { const on = p === value.toLowerCase(); return `<button class="paint" type="button" role="radio" data-paint="${p}" aria-checked="${on}" aria-label="${esc(P.nameOf(p))}" title="${esc(P.nameOf(p))}" style="--c:${p}" tabindex="${on || !i ? 0 : -1}"><i></i></button>`; }).join('')}</div>` +
+    `<div class="mix"><span class="chip" style="--c:${value}"><input type="color" value="${value}" aria-label="${label}, pick any color"></span><input class="hex" type="text" value="${value}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${label}, color code"></div></div></div>`;
+}
+const share = (c, v) => (v - c.min) / (c.max - c.min || 1);
+function rangeHtml(c, value) {
+  const steps = P.isSpeed(c) ? P.PACES.map(p => p[0]).filter(v => v >= c.min && v <= c.max) : [0, .3, .5, .7, 1].map(f => snap(c, c.min + f * (c.max - c.min)));
+  const said = steps.map(v => P.wordFor(c, v)), wordy = !/\d/.test(said.join('')) && new Set(said).size === said.length, now = P.wordFor(c, value);
+  return `<div class="ctl" data-key="${esc(P.keyOf(c))}"><div class="slide" style="--p:${share(c, value)}"><input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${value}" aria-label="${esc(c.label)}" aria-valuetext="${esc(now)}"><output>${esc(P.show(c, value))}</output></div>` +
+    (wordy ? `<div class="steps" role="radiogroup" aria-label="${esc(c.label)}">${steps.map((v, i) => `<button type="button" role="radio" data-step="${v}" aria-checked="${said[i] === now}" tabindex="${said[i] === now ? 0 : -1}">${esc(said[i])}</button>`).join('')}</div>` : '') + '</div>';
+}
+let kind = null;
+function pieceHtml(piece) {
+  const shelves = $$('.shelf'), at = kind && document.getElementById(kind) ? kind : piece.shelf;
+  return `<div class="ctl" data-key="@piece"><div class="kinds" role="group" aria-label="Kinds of piece">${shelves.map(s => `<button type="button" data-kind="${s.id}" aria-pressed="${s.id === at}">${esc(catLinks.get(s.id).textContent)}</button>`).join('')}</div>` +
+    `<div class="names" role="radiogroup" aria-label="Pieces">${$$('.tile', document.getElementById(at)).map(t => byId.get(t.dataset.id)).filter(Boolean).map(p => `<button type="button" role="radio" data-pick="${p.id}" aria-checked="${p.id === piece.id}" tabindex="${p.id === piece.id ? 0 : -1}">${esc(P.callOf(p))}</button>`).join('')}</div></div>`;
+}
+/** Bring a control up to date with its value, leaving alone the part being used. */
+function syncField(row, scope, from) {
+  const key = row.dataset.key, value = currentOf(scope, key);
+  if (key === '@piece') { const picked = $('[data-pick][aria-checked=true]', row); if (!picked || picked.dataset.pick !== value) { const box = document.createElement('div'); box.innerHTML = picker(scope, key); $('.names', row).innerHTML = $('.names', box).innerHTML; $('.kinds', row).innerHTML = $('.kinds', box).innerHTML; } return; }
+  const slide = $('.slide', row), input = slide && $('input', slide);
+  if (slide && slide.classList.contains('hue')) {
+    slide.style.setProperty('--c', value);
+    if (from !== input) { const h = hueOf(value); input.value = Math.round(h); slide.style.setProperty('--p', h / 360); } else slide.style.setProperty('--p', input.value / 360);
+    input.setAttribute('aria-valuetext', P.nameOf(value));
+    const hex = $('.hex', row); if (from !== hex) { hex.value = value; hex.removeAttribute('aria-invalid'); }
+    $('.chip', row).style.setProperty('--c', value); const pick = $('input[type=color]', row); if (from !== pick) pick.value = value;
+    $$('.paint', row).forEach(b => b.setAttribute('aria-checked', String(b.dataset.paint === value.toLowerCase())));
+  } else if (slide) {
+    const piece = scope === 'wall' ? open.piece : bench.piece, c = piece.controls.find(x => P.keyOf(x) === key), now = P.wordFor(c, value);
+    if (from !== input) input.value = value;
+    slide.style.setProperty('--p', share(c, value)); $('output', slide).textContent = P.show(c, Number(value)); input.setAttribute('aria-valuetext', now);
+    $$('[data-step]', row).forEach(b => { const on = b.textContent === now; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
+  } else { const text = $('.txt-in', row); if (text && from !== text && text.value !== value) text.value = value; }
+}
+function onField(e, scope) {
+  const t = e.target, row = t.closest('.ctl'); if (!row) return;
+  const key = row.dataset.key;
+  if (t.classList.contains('hex')) {
+    let v = t.value.trim().replace(/^#?/, '#'); if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + [...v.slice(1)].map(x => x + x).join('');
+    if (!HEX.test(v)) return void t.setAttribute('aria-invalid', 'true');
+    t.removeAttribute('aria-invalid'); change(scope, key, v.toLowerCase());
+  } else if (t.closest('.hue')) {
+    const [L, C] = P.toLch(currentOf(scope, key)), pale = key === '@ground';
+    change(scope, key, P.toHex([C < .03 ? (pale ? .86 : .62) : L, C < .03 ? (pale ? .08 : .17) : Math.max(C, pale ? .06 : .12), t.value * Math.PI / 180]));
+  } else change(scope, key, t.value);
+  syncField(row, scope, t);
+}
+function onFieldClick(e, scope) {
+  const b = e.target.closest('[data-paint],[data-step],[data-pick],[data-kind]'); if (!b) return false;
+  const row = b.closest('.ctl');
+  if (b.dataset.kind) { kind = b.dataset.kind; const box = document.createElement('div'); box.innerHTML = picker(scope, '@piece'); $('.names', row).innerHTML = $('.names', box).innerHTML; $('.names', row).scrollTop = 0; $$('[data-kind]', row).forEach(k => k.setAttribute('aria-pressed', String(k === b))); return true; }
+  change(scope, row.dataset.key, b.dataset.paint || b.dataset.step || b.dataset.pick);
+  if (row.isConnected) syncField(row, scope, null);
+  if (b.dataset.pick) $$('[data-pick]', row).forEach(x => { x.setAttribute('aria-checked', String(x.dataset.pick === b.dataset.pick)); x.tabIndex = x.dataset.pick === b.dataset.pick ? 0 : -1; });
+  return true;
+}
+addEventListener('focusout', e => { const t = e.target; if (t.classList && t.classList.contains('hex') && t.getAttribute('aria-invalid')) { t.value = $('input[type=color]', t.closest('.ctl')).value; t.removeAttribute('aria-invalid'); } });
+// The whole row slides, from wherever the finger lands. The real input stays for keys and screen readers.
+addEventListener('pointerdown', e => {
+  const row = e.target.closest && e.target.closest('.slide'); if (!row || e.button) return;
+  const input = $('input', row), box = row.getBoundingClientRect(), x = e.clientX, mouse = e.pointerType === 'mouse'; let on = false;
+  const put = at => {
+    const p = Math.min(1, Math.max(0, (at - box.left - 10) / (box.width - 20))), v = String(+input.min + p * (input.max - input.min)), was = input.value;
+    input.value = v; if (input.value !== was) input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const move = ev => { if (ev.pointerId !== e.pointerId || !on && Math.abs(ev.clientX - x) < 4) return; if (!on) { on = true; try { row.setPointerCapture(e.pointerId); } catch { /* lifted */ } } put(ev.clientX); };
+  const end = ev => { if (ev.pointerId !== e.pointerId) return; if (!on && ev.type === 'pointerup') put(ev.clientX); removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); };
+  if (mouse) { e.preventDefault(); on = true; try { row.setPointerCapture(e.pointerId); } catch { /* lifted */ } put(x); input.focus({ preventScroll: true }); }
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+});
+
+// ── The panel for a word in the opening or the dock ────────────────────────
+const pop = $('#pop');
+function hidePop() { if (pop.word) { try { pop.hidePopover(); } catch { /* already gone */ } } }
+function openPop(word) {
+  const key = word.dataset.w, piece = open.piece, again = pop.word === word;
+  if (again || pop.closed && pop.closed.word === word && performance.now() - pop.closed.at < 400) { pop.closed = null; return hidePop(); }
+  kind = null;
+  const main = P.mainOf(piece), head = key === '@piece' ? '' : `<div class="ctl-head"><span>${key === '@ground' ? 'Background' : main && key === main.var ? 'Your color' : 'Speed'}</span>${key === '@ground' ? '' : '<span style="color:var(--s)">Every piece follows</span>'}</div>`;
+  pop.innerHTML = head + picker('wall', key) + '<button class="go" type="button" data-copy><span class="txt">Copy this sentence</span></button>';
+  pop.classList.toggle('wide', key === '@piece');
+  const r = word.getClientRects()[0] || word.getBoundingClientRect(), docked = !!word.closest('.dock'), text = word.closest('.say').getBoundingClientRect();
+  pop.style.cssText = small.matches ? 'left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto' : 'left:0;top:0';
+  if (pop.showPopover) pop.showPopover(); else pop.setAttribute('open', '');
+  if (!small.matches) {
+    // It opens clear of the sentence and then stays put, so the words can change in plain sight.
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    const top = Math.max(8, docked ? text.top - h - 24 : Math.min(innerHeight - h - 8, text.bottom + 10)), beside = $('.open-do p').getBoundingClientRect();
+    const from = !docked && top + h > $('#openCopy').getBoundingClientRect().top - 8 ? beside.right + 20 : 8;
+    pop.style.cssText = `left:${Math.min(innerWidth - w - 8, Math.max(from, r.left - 14))}px;top:${top}px`;
+  }
+  else { const low = word.getBoundingClientRect().bottom - (innerHeight - pop.offsetHeight - 20); if (!docked && low > 0) scrollBy({ top: low, behavior: calm.matches ? 'auto' : 'smooth' }); }
+  pop.word = word; word.setAttribute('aria-expanded', 'true');
+  showPicked(pop, 60);
+  const first = $('[role=radio][aria-checked=true],input:not([type=color])', pop); if (first) first.focus({ preventScroll: true });
+}
+/** The chosen piece and its kind, both in sight. */
+function showPicked(box, above) {
+  const on = $('.names [aria-checked=true]', box), kind = $('.kinds [aria-pressed=true]', box);
+  if (on) $('.names', box).scrollTop = on.offsetTop - $('.names', box).offsetTop - above;
+  if (kind) $('.kinds', box).scrollLeft = kind.offsetLeft - 60;
+}
+pop.addEventListener('toggle', e => {
+  if (e.newState !== 'closed' || !pop.word) return;
+  pop.word.removeAttribute('aria-expanded'); pop.closed = { word: pop.word, at: performance.now() }; pop.word = null;
+});
+pop.addEventListener('input', e => onField(e, 'wall'));
+pop.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) return void copyOpen(b); if (onFieldClick(e, 'wall') && pop.word && !pop.word.isConnected) { const el = $(`.w[data-w="@piece"]`, open.seen ? open.say : $('#dockSay')); if (el) { pop.word = el; el.setAttribute('aria-expanded', 'true'); } } });
+pop.addEventListener('keydown', arrows);
+addEventListener('scroll', () => { if (pop.word && !pop.word.closest('.dock') && !small.matches) hidePop(); }, { passive: true });
+
+// ── Copying ────────────────────────────────────────────────────────────────
+function fallbackCopy(text) {
+  const box = document.createElement('textarea');
+  box.value = text; box.readOnly = true; box.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px';
+  const back = document.activeElement;
+  (bench.open ? bench.el : document.body).append(box);
+  box.select(); box.setSelectionRange(0, text.length);
+  const ok = document.execCommand('copy'); box.remove(); if (back) back.focus({ preventScroll: true });
+  if (!ok) throw new Error('copy blocked');
+}
+async function writeClipboard(text) {
+  if (navigator.clipboard && isSecureContext) {
+    try {
+      if (typeof text === 'string') return await navigator.clipboard.writeText(text);
+      // Safari only allows a late write if the promise was handed over during the tap.
+      return await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
+    } catch { /* try the older way */ }
+  }
+  fallbackCopy(await text);
+}
+const labels = new WeakMap();
+function flash(button, on, word = 'Copied') {
+  const text = $('.txt', button); clearTimeout(button.timer);
+  if (text && !labels.has(button)) labels.set(button, text.textContent);
+  if (on) button.style.minWidth = button.offsetWidth + 'px';
+  button.classList.toggle('done', on); if (text) text.textContent = on ? word : labels.get(button);
+  if (on) button.timer = setTimeout(() => flash(button, false), 1700); else button.style.minWidth = '';
+}
+function copy(text, button, said, word) {
+  flash(button, true, word); // shown at once; taken back if the browser refuses
+  $('#status').textContent = said;
+  return writeClipboard(text).then(() => true, () => { flash(button, false); $('#status').textContent = ''; toast('Your browser blocked copying. Open the piece and select the text by hand.'); return false; });
+}
+const promptText = piece => P.prompt(piece, valuesOf(piece), groundOf(piece));
+const copyOpen = button => { const piece = open.piece; return copy(P.prompt(piece, openValues(), groundOf(piece)), button, 'Sentence copied', button.id === 'dockCopy' ? 'Copied' : 'Copied. Now paste it.'); };
+$('#openCopy').addEventListener('click', e => copyOpen(e.currentTarget));
+$('#dockCopy').addEventListener('click', e => copyOpen(e.currentTarget));
+
+let toastTimer = 0;
+function toast(text, action, run) {
+  const box = $('#toast'); clearTimeout(toastTimer);
+  (bench.open ? bench.el : document.body).append(box); // a modal dialog covers everything outside it
+  box.textContent = ''; box.append(Object.assign(document.createElement('span'), { textContent: text }));
+  if (action) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: action }); b.onclick = () => { box.hidden = true; run(); }; box.append(b); }
+  box.hidden = false; toastTimer = setTimeout(() => { box.hidden = true; }, action ? 7000 : 4200);
+}
+
+// ── Wall events ────────────────────────────────────────────────────────────
+/** What was copied, in words, where the piece was. */
+function sayOnTile(tile, piece) {
+  const old = $('.said', tile); if (old) old.remove();
+  const box = document.createElement('div'); box.className = 'said'; box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = `<p class="say">${P.say(P.lead(piece, valuesOf(piece), groundOf(piece)))}</p>`;
+  tile.append(box);
+  const gone = () => { box.classList.add('bye'); setTimeout(() => box.remove(), 200); };
+  const timer = setTimeout(gone, 1700); return () => { clearTimeout(timer); box.remove(); };
+}
+$('#wall').addEventListener('click', e => {
+  const tile = e.target.closest('.tile'); if (!tile) return;
+  const id = tile.dataset.id, button = e.target.closest('.copy');
+  if (button) {
+    const piece = byId.get(id), undo = piece && sayOnTile(tile, piece);
+    copy(piece ? promptText(piece) : ready.then(() => promptText(byId.get(id))), button, 'Sentence copied').then(ok => { if (!ok && undo) undo(); else if (ok) setPick(id); });
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.shiftKey) { if (!e.target.closest('a')) window.open(`${BOOT.base}/${id}`, '_blank', 'noopener'); return; }
+  e.preventDefault();
+  whenReady(() => openBench(id, { push: true, from: e.detail ? tile : null }));
+});
+
+// Shelves: the bar follows the scroll and wears the color of the shelf under it.
+const catLinks = new Map($$('.cats a').map(a => [a.dataset.shelf, a]));
+const cats = $('.cats'), bar = $('#bar');
+let currentShelf;
+function markShelf(id) {
+  if (id === currentShelf) return; currentShelf = id;
+  catLinks.forEach((a, key) => { a.classList.toggle('on', key === id); if (key === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  const a = catLinks.get(id) || $('.cats a'), { ink, soft } = P.inkOf(a.dataset.g.toLowerCase());
+  bar.style.setProperty('--bg', a.dataset.g); bar.style.setProperty('--bi', ink); bar.style.setProperty('--bs', soft);
+  cats.scrollTo({ left: id ? a.offsetLeft - cats.offsetLeft - 16 : 0, behavior: calm.matches ? 'auto' : 'smooth' });
+}
+const shelfSeen = new Set();
+const shelfWatch = new IntersectionObserver(entries => {
+  for (const e of entries) e.isIntersecting ? shelfSeen.add(e.target.id) : shelfSeen.delete(e.target.id);
+  const first = $$('.shelf').find(s => shelfSeen.has(s.id)); markShelf(first ? first.id : null);
+}, { rootMargin: '-8% 0px -88% 0px' });
+$$('.shelf').forEach(s => shelfWatch.observe(s));
+cats.addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a || e.metaKey || e.ctrlKey) return;
+  e.preventDefault(); if (query || onlySaved) { find.value = ''; onlySaved = false; filter(); }
+  const shelf = document.getElementById(a.dataset.shelf);
+  history.replaceState(history.state, '', `${BOOT.base}#${a.dataset.shelf}`);
+  shelf.scrollIntoView({ behavior: calm.matches || !e.detail ? 'auto' : 'smooth' });
+});
+
+// Search and saved.
+const find = $('#q');
+let query = '', onlySaved = false;
+const hay = new Map();
+/** Results keep full rows too: the pieces that are left are sized again for each column count. */
+function pack(shelf, some) {
+  const list = some || $$('.tile', shelf);
+  for (const [key, cols] of [['c4', 4], ['c3', 3], ['c2', 2]]) {
+    const sizes = some && some.length > 1 ? P.fitSizes(some.map(t => byId.get(t.dataset.id).size), cols) : null;
+    list.forEach((t, i) => {
+      const was = t.dataset['o' + key] || t.dataset[key], now = sizes ? sizes[i] : was;
+      if (now === t.dataset[key]) return;
+      t.dataset['o' + key] = was; t.dataset[key] = now;
+    });
+  }
+}
+function filter() {
+  query = find.value.trim().toLowerCase(); $('.find').classList.toggle('has', !!find.value);
+  const terms = query.split(/\s+/).filter(Boolean); let shown = 0;
+  for (const [id, tile] of tiles) {
+    const piece = byId.get(id);
+    if (!hay.has(id) && piece) hay.set(id, [piece.name, P.callOf(piece), piece.about, ...piece.tags, tile.closest('.shelf').dataset.find].join(' ').toLowerCase());
+    const text = hay.get(id) || $('h3', tile).textContent.toLowerCase();
+    const ok = terms.every(t => text.includes(t)) && (!onlySaved || state.saved.includes(id));
+    tile.hidden = !ok; if (ok) shown++;
+  }
+  const narrowed = terms.length > 0 || onlySaved;
+  $('#wall').classList.toggle('narrowed', narrowed); $('#wall').classList.toggle('solo', narrowed && shown === 1);
+  $$('.shelf').forEach(s => {
+    const on = $$('.tile:not([hidden])', s); s.hidden = !on.length; s.classList.toggle('lone', narrowed && on.length === 1);
+    pack(s, narrowed ? on : null);
+  });
+  $('#empty').hidden = shown > 0; $('#emptyq').textContent = find.value.trim() ? '“' + find.value.trim() + '”' : 'something saved';
+  $('#status').textContent = narrowed ? `${shown} ${shown === 1 ? 'piece' : 'pieces'}` : '';
+  const url = new URL(location.href); if (query) url.searchParams.set('q', find.value.trim()); else url.searchParams.delete('q');
+  if (!bench.open && url.href !== location.href) history.replaceState(history.state, '', url);
+  renderDock();
+}
+let findTimer = 0;
+find.addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(() => whenReady(() => {
+  const was = query; filter(); if (query && !was && $('#wall').getBoundingClientRect().top > 160) bar.scrollIntoView(); }), 60); });
+$('.find').addEventListener('submit', e => { e.preventDefault(); find.blur(); $('#wall').scrollIntoView(); });
+$('.find').addEventListener('click', () => find.focus());
+$('#clear').addEventListener('click', () => { find.value = ''; onlySaved = false; filter(); });
+addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.composedPath()[0] || {}).tagName || '');
+  if (bench.open) {
+    if (!typing && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !(e.target.closest && e.target.closest('[role=radiogroup]'))) { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); }
+  } else if (e.key === '/' && !typing) { e.preventDefault(); find.focus(); }
+  else if (e.key === 'Escape' && document.activeElement === find && find.value) { find.value = ''; filter(); }
+});
+
+// ── Dock ───────────────────────────────────────────────────────────────────
+const dock = $('#dock'), dockWall = $('#dockWall');
+const TINTS = [['Cobalt', '#2034cb'], ['Coral', '#ff5a36'], ['Pine', '#1b7a55'], ['Plum', '#8a2f5c'], ['Honey', '#f2b01e']];
+function renderDock() {
+  const had = dockWall.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+  dockWall.innerHTML = `<div role="radiogroup" aria-label="One color for every piece">` +
+    [['Every piece in its own colors', 'orig'], ...TINTS].map(([n, c]) => `<button class="dot${c === 'orig' ? ' orig' : ''}" type="button" role="radio" data-k="${c}" aria-label="${n}" title="${n}"${c === 'orig' ? '' : ` style="--c:${c}"`}><i></i></button>`).join('') + '</div>' +
+    `<button class="tool" type="button" data-k="pause" aria-label="${quiet() ? 'Play motion' : 'Pause motion'}" title="${quiet() ? 'Play motion' : 'Pause motion'}">${icon(quiet() ? 'play' : 'pause')}</button>` +
+    `<button class="tool" type="button" data-k="saved" aria-pressed="${onlySaved}" aria-label="Show saved pieces (${state.saved.length})" title="Saved pieces">${icon('save')}</button>`;
+  dock.hidden = false; markDots();
+  if (had) { const el = dockWall.querySelector(`[data-k="${had}"]`); if (el) el.focus({ preventScroll: true }); }
+}
+function markDots() { const now = state.tint || 'orig', dots = $$('.dot', dockWall), any = dots.some(d => d.dataset.k === now); dots.forEach((d, i) => { const on = d.dataset.k === now; d.setAttribute('aria-checked', String(on)); d.tabIndex = on || !any && !i ? 0 : -1; }); }
+dockWall.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
+  if (k === 'pause') { state.paused = !quiet(); applyAll(); save(); return renderDock(); }
+  if (k === 'saved') {
+    if (!onlySaved && !state.saved.some(id => tiles.has(id))) return toast('Nothing saved yet. Open a piece and press the bookmark.');
+    onlySaved = !onlySaved; return whenReady(() => { filter(); if (onlySaved) $('#wall').scrollIntoView(); });
+  }
+  // One color for all of it, the piece in the sentence included.
+  const main = P.mainOf(open.piece), mine = state.edits[open.piece.id]; if (main && mine) { delete mine[main.var]; if (!Object.keys(mine).length) delete state.edits[open.piece.id]; }
+  stopShow(); state.tint = k === 'orig' ? null : k; markDots(); if (open.view) open.view.apply(); previews.forEach((v, id) => { v.apply(); dressTile(id); }); syncSays(); save();
+});
+function arrows(e) {
+  if (!/^Arrow/.test(e.key) || e.target.getAttribute('role') !== 'radio') return;
+  const set = $$('[role=radio]', e.target.closest('[role=radiogroup]')), next = set[(set.indexOf(e.target) + (/Right|Down/.test(e.key) ? 1 : -1) + set.length) % set.length];
+  e.preventDefault(); e.stopPropagation(); next.focus(); next.click();
+}
+dockWall.addEventListener('keydown', arrows);
+// The dock takes over when the big copy button leaves, and steps aside for the last page.
+const inView = new Set();
+const dockWatch = (el, margin) => new IntersectionObserver(([e]) => { e.isIntersecting ? inView.add(el) : inView.delete(el); dock.classList.toggle('away', inView.size > 0); }, { rootMargin: margin }).observe(el);
+dock.classList.add('away'); dockWatch($('#openCopy'), '0px'); dockWatch($('.close'), '0px 0px -12% 0px'); dockWatch($('.foot'), '0px');
+
+// ── Editor ─────────────────────────────────────────────────────────────────
+const bench = { el: $('#bench'), open: false, piece: null, view: null, key: null };
+const baseTitle = BOOT.piece ? 'Animated components, backgrounds and glass illustrations | Regent Studio' : document.title;
+
+let running = null;
+/** Pairs are [name, element now, function that finds it afterwards]. */
+function morph(pairs, change) {
+  if (running) running.skipTransition();
+  if (!document.startViewTransition || calm.matches || !pairs) return void change();
+  const ends = [];
+  pairs.forEach(([name, el]) => { el.style.viewTransitionName = name; });
+  const run = running = document.startViewTransition(() => { pairs.forEach(([, el]) => { el.style.viewTransitionName = ''; }); change(); pairs.forEach(([name, , to]) => { const el = to(); if (el) { el.style.viewTransitionName = name; ends.push(el); } }); });
+  run.finished.finally(() => { ends.forEach(el => { el.style.viewTransitionName = ''; }); if (running === run) running = null; });
+  run.ready.catch(() => {}); run.updateCallbackDone.catch(() => {});
+}
+function openBench(id, { push = false, from = null } = {}) {
+  const piece = byId.get(id); if (!piece) return;
+  hidePop(); stopShow(); document.documentElement.style.setProperty('--vt', groundOf(piece));
+  if (push) history.pushState({ piece: id, wall: true }, '', `${BOOT.base}/${id}`);
+  const inner = from && $('.stage', from);
+  morph(from && (inner ? [['bench', from, () => bench.el], ['piece', inner, () => $('.bench-stage', bench.el)]] : [['piece', from, () => $('.bench-stage', bench.el)]]), () => {
+    if (!bench.open) buildBench();
+    fillBench(piece);
+    if (!bench.open) {
+      bench.el.removeAttribute('open'); bench.opening = true; bench.el.showModal(); bench.opening = false; bench.open = true;
+      document.body.classList.add('benched');
+      // The wall keeps moving until the editor has covered it.
+      setTimeout(() => { if (bench.open) { previews.forEach(v => v.show(false)); if (open.view) open.view.show(false); } }, 340);
+      bench.el.append($('#status'));
+    }
+    syncBench(); $('.bench-name', bench.el).focus({ preventScroll: true });
+  });
+}
+function closeBench(fromHistory, still) {
+  if (!bench.open) return;
+  if (!fromHistory) {
+    if (history.state && history.state.wall) return void history.back();
+    history.replaceState(null, '', BOOT.base + (query ? '?q=' + encodeURIComponent(find.value.trim()) : ''));
+  }
+  document.documentElement.style.setProperty('--vt', groundOf(bench.piece));
+  const tile = tiles.get(bench.piece.id), shown = tile && !tile.hidden;
+  if (shown) { const r = tile.getBoundingClientRect(); if (r.bottom < 100 || r.top > innerHeight - 180) tile.scrollIntoView({ block: 'center' }); }
+  morph(shown && !still && [['bench', bench.el, () => tile], ['piece', $('.bench-stage', bench.el), () => $('.stage', tile)]], () => {
+    const id = bench.piece.id;
+    bench.view.end(); bench.view = null; bench.piece = null; bench.open = false;
+    $('#wall').prepend($('#status')); document.body.append($('#toast'));
+    bench.el.close(); bench.el.textContent = ''; document.body.classList.remove('benched'); document.title = baseTitle;
+    tiles.forEach((t, key) => { const v = previews.get(key); if (v) v.show(!!t.seen); });
+    if (open.view) open.view.show(open.seen); setPick(id); if (open.stale && open.seen) fillOpen(true);
+    if (shown) $('h3 a', tile).focus({ preventScroll: true });
+  });
+}
+function step(by) {
+  const list = order.filter(id => !tiles.get(id).hidden), at = list.indexOf(bench.piece.id);
+  const id = list[(at + by + list.length) % list.length]; if (id) whenReady(() => { bench.key = null; goTo(id); $('#status').textContent = P.callOf(byId.get(id)); });
+}
+function goTo(id) {
+  if (!byId.has(id) || id === bench.piece.id) return;
+  history.replaceState({ ...(history.state || {}), piece: id }, '', `${BOOT.base}/${id}`); fillBench(byId.get(id)); syncBench(); $('.bench-in', bench.el).scrollTop = 0;
+}
+/** The frame is drawn once per visit, so going to the next piece keeps your place and focus. */
+function buildBench() {
+  bench.key = null;
+  bench.el.innerHTML = `<div class="bench-stage"></div><div class="bench-panel"><div class="bench-in"><h1 class="bench-name" tabindex="-1"></h1><p class="bench-about"></p>` +
+    `<div class="code"><div><pre tabindex="0" aria-label="Everything you copy"></pre></div></div><p class="fine"></p></div>` +
+    `<div class="tray"><div class="ctl-head"><span id="trayName"></span><button class="text-btn" type="button" data-do="reset">Start over</button></div><div id="trayBody"></div></div>` +
+    `<div class="as"><div class="seg" role="radiogroup" aria-label="Copy it as">${[['prompt', 'Sentence'], ['html', 'HTML'], ['react', 'React']].map(([v, n]) => `<label><input type="radio" name="format" value="${v}"${state.format === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div><button class="text-btn" type="button" data-do="look" aria-expanded="false">Read it first</button></div>` +
+    `<div class="act"><button class="go main" type="button" data-do="copy"><span class="txt"></span></button><button class="side" type="button" data-do="save">${icon('save')}</button><button class="side" type="button" data-do="share" aria-label="Copy a link to your version" title="Copy a link to your version">${icon('link')}</button></div></div>` +
+    `<div class="bench-top"><button class="round" type="button" data-do="prev" aria-label="Previous piece">${icon('prev')}</button><button class="round" type="button" data-do="next" aria-label="Next piece">${icon('next')}</button><button class="round" type="button" data-do="close" aria-label="Back to the wall">${icon('close')}</button></div>`;
+}
+function fillBench(piece) {
+  if (bench.view) bench.view.end();
+  bench.piece = piece; document.title = `${piece.name}: animated component by Regent Studio`;
+  const stage = $('.bench-stage', bench.el), host = hostFor(piece); host.removeAttribute('aria-hidden');
+  stage.textContent = ''; stage.append(host);
+  if (bench.open) { stage.classList.remove('in'); void stage.offsetWidth; stage.classList.add('in'); }
+  bench.view = new Preview(piece, host, true);
+  renderPanel();
+}
+const changedKeys = piece => { const v = valuesOf(piece); return Object.keys(v).filter(k => { const c = piece.controls.find(x => P.keyOf(x) === k); return c && String(v[k]).toLowerCase() !== String(c.value).toLowerCase(); }); };
+function renderPanel() {
+  const piece = bench.piece;
+  const main = P.mainOf(piece), known = k => k === '@piece' || k === '@ground' && !piece.fill || piece.controls.some(c => P.keyOf(c) === k);
+  if (!bench.key || !known(bench.key)) bench.key = main ? main.var : '@piece';
+  const name = $('.bench-name', bench.el); name.style.setProperty('--len', P.plain(P.sentence(piece, valuesOf(piece), groundOf(piece))).length);
+  $('.bench-about', bench.el).textContent = piece.about + ' ' + piece.motion;
+  $('.fine', bench.el).innerHTML = `${piece.credit ? `Based on work by <a href="${esc(piece.credit.url)}" target="_blank" rel="noopener">${esc(piece.credit.by)}</a>, ${esc(piece.credit.license || 'MIT')} License. The credit stays in the code you copy.` : 'Drawn by Regent Studio. Free to use on any site.'} The code comes along with the sentence, so it works in Claude, ChatGPT, Cursor, Lovable and v0.`;
+  const saved = state.saved.includes(piece.id), side = $('[data-do=save]', bench.el); side.setAttribute('aria-pressed', String(saved)); side.setAttribute('aria-label', 'Save this piece'); side.title = 'Save';
+  // Only the control for the word you chose is on show.
+  const keys = [...(main ? [main.var] : []), ...piece.controls.map(P.keyOf).filter(k => !main || k !== main.var), ...(piece.fill ? [] : ['@ground'])];
+  $('#trayBody').innerHTML = keys.map(k => picker('bench', k)).join('') + (bench.key === '@piece' ? picker('bench', '@piece') : '');
+  showTray(); syncBench();
+}
+function showTray() {
+  const piece = bench.piece, key = bench.key, c = piece.controls.find(x => P.keyOf(x) === key);
+  $$('#trayBody>.ctl').forEach(row => { row.hidden = row.dataset.key !== key; });
+  $('#trayName').textContent = key === '@piece' ? 'Pick another piece' : key === '@ground' ? 'Background' : c.label;
+  $$('.bench-name .w', bench.el).forEach(w => w.classList.toggle('on', w.dataset.w === key));
+  const row = $('#trayBody>.ctl:not([hidden])'); if (row) showPicked(row, 50);
+}
+function selectWord(key, byKey) {
+  bench.key = key;
+  if (key === '@piece') { kind = null; const old = $('#trayBody [data-key="@piece"]'); if (old) old.remove(); $('#trayBody').insertAdjacentHTML('beforeend', picker('bench', '@piece')); }
+  showTray(); const row = $('#trayBody>.ctl:not([hidden])'); syncField(row, 'bench');
+  const text = $('.txt-in', row); if (text) { text.focus({ preventScroll: true }); text.select(); }
+  else if (byKey) { const first = $('[role=radio][aria-checked=true],input:not([type=color])', row); if (first) first.focus({ preventScroll: true }); }
+}
+const MARK_IN = '\u0001', MARK_OUT = '\u0002';
+function currentText(values) {
+  const piece = bench.piece;
+  return state.format === 'html' ? P.code(piece, values) : state.format === 'react' ? P.react(piece, values) : P.prompt(piece, values, groundOf(piece));
+}
+let codeFrame = 0;
+/** The sentence answers in the same moment. The long text under it can wait one frame. */
+/** The whole sentence stays in view. The stylesheet guesses a size; this measures it and steps down if it has to. */
+function fitSentence(again) {
+  const box = $('.bench-in', bench.el), name = $('.bench-name', bench.el), free = box.clientHeight - 54; if (free < 60) return;
+  if (again || bench.fitted !== bench.piece.id) name.style.fontSize = '';
+  bench.fitted = bench.piece.id;
+  const floor = innerWidth < 700 ? 21 : 24;
+  for (let i = 0, px = parseFloat(getComputedStyle(name).fontSize); i < 7 && px > floor && name.offsetHeight > free; i++) {
+    px = Math.max(floor, Math.floor(px * Math.min(.97, Math.sqrt(free / name.offsetHeight)))); name.style.fontSize = px + 'px';
+  }
+}
+function syncBench() {
+  if (!bench.piece) return;
+  const piece = bench.piece, values = valuesOf(piece), ground = groundOf(piece), name = $('.bench-name', bench.el); if (!name) return;
+  tone(bench.el, ground); $('meta[name=theme-color]').content = ground;
+  sayInto(name, P.sentence(piece, values, ground), piece, values, ground); fitSentence();
+  $$('.w', name).forEach(w => w.classList.toggle('on', w.dataset.w === bench.key));
+  const row = $('#trayBody>.ctl:not([hidden])'); if (row && !row.contains(document.activeElement)) syncField(row, 'bench');
+  $('[data-do=reset]', bench.el).disabled = !Object.keys(state.edits[piece.id] || {}).length && !state.grounds[piece.id];
+  if (!codeFrame) codeFrame = requestAnimationFrame(renderCode);
+}
+function renderCode() {
+  codeFrame = 0; if (!bench.piece) return;
+  const piece = bench.piece, values = valuesOf(piece), marked = { ...values }, pre = $('.code pre', bench.el), main = $('.act .main', bench.el);
+  changedKeys(piece).forEach(k => { marked[k] = MARK_IN + values[k] + MARK_OUT; });
+  pre.innerHTML = esc(currentText(marked)).replaceAll(MARK_IN, '<mark>').replaceAll(MARK_OUT, '</mark>');
+  pre.classList.toggle('wrapped', state.format === 'prompt');
+  const label = { prompt: 'Copy this sentence', html: 'Copy the HTML', react: 'Copy the React code' }[state.format];
+  if (!main.classList.contains('done')) $('.txt', main).textContent = label;
+  labels.set(main, label);
+}
+bench.el.addEventListener('input', e => {
+  if (e.target.name === 'format') { state.format = e.target.value; flash($('.act .main', bench.el), false); renderCode(); $('.code pre', bench.el).scrollTop = 0; return save(); }
+  onField(e, 'bench');
+});
+bench.el.addEventListener('keydown', arrows);
+bench.el.addEventListener('cancel', e => { e.preventDefault(); closeBench(); });
+bench.el.addEventListener('click', e => {
+  if (onFieldClick(e, 'bench')) return;
+  const b = e.target.closest('[data-do]'); if (!b) return;
+  const piece = bench.piece;
+  switch (b.dataset.do) {
+    case 'close': return closeBench();
+    case 'prev': return step(-1);
+    case 'next': return step(1);
+    case 'look': { const on = $('.code', bench.el).classList.toggle('open'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? 'Hide it' : 'Read it first'; const box = $('.code', bench.el), pane = $('.bench-in', bench.el); pane.scrollTo({ top: on ? box.offsetTop - pane.offsetTop - 12 : 0, behavior: calm.matches || !e.detail ? 'auto' : 'smooth' }); return; }
+    case 'copy': return void copy(currentText(valuesOf(piece)), b, { prompt: 'Sentence copied', html: 'HTML copied', react: 'React component copied' }[state.format], state.format === 'prompt' ? 'Copied. Now paste it.' : 'Copied');
+    case 'save': {
+      const has = state.saved.includes(piece.id); state.saved = has ? state.saved.filter(id => id !== piece.id) : [...state.saved, piece.id];
+      b.setAttribute('aria-pressed', String(!has)); renderDock(); save(); return void ($('#status').textContent = has ? 'Removed from saved' : 'Saved'); }
+    case 'share': {
+      const url = new URL(`${BOOT.base}/${piece.id}`, location.origin), values = valuesOf(piece);
+      changedKeys(piece).forEach(k => url.searchParams.set(k.replace(/^--/, ''), String(values[k]).replace(/^#/, '')));
+      return void copy(url.href, b, 'Link copied').then(ok => ok && toast('Link copied. It opens your version.')); }
+    case 'reset': {
+      const id = piece.id, before = { edits: state.edits[id], ground: state.grounds[id] };
+      delete state.edits[id]; delete state.grounds[id]; applyPiece(id); syncSays(); $$('#trayBody>.ctl').forEach(r => syncField(r, 'bench')); save();
+      return toast('Back to the original.', 'Undo', () => { if (before.edits) state.edits[id] = before.edits; if (before.ground) state.grounds[id] = before.ground; applyPiece(id); syncSays(); if (bench.piece && bench.piece.id === id) $$('#trayBody>.ctl').forEach(r => syncField(r, 'bench')); save(); }); }
+  }
+});
+// Edge swipes and the Back button both land here.
+addEventListener('popstate', e => {
+  const id = (location.pathname.match(/\/studio\/assets\/([a-z0-9-]+)$/) || [])[1];
+  if (id && byId.has(id)) { if (!bench.open) openBench(id); else if (bench.piece.id !== id) { fillBench(byId.get(id)); syncBench(); } } else closeBench(true, e.hasUAVisualTransition);
+});
+
+addEventListener('resize', () => { if (bench.open) fitSentence(true); else fitOpen(); });
+if (document.fonts) document.fonts.ready.then(() => { if (!bench.open) fitOpen(); });
+
+// ── Start ──────────────────────────────────────────────────────────────────
+markShelf(null); renderDock(); document.body.classList.toggle('still', quiet());
+if (!BOOT.piece) fillOpen(); else open.stale = true;
+syncSays();
+const params = new URLSearchParams(location.search);
+if (BOOT.piece) {
+  const piece = BOOT.piece, given = {};
+  piece.controls.forEach(c => { const name = P.keyOf(c).replace(/^--/, ''); if (params.has(name)) given[P.keyOf(c)] = c.type === 'color' ? '#' + params.get(name) : params.get(name); });
+  const from = P.clean(piece, given);
+  if (Object.keys(from).length) { state.edits[piece.id] = from; save(); history.replaceState(history.state, '', location.pathname); }
+  document.body.classList.add('benched'); openBench(piece.id);
+} else {
+  if (params.get('q')) { find.value = params.get('q').slice(0, 60); whenReady(filter); }
+  if (BOOT.missing) { history.replaceState(null, '', BOOT.base); toast('That piece is not here any more. This is the whole library.'); }
+  // Coming back part way down the wall, the dock still holds the piece you had.
+  ready.then(() => { if (state.pick && scrollY > innerHeight / 2) setPick(state.pick); }, () => {});
+  playShow();
+}
+})();

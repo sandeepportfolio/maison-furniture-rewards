@@ -1,0 +1,134 @@
+<!--
+{
+  "name": "Marbled paper",
+  "about": "Combed bookbinder's marbling: bands of ink pulled into scallops, the way old endpapers were made.",
+  "motion": "The bands feed upward through the comb without end, and the whole sheet leans as if the bath were still moving.",
+  "notes": ["The bands repeat, so the upward travel never shows a seam.", "Set Comb to 0 for loose stone marbling."],
+  "tags": ["marble", "ink", "flow", "paper", "bookbinding", "pattern", "endpaper"],
+  "size": "w",
+  "fill": true,
+  "ground": "pine",
+  "webgl": true,
+  "controls": [
+    { "var": "--c1", "label": "Main ink", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Second ink", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Paper", "type": "color" },
+    { "var": "--comb", "label": "Comb", "type": "range", "min": 0, "max": 2, "step": 0.05 },
+    { "var": "--pitch", "label": "Scale", "type": "range", "min": 40, "max": 200, "step": 2, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.marbled-paper {
+  --c1: #0f3324;
+  --c2: #ff5a36;
+  --c3: #f3f0e9;
+  --comb: 1;
+  --pitch: 92px;
+  --speed: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 140px;
+  overflow: hidden;
+  background: repeating-radial-gradient(60px 90px at 50% 0, var(--c1) 0 40%, var(--c3) 42% 48%, var(--c2) 50% 70%, var(--c1) 72%);
+}
+.marbled-paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
+@media (prefers-reduced-motion: reduce) {
+  .marbled-paper canvas { transition: none; }
+}
+</style>
+
+<div class="marbled-paper" aria-hidden="true"><canvas></canvas></div>
+
+<script>
+document.querySelectorAll('.marbled-paper').forEach(root => {
+  const COLORS = ['--c1', '--c2', '--c3'], NUMBERS = ['--comb', '--pitch'];
+  const SCENE = `
+    float hash(float n) { return fract(sin(n * 91.7) * 4375.85); }
+    vec3 bands(float v, vec3 honey) {
+      float n = floor(v), f = fract(v), w = min(fwidth(v) * .75, .2);
+      // Each repeat lays the inks down in the same order, in slightly different widths.
+      float k = hash(mod(n, 7.)), a = .3 + .14 * k, b = a + .07, c = b + .17 + .06 * k, d = c + .05, e = d + .1;
+      vec3 col = c1;
+      col = mix(col, c3, smoothstep(a - w, a + w, f));
+      col = mix(col, c2, smoothstep(b - w, b + w, f));
+      col = mix(col, c1, smoothstep(c - w, c + w, f));
+      col = mix(col, honey, smoothstep(d - w, d + w, f));
+      col = mix(col, c3, smoothstep(e - w, e + w, f) * smoothstep(e + .06 + w, e + .06 - w, f));
+      col = mix(col, c1, smoothstep(e + .06 - w, e + .06 + w, f));
+      return mix(col, mix(c1, c2, .4), smoothstep(.25, .8, fwidth(v))); // too fine to draw: blend
+    }
+    void main() {
+      vec2 p = vec2(gl_FragCoord.x, size.y * size.z - gl_FragCoord.y) / size.z / pitch;
+      float t = time * .22;
+      // The bath: slow, wide currents
+      p += .16 * vec2(sin(p.y * .8 + t), cos(p.x * .7 - t * .8));
+      p += .06 * vec2(sin(p.y * 2.1 - t * 1.3 + 1.), cos(p.x * 1.7 + t));
+      // The comb: every tooth drags the bands to a point and leaves an arch behind it
+      float x = fract(p.x) * 2. - 1., tip = pow(abs(x), 5.);
+      float arch = 1. - sqrt(1. - .985 * x * x);
+      float v = p.y * 1.5 - comb * (arch * 1.05 + tip * .55) + t * .8;
+      v += .05 * sin(p.x * 3. + p.y * 5.);
+      vec3 col = bands(v, mix(c2, c3, .55));
+      // A little tooth in the paper
+      float grit = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.99, 78.23))) * 43758.5) - .5;
+      ink = vec4(col + grit * .03, 1);
+    }`;
+  // One triangle covers the whole box. Settings are read a few times a second.
+  const canvas = root.querySelector('canvas');
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
+  if (!gl) return; // no WebGL: the CSS background stays
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const program = gl.createProgram();
+  const add = (type, code) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, '#version 300 es\n' + code);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  };
+  add(gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }');
+  add(gl.FRAGMENT_SHADER, `precision highp float;
+    uniform vec3 size, ${COLORS.map(n => n.slice(2))};
+    uniform float time, ${NUMBERS.map(n => n.slice(2))};
+    out vec4 ink;` + SCENE);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+  gl.useProgram(program);
+  const at = name => gl.getUniformLocation(program, name.replace('--', ''));
+  let time = 5, speed = 1, last = 0, next = 0, seen = true;
+  const read = () => {
+    const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+    const grow = Math.min(2, .7 + Math.min(root.clientWidth, root.clientHeight) / 900); // bigger box, bolder pattern
+    for (const name of COLORS) {
+      const n = parseInt(get(name).slice(1), 16);
+      gl.uniform3f(at(name), (n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+    }
+    for (const name of NUMBERS) gl.uniform1f(at(name), parseFloat(get(name)) * (/px$/.test(get(name)) ? grow : 1));
+    speed = parseFloat(get('--speed'));
+  };
+  const draw = () => { gl.uniform1f(at('time'), time); gl.drawArrays(gl.TRIANGLES, 0, 3); canvas.style.opacity = 1; };
+  new ResizeObserver(() => {
+    const ratio = Math.min(devicePixelRatio || 1, 1.5), w = root.clientWidth, h = root.clientHeight;
+    if (!w || !h) return;
+    canvas.width = w * ratio; canvas.height = h * ratio;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform3f(at('size'), w, h, canvas.width / w);
+    read(); draw();
+  }).observe(root);
+  new IntersectionObserver(list => { seen = list[0].isIntersecting; }).observe(root);
+  const frame = now => {
+    if (!root.isConnected) return;
+    requestAnimationFrame(frame);
+    const step = Math.min(now - last, 50) / 1000, due = now > next;
+    last = now;
+    if (!seen) return;
+    if (due) { next = now + 200; read(); }
+    if (!calm.matches) time += step * speed;
+    else if (!due) return;
+    draw();
+  };
+  requestAnimationFrame(frame);
+});
+</script>

@@ -1,0 +1,87 @@
+<!--
+{
+  "name": "Dot lamp countdown",
+  "about": "A round lamp made of dots that counts down to one, then shows a tick.",
+  "motion": "A slanted band of light sweeps across once a second and turns the old number into the new one as it passes.",
+  "notes": [
+    "Dots grow as they brighten, so it reads as a lamp without any glow.",
+    "Set --from to choose where the count starts. Listen for your own event and stop the loop on the tick."
+  ],
+  "tags": ["loader", "countdown", "timer", "dot matrix", "launch", "opening", "canvas"],
+  "size": "s",
+  "frame": [208, 208],
+  "ground": "ink",
+  "controls": [
+    { "var": "--c1", "label": "Light", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Lamp", "type": "color", "role": "accent" },
+    { "var": "--from", "label": "Count from", "type": "range", "min": 2, "max": 9, "step": 1 },
+    { "var": "--dot", "label": "Dot size", "type": "range", "min": 3, "max": 7, "step": 0.2 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "credit": { "by": "Eduardo Calvo", "url": "https://github.com/educlopez/smoothui/blob/main/packages/smoothui/components/filament-timer/index.tsx", "license": "MIT", "copyright": "Copyright (c) 2024 Eduardo Calvo" }
+}
+-->
+<style>
+.dot-countdown {
+  --c1: #ffc23d;
+  --c2: #2c2b33;
+  --from: 5;
+  --dot: 5.8;
+  --speed: 1;
+  position: relative;
+  width: 208px;
+  height: 208px;
+}
+.dot-countdown-lamp { position: absolute; inset: 6px; border-radius: 50%; background: linear-gradient(145deg, color-mix(in oklab, var(--c2) 70%, #fff), var(--c2) 38%, color-mix(in oklab, var(--c2) 60%, #000)); box-shadow: 0 10px 18px #000a; }
+.dot-countdown-lamp::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: color-mix(in oklab, var(--c2) 46%, #000); box-shadow: inset 3px 5px 8px #000a, 1px 1px 0 color-mix(in oklab, var(--c2) 60%, #fff); }
+.dot-countdown canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dot-countdown-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .dot-countdown { --speed: 0; } }
+</style>
+
+<div class="dot-countdown" role="status">
+  <span class="dot-countdown-lamp" aria-hidden="true"></span>
+  <canvas width="624" height="624" aria-hidden="true"></canvas>
+  <span class="dot-countdown-sr">Starting in a moment</span>
+</div>
+
+<script>
+document.querySelectorAll('.dot-countdown').forEach(root => {
+  const ctx = root.querySelector('canvas').getContext('2d');
+  // Seven rows of five dots for 1 to 9. The tick is drawn on the same grid.
+  const digits = ['4c4444e', 'eh1248v', 'v2421he', '26aiv22', 'vgu11he', '68guhhe', 'v124888', 'ehhehhe', 'ehhf12c'].map(s => [...s].map(ch => parseInt(ch, 32)));
+  const tick = [[-3, 0], [-2, 1], [-1, 2], [0, 1], [1, 0], [2, -1], [3, -2], [-3, 1], [-2, 2], [-1, 3], [0, 2], [1, 1], [2, 0], [3, -1]];
+  const grid = [];
+  for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) if (x * x + y * y < 31) grid.push([x, y]);
+  const on = (n, x, y) => n < 1 ? tick.some(p => p[0] === x && p[1] === y) : Math.abs(x) < 3 && Math.abs(y) < 4 && (digits[n - 1][y + 3] >> (2 - x) & 1) === 1;
+  let look, clock = 1.8, last = 0, read = 0;
+
+  function settings() {
+    const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+    look = { light: get('--c1'), lamp: get('--c2'), from: +get('--from'), dot: +get('--dot'), speed: +get('--speed') };
+  }
+  function draw() {
+    const beats = look.from + 2, beat = Math.floor(clock), phase = clock - beat;
+    const show = b => { const i = ((b % beats) + beats) % beats; return Math.max(0, look.from - i); };
+    const now = show(beat), before = show(beat - 1), still = now === before;
+    ctx.setTransform(3, 0, 0, 3, 312, 312);
+    ctx.clearRect(-104, -104, 208, 208);
+    for (const [x, y] of grid) {
+      const trail = still ? 99 : phase * 30 - x - 6 - y * .5, flash = trail > 0 ? Math.exp(-trail * trail * .1) : Math.exp(-trail * trail * .9);
+      const lit = on(trail > 0 ? now : before, x, y) ? 1 : 0, level = Math.max(lit, flash * .6);
+      ctx.beginPath(); ctx.arc(x * 14.8, y * 14.8, 2.6 + (look.dot - 2.6) * level, 0, 6.2832);
+      ctx.fillStyle = look.lamp; ctx.globalAlpha = 1; ctx.fill();
+      ctx.fillStyle = look.light; ctx.globalAlpha = Math.min(1, .1 + level * 1.1); ctx.fill();
+      if (lit) { ctx.beginPath(); ctx.arc(x * 14.8 - look.dot * .28, y * 14.8 - look.dot * .3, look.dot * .3, 0, 6.2832); ctx.fillStyle = '#fff'; ctx.globalAlpha = .55; ctx.fill(); }
+    }
+  }
+  function frame(now) {
+    if (!root.isConnected) return;
+    if (now - read > 160) { settings(); read = now; }
+    clock += Math.min(50, now - (last || now)) / 1000 * look.speed; last = now;
+    draw();
+    requestAnimationFrame(frame);
+  }
+  settings(); draw(); requestAnimationFrame(frame);
+});
+</script>

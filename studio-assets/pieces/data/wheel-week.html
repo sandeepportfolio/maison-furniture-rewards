@@ -1,0 +1,86 @@
+<!--
+{
+  "name": "Week of wheels",
+  "about": "Seven activity rings drawn as bicycle wheels on a road, one for each day of a bike shop's hire log.",
+  "motion": "The wheels roll in from the left and stop on their day while each tire fills to its number. They rest, then ride off to the right.",
+  "notes": [
+    "The numbers are sample data. On each day set --p to the percentage and write the count beside it.",
+    "The spokes are drawn once and reused, and all the movement is CSS, so there is no script."
+  ],
+  "tags": ["activity rings", "week", "progress ring", "bike shop", "streak", "wheels", "daily goal", "chart"],
+  "size": "w",
+  "fill": true,
+  "ground": "paper",
+  "controls": [
+    { "var": "--c1", "label": "Tire", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Full day", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Road", "type": "color" },
+    { "var": "--thick", "label": "Tire width", "type": "range", "min": 5, "max": 14, "step": 0.5, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "max": 30 }
+  ]
+}
+-->
+<style>
+.wheel-week {
+  --c1: #2034cb;
+  --c2: #ff5a36;
+  --c3: #23211f;
+  --thick: 11px;
+  --speed: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 130px;
+  overflow: hidden;
+  container-type: size;
+  color: var(--c3);
+}
+.wheel-week-scene { --time: calc(8.5s / var(--speed)); position: absolute; left: calc(50% - 32.500em); top: calc(50% - 11.750em); width: 65em; height: 23.500em; font-size: min(100cqw / 65, 100cqh / 23.500); }
+.wheel-week-scene::before { content: ""; position: absolute; left: -100cqw; right: -100cqw; top: 15.700em; height: 100cqh; background: linear-gradient(color-mix(in oklab, var(--c3) 45%, #fff) .5em, color-mix(in oklab, var(--c3) 80%, #000) .5em .7em, var(--c3) .7em); }
+.wheel-week-title { position: absolute; left: .7em; top: .4em; margin: 0; font-size: 3.100em; line-height: 1.200; font-weight: 700; letter-spacing: -.035em; white-space: nowrap; }
+.wheel-week-row { position: absolute; left: 1.700em; right: 1.700em; top: 7.550em; display: flex; justify-content: space-between; margin: 0; padding: 0; list-style: none; }
+.wheel-week-day { --ring: var(--c1); width: 8.300em; text-align: center; color: #fff; }
+.wheel-week-full { --ring: var(--c2); }
+.wheel-week-roll { position: relative; display: block; height: 8.300em; color: var(--c3); animation: wheel-week-ride var(--time) infinite backwards; }
+.wheel-week-roll::before { content: ""; position: absolute; left: 1.600em; top: 7.850em; width: 7.600em; height: .8em; border-radius: 50%; background: rgb(0 0 0 / .42); }
+.wheel-week-roll svg { position: relative; display: block; width: 8.300em; height: 8.300em; overflow: visible; fill: none; animation: wheel-week-turn var(--time) infinite backwards; }
+.wheel-week-roll, .wheel-week-roll svg, .wheel-week-tire { animation-delay: calc(var(--i) * 95ms / var(--speed)); }
+.wheel-week-track { stroke: color-mix(in oklab, var(--c3) 26%, #f3f0e9); stroke-width: var(--thick); fill: #fbf9f4; }
+.wheel-week-tire { stroke: var(--ring); stroke-width: var(--thick); stroke-linecap: round; stroke-dasharray: var(--p) 200; transform: rotate(-90deg); transform-origin: 43px 43px; animation: wheel-week-fill var(--time) infinite backwards; }
+.wheel-week-day b { display: block; margin-top: .3em; font-size: 3em; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.wheel-week-day b + span { display: block; font-size: 1.700em; line-height: 1.300; font-weight: 500; }
+@keyframes wheel-week-ride {
+  0% { transform: translateX(-68em); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+  27%, 86% { transform: none; animation-timing-function: cubic-bezier(.6, 0, .9, .6); }
+  97%, 100% { transform: translateX(68em); }
+}
+@keyframes wheel-week-turn {
+  0% { transform: rotate(-974deg); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+  27%, 86% { transform: none; animation-timing-function: cubic-bezier(.6, 0, .9, .6); }
+  97%, 100% { transform: rotate(974deg); }
+}
+@keyframes wheel-week-fill {
+  0%, 6% { stroke-dashoffset: var(--p); stroke-opacity: 0; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+  7% { stroke-opacity: 1; }
+  30%, 100% { stroke-dashoffset: 0; stroke-opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wheel-week-roll, .wheel-week-roll svg, .wheel-week-tire { animation: none; }
+}
+</style>
+
+<div class="wheel-week">
+  <div class="wheel-week-scene">
+    <p class="wheel-week-title" data-edit="title">Bikes out this week</p>
+    <ul class="wheel-week-row" aria-label="Sample data: bikes hired out each day, out of 24">
+      <li class="wheel-week-day" style="--p:58;--i:6"><span class="wheel-week-roll"><svg viewBox="0 0 86 86" aria-hidden="true"><defs><g id="wheel-week-hub"><circle cx="43" cy="43" r="29" stroke="currentColor" stroke-width="2.400"/><path d="M43 43V14M43 43L57.500 17.900M43 43L68.100 28.500M43 43H72M43 43L68.100 57.500M43 43L57.500 68.100M43 43V72M43 43L28.500 68.100M43 43L17.900 57.500M43 43H14M43 43L17.900 28.500M43 43L28.500 17.900" stroke="currentColor" stroke-opacity=".5"/><path d="M41 14h4v7h-4z" fill="var(--ring)"/><circle cx="43" cy="43" r="7" fill="currentColor"/><circle cx="43" cy="43" r="3" fill="var(--ring)"/></g></defs><circle class="wheel-week-track" cx="43" cy="43" r="36"/><circle class="wheel-week-tire" cx="43" cy="43" r="36" pathLength="100"/><use href="#wheel-week-hub"/></svg></span><b>14</b><span>Mon</span></li>
+      <li class="wheel-week-day" style="--p:42;--i:5"><span class="wheel-week-roll"><svg viewBox="0 0 86 86" aria-hidden="true"><circle class="wheel-week-track" cx="43" cy="43" r="36"/><circle class="wheel-week-tire" cx="43" cy="43" r="36" pathLength="100"/><use href="#wheel-week-hub"/></svg></span><b>10</b><span>Tue</span></li>
+      <li class="wheel-week-day" style="--p:67;--i:4"><span class="wheel-week-roll"><svg viewBox="0 0 86 86" aria-hidden="true"><circle class="wheel-week-track" cx="43" cy="43" r="36"/><circle class="wheel-week-tire" cx="43" cy="43" r="36" pathLength="100"/><use href="#wheel-week-hub"/></svg></span><b>16</b><span>Wed</span></li>
+      <li class="wheel-week-day" style="--p:50;--i:3"><span class="wheel-week-roll"><svg viewBox="0 0 86 86" aria-hidden="true"><circle class="wheel-week-track" cx="43" cy="43" r="36"/><circle class="wheel-week-tire" cx="43" cy="43" r="36" pathLength="100"/><use href="#wheel-week-hub"/></svg></span><b>12</b><span>Thu</span></li>
+      <li class="wheel-week-day" style="--p:83;--i:2"><span class="wheel-week-roll"><svg viewBox="0 0 86 86" aria-hidden="true"><circle class="wheel-week-track" cx="43" cy="43" r="36"/><circle class="wheel-week-tire" cx="43" cy="43" r="36" pathLength="100"/><use href="#wheel-week-hub"/></svg></span><b>20</b><span>Fri</span></li>
+      <li class="wheel-week-day wheel-week-full" style="--p:100;--i:1"><span class="wheel-week-roll"><svg viewBox="0 0 86 86" aria-hidden="true"><circle class="wheel-week-track" cx="43" cy="43" r="36"/><circle class="wheel-week-tire" cx="43" cy="43" r="36" pathLength="100"/><use href="#wheel-week-hub"/></svg></span><b>24</b><span>Sat</span></li>
+      <li class="wheel-week-day" style="--p:75;--i:0"><span class="wheel-week-roll"><svg viewBox="0 0 86 86" aria-hidden="true"><circle class="wheel-week-track" cx="43" cy="43" r="36"/><circle class="wheel-week-tire" cx="43" cy="43" r="36" pathLength="100"/><use href="#wheel-week-hub"/></svg></span><b>18</b><span>Sun</span></li>
+    </ul>
+  </div>
+</div>

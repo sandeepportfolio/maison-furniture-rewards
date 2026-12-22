@@ -1,0 +1,110 @@
+<!--
+{
+  "name": "Closing time",
+  "about": "A phone control center for a shop, laid over the shopfront it controls.",
+  "motion": "Each switch does what it says: the windows light, the sign comes on, the awning rolls out and the door opens. The dimmer follows the lights.",
+  "notes": [
+    "Every tile is a real checkbox and the dimmer is a real range input, so it works from the keyboard.",
+    "The scene reads the switches with :has(), so there is almost no script."
+  ],
+  "tags": ["control center", "switches", "dimmer", "toggle", "smart home", "shop", "phone", "glass"],
+  "size": "t",
+  "frame": [270, 440],
+  "ground": "night",
+  "controls": [
+    { "var": "--c1", "label": "Building", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Awning", "type": "color", "role": "accent" },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 2, "max": 24, "step": 1, "unit": "px" },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 8, "max": 34, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "sign", "label": "Shop name", "type": "text", "max": 12 }
+  ],
+  "demo": { "toggle": ".control-tiles-input", "every": 1500 }
+}
+-->
+<style>
+.control-tiles {
+  --c1: #a43255;
+  --c2: #e0a11b;
+  --frost: 8px;
+  --round: 24px;
+  --speed: 1;
+  --dim: .7;
+  --out: calc(.7s / var(--speed)) cubic-bezier(.22, 1, .36, 1);
+  position: relative;
+  width: 270px;
+  height: 440px;
+}
+.control-tiles-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.control-tiles-lit { opacity: 0; transition: opacity var(--out); }
+.control-tiles:has(#control-tiles-1:checked) .control-tiles-warm { opacity: calc(.25 + .75 * var(--dim)); }
+.control-tiles:has(#control-tiles-2:checked) .control-tiles-sign { opacity: 1; }
+.control-tiles-awn { transform-origin: 0 164px; transform: scaleY(.24); transition: transform calc(1s / var(--speed)) cubic-bezier(.65, 0, .35, 1); }
+.control-tiles:has(#control-tiles-3:checked) .control-tiles-awn { transform: none; }
+.control-tiles-door { transform-origin: 236px 0; transition: transform calc(1s / var(--speed)) cubic-bezier(.65, 0, .35, 1); }
+.control-tiles:has(#control-tiles-4:checked) .control-tiles-door { transform: scaleX(.3); }
+.control-tiles-name { font-size: 20px; font-weight: 600; letter-spacing: -.01em; text-anchor: middle; }
+.control-tiles-grid { position: absolute; left: 8px; right: 8px; bottom: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.control-tiles-tile, .control-tiles-dim { position: relative; box-sizing: border-box; border-radius: var(--round); color: #fff; background: linear-gradient(155deg, #ffffff57, #ffffff12 50%, #ffffff2b), color-mix(in srgb, color-mix(in oklab, var(--c1) 34%, #0b0a10) 52%, transparent); -webkit-backdrop-filter: blur(var(--frost)) saturate(2); backdrop-filter: blur(var(--frost)) saturate(2); box-shadow: inset 0 1px 0 #ffffffb3, inset 1px 0 0 #ffffff4d, inset 0 -1px 0 #ffffff33, 0 1px 2px #0006, 0 14px 18px -10px #000b; }
+.control-tiles-tile { display: flex; flex-direction: column; justify-content: space-between; height: 80px; padding: 9px 11px 9px 13px; cursor: pointer; font-size: 16px; line-height: 1.2; transition: color .25s, transform .25s cubic-bezier(.22, 1, .36, 1); }
+.control-tiles-tile:active { transform: scale(.96); }
+.control-tiles-tile::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(160deg, #fff, #fffaf0d9); box-shadow: inset 0 1px 0 #fff; opacity: 0; transition: opacity .35s; }
+.control-tiles-tile > * { position: relative; }
+.control-tiles-tile:has(:checked) { color: #121211; }
+.control-tiles-tile:has(:checked)::before { opacity: .93; }
+.control-tiles-tile:has(:focus-visible), .control-tiles-dim:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+.control-tiles-top { display: flex; align-items: center; justify-content: space-between; }
+.control-tiles-top svg { width: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.control-tiles-input { position: absolute; opacity: 0; pointer-events: none; }
+.control-tiles-knob { width: 40px; height: 24px; border-radius: 12px; background: #ffffff38; box-shadow: inset 0 1px 2px #0005; transition: background-color .3s; }
+.control-tiles-knob::after { content: ""; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 2px 3px #0006; transition: transform .45s linear(0, .5 18%, 1.08 40%, 1.04 54%, .99 74%, 1); }
+.control-tiles-input:checked ~ .control-tiles-top .control-tiles-knob { background: #121211; }
+.control-tiles-input:checked ~ .control-tiles-top .control-tiles-knob::after { transform: translateX(16px); }
+.control-tiles-dim { grid-column: 1 / -1; height: 48px; overflow: hidden; }
+.control-tiles-dim::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(#fff, #fff3d6); transform: translateX(calc((var(--dim) * .82 + .18) * 100% - 100%)); }
+.control-tiles-dim svg { position: absolute; left: 14px; top: 11px; width: 26px; fill: none; stroke: #121211; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.control-tiles-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+@media (prefers-reduced-motion: reduce) {
+  .control-tiles *, .control-tiles-knob::after { transition-duration: .01s; }
+}
+</style>
+
+<div class="control-tiles" role="group" aria-label="Shop controls">
+  <svg class="control-tiles-scene" viewBox="0 0 270 440" aria-hidden="true">
+    <defs><linearGradient id="control-tiles-g" x2="1"><stop stop-color="color-mix(in oklab, var(--c1) 92%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 82%, #000)"/></linearGradient></defs>
+    <path d="M20 26H250V432H20z" fill="url(#control-tiles-g)"/><path d="M12 14a4 4 0 0 1 4-4H254a4 4 0 0 1 4 4V24H12zM18 28H252V36H18z" fill="color-mix(in oklab, var(--c1) 70%, #fff)"/>
+    <g fill="#1d1a2c" stroke="color-mix(in oklab, var(--c1) 45%, #fff)" stroke-width="4"><path d="M46 112V72a22 22 0 0 1 44 0v40zM113 112V72a22 22 0 0 1 44 0v40zM180 112V72a22 22 0 0 1 44 0v40z"/></g>
+    <g class="control-tiles-lit control-tiles-warm" fill="#ffd77a"><path d="M48 110V72a20 20 0 0 1 40 0v38zM115 110V72a20 20 0 0 1 40 0v38zM182 110V72a20 20 0 0 1 40 0v38z"/></g>
+    <path d="M68 52V112M135 52V112M202 52V112M46 84H90M113 84H157M180 84H224" stroke="color-mix(in oklab, var(--c1) 45%, #fff)" stroke-width="3"/><path d="M40 112H96V118H40zM107 112H163V118H107zM174 112H230V118H174z" fill="color-mix(in oklab, var(--c1) 45%, #fff)"/>
+    <path d="M30 128H240V158H30z" fill="#1d1a2c"/><text class="control-tiles-name" x="135" y="150" fill="#d9d3e6" data-edit="sign">Fern and Rye</text>
+    <g class="control-tiles-lit control-tiles-sign"><path d="M30 128H240V158H30z" fill="#fff3d0"/><text class="control-tiles-name" x="135" y="150" fill="#121211" data-edit="sign">Fern and Rye</text></g>
+    <path d="M36 190H166V372H36z" fill="#1d1a2c"/><path d="M178 190H236V432H178z" fill="#120f1c"/>
+    <g class="control-tiles-lit control-tiles-warm"><path d="M36 190H166V372H36z" fill="#ffce5c"/><path d="M178 190H236V432H178z" fill="#ffb845"/></g>
+    <g fill="color-mix(in oklab, var(--c2) 60%, #5a2608)"><path d="M46 262a16 16 0 0 1 32 0zM84 262a16 16 0 0 1 32 0zM122 262a16 16 0 0 1 32 0zM44 330a22 14 0 0 1 44 0zM98 330a27 16 0 0 1 56 0z"/><path d="M36 262H166V268H36zM36 330H166V336H36z" fill="#4a2010"/></g>
+    <path class="control-tiles-door" d="M178 190H236V432H178zM188 202V300H226V202z" fill="color-mix(in oklab, var(--c1) 40%, #10203a)" fill-rule="evenodd"/>
+    <g class="control-tiles-awn"><path d="M28 164H242L254 204H16z" fill="#fff6e6"/><path d="M28 164H58.6L50 204H16zM89 164h30.6L118 204H84zM150 164h31L186 204H152zM211 164h31L254 204H220z" fill="var(--c2)"/><path d="M16 204h34a17 17 0 0 1-34 0zM84 204h34a17 17 0 0 1-34 0zM152 204h34a17 17 0 0 1-34 0zM220 204h34a17 17 0 0 1-34 0z" fill="color-mix(in oklab, var(--c2) 84%, #000)"/><path d="M50 204h34a17 17 0 0 1-34 0zM118 204h34a17 17 0 0 1-34 0zM186 204h34a17 17 0 0 1-34 0z" fill="#e8dcc6"/></g>
+    <path d="M0 428H270V440H0z" fill="#3b3850"/>
+  </svg>
+  <div class="control-tiles-grid">
+    <label class="control-tiles-tile"><input class="control-tiles-input" id="control-tiles-1" type="checkbox" checked><span class="control-tiles-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10 21h4M8.5 15A6.5 6.5 0 1 1 15.5 15c-.7.5-1 1.2-1 2h-5c0-.8-.3-1.5-1-2z"/></svg><i class="control-tiles-knob"></i></span><b>Lights</b></label>
+    <label class="control-tiles-tile"><input class="control-tiles-input" id="control-tiles-2" type="checkbox" checked><span class="control-tiles-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M5.5 9.5L12 6l6.5 3.5"/><rect x="3" y="9.5" width="18" height="9.5" rx="2"/><path d="M7 14.2h10"/></svg><i class="control-tiles-knob"></i></span><b>Sign</b></label>
+    <label class="control-tiles-tile"><input class="control-tiles-input" id="control-tiles-3" type="checkbox"><span class="control-tiles-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5h13L21 12H3zM3 12a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M9.5 5L9 12M14.5 5l.5 7M5 16v4M19 16v4"/></svg><i class="control-tiles-knob"></i></span><b>Awning</b></label>
+    <label class="control-tiles-tile"><input class="control-tiles-input" id="control-tiles-4" type="checkbox"><span class="control-tiles-top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4.5A1.5 1.5 0 0 1 6.5 3h11A1.5 1.5 0 0 1 19 4.5V21M3 21h18M15 12.5h.1"/></svg><i class="control-tiles-knob"></i></span><b>Door</b></label>
+    <div class="control-tiles-dim"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M18.4 5.6l-1.1 1.1M6.7 17.3l-1.1 1.1"/></svg><input class="control-tiles-range" type="range" min="0" max="100" value="70" aria-label="Brightness"></div>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.control-tiles').forEach(root => {
+  const range = root.querySelector('.control-tiles-range'), lights = root.querySelector('.control-tiles-input');
+  let now = .7, to = .7, moving = false;
+  const show = v => { now = v; root.style.setProperty('--dim', v.toFixed(3)); };
+  const step = () => {
+    if (!root.isConnected) return;
+    show(Math.abs(to - now) < .004 ? to : now + (to - now) * .11);
+    range.value = now * 100;
+    if (now === to) moving = false; else requestAnimationFrame(step);
+  };
+  range.addEventListener('input', () => { show(to = range.value / 100); if (to > 0 && !lights.checked) lights.checked = true; });
+  lights.addEventListener('change', () => { to = lights.checked ? .78 : 0; if (!moving) { moving = true; step(); } });
+});
+</script>

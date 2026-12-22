@@ -1,0 +1,122 @@
+<!--
+{
+  "name": "Shortbread shapes",
+  "about": "One thick shortbread, half dipped in chocolate, that keeps changing its mind about its shape.",
+  "motion": "Every beat it springs an eighth of a turn into the next cutter shape, overshoots slightly and rests before the next.",
+  "notes": [
+    "The solid is drawn on a small canvas: each edge that faces you becomes one shaded wall, then the top goes on last.",
+    "Shapes are single functions that return a radius for an angle. Add your own to the list."
+  ],
+  "tags": ["loader", "biscuit", "bakery", "morph", "shape", "3d", "spinner", "canvas"],
+  "size": "s",
+  "frame": [204, 178],
+  "ground": "plum",
+  "controls": [
+    { "var": "--c1", "label": "Biscuit", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Chocolate", "type": "color", "role": "accent" },
+    { "var": "--dip", "label": "Dip", "type": "range", "min": 0, "max": 100, "step": 1 },
+    { "var": "--thick", "label": "Thickness", "type": "range", "min": 6, "max": 46, "step": 1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.biscuit-morph {
+  --c1: #ffd98a;
+  --c2: #7a3b22;
+  --dip: 42;
+  --thick: 26;
+  --speed: 1;
+  position: relative;
+  width: 204px;
+  height: 178px;
+}
+.biscuit-morph canvas { display: block; width: 100%; height: 100%; }
+.biscuit-morph-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .biscuit-morph { --speed: 0; } }
+</style>
+
+<div class="biscuit-morph" role="status">
+  <canvas width="612" height="534" aria-hidden="true"></canvas>
+  <span class="biscuit-morph-sr">Loading</span>
+</div>
+
+<script>
+document.querySelectorAll('.biscuit-morph').forEach(root => {
+  const canvas = root.querySelector('canvas'), ctx = canvas.getContext('2d');
+  const N = 160, TAU = Math.PI * 2, TILT = .62, SIZE = 78;
+  const shapes = [
+    a => .92 + .085 * Math.cos(8 * a),
+    a => .84 / Math.pow(Math.pow(Math.abs(Math.cos(a)), 5) + Math.pow(Math.abs(Math.sin(a)), 5), .2),
+    a => .84 + .17 * Math.cos(5 * a),
+    a => .95 + .026 * Math.cos(24 * a),
+    a => .8 + .2 * Math.cos(4 * a) + .03 * Math.cos(8 * a),
+    a => .8 + .13 * Math.cos(3 * a) - .02 * Math.cos(6 * a)
+  ].map(f => Array.from({ length: N }, (_, i) => f(i / N * TAU)));
+  const holes = [[0, 0]].concat(Array.from({ length: 6 }, (_, i) => [i / 6 * TAU + .3, .5]));
+  let look, clock = .9, last = 0, read = 0;
+
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join()})`;
+  const spring = t => t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.exp(-6.2 * t) * Math.cos(9 * t) * (1 - t * t);
+
+  function settings() {
+    const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+    look = { a: rgb(get('--c1')), b: rgb(get('--c2')), dip: 1 - +get('--dip') / 50, thick: +get('--thick'), speed: +get('--speed') };
+  }
+  function trace(points, lift, scale) {
+    ctx.beginPath();
+    for (const p of points) ctx.lineTo(p.x * scale, p.y * scale + lift);
+    ctx.closePath();
+  }
+  function draw() {
+    const beat = Math.floor(clock), k = spring((clock - beat) / .72);
+    const from = shapes[beat % shapes.length], to = shapes[(beat + 1) % shapes.length];
+    const turn = (beat + k) * TAU / 8, white = [255, 250, 236], dark = [40, 10, 0], T = look.thick;
+    const points = from.map((r, i) => {
+      const a = i / N * TAU, R = (r + (to[i] - r) * k) * SIZE;
+      return { x: Math.cos(a + turn) * R, y: Math.sin(a + turn) * R * TILT, dipped: Math.cos(a) * R / SIZE > look.dip + .05 * Math.sin(a * 5) };
+    });
+    ctx.setTransform(3, 0, 0, 3, 0, 0);
+    ctx.clearRect(0, 0, 204, 178);
+    ctx.translate(100, 82 - T * .4);
+    ctx.fillStyle = 'rgba(0,0,0,.34)';
+    ctx.save(); ctx.translate(9, T + 11); trace(points, 0, 1); ctx.fill(); ctx.restore();
+
+    const walls = points.map((p, i) => ({ p, q: points[(i + 1) % N] })).filter(w => w.q.x < w.p.x).sort((m, n) => m.p.y + m.q.y - n.p.y - n.q.y);
+    for (const { p, q } of walls) {
+      const dx = q.x - p.x, dy = (q.y - p.y) / TILT, len = Math.hypot(dx, dy) || 1;
+      const light = (dy / len * -.75 + -dx / len * .4 + 1) / 2;
+      const base = p.dipped ? look.b : look.a;
+      ctx.fillStyle = ctx.strokeStyle = mix(base, dark, .62 - light * .5);
+      ctx.lineWidth = .7;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.lineTo(q.x, q.y + T); ctx.lineTo(p.x, p.y + T); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    const face = (scale, lift, a, b) => {
+      trace(points, lift, scale); ctx.fillStyle = a; ctx.fill();
+      ctx.save(); ctx.clip(); ctx.beginPath();
+      const c = Math.cos(turn), s = Math.sin(turn);
+      const put = (x, y) => ctx.lineTo((x * c - y * s) * SIZE, (x * s + y * c) * SIZE * TILT + lift);
+      for (let y = -1.4; y <= 1.4; y += .07) put(look.dip + .05 * Math.sin(y * 7), y);
+      put(2, 1.4); put(2, -1.4); ctx.closePath(); ctx.fillStyle = b; ctx.fill(); ctx.restore();
+    };
+    face(1, 0, mix(look.a, dark, .13), mix(look.b, white, .2));
+    face(.955, -1.6, mix(look.a, white, .32), mix(look.b, dark, .06));
+    for (const [a, r] of holes) {
+      const at = a + turn, x = Math.cos(at) * r * SIZE * .92, y = Math.sin(at) * r * SIZE * .92 * TILT - 1.6, wet = Math.cos(a) * r > look.dip;
+      ctx.fillStyle = mix(wet ? look.b : look.a, white, wet ? .3 : .7);
+      ctx.beginPath(); ctx.ellipse(x + .8, y + 1.3, 4.6, 3, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = mix(wet ? look.b : look.a, dark, wet ? .55 : .42);
+      ctx.beginPath(); ctx.ellipse(x, y, 4.4, 2.8, 0, 0, TAU); ctx.fill();
+    }
+  }
+  function frame(now) {
+    if (!root.isConnected) return;
+    if (now - read > 160) { settings(); read = now; }
+    clock += Math.min(50, now - (last || now)) / 1250 * look.speed; last = now;
+    draw();
+    requestAnimationFrame(frame);
+  }
+  settings(); draw(); requestAnimationFrame(frame);
+});
+</script>

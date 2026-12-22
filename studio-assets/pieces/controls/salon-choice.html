@@ -1,0 +1,111 @@
+<!--
+{
+  "name": "Salon choice",
+  "about": "A three-way choice where the sliding thumb turns each line icon into a full color drawing.",
+  "motion": "The thumb stretches toward the new choice and snaps after it, filling in the drawing exactly at its edge. Then the scissors snip, the dye drips or the dryer blows.",
+  "notes": [
+    "The row is drawn twice, once in line and once in color. The color copy is clipped to the thumb, so the change follows a clean edge.",
+    "The leading edge moves faster than the trailing edge. The script only says which way the thumb is going."
+  ],
+  "tags": ["segmented", "tabs", "radio", "services", "booking", "salon"],
+  "size": "s",
+  "frame": [236, 140],
+  "ground": "pine",
+  "controls": [
+    { "var": "--c1", "label": "Thumb", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Bar", "type": "color" },
+    { "key": "a", "label": "First", "type": "text", "max": 7 },
+    { "key": "b", "label": "Second", "type": "text", "max": 7 },
+    { "key": "c", "label": "Third", "type": "text", "max": 7 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "toggle": ".salon-choice-input", "every": 1900 }
+}
+-->
+<style>
+@property --salon-choice-l { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --salon-choice-r { syntax: "<length>"; inherits: true; initial-value: 144px; }
+.salon-choice {
+  --c1: #a9e3c6;
+  --c2: #1b7a55;
+  --speed: 1;
+  --lead: calc(.38s / var(--speed)) cubic-bezier(.3, 0, .1, 1);
+  --trail: calc(.75s / var(--speed)) linear(0, .02, .12, .4, .76, .98, 1.06, 1.05, 1.02, 1, 1);
+  position: relative;
+  width: 232px;
+  height: 118px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 30px;
+  font: inherit;
+  color: color-mix(in oklab, var(--c1) 22%, #fff);
+  background: color-mix(in oklab, var(--c2) 80%, #04130c);
+  box-shadow: 2px 5px 8px rgb(0 0 0 / .4) inset, 0 1.5px 0 rgb(255 255 255 / .2);
+  transition: --salon-choice-l var(--lead), --salon-choice-r var(--trail);
+}
+.salon-choice[data-to="right"] { transition: --salon-choice-l var(--trail), --salon-choice-r var(--lead); }
+.salon-choice:has(.salon-choice-tab:nth-child(1) .salon-choice-input:checked) { --salon-choice-l: 0px; --salon-choice-r: 148px; }
+.salon-choice:has(.salon-choice-tab:nth-child(2) .salon-choice-input:checked) { --salon-choice-l: 74px; --salon-choice-r: 74px; }
+.salon-choice:has(.salon-choice-tab:nth-child(3) .salon-choice-input:checked) { --salon-choice-l: 148px; --salon-choice-r: 0px; }
+.salon-choice-row { position: absolute; inset: 5px; display: flex; }
+.salon-choice-tab { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 18px; line-height: 20px; font-weight: 600; border-radius: 25px; cursor: pointer; }
+.salon-choice-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.salon-choice-tab:has(.salon-choice-input:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+.salon-choice-shade { position: absolute; inset: 5px; border-radius: 25px; pointer-events: none; }
+.salon-choice-shade::before { content: ""; position: absolute; top: 0; bottom: 0; left: max(0px, var(--salon-choice-l)); right: max(0px, var(--salon-choice-r)); border-radius: 25px; box-shadow: 5px 9px 12px rgb(0 0 0 / .42); }
+.salon-choice-top { color: #04180f; color: oklch(from var(--c1) clamp(.17, (.62 - l) * 999, .98) .03 h); background: linear-gradient(160deg, color-mix(in oklab, var(--c1) 50%, #fff), var(--c1) 44%, color-mix(in oklab, var(--c1) 90%, #000)); clip-path: inset(0 max(0px, var(--salon-choice-r)) 0 max(0px, var(--salon-choice-l)) round 25px); pointer-events: none; }
+.salon-choice-icon { width: 48px; height: 48px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.salon-choice-top .salon-choice-icon { stroke: #0c1a14; stroke-width: 1.5; }
+.salon-choice-steel { fill: #f4f7f5; }
+.salon-choice-red { fill: #ff5a36; }
+.salon-choice-deep { fill: #c93415; stroke: none; }
+.salon-choice-ink { fill: #2a2f2c; }
+.salon-choice-light { fill: none; stroke: #fff; stroke-opacity: .8; }
+.salon-choice-half { transform-origin: 16px 14px; }
+.salon-choice:has(.salon-choice-tab:nth-child(1) .salon-choice-input:checked) .salon-choice-half { animation: salon-choice-snip calc(.42s / var(--speed)) calc(.28s / var(--speed)) ease-in-out 3; }
+.salon-choice-half + .salon-choice-half { --k: -1; }
+.salon-choice-drop { transform-origin: 16px 26px; }
+.salon-choice:has(.salon-choice-tab:nth-child(2) .salon-choice-input:checked) .salon-choice-drop { animation: salon-choice-fall calc(1s / var(--speed)) calc(.2s / var(--speed)) both; }
+.salon-choice-ring { stroke: #ff5a36; transform-origin: 16px 28px; opacity: 0; }
+.salon-choice:has(.salon-choice-tab:nth-child(2) .salon-choice-input:checked) .salon-choice-ring { animation: salon-choice-ring calc(.6s / var(--speed)) calc(.52s / var(--speed)) ease-out; }
+.salon-choice-air { stroke-width: 2; stroke-dasharray: 5 20; stroke-dashoffset: 5.5; opacity: 0; }
+.salon-choice:has(.salon-choice-tab:nth-child(3) .salon-choice-input:checked) .salon-choice-air { opacity: 1; animation: salon-choice-blow calc(.62s / var(--speed)) calc(.25s / var(--speed)) linear 2 both; }
+.salon-choice:has(.salon-choice-tab:nth-child(3) .salon-choice-input:checked) .salon-choice-dryer { animation: salon-choice-buzz calc(.12s / var(--speed)) calc(.25s / var(--speed)) linear 10; }
+@keyframes salon-choice-snip { 50% { transform: rotate(calc(15deg * var(--k, 1))); } }
+@keyframes salon-choice-fall { 0% { transform: translateY(-15px) scale(.8, 1.15); opacity: 0; animation-timing-function: cubic-bezier(.6, 0, 1, .7); } 35% { transform: scale(.94, 1.06); opacity: 1; } 46% { transform: scale(1.22, .76); } 66% { transform: scale(.92, 1.1); } 84% { transform: scale(1.04, .97); } 100% { transform: none; } }
+@keyframes salon-choice-ring { 0% { opacity: .9; transform: scale(.4); } 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes salon-choice-blow { from { stroke-dashoffset: 5.5; } to { stroke-dashoffset: -9; } }
+@keyframes salon-choice-buzz { 50% { transform: translate(-.6px, .5px); } }
+@media (prefers-reduced-motion: reduce) {
+  .salon-choice, .salon-choice[data-to="right"] { transition: none; }
+  .salon-choice * { animation: none !important; }
+}
+</style>
+
+<fieldset class="salon-choice" aria-label="Service">
+  <div class="salon-choice-row">
+    <label class="salon-choice-tab"><input class="salon-choice-input" type="radio" name="salon-choice" value="cut" checked><svg class="salon-choice-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M11.4 21.8L22 4M20.6 21.8L10 4"/><circle cx="9" cy="25" r="4"/><circle cx="23" cy="25" r="4"/></svg><span data-edit="a">Cut</span></label>
+    <label class="salon-choice-tab"><input class="salon-choice-input" type="radio" name="salon-choice" value="color"><svg class="salon-choice-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.5C16 3.5 6.5 13.6 6.5 19.4a9.5 9.5 0 0 0 19 0C25.5 13.6 16 3.5 16 3.5ZM11.5 19.5a4.6 4.6 0 0 0 4 4.5"/></svg><span data-edit="b">Color</span></label>
+    <label class="salon-choice-tab"><input class="salon-choice-input" type="radio" name="salon-choice" value="dry"><svg class="salon-choice-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M24 6.5H11.5a7.5 7.5 0 1 0 0 15H24ZM24 9.5L28.5 7.5V20.5L24 18.5M8.5 21.5L10.5 30h6l-1.7-8.5M9 14h6"/></svg><span data-edit="c">Dry</span></label>
+  </div>
+  <div class="salon-choice-shade" aria-hidden="true"></div>
+  <div class="salon-choice-row salon-choice-top" aria-hidden="true">
+    <span class="salon-choice-tab"><svg class="salon-choice-icon" viewBox="0 0 32 32"><g class="salon-choice-half"><path class="salon-choice-steel" d="M10.6 20.4L21.2 2c1.7 1.5 2 3.7 1 5.7L13.9 22.4z"/><path class="salon-choice-red" fill-rule="evenodd" d="M9.3 19.3a5.7 5.7 0 1 0 0 11.4a5.7 5.7 0 0 0 0-11.4zM9.3 22.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 0 1 0-5z"/></g><g class="salon-choice-half"><path class="salon-choice-steel" d="M21.4 20.4L10.8 2c-1.7 1.5-2 3.7-1 5.7L18.1 22.4z"/><path class="salon-choice-red" fill-rule="evenodd" d="M22.7 19.3a5.7 5.7 0 1 0 0 11.4a5.7 5.7 0 0 0 0-11.4zM22.7 22.5a2.5 2.5 0 1 1 0 5a2.5 2.5 0 0 1 0-5z"/></g><circle class="salon-choice-ink" cx="16" cy="13.8" r="1"/></svg><span data-edit="a">Cut</span></span>
+    <span class="salon-choice-tab"><svg class="salon-choice-icon" viewBox="0 0 32 32"><ellipse class="salon-choice-ring" cx="16" cy="28" rx="13" ry="3"/><g class="salon-choice-drop"><path class="salon-choice-red" d="M16 2.5C16 2.5 6 13 6 19.2a10 10 0 0 0 20 0C26 13 16 2.5 16 2.5Z"/><path class="salon-choice-deep" d="M17.5 5.5C20.5 9 25.2 15 25.2 19.2a9.2 9.2 0 0 1-12 8.8C21 26.5 22 15 17.5 5.5Z"/><path class="salon-choice-light" stroke-width="2.2" d="M10 19.5c0-2 1.4-4.6 3-6.9"/></g></svg><span data-edit="b">Color</span></span>
+    <span class="salon-choice-tab"><svg class="salon-choice-icon" viewBox="0 0 32 32"><g class="salon-choice-dryer"><path class="salon-choice-ink" d="M8 20l2.5 10.5h6.5L14.8 20z"/><path class="salon-choice-red" d="M23 5.5H10.5a8.5 8.5 0 1 0 0 17H23z"/><path class="salon-choice-deep" d="M22.2 15.5V21.7H10.5c-3.5 0-6-2-7.2-4.7 4 2 11 1 18.9-1.5z"/><path class="salon-choice-steel" d="M23 7.5L28 5.5V22.5L23 20.5z"/><circle class="salon-choice-steel" cx="10.5" cy="14" r="3.6"/><path class="salon-choice-light" stroke-width="1.8" d="M10 8h8"/></g><path class="salon-choice-air" d="M32 10h5M32 14h6M32 18h5"/></svg><span data-edit="c">Dry</span></span>
+  </div>
+</fieldset>
+
+<script>
+document.querySelectorAll('.salon-choice').forEach(root => {
+  const inputs = [...root.querySelectorAll('.salon-choice-input')];
+  let from = inputs.findIndex(input => input.checked);
+  root.addEventListener('change', event => {
+    const to = inputs.indexOf(event.target);
+    if (to < 0) return;
+    root.dataset.to = to > from ? 'right' : 'left';
+    from = to;
+  });
+});
+</script>

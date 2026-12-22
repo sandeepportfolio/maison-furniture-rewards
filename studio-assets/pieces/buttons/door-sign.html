@@ -1,0 +1,85 @@
+<!--
+{
+  "name": "Enamel door sign",
+  "about": "A shop door sign in glossy enamel, hung from a brass hook, with a different message on each side.",
+  "motion": "It sways on its cord, and on hover it swings right round to show the back.",
+  "notes": ["Both sides are real text, so either can carry the label you want read aloud."],
+  "tags": ["button", "sign", "enamel", "shop", "flip", "open", "door"],
+  "size": "s",
+  "frame": [252, 178],
+  "ground": "clay",
+  "controls": [
+    { "var": "--c1", "label": "Front", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Back", "type": "color", "role": "accent" },
+    { "key": "front", "label": "Front says", "type": "text", "max": 11 },
+    { "key": "back", "label": "Back says", "type": "text", "max": 11 },
+    { "var": "--sway", "label": "Sway", "type": "range", "min": 0, "max": 6, "step": 0.5, "unit": "deg" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "hover": ".door-sign", "every": 1900 }
+}
+-->
+<style>
+.door-sign {
+  --c1: #2034cb;
+  --c2: #fff6e2;
+  --sway: 2.5deg;
+  --speed: 1;
+  position: relative;
+  display: block;
+  width: 252px;
+  height: 178px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.door-sign-behind { left: 8px; }
+.door-sign-cast { position: absolute; left: 19px; top: 82px; width: 214px; height: 92px; border-radius: 16px; background: color-mix(in oklab, var(--c1) 26%, #3a1c08); opacity: .3; filter: blur(8px); }
+.door-sign-swing { position: absolute; inset: 0; transform-origin: 126px 12px; perspective: 900px; animation: door-sign-sway calc(2.6s / var(--speed)) cubic-bezier(.65, 0, .35, 1) infinite alternate; }
+.door-sign-turn { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 126px 50%; transition: transform calc(1s / var(--speed)) cubic-bezier(.32, 1.32, .45, 1); }
+.door-sign-cord { position: absolute; inset: 0; width: 252px; height: 178px; fill: none; stroke: #fff1cf; stroke-width: 3; stroke-linecap: round; overflow: visible; }
+.door-sign-face {
+  --bg: var(--c1);
+  position: absolute;
+  left: 14px;
+  top: 64px;
+  width: 224px;
+  height: 100px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  color: oklch(from var(--bg) clamp(.24, (.58 - l) * 99, .98) .04 h);
+  background: linear-gradient(116deg, rgb(255 255 255 / .34) 0 16%, rgb(255 255 255 / .1) 27%, transparent 27.4% 33%, rgb(255 255 255 / .12) 33.4% 38%, transparent 38.4%), radial-gradient(90% 130% at 40% 20%, color-mix(in oklab, var(--bg) 88%, #fff), var(--bg) 58%, color-mix(in oklab, var(--bg) 82%, #000));
+  box-shadow: inset 0 0 0 5px var(--bg), inset 0 0 0 8px currentColor, inset 2px 3px 3px 5px rgb(255 255 255 / .2), 3px 5px 0 color-mix(in oklab, var(--bg) 58%, #1c0d04);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.door-sign-back { --bg: var(--c2); color: color-mix(in oklab, var(--c1) 48%, oklch(from var(--c2) clamp(.2, (.58 - l) * 99, .98) .03 h)); transform: rotateY(180deg); box-shadow: inset 0 0 0 5px var(--bg), inset 0 0 0 8px currentColor, inset 2px 3px 3px 5px rgb(255 255 255 / .2), -3px 5px 0 color-mix(in oklab, var(--bg) 58%, #1c0d04); }
+.door-sign-face span { font-size: 39px; line-height: 1; font-weight: 750; letter-spacing: -.03em; white-space: nowrap; }
+.door-sign-face::before, .door-sign-face::after { content: ""; position: absolute; top: 12px; left: 28px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 55% 60%, #2a1608 34%, #8a4a1c 38% 50%, #1c1512 54% 100%); box-shadow: 1px 1px 0 rgb(255 255 255 / .4); }
+.door-sign-face::after { left: auto; right: 28px; }
+.door-sign-hook { position: absolute; left: 114px; top: 0; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #fff, #e8b64a 36%, #8a5a10); box-shadow: 3px 5px 5px rgb(50 20 0 / .4); }
+.door-sign:hover .door-sign-turn { transform: rotateY(180deg); }
+.door-sign:active .door-sign-turn { transition-duration: .3s; transform: rotateY(150deg); }
+.door-sign:focus-visible:not(:active) { outline: 3px solid var(--c1); outline-offset: 0; border-radius: 20px; }
+@keyframes door-sign-sway { from { transform: rotate(calc(var(--sway) * -1)); } to { transform: rotate(var(--sway)); } }
+@media (prefers-reduced-motion: reduce) {
+  .door-sign-swing { animation: none; transform: rotate(-1.5deg); }
+  .door-sign-turn { transition: none; }
+}
+</style>
+
+<button class="door-sign" type="button">
+  <span class="door-sign-swing">
+    <span class="door-sign-turn door-sign-behind"><span class="door-sign-cast"></span></span>
+    <span class="door-sign-turn">
+      <svg class="door-sign-cord" viewBox="0 0 252 178" aria-hidden="true"><path d="M48 82L126 12L204 82"/></svg>
+      <span class="door-sign-face"><span data-edit="front">Come in</span></span>
+      <span class="door-sign-face door-sign-back" aria-hidden="true"><span data-edit="back">Back at 2</span></span>
+    </span>
+  </span>
+  <span class="door-sign-hook"></span>
+</button>

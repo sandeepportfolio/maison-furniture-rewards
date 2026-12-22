@@ -59,6 +59,7 @@ pricing on /regent-ai" means `regent-ai.html` at `/regent-inbox#pricing`.
 | `/admin` | `public/admin.html` (session-cookie login) |
 | `/trip`, `/trip/:code`, `/trip/t/:token` | `public/trip.html` guest portal |
 | `/studio` | `public/studio.html` |
+| `/studio/assets`, `/studio/assets/:id` | `studio-assets/` ([docs/studio-assets.md](studio-assets.md)) |
 | `/management`, `/careers`, `/reward`, `/maintenance` | their matching files |
 | `/privacy-policy` (`/privacy` 301s to it) | `public/privacy-policy.html` |
 | `/robots.txt`, `/sitemap.xml`, `/health`, `/api/version` | generated in `server.js` |

@@ -1,0 +1,109 @@
+<!--
+{
+  "name": "Running stitch",
+  "about": "Hitomezashi, the Japanese one-stitch pattern: rows and columns of plain running stitch that lock into steps, crosses and flowers.",
+  "motion": "Row by row, then column by column, the thread is drawn along by one stitch and the whole pattern turns into another.",
+  "notes": [
+    "A row only ever has two positions: started, or started one stitch later. Those choices make every pattern.",
+    "PATTERNS holds the choices, counted out from the center so the design stays symmetrical.",
+    "Pixel sizes suit a small panel and grow gently with the box."
+  ],
+  "tags": ["sashiko", "stitch", "embroidery", "textile", "thread", "pattern", "tailor"],
+  "size": "s",
+  "fill": true,
+  "ground": "cobalt",
+  "controls": [
+    { "var": "--c1", "label": "Cloth", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Thread", "type": "color", "role": "accent" },
+    { "var": "--stitch", "label": "Stitch length", "type": "range", "min": 12, "max": 44, "step": 1, "unit": "px" },
+    { "var": "--thick", "label": "Thread weight", "type": "range", "min": 1.5, "max": 7, "step": 0.1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.running-stitch {
+  --c1: #2034cb;
+  --c2: #f3f0e9;
+  --stitch: 20px;
+  --thick: 3.2px;
+  --speed: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 120px;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(0deg, #ffffff12 0 1px, #0000 1px 3px),
+    repeating-linear-gradient(90deg, #00000024 0 1px, #0000 1px 3px),
+    linear-gradient(140deg, color-mix(in oklab, var(--c1) 92%, #fff), color-mix(in oklab, var(--c1) 88%, #000));
+}
+.running-stitch svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.running-stitch g { transition: transform calc(.95s / var(--speed)) cubic-bezier(.65, 0, .35, 1); }
+.running-stitch line { stroke: var(--c2); stroke-width: calc(var(--thick) * var(--grow, 1)); stroke-linecap: round; stroke-dasharray: calc(var(--stitch) * var(--grow, 1) * .64) calc(var(--stitch) * var(--grow, 1) * 1.36); }
+.running-stitch line:first-child { stroke: color-mix(in oklab, var(--c1) 45%, #000); opacity: .6; transform: translate(1.2px, 2px); }
+@media (prefers-reduced-motion: reduce) {
+  .running-stitch g { transition: none; }
+}
+</style>
+
+<div class="running-stitch" aria-hidden="true"><svg></svg></div>
+
+<script>
+document.querySelectorAll('.running-stitch').forEach(root => {
+  const svg = root.querySelector('svg'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  // Start early (0) or one stitch late (1), for each line counted out from the center.
+  const PATTERNS = [
+    [[0, 1, 1, 0], [0, 1, 1, 0]],             // persimmon flowers
+    [[0, 1], [0, 1]],                          // stairs
+    [[0, 0, 1, 1, 0, 1], [0, 0, 1, 1, 0, 1]],  // crosses in boxes
+    [[0, 1, 0, 0, 1], [1, 0, 1, 1, 0]],        // mountains
+    [[0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 1, 0, 1, 0, 0, 1]]
+  ];
+  let lines = [], key = '', turn = 0;
+  const NS = 'http://www.w3.org/2000/svg';
+  const build = () => {
+    const css = getComputedStyle(root), w = root.clientWidth, h = root.clientHeight;
+    const grow = Math.min(2, .7 + Math.min(w, h) / 900), s = parseFloat(css.getPropertyValue('--stitch')) * grow; // bigger box, bolder stitch
+    const now = [w, h, s].join();
+    if (now === key || !w) return;
+    key = now; lines = []; svg.style.setProperty('--grow', grow); svg.textContent = '';
+    for (const across of [true, false]) {
+      const span = across ? h : w, run = across ? w : h, n = Math.ceil(span / s / 2) + 1;
+      // Both ways share one grid, centered, with stitches starting on its crossings
+      const from = run / 2 - (Math.ceil(run / s / 2 / 2) * 2 + 2) * s;
+      for (let k = -n; k <= n; k++) {
+        const g = document.createElementNS(NS, 'g'), at = span / 2 + k * s;
+        for (let i = 0; i < 2; i++) {
+          const l = document.createElementNS(NS, 'line'), a = from + s * .18, b = run + s * 2;
+          const put = across ? { x1: a, x2: b, y1: at, y2: at } : { x1: at, x2: at, y1: a, y2: b };
+          for (const p in put) l.setAttribute(p, put[p].toFixed(2));
+          g.append(l);
+        }
+        svg.append(g);
+        lines.push({ g, k, across, s });
+      }
+    }
+    sew(true);
+  };
+  const sew = still => {
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, plan = PATTERNS[turn % PATTERNS.length];
+    for (const { g, k, across, s } of lines) {
+      const list = plan[across ? 0 : 1], late = list[Math.abs(k) % list.length] * s;
+      g.style.transitionDuration = still ? '0s' : '';
+      g.style.transitionDelay = still ? '0s' : ((across ? 0 : .7) + Math.abs(k) * .055) / speed + 's';
+      g.style.transform = `translate${across ? 'X' : 'Y'}(${late}px)`;
+    }
+    return speed;
+  };
+  const next = () => {
+    if (!root.isConnected) return;
+    if (!calm.matches) turn++;
+    setTimeout(next, 4200 / sew(calm.matches));
+  };
+  build();
+  new ResizeObserver(build).observe(root);
+  setInterval(() => root.isConnected && build(), 250);
+  setTimeout(next, 900);
+});
+</script>

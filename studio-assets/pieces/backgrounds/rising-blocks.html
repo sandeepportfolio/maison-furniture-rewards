@@ -1,0 +1,119 @@
+<!--
+{
+  "name": "Rising blocks",
+  "about": "A field of isometric plaster blocks, packed edge to edge, with a few painted ones among them.",
+  "motion": "Blocks rise and sink in slow rolling groups and hold for a beat at the top and bottom.",
+  "notes": [
+    "Columns are drawn back to front, so nothing needs a depth buffer.",
+    "Keep Rise low when type sits on top.",
+    "Pixel sizes suit a small panel and grow gently with the box."
+  ],
+  "tags": ["isometric", "blocks", "cubes", "grid", "geometric", "hero", "plaster"],
+  "size": "l",
+  "fill": true,
+  "ground": "paper",
+  "controls": [
+    { "var": "--c1", "label": "Plaster", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Painted", "type": "color", "role": "accent" },
+    { "var": "--block", "label": "Block size", "type": "range", "min": 16, "max": 80, "step": 1, "unit": "px" },
+    { "var": "--rise", "label": "Rise", "type": "range", "min": 0, "max": 2, "step": 0.05 },
+    { "var": "--painted", "label": "Painted share", "type": "range", "min": 0, "max": 0.6, "step": 0.02 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.rising-blocks {
+  --c1: #f3f0e9;
+  --c2: #ff5a36;
+  --block: 31px;
+  --rise: 1;
+  --painted: 0.1;
+  --speed: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 140px;
+  overflow: hidden;
+  background: var(--c1);
+}
+.rising-blocks canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .4s; }
+@media (prefers-reduced-motion: reduce) {
+  .rising-blocks canvas { transition: none; }
+}
+</style>
+
+<div class="rising-blocks" aria-hidden="true"><canvas></canvas></div>
+
+<script>
+document.querySelectorAll('.rising-blocks').forEach(root => {
+  const COLORS = ['--c1', '--c2'], NUMBERS = ['--block', '--rise', '--painted', '--speed'];
+  const canvas = root.querySelector('canvas'), ctx = canvas.getContext('2d');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let w = 0, h = 0, time = 8, last = 0, next = 0, seen = true, set = {};
+  const read = () => {
+    const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+    const grow = Math.min(2, .7 + Math.min(w, h) / 900); // bigger box, bolder pattern
+    set = {};
+    for (const name of COLORS) set[name.slice(2)] = parseInt(get(name).slice(1), 16);
+    for (const name of NUMBERS) set[name.slice(2)] = parseFloat(get(name)) * (/px$/.test(get(name)) ? grow : 1);
+  };
+  // Colors are plain numbers: mix() blends two, ink() turns one into a CSS color.
+  const mix = (a, b, k) => [16, 8, 0].reduce((n, s) => n | Math.round((a >> s & 255) * (1 - k) + (b >> s & 255) * k) << s, 0);
+  const ink = (n, alpha = '') => '#' + n.toString(16).padStart(6, '0') + alpha;
+  const hash = (a, b) => { const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return n - Math.floor(n); };
+  // 0 to 1. The smoothing flattens the ends of the swing, so blocks rest before they turn back.
+  const height = (a, b) => {
+    const s = .5 + .5 * Math.sin(a * .5 - b * .16 + 1.1 * Math.sin(b * .36 + time * .16) - time * .8 + hash(a, b) * .7);
+    const k = s * s * (3 - 2 * s);
+    return .16 * hash(b, a) + .84 * k * k * (3 - 2 * k);
+  };
+  const draw = () => {
+    const s = set.block, dx = s * .866, dy = s * .5, up = s * 1.45 * set.rise;
+    // Top, left and right faces in nine steps, low to high. Shade borrows a little of the paint.
+    const shade = c => Array.from({ length: 9 }, (_, i) => {
+      const k = i / 8, dusk = mix(set.c2, 0x26262c, .8);
+      return [ink(mix(mix(c, dusk, .17), mix(c, 0xffffff, .14), k)), ink(mix(c, dusk, .3 - k * .12)), ink(mix(c, dusk, .56 - k * .12))];
+    });
+    const tones = [shade(set.c1), shade(set.c2)];
+    const rows = Math.ceil((h + up * 2) / dy) + 3, cols = Math.ceil(w / dx / 2) + 2;
+    const face = (color, ...p) => { ctx.fillStyle = color; ctx.beginPath(); p.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](q[0], q[1])); ctx.fill(); };
+    ctx.lineWidth = 1;
+    for (let r = -2; r < rows; r++) for (let c = -1; c < cols; c++) {
+      const a = c + (r >> 1) + (r & 1), b = (r >> 1) - c, k = height(a, b), lift = k * up;
+      const x = c * dx * 2 + (r & 1) * dx, y = r * dy - lift, tone = tones[hash(a + 7, b + 3) < set.painted ? 1 : 0][Math.round(k * 8)];
+      // Each side only needs to reach down to the lower neighbor in front of it
+      const low = Math.max(0, lift - Math.min(height(a, b + 1), height(a + 1, b)) * up) + 2;
+      face(tone[1], [x - dx, y], [x, y + dy], [x, y + dy + low], [x - dx, y + low]);
+      face(tone[2], [x + dx, y], [x, y + dy], [x, y + dy + low], [x + dx, y + low]);
+      face(tone[0], [x, y - dy], [x + dx + .3, y], [x, y + dy], [x - dx - .3, y]);
+      ctx.strokeStyle = 'rgba(60,30,24,.14)';
+      ctx.beginPath(); ctx.moveTo(x - dx, y); ctx.lineTo(x, y - dy); ctx.lineTo(x + dx, y); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,255,255,${.25 + k * .55})`;
+      ctx.beginPath(); ctx.moveTo(x - dx, y + .5); ctx.lineTo(x, y + dy + .5); ctx.lineTo(x + dx, y + .5); ctx.stroke();
+    }
+  };
+  new ResizeObserver(() => {
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    w = root.clientWidth; h = root.clientHeight;
+    if (!w || !h) return;
+    canvas.width = w * ratio; canvas.height = h * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    read(); draw(0);
+    canvas.style.opacity = 1;
+  }).observe(root);
+  new IntersectionObserver(list => { seen = list[0].isIntersecting; }).observe(root);
+  const frame = now => {
+    if (!root.isConnected) return;
+    requestAnimationFrame(frame);
+    if (now - last < 13 || !seen || !w) return; // 60 frames a second is plenty here
+    const step = Math.min(now - last, 60) / 1000 * set.speed, due = now > next;
+    last = now;
+    if (due) { next = now + 200; read(); }
+    if (!calm.matches) time += step;
+    else if (!due) return;
+    draw(calm.matches ? 0 : step);
+  };
+  requestAnimationFrame(frame);
+});
+</script>

@@ -1,0 +1,100 @@
+<!--
+{
+ "name": "Five star tiles",
+ "about": "Five blocks of glass in a row that fill with amber, one star at a time.",
+ "motion": "A wave runs left to right: each block hops, amber climbs up inside it and its star pops out of the lid. All five rest, then drain together.",
+ "notes": [
+  "The amber blocks sit behind the glass, so the fill is a real blur and not a color change.",
+  "One tile is drawn once and reused; --n is its place in the row."
+ ],
+ "tags": [
+  "isometric",
+  "rating",
+  "stars",
+  "review",
+  "glass",
+  "feedback"
+ ],
+ "size": "w",
+ "frame": [
+  606,
+  208
+ ],
+ "ground": "cobalt",
+ "controls": [
+  { "var": "--c1", "label": "Glass", "type": "color", "role": "main"
+  },
+  { "var": "--c2", "label": "Stars", "type": "color", "role": "accent"
+  },
+  { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 16, "step": 1, "unit": "px"
+  },
+  { "var": "--hop", "label": "Hop", "type": "range", "min": 0, "max": 34, "step": 1, "unit": "px"
+  },
+  { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05
+  }
+ ]
+}
+-->
+<style>
+.star-tiles {
+  --c1: #bfd9ee;
+  --c2: #ffc227;
+  --frost: 7px;
+  --hop: 24px;
+  --speed: 1;
+  --t: calc(6.5s / var(--speed));
+  --dark: color-mix(in oklab, color-mix(in oklab, var(--c2) 74%, #d9480f) 72%, #000);
+  --side: color-mix(in oklab, color-mix(in oklab, var(--c2) 80%, #d9480f) 88%, #000);
+  --top: color-mix(in oklab, var(--c2) 88%, #fff);
+  position: relative;
+  width: 606px;
+  height: 208px;
+}
+.star-tiles-layer { position: absolute; }
+.star-tiles-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.star-tiles-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.star-tiles-shadow { left: -12px; top: 89px; width: 156px; height: 112px; }
+.star-tiles-core { left: 27px; top: 78px; width: 78px; height: 81px; }
+.star-tiles-tile { left: 10px; top: 61px; width: 112px; height: 110px; }
+.star-tiles-tile i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 112 110'%3E%3Cpath d='M2.1 33c0-3.8 2.5-7.3 7.1-10l29.5-17c4.6-2.7 10.8-4.1 17.3-4.1 6.5 0 12.7 1.4 17.3 4.1l29.5 17c4.6 2.7 7.1 6.2 7.1 10l0 44c0 3.8-2.5 7.3-7.1 10l-29.5 17c-4.6 2.7-10.8 4.1-17.3 4.1-6.5 0-12.7-1.4-17.3-4.1l-29.5-17c-4.6-2.7-7.1-6.2-7.1-10z'/%3E%3C/svg%3E"); }
+.star-tiles-one { position: absolute; inset: 0; transform: translateX(calc(var(--n) * 118px)); --d: calc(var(--t) * var(--n) * .055); }
+.star-tiles-tile { animation: star-tiles-hop var(--t) var(--d) infinite both; }
+.star-tiles-core { transform-origin: 50% 70%; animation: star-tiles-fill var(--t) var(--d) infinite both; }
+.star-tiles-shadow { animation: star-tiles-dim var(--t) var(--d) infinite both; }
+.star-tiles-on { transform-box: fill-box; transform-origin: 50% 60%; animation: star-tiles-pop var(--t) var(--d) infinite both; }
+@keyframes star-tiles-hop { 0%, 4% { transform: none; animation-timing-function: cubic-bezier(.22, 1, .36, 1); } 13% { transform: translateY(calc(var(--hop) * -1)); animation-timing-function: cubic-bezier(.55, 0, .85, .4); } 20% { transform: none; animation-timing-function: ease-out; } 23% { transform: translateY(calc(var(--hop) * -.16)); animation-timing-function: ease-in; } 26%, 100% { transform: none; } }
+@keyframes star-tiles-dim { 0%, 4%, 20%, 100% { opacity: 1; } 13% { opacity: .55; } }
+@keyframes star-tiles-fill { 0%, 5% { transform: translateY(8px) scale(.12); opacity: 0; animation-timing-function: cubic-bezier(.22, 1, .36, 1); } 8% { opacity: 1; } 13% { transform: translateY(calc(var(--hop) * -1)); animation-timing-function: cubic-bezier(.55, 0, .85, .4); } 20%, 72% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 78%, 100% { transform: translateY(8px) scale(.12); opacity: 0; } }
+@keyframes star-tiles-pop { 0%, 8% { transform: translateY(8px) scale(.4); opacity: 0; animation-timing-function: cubic-bezier(.22, 1, .36, 1); } 15% { transform: translateY(-6px) scale(1.14); opacity: 1; animation-timing-function: ease-in-out; } 21%, 71% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 76%, 100% { transform: translateY(8px) scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .star-tiles *, .star-tiles-layer { animation: none; }
+}
+</style>
+
+<div class="star-tiles" aria-hidden="true">
+  <div class="star-tiles-one" style="--n: 0">
+    <div class="star-tiles-layer star-tiles-shadow"><svg viewBox="-12 89 156 112" aria-hidden="true"><defs><filter id="star-tiles-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="8"/></filter></defs><g id="star-tiles-0"><path d="M48.7 118c4.6-2.7 10.8-4.1 17.3-4.1 6.5 0 12.7 1.4 17.3 4.1l29.5 17c4.6 2.7 7.1 6.2 7.1 10 0 3.8-2.5 7.3-7.1 10l-29.5 17c-4.6 2.7-10.8 4.1-17.3 4.1-6.5 0-12.7-1.4-17.3-4.1l-29.5-17c-4.6-2.7-7.1-6.2-7.1-10 0-3.8 2.5-7.3 7.1-10z" fill="#000" fill-opacity="0.4" filter="url(#star-tiles-g1)"/></g></svg></div>
+    <div class="star-tiles-layer star-tiles-core"><svg viewBox="27 78 78 81" aria-hidden="true"><defs><linearGradient id="star-tiles-g2" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--c2) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c2) 86%, #fff)"/></linearGradient><linearGradient id="star-tiles-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c2) 94%, #000)"/><stop offset="0.42" stop-color="var(--c2)"/><stop offset="0.5" stop-color="color-mix(in oklab, var(--c2) 80%, #fff)"/><stop offset="0.6" stop-color="color-mix(in oklab, var(--c2) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c2) 66%, #000)"/></linearGradient></defs><g id="star-tiles-1"><path d="M28.6 102c0-2.8 1.9-5.5 5.4-7.5l19-11c3.5-2 8.1-3.1 13-3.1 4.9 0 9.5 1.1 13 3.1l19 11c3.5 2 5.4 4.7 5.4 7.5l0 33c0 2.8-1.9 5.5-5.4 7.5l-19 11c-3.5 2-8.1 3.1-13 3.1-4.9 0-9.5-1.1-13-3.1l-19-11c-3.5-2-5.4-4.7-5.4-7.5z" fill="url(#star-tiles-g3)"/><path d="M53 83.5c3.5-2 8.1-3.1 13-3.1 4.9 0 9.5 1.1 13 3.1l19 11c3.5 2 5.4 4.7 5.4 7.5 0 2.8-1.9 5.5-5.4 7.5l-19 11c-3.5 2-8.1 3.1-13 3.1-4.9 0-9.5-1.1-13-3.1l-19-11c-3.5-2-5.4-4.7-5.4-7.5 0-2.8 1.9-5.5 5.4-7.5z" fill="url(#star-tiles-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></g></svg></div>
+    <div class="star-tiles-layer star-tiles-tile"><i></i><svg viewBox="10 61 112 110" aria-hidden="true"><defs><linearGradient id="star-tiles-g5" x1="0.12" y1="0" x2="0.82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.45" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity="0.2"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity="0.3"/></linearGradient><linearGradient id="star-tiles-g6" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity="0.42"/><stop offset="0.4" stop-color="color-mix(in oklab, var(--c1) 58%, #fff)" stop-opacity="0.36"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.58" stop-color="color-mix(in oklab, var(--c1) 92%, #fff)" stop-opacity="0.3"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 84%, #000)" stop-opacity="0.14"/></linearGradient><linearGradient id="star-tiles-g7" x1="0" y1="0" x2="1" y2="0.7"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.4"/><stop offset="1" stop-color="#fff" stop-opacity="0.95"/></linearGradient><linearGradient id="star-tiles-g8" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1)" stop-opacity="0.15"/><stop offset="0.5" stop-color="color-mix(in oklab, var(--c1) 78%, #000)" stop-opacity="0.5"/><stop offset="1" stop-color="var(--c1)" stop-opacity="0.2"/></linearGradient></defs><g id="star-tiles-2"><g fill="none" stroke="#fff" stroke-opacity=".5"><path d="M12.1 138c0-3.8 2.5-7.3 7.1-10l29.5-17c4.6-2.7 10.8-4.1 17.3-4.1 6.5 0 12.7 1.4 17.3 4.1l29.5 17c4.6 2.7 7.1 6.2 7.1 10"/><path d="M66 106.9L66 62.9"/></g><path d="M119.9 94c0 3.8-2.5 7.3-7.1 10l-29.5 17c-4.6 2.7-10.8 4.1-17.3 4.1-6.5 0-12.7-1.4-17.3-4.1l-29.5-17c-4.6-2.7-7.1-6.2-7.1-10l0 44c0 3.8 2.5 7.3 7.1 10l29.5 17c4.6 2.7 10.8 4.1 17.3 4.1 6.5 0 12.7-1.4 17.3-4.1l29.5-17c4.6-2.7 7.1-6.2 7.1-10z" fill="url(#star-tiles-g6)"/><path d="M48.7 67c4.6-2.7 10.8-4.1 17.3-4.1 6.5 0 12.7 1.4 17.3 4.1l29.5 17c4.6 2.7 7.1 6.2 7.1 10 0 3.8-2.5 7.3-7.1 10l-29.5 17c-4.6 2.7-10.8 4.1-17.3 4.1-6.5 0-12.7-1.4-17.3-4.1l-29.5-17c-4.6-2.7-7.1-6.2-7.1-10 0-3.8 2.5-7.3 7.1-10z" fill="url(#star-tiles-g5)"/><g fill="none"><path d="M119.9 138c0 3.8-2.5 7.3-7.1 10l-29.5 17c-4.6 2.7-10.8 4.1-17.3 4.1-6.5 0-12.7-1.4-17.3-4.1l-29.5-17c-4.6-2.7-7.1-6.2-7.1-10" stroke="url(#star-tiles-g8)"/><path d="M119.9 94c0 3.8-2.5 7.3-7.1 10l-29.5 17c-4.6 2.7-10.8 4.1-17.3 4.1-6.5 0-12.7-1.4-17.3-4.1l-29.5-17c-4.6-2.7-7.1-6.2-7.1-10" stroke="#fff" stroke-opacity=".8"/><path d="M48.7 67c4.6-2.7 10.8-4.1 17.3-4.1 6.5 0 12.7 1.4 17.3 4.1l29.5 17c4.6 2.7 7.1 6.2 7.1 10 0 3.8-2.5 7.3-7.1 10l-29.5 17c-4.6 2.7-10.8 4.1-17.3 4.1-6.5 0-12.7-1.4-17.3-4.1l-29.5-17c-4.6-2.7-7.1-6.2-7.1-10 0-3.8 2.5-7.3 7.1-10z" stroke="url(#star-tiles-g7)" stroke-width="1.3"/></g></g><defs><path id="star-tiles-star" d="M-18.4 -18.4L-1.9 -11.9L11.8 -23.2L10.7 -5.4L25.7 4.1L8.5 8.5L4.1 25.7L-5.4 10.7L-23.2 11.8L-11.9 -1.9Z" stroke-width="5" stroke-linejoin="round"/></defs><g opacity=".36"><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 94)" fill="#fff" stroke="#fff"/></g><g class="star-tiles-on"><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 94)" fill="var(--dark)" stroke="var(--dark)"/><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 89)" fill="var(--side)" stroke="var(--side)"/><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 85)" fill="var(--top)" stroke="var(--top)"/></g></svg></div>
+  </div>
+  <div class="star-tiles-one" style="--n: 1">
+    <div class="star-tiles-layer star-tiles-shadow"><svg viewBox="-12 89 156 112" aria-hidden="true"><use href="#star-tiles-0"/></svg></div>
+    <div class="star-tiles-layer star-tiles-core"><svg viewBox="27 78 78 81" aria-hidden="true"><use href="#star-tiles-1"/></svg></div>
+    <div class="star-tiles-layer star-tiles-tile"><i></i><svg viewBox="10 61 112 110" aria-hidden="true"><use href="#star-tiles-2"/><g opacity=".36"><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 94)" fill="#fff" stroke="#fff"/></g><g class="star-tiles-on"><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 94)" fill="var(--dark)" stroke="var(--dark)"/><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 89)" fill="var(--side)" stroke="var(--side)"/><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 85)" fill="var(--top)" stroke="var(--top)"/></g></svg></div>
+  </div>
+  <div class="star-tiles-one" style="--n: 2">
+    <div class="star-tiles-layer star-tiles-shadow"><svg viewBox="-12 89 156 112" aria-hidden="true"><use href="#star-tiles-0"/></svg></div>
+    <div class="star-tiles-layer star-tiles-core"><svg viewBox="27 78 78 81" aria-hidden="true"><use href="#star-tiles-1"/></svg></div>
+    <div class="star-tiles-layer star-tiles-tile"><i></i><svg viewBox="10 61 112 110" aria-hidden="true"><use href="#star-tiles-2"/><g opacity=".36"><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 94)" fill="#fff" stroke="#fff"/></g><g class="star-tiles-on"><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 94)" fill="var(--dark)" stroke="var(--dark)"/><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 89)" fill="var(--side)" stroke="var(--side)"/><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 85)" fill="var(--top)" stroke="var(--top)"/></g></svg></div>
+  </div>
+  <div class="star-tiles-one" style="--n: 3">
+    <div class="star-tiles-layer star-tiles-shadow"><svg viewBox="-12 89 156 112" aria-hidden="true"><use href="#star-tiles-0"/></svg></div>
+    <div class="star-tiles-layer star-tiles-core"><svg viewBox="27 78 78 81" aria-hidden="true"><use href="#star-tiles-1"/></svg></div>
+    <div class="star-tiles-layer star-tiles-tile"><i></i><svg viewBox="10 61 112 110" aria-hidden="true"><use href="#star-tiles-2"/><g opacity=".36"><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 94)" fill="#fff" stroke="#fff"/></g><g class="star-tiles-on"><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 94)" fill="var(--dark)" stroke="var(--dark)"/><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 89)" fill="var(--side)" stroke="var(--side)"/><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 85)" fill="var(--top)" stroke="var(--top)"/></g></svg></div>
+  </div>
+  <div class="star-tiles-one" style="--n: 4">
+    <div class="star-tiles-layer star-tiles-shadow"><svg viewBox="-12 89 156 112" aria-hidden="true"><use href="#star-tiles-0"/></svg></div>
+    <div class="star-tiles-layer star-tiles-core"><svg viewBox="27 78 78 81" aria-hidden="true"><use href="#star-tiles-1"/></svg></div>
+    <div class="star-tiles-layer star-tiles-tile"><i></i><svg viewBox="10 61 112 110" aria-hidden="true"><use href="#star-tiles-2"/><g opacity=".36"><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 94)" fill="#fff" stroke="#fff"/></g><g class="star-tiles-on"><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 94)" fill="var(--dark)" stroke="var(--dark)"/><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 89)" fill="var(--side)" stroke="var(--side)"/><use href="#star-tiles-star" transform="matrix(.866 .5 -.866 .5 66 85)" fill="var(--top)" stroke="var(--top)"/></g></svg></div>
+  </div>
+</div>

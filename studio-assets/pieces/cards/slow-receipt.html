@@ -1,0 +1,91 @@
+<!--
+{
+  "name": "Receipt printer",
+  "about": "An order receipt that comes out of a small counter printer, for a thank you or order page.",
+  "motion": "The paper feeds out line by line with a short pause between items, hangs and sways, then tears off and drops away.",
+  "notes": ["The uneven feed is a linear() easing with a step for every line of print.", "The torn edges are conic-gradient masks, so the paper works on any background."],
+  "tags": ["receipt", "printer", "order", "checkout", "thank you", "bakery", "invoice"],
+  "size": "t",
+  "frame": [252, 418],
+  "ground": "ember",
+  "controls": [
+    { "var": "--c1", "label": "Printer", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Paper", "type": "color" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 },
+    { "key": "shop", "label": "Shop", "type": "text", "max": 20 },
+    { "key": "thanks", "label": "Last line", "type": "text", "max": 26 }
+  ],
+  "credit": { "by": "Kokonut UI", "url": "https://github.com/kokonut-labs/kokonutui", "license": "MIT", "copyright": "Copyright (c) 2025 kokonutUI" }
+}
+-->
+<style>
+.slow-receipt {
+  --c1: #2034cb;
+  --c2: #fffdf6;
+  --speed: 1;
+  position: relative;
+  width: 252px;
+  height: 418px;
+  color: #1d1b19;
+}
+.slow-receipt-printer { position: absolute; left: 6px; top: 6px; width: 240px; height: 84px; border-radius: 22px 22px 16px 16px; background: linear-gradient(color-mix(in oklab, var(--c1) 82%, #fff) 0 34px, var(--c1) 35px); box-shadow: 0 2px 0 rgb(255 255 255 / .35) inset, 0 -5px 0 rgb(0 0 0 / .2) inset, 0 18px 20px -8px rgb(92 18 0 / .6); }
+.slow-receipt-slot { position: absolute; left: 20px; right: 20px; top: 50px; height: 12px; border-radius: 6px; background: #0c0b12; box-shadow: 0 1.5px 0 rgb(255 255 255 / .3); }
+.slow-receipt-lamp { position: absolute; left: 22px; top: 16px; width: 11px; height: 11px; border-radius: 50%; background: #a9e3c6; box-shadow: 0 1px 1px rgb(0 0 0 / .3) inset; animation: slow-receipt-lamp calc(9s / var(--speed)) infinite; }
+.slow-receipt-again { position: absolute; right: 14px; top: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.slow-receipt-again svg { display: block; margin: 8px; width: 28px; height: 28px; border-radius: 50%; background: #fdfbf7; fill: none; stroke: #1d1b19; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; box-shadow: 0 2.5px 0 rgb(0 0 0 / .28); transition: transform .14s, box-shadow .14s; }
+.slow-receipt-again:active svg { transform: translateY(2.5px); box-shadow: none; }
+.slow-receipt-again:focus-visible { outline: 3px solid #fff; outline-offset: -3px; border-radius: 50%; }
+.slow-receipt-chute { position: absolute; left: 0; right: 0; top: 62px; height: 356px; clip-path: inset(0 -20px -260px); pointer-events: none; }
+.slow-receipt-feed { position: absolute; left: 32px; width: 188px; top: 0; transform-origin: 50% 0; animation: slow-receipt-feed calc(9s / var(--speed)) infinite; }
+.slow-receipt-feed::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 12px; background: linear-gradient(rgb(20 8 40 / .42), transparent); }
+.slow-receipt-feed::after { content: ""; position: absolute; z-index: -1; inset: 40px 6px 10px; box-shadow: 0 13px 16px rgb(92 18 0 / .5); }
+.slow-receipt-paper { padding: 22px 17px 16px; background: linear-gradient(90deg, rgb(60 30 0 / .07), transparent 12% 86%, rgb(60 30 0 / .1)), var(--c2); font-size: 14px; line-height: 23px; -webkit-mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 0 100% / 9.4px 5px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 4.8px) no-repeat; mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, #0000 0) 0 100% / 9.4px 5px repeat-x, linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 4.8px) no-repeat; }
+.slow-receipt-paper svg { display: block; }
+.slow-receipt-paper p { display: flex; justify-content: space-between; margin: 0; font-variant-numeric: tabular-nums; }
+.slow-receipt-paper .slow-receipt-shop { margin-top: 6px; font-size: 17px; line-height: 22px; font-weight: 700; letter-spacing: -.02em; }
+.slow-receipt-paper .slow-receipt-soft { font-size: 13px; line-height: 20px; color: #5a544b; }
+.slow-receipt-paper .slow-receipt-rule { height: 0; margin: 9px 0; border-top: 2px dashed rgb(29 27 25 / .4); }
+.slow-receipt-paper .slow-receipt-total { font-size: 25px; line-height: 32px; font-weight: 700; letter-spacing: -.03em; }
+.slow-receipt-bars { width: 152px; height: 34px; margin: 10px 0 7px; background: repeating-linear-gradient(90deg, #1d1b19 0 2px, transparent 2px 5px, #1d1b19 5px 9px, transparent 9px 11px, #1d1b19 11px 12px, transparent 12px 16px, #1d1b19 16px 19px, transparent 19px 22px); }
+@keyframes slow-receipt-feed {
+  0%, 2% { transform: translateY(-101%); animation-timing-function: linear(0, .053 2.2%, .053 4.1%, .105 6.3%, .105 8.2%, .158 10.4%, .158 12.2%, .211 14.5%, .211 16.3%, .263 18.6%, .263 24.9%, .316 27.1%, .316 33.5%, .368 35.7%, .368 37.6%, .421 39.8%, .421 41.6%, .474 43.9%, .474 50.2%, .526 52.4%, .526 54.3%, .579 56.5%, .579 58.4%, .632 60.6%, .632 66.9%, .684 69.2%, .684 71.0%, .737 73.3%, .737 75.1%, .789 77.3%, .789 83.7%, .842 85.9%, .842 87.8%, .895 90.0%, .895 91.8%, .947 94.1%, .947 95.9%, 1 97%, 1); }
+  40% { transform: none; animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+  44% { transform: rotate(-1.1deg); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+  51% { transform: rotate(.8deg); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+  59%, 76% { transform: none; animation-timing-function: cubic-bezier(.3, 0, .4, 1); }
+  79% { transform: translateY(5px) rotate(-2.5deg); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  88%, 100% { transform: translate(-34px, 470px) rotate(11deg); }
+}
+@keyframes slow-receipt-lamp { 0%, 1.9% { background: #a9e3c6; } 2%, 40% { background: #ffdf8e; } 40.1%, 100% { background: #a9e3c6; } }
+@media (prefers-reduced-motion: reduce) {
+  .slow-receipt-feed, .slow-receipt-lamp { animation: none; }
+}
+</style>
+
+<div class="slow-receipt">
+  <div class="slow-receipt-printer"><span class="slow-receipt-lamp"></span><span class="slow-receipt-slot"></span>
+    <button class="slow-receipt-again" type="button" aria-label="Print it again"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 7v13M8.5 14.5L14 20l5.5-5.5"/></svg></button></div>
+  <div class="slow-receipt-chute">
+    <div class="slow-receipt-feed"><div class="slow-receipt-paper">
+      <svg viewBox="0 0 64 38" width="58" height="34" aria-hidden="true"><path d="M3 27Q3 4 32 4t29 23q0 8-7 8H10q-7 0-7-8z" fill="#d58a3c"/><path d="M49 8q12 6 12 19 0 8-7 8H40q14-6 9-27z" fill="#b56d27"/><path d="M15 24q0-9 8-13M28 23q0-9 7-13M41 23q0-8 5-11" fill="none" stroke="#fbe0b4" stroke-width="4.5" stroke-linecap="round"/></svg>
+      <p class="slow-receipt-shop" data-edit="shop">Fern Street Bakery</p>
+      <p class="slow-receipt-soft">Saturday, 8:12</p>
+      <div class="slow-receipt-rule"></div>
+      <p><span>Sourdough</span><span>7.50</span></p>
+      <p><span>2 cinnamon buns</span><span>7.60</span></p>
+      <p><span>Flat white</span><span>3.40</span></p>
+      <div class="slow-receipt-rule"></div>
+      <p class="slow-receipt-total"><span>Total</span><span>18.50</span></p>
+      <div class="slow-receipt-bars" aria-hidden="true"></div>
+      <p class="slow-receipt-soft" data-edit="thanks">Thank you. See you soon.</p>
+    </div></div>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.slow-receipt').forEach(root => {
+  const parts = root.querySelectorAll('.slow-receipt-feed, .slow-receipt-lamp');
+  root.querySelector('.slow-receipt-again').addEventListener('click', () => {
+    parts.forEach(part => { part.style.animation = 'none'; part.getBoundingClientRect(); part.style.animation = ''; });
+  });
+});
+</script>

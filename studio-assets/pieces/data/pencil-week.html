@@ -1,0 +1,81 @@
+<!--
+{
+  "name": "Pencil bars",
+  "about": "A bar chart of a tutor's week where every bar is a sharpened pencil standing in a tray.",
+  "motion": "The pencils pop up one after another. Then the marker walks along the days, the chosen pencil hops and turns color, and the big count changes.",
+  "notes": [
+    "The numbers are sample data. Set --v on each day and --most on the outer element to the top of your scale.",
+    "The days are radio buttons, so arrow keys work and the chart needs no script."
+  ],
+  "tags": ["bar chart", "bars", "week", "pencil", "lessons", "tutor", "school", "statistics"],
+  "size": "w",
+  "frame": [600, 224],
+  "ground": "mint",
+  "controls": [
+    { "var": "--c1", "label": "Chosen pencil", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Pencils", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Tray", "type": "color" },
+    { "var": "--most", "label": "Top of scale", "type": "range", "min": 12, "max": 24, "step": 1 },
+    { "key": "unit", "label": "Count label", "type": "text", "max": 9 }
+  ],
+  "demo": { "toggle": ".pencil-week-pick", "every": 1700 }
+}
+-->
+<style>
+.pencil-week {
+  --c1: #ff5a36;
+  --c2: #1b7a55;
+  --c3: #0f3324;
+  --most: 12;
+  position: relative;
+  width: 600px;
+  height: 224px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #0f2a1f;
+}
+.pencil-week-lines { position: absolute; left: 0; right: 0; bottom: 48px; height: 156px; width: 100%; stroke: var(--c3); stroke-opacity: .3; stroke-width: 1.5; stroke-dasharray: 2 6; stroke-linecap: round; }
+.pencil-week-days { position: absolute; inset: 0 6px; display: flex; }
+.pencil-week-day { flex: 1; display: grid; cursor: pointer; }
+.pencil-week-pick { grid-area: 1 / 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.pencil-week-slot { position: relative; grid-area: 1 / 1; height: 176px; overflow: hidden; }
+.pencil-week-slot svg { position: absolute; left: 50%; bottom: 0; width: 90px; height: 176px; margin-left: -45px; overflow: visible; filter: drop-shadow(8px 0 0 rgb(6 50 32 / .15)); color: var(--c2); transform: translateY(calc(176px - var(--v) / var(--most) * 156px)); transition: transform .5s cubic-bezier(.22, 1, .36, 1), color .3s; animation: pencil-week-up .9s linear(0, .32 12%, .84 27%, 1.09 38%, 1.04 52%, .985 68%, 1) backwards; animation-delay: calc(var(--i) * 70ms); }
+.pencil-week-tag { position: absolute; left: 0; top: -6px; font-size: 76px; line-height: 76px; font-weight: 700; letter-spacing: -.06em; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(26px); transition: transform .2s ease-in, opacity .12s; }
+.pencil-week-unit { position: absolute; margin: 0; left: 6px; top: 5px; padding-left: var(--wide); font-size: 21px; line-height: 24px; font-weight: 600; letter-spacing: -.02em; transition: padding .35s cubic-bezier(.22, 1, .36, 1); --wide: 49px; }
+.pencil-week:has(.pencil-week-two :checked) .pencil-week-unit { --wide: 84px; }
+.pencil-week-name { position: relative; z-index: 1; grid-area: 1 / 1; align-self: end; margin-bottom: 14px; font-size: 17px; line-height: 22px; font-weight: 700; text-align: center; color: #fff; opacity: .78; transition: opacity .2s, transform .35s cubic-bezier(.22, 1, .36, 1); }
+.pencil-week-pick:checked ~ .pencil-week-slot svg { color: var(--c1); }
+.pencil-week-pick:checked ~ .pencil-week-slot use { animation: pencil-week-hop .7s; }
+.pencil-week-pick:checked ~ .pencil-week-tag { opacity: 1; transform: none; transition: transform .5s cubic-bezier(.22, 1, .36, 1), opacity .16s; }
+.pencil-week-pick:checked ~ .pencil-week-name { opacity: 1; transform: scale(1.12); }
+.pencil-week-day:hover .pencil-week-name { opacity: 1; }
+.pencil-week-pick:focus-visible ~ .pencil-week-name { outline: 3px solid #fff; outline-offset: 1px; border-radius: 6px; }
+.pencil-week-tray { position: absolute; left: 0; right: 0; bottom: 4px; height: 48px; border-radius: 12px; background: linear-gradient(color-mix(in oklab, var(--c3) 78%, #fff) 0 2px, transparent 2px), linear-gradient(color-mix(in oklab, var(--c3) 90%, #fff), var(--c3) 40%, color-mix(in oklab, var(--c3) 88%, #000)); box-shadow: 0 -6px 0 color-mix(in oklab, var(--c3) 62%, #000), 6px 12px 12px -4px rgb(6 50 32 / .45); }
+@keyframes pencil-week-hop {
+  0%, 100% { transform: none; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  34% { transform: translateY(-17px); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  62% { transform: none; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  79% { transform: translateY(-4px); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+}
+@keyframes pencil-week-up { from { transform: translateY(180px); } }
+@media (prefers-reduced-motion: reduce) {
+  .pencil-week-slot *, .pencil-week-tag, .pencil-week-name, .pencil-week-unit { animation: none !important; transition: none !important; }
+}
+</style>
+
+<fieldset class="pencil-week" aria-label="Sample data: lessons booked each day">
+  <svg class="pencil-week-lines" role="img" aria-label="Bar chart. Monday 5, Tuesday 8, Wednesday 11, Thursday 7, Friday 9, Saturday 12, Sunday 4 lessons." viewBox="0 0 600 156" preserveAspectRatio="none"><path d="M186 1h412M2 53h596M2 105h596"/></svg>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pencil-week-one" viewBox="0 0 52 176" preserveAspectRatio="none"><path d="M10 48L22.500 9h7L42 48z" fill="#f0cf9c"/><path d="M33 48L28 9h1.500L42 48z" fill="#a8682c" fill-opacity=".45"/><path d="M10 48L22.500 9H24L19 48z" fill="#fff" fill-opacity=".4"/><path d="M10 47Q9.500 39 14.500 40.500T19 46Q20 39 26 39.500T33 46Q34 39 38 40T42 47V188H10z" fill="currentColor"/><path d="M10 47Q9.500 39 14.500 40.500T19 46V188h-9z" fill="#fff" fill-opacity=".34"/><path d="M33 46Q34 39 38 40T42 47V188h-9z" fill="#000" fill-opacity=".24"/><path d="M20.700 14.500L24.500 2.500Q26-.500 27.500 2.500l3.800 12Q26 17.500 20.700 14.500z" fill="currentColor"/><path d="M27.500 2.500l3.800 12-3.300 1.300z" fill="#000" fill-opacity=".3"/></symbol></svg>
+  <div class="pencil-week-days">
+    <label class="pencil-week-day" style="--v:5;--i:0"><input class="pencil-week-pick" type="radio" name="pencil-week" checked><span class="pencil-week-slot"><svg aria-hidden="true"><use href="#pencil-week-one"/></svg></span><b class="pencil-week-tag">5</b><span class="pencil-week-name">Mon</span></label>
+    <label class="pencil-week-day" style="--v:8;--i:1"><input class="pencil-week-pick" type="radio" name="pencil-week"><span class="pencil-week-slot"><svg aria-hidden="true"><use href="#pencil-week-one"/></svg></span><b class="pencil-week-tag">8</b><span class="pencil-week-name">Tue</span></label>
+    <label class="pencil-week-day pencil-week-two" style="--v:11;--i:2"><input class="pencil-week-pick" type="radio" name="pencil-week"><span class="pencil-week-slot"><svg aria-hidden="true"><use href="#pencil-week-one"/></svg></span><b class="pencil-week-tag">11</b><span class="pencil-week-name">Wed</span></label>
+    <label class="pencil-week-day" style="--v:7;--i:3"><input class="pencil-week-pick" type="radio" name="pencil-week"><span class="pencil-week-slot"><svg aria-hidden="true"><use href="#pencil-week-one"/></svg></span><b class="pencil-week-tag">7</b><span class="pencil-week-name">Thu</span></label>
+    <label class="pencil-week-day" style="--v:9;--i:4"><input class="pencil-week-pick" type="radio" name="pencil-week"><span class="pencil-week-slot"><svg aria-hidden="true"><use href="#pencil-week-one"/></svg></span><b class="pencil-week-tag">9</b><span class="pencil-week-name">Fri</span></label>
+    <label class="pencil-week-day pencil-week-two" style="--v:12;--i:5"><input class="pencil-week-pick" type="radio" name="pencil-week"><span class="pencil-week-slot"><svg aria-hidden="true"><use href="#pencil-week-one"/></svg></span><b class="pencil-week-tag">12</b><span class="pencil-week-name">Sat</span></label>
+    <label class="pencil-week-day" style="--v:4;--i:6"><input class="pencil-week-pick" type="radio" name="pencil-week"><span class="pencil-week-slot"><svg aria-hidden="true"><use href="#pencil-week-one"/></svg></span><b class="pencil-week-tag">4</b><span class="pencil-week-name">Sun</span></label>
+  </div>
+  <p class="pencil-week-unit"><span data-edit="unit">lessons</span><br>booked</p>
+  <div class="pencil-week-tray" aria-hidden="true"></div>
+</fieldset>

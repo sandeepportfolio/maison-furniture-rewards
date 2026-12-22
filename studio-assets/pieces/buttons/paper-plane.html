@@ -1,0 +1,102 @@
+<!--
+{
+  "name": "Paper plane send",
+  "about": "A send button with a folded paper plane parked on it.",
+  "motion": "Press it and the plane takes off, loops the loop over the button, leaves, and glides back in from the other side to park.",
+  "notes": ["The plane follows one offset-path. It is hidden while it travels round the outside.", "The plane needs about 90px of clear space above the button."],
+  "tags": ["button", "send", "message", "paper plane", "contact form", "submit"],
+  "size": "s",
+  "frame": [258, 184],
+  "ground": "sky",
+  "controls": [
+    { "var": "--c1", "label": "Button", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Plane", "type": "color" },
+    { "key": "label", "label": "Label", "type": "text", "max": 12 },
+    { "key": "sent", "label": "Once sent", "type": "text", "max": 12 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 6, "max": 35, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "click": ".paper-plane", "every": 1100 },
+  "credit": { "by": "adamgiebl", "url": "https://uiverse.io/adamgiebl/smart-moth-68", "license": "MIT", "copyright": "Copyright (c) 2023 Uiverse.io" }
+}
+-->
+<style>
+.paper-plane {
+  --c1: #ff5a36;
+  --c2: #ffffff;
+  --round: 35px;
+  --speed: 1;
+  --t: calc(3s / var(--speed));
+  position: relative;
+  display: block;
+  width: 258px;
+  height: 184px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.paper-plane-pill {
+  position: absolute;
+  left: 18px;
+  top: 100px;
+  width: 222px;
+  height: 70px;
+  overflow: hidden;
+  border-radius: var(--round);
+  color: oklch(from var(--c1) clamp(.2, (.58 - l) * 99, .98) .05 h);
+  background: linear-gradient(170deg, color-mix(in oklab, var(--c1) 82%, #fff), var(--c1) 45%);
+  box-shadow: inset 0 2px 0 color-mix(in oklab, var(--c1) 55%, #fff), 0 6px 0 color-mix(in oklab, var(--c1) 72%, #2a0a12), 9px 18px 18px color-mix(in srgb, color-mix(in oklab, var(--c1) 40%, #20304a) 34%, transparent);
+  transition: transform calc(.3s / var(--speed)) cubic-bezier(.34, 1.7, .5, 1);
+}
+.paper-plane-word { position: absolute; left: 84px; right: 18px; top: 0; line-height: 70px; text-align: left; white-space: nowrap; font-size: 25px; font-weight: 700; letter-spacing: -.015em; }
+.paper-plane-word + .paper-plane-word { opacity: 0; }
+.paper-plane-craft { position: absolute; left: 0; top: 0; width: 46px; height: 36px; margin: 0; overflow: visible; offset-path: path("M63 133C96 122 168 128 200 88C226 54 206 14 172 20C140 26 146 66 184 62C222 58 252 34 300 2L300 -60L-70 -60L-70 160C-40 160 20 147 63 133"); offset-distance: 0%; offset-rotate: auto; }
+.paper-plane-bob { transform-box: fill-box; transform-origin: 50% 50%; animation: paper-plane-bob calc(1.6s / var(--speed)) cubic-bezier(.65, 0, .35, 1) infinite alternate; }
+.paper-plane-trail { position: absolute; inset: 0; width: 258px; height: 184px; overflow: visible; fill: none; opacity: .5; }
+.paper-plane:hover .paper-plane-pill { transform: translateY(-2px); }
+.paper-plane:active .paper-plane-pill { transform: translateY(5px); transition-duration: .06s; }
+.paper-plane:focus-visible { outline: none; }
+.paper-plane:focus-visible .paper-plane-pill { outline: 3px solid color-mix(in oklab, var(--c1) 60%, #20202c); outline-offset: 4px; }
+.paper-plane.is-away .paper-plane-pill { animation: paper-plane-kick var(--t) cubic-bezier(.22, 1, .36, 1); }
+.paper-plane.is-away .paper-plane-craft { animation: paper-plane-fly var(--t) linear; }
+.paper-plane.is-away .paper-plane-trail { animation: paper-plane-fade var(--t) linear; }
+.paper-plane.is-away .paper-plane-trail mask path { animation: paper-plane-draw var(--t) linear; }
+.paper-plane.is-away .paper-plane-word { animation: paper-plane-out var(--t) cubic-bezier(.65, 0, .35, 1); }
+.paper-plane.is-away .paper-plane-word + .paper-plane-word { animation: paper-plane-in var(--t) cubic-bezier(.22, 1, .36, 1); }
+@keyframes paper-plane-bob { from { transform: translateY(1.6px) rotate(-2deg); } to { transform: translateY(-1.6px) rotate(2deg); } }
+@keyframes paper-plane-kick { 0% { transform: none; } 5% { transform: translateY(6px); } 18%, 86% { transform: none; } 91% { transform: translateY(4px); } 100% { transform: none; } }
+@keyframes paper-plane-fly {
+  0% { offset-distance: 0%; transform: scale(1); animation-timing-function: cubic-bezier(.5, .05, .75, .85); }
+  44% { offset-distance: 36.5%; transform: scale(.72); opacity: 1; }
+  44.1% { opacity: 0; }
+  62% { offset-distance: 89.5%; transform: scale(.72); opacity: 0; animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  62.1% { opacity: 1; }
+  90%, 100% { offset-distance: 100%; transform: scale(1); }
+}
+@keyframes paper-plane-draw { 0% { stroke-dashoffset: 100; animation-timing-function: cubic-bezier(.5, .05, .75, .85); } 44%, 100% { stroke-dashoffset: 0; } }
+@keyframes paper-plane-fade { 0%, 50% { opacity: 1; } 80%, 100% { opacity: .5; } }
+@keyframes paper-plane-out { 0% { transform: none; opacity: 1; } 12%, 78% { transform: translate(-26px, -46px); opacity: 0; } 79% { transform: translateY(46px); opacity: 0; } 94%, 100% { transform: none; opacity: 1; } }
+@keyframes paper-plane-in { 0%, 14% { transform: translate(-26px, 46px); opacity: 0; } 30%, 74% { transform: translate(-26px, 0); opacity: 1; } 86%, 100% { transform: translate(-26px, -46px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .paper-plane *, .paper-plane.is-away * { animation: none; transition: none; }
+}
+</style>
+
+<button class="paper-plane" type="button">
+  <span class="paper-plane-pill"><span class="paper-plane-word" data-edit="label">Send it</span><span class="paper-plane-word" data-edit="sent" aria-hidden="true">On its way</span></span>
+  <svg class="paper-plane-trail" viewBox="0 0 258 184" aria-hidden="true"><mask id="paper-plane-mask" maskUnits="userSpaceOnUse" x="0" y="-40" width="340" height="138"><path pathLength="100" stroke-dasharray="100" d="M63 133C96 122 168 128 200 88C226 54 206 14 172 20C140 26 146 66 184 62C222 58 252 34 300 2" stroke="#fff" stroke-width="8"/></mask><path mask="url(#paper-plane-mask)" stroke="color-mix(in oklab, var(--c1) 70%, #20304a)" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 9" d="M84 127C116 122 172 124 200 88C226 54 206 14 172 20C140 26 146 66 184 62C222 58 252 34 300 2"/></svg>
+  <svg class="paper-plane-craft" viewBox="0 0 46 36" aria-hidden="true"><g class="paper-plane-bob"><path d="M12 20L15 34L22 24Z" fill="color-mix(in oklab, var(--c2) 58%, #26324a)"/><path d="M12 20L46 17L17 34L15 34Z" fill="color-mix(in oklab, var(--c2) 78%, #5a6c8c)" /><path d="M0 4L46 17L12 21Z" fill="var(--c2)"/><path d="M46 17L12 21L15 34L19 23Z" fill="color-mix(in oklab, var(--c2) 66%, #34435e)"/></g></svg>
+</button>
+<script>
+document.querySelectorAll('.paper-plane').forEach(root => {
+  root.addEventListener('click', () => {
+    if (root.classList.contains('is-away')) return;
+    root.classList.add('is-away');
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    setTimeout(() => root.classList.remove('is-away'), 3000 / speed);
+  });
+});
+</script>

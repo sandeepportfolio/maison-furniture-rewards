@@ -1,0 +1,104 @@
+<!--
+{
+  "name": "Star flip rating",
+  "about": "A five star rating of folded paper, with a customer in the mirror who shows how it went.",
+  "motion": "Each star turns over from its empty cutout in quick order and lands with a wobble. In the mirror the hair springs up or flops, and the mouth follows.",
+  "notes": [
+    "Five radio buttons and no script. :has() fills every star up to the chosen one and sets one number, which bends the hair, brows and mouth.",
+    "Each star is ten triangles shaded for light from the upper left, which gives the folded look."
+  ],
+  "tags": ["rating", "stars", "review", "radio", "feedback", "salon"],
+  "size": "s",
+  "frame": [238, 160],
+  "ground": "brick",
+  "controls": [
+    { "var": "--c1", "label": "Stars", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Text", "type": "color" },
+    { "var": "--hair", "label": "Hair", "type": "color", "role": "accent" },
+    { "key": "ask", "label": "Question", "type": "text", "max": 24 },
+    { "var": "--star", "label": "Star size", "type": "range", "min": 34, "max": 48, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "toggle": ".star-flip-input", "every": 1500 }
+}
+-->
+<style>
+@property --star-flip-n { syntax: "<number>"; inherits: true; initial-value: 4; }
+.star-flip {
+  --c1: #ffdf8e;
+  --c2: #fff6e6;
+  --hair: #3a0d20;
+  --star: 45px;
+  --speed: 1;
+  position: relative;
+  width: 238px;
+  height: 160px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: var(--c2);
+  --star-flip-n: 4;
+  transition: --star-flip-n calc(1s / var(--speed)) linear(0, .05, .22, .5, .8, 1.03, 1.15, 1.16, 1.09, 1.01, .95, .94, .97, 1, 1.015, 1.01, 1);
+}
+.star-flip:has(.star-flip-star:nth-child(1) :checked) { --star-flip-n: 1; }
+.star-flip:has(.star-flip-star:nth-child(2) :checked) { --star-flip-n: 2; }
+.star-flip:has(.star-flip-star:nth-child(3) :checked) { --star-flip-n: 3; }
+.star-flip:has(.star-flip-star:nth-child(5) :checked) { --star-flip-n: 5; }
+.star-flip-ask { position: absolute; left: 114px; top: 9px; width: 122px; font-size: 19px; line-height: 23px; font-weight: 500; text-wrap: balance; }
+.star-flip-row { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; height: 48px; }
+.star-flip-mirror { position: absolute; left: 3px; top: 0; width: 100px; height: 100px; overflow: visible; filter: drop-shadow(4px 8px 6px rgb(40 4 16 / .42)); }
+.star-flip-hair { fill: var(--hair); transform-origin: 50px 47px; transform: rotate(calc((var(--star-flip-n) - 4) * -2.5deg)) scale(calc(.94 + var(--star-flip-n) * .022), calc(.42 + var(--star-flip-n) * .155)); }
+.star-flip-tuft { fill: none; stroke: var(--hair); stroke-width: 4.5; stroke-linecap: round; transform-origin: 50px 46px; transform: rotate(calc((5 - var(--star-flip-n)) * var(--k) * 1deg)) scale(calc(.62 + (5 - var(--star-flip-n)) * .1)); }
+.star-flip-brow { stroke: var(--hair); stroke-width: 2.8; stroke-linecap: round; transform-origin: 50% 50%; transform-box: fill-box; transform: translateY(calc((var(--star-flip-n) - 3) * -1px)) rotate(calc(min(0, var(--star-flip-n) - 3.6) * var(--k) * 9deg)); }
+.star-flip-mouth { fill: none; stroke: #7a1f1f; stroke-width: 3; stroke-linecap: round; transform-origin: 50px 66px; transform: scaleY(calc((var(--star-flip-n) - 2.8) * .42)); }
+.star-flip-cheek { fill: #f0684a; opacity: calc((var(--star-flip-n) - 3) * .28); }
+.star-flip-star { position: relative; display: block; width: var(--star); height: var(--star); perspective: 260px; cursor: pointer; border-radius: 12px; }
+.star-flip-star:has(.star-flip-input:focus-visible) { outline: 3px solid var(--c2); outline-offset: 1px; }
+.star-flip-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.star-flip-hole, .star-flip-paper { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.star-flip-paper { transform: rotateY(-180deg) rotateZ(-40deg) scale(.7); backface-visibility: hidden; -webkit-backface-visibility: hidden; filter: drop-shadow(2px 5px 3px rgb(40 4 16 / .42)); transition: transform calc(.42s / var(--speed)) cubic-bezier(.5, 0, .7, .4) calc((4 - var(--i)) * .045s / var(--speed)); }
+.star-flip-star:has(.star-flip-input:checked) .star-flip-paper, .star-flip-star:has(~ .star-flip-star .star-flip-input:checked) .star-flip-paper { transform: none; transition: transform calc(.85s / var(--speed)) linear(0, .16, .5, .853, 1.112, 1.17, 1.15, 1.08, 1.01, .97, .965, .98, 1, 1.006, 1) calc(var(--i) * .075s / var(--speed)); }
+.star-flip-star:hover .star-flip-hole { transform: scale(1.08); }
+.star-flip-hole { transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
+.star-flip-words { position: absolute; left: 114px; top: 57px; width: 124px; height: 38px; overflow: hidden; font-size: 31px; line-height: 38px; font-weight: 700; letter-spacing: -.025em; }
+.star-flip-words span { position: absolute; inset: 0; opacity: 0; transform: translateY(105%); transition: transform calc(.5s / var(--speed)) cubic-bezier(.22, 1, .36, 1), opacity .2s; }
+.star-flip:has(.star-flip-star:nth-child(1) :checked) .star-flip-words span:nth-child(1), .star-flip:has(.star-flip-star:nth-child(2) :checked) .star-flip-words span:nth-child(2), .star-flip:has(.star-flip-star:nth-child(3) :checked) .star-flip-words span:nth-child(3), .star-flip:has(.star-flip-star:nth-child(4) :checked) .star-flip-words span:nth-child(4), .star-flip:has(.star-flip-star:nth-child(5) :checked) .star-flip-words span:nth-child(5) { opacity: 1; transform: none; }
+.star-flip:has(.star-flip-star:nth-child(5) :checked) .star-flip-words span:nth-child(-n+4), .star-flip:has(.star-flip-star:nth-child(4) :checked) .star-flip-words span:nth-child(-n+3), .star-flip:has(.star-flip-star:nth-child(3) :checked) .star-flip-words span:nth-child(-n+2), .star-flip:has(.star-flip-star:nth-child(2) :checked) .star-flip-words span:nth-child(1) { transform: translateY(-105%); }
+@media (prefers-reduced-motion: reduce) {
+  .star-flip, .star-flip * { transition-duration: .01s; transition-delay: 0s; }
+}
+</style>
+
+<fieldset class="star-flip" aria-label="Rating">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="star-flip-cut" viewBox="0 0 48 48"><g fill="none" stroke-linejoin="round" stroke-width="5"><path stroke="#fff" stroke-opacity=".3" d="M24 5L30 17.7L44 19.5L33.7 29.2L36.3 43L24 36.2L11.7 43L14.3 29.2L4 19.5L18 17.7Z"/></g><path fill="#4d0f28" stroke="#4d0f28" stroke-width="4" stroke-linejoin="round" d="M24 3.8L30 16.5L44 18.3L33.7 28L36.3 41.8L24 35L11.7 41.8L14.3 28L4 18.3L18 16.5Z"/><path fill="none" stroke="#000" stroke-opacity=".28" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" d="M11.4 40L13 27.4L4 18.6L17 16.5L23.4 4L29 15.4"/></symbol>
+    <symbol id="star-flip-fold" viewBox="0 0 48 48"><path style="fill:var(--c1);stroke:var(--c1)" stroke-width="4" stroke-linejoin="round" d="M24 3.8L30 16.5L44 18.3L33.7 28L36.3 41.8L24 35L11.7 41.8L14.3 28L4 18.3L18 16.5Z"/><path style="fill:color-mix(in oklab,var(--c1) 45%,#fff)" d="M24 24.8L30 16.5L45.6 17.9ZM24 24.8L10.4 43.4L14.3 28ZM24 24.8L2.4 17.9L18 16.5ZM24 24.8L18 16.5L24 2Z"/><path style="fill:color-mix(in oklab,var(--c1) 76%,#a34a12)" d="M24 24.8L24 2L30 16.5ZM24 24.8L45.6 17.9L33.7 28ZM24 24.8L24 35L10.4 43.4ZM24 24.8L14.3 28L2.4 17.9Z"/></symbol>
+  </svg>
+  <svg class="star-flip-mirror" viewBox="0 0 100 100" aria-hidden="true">
+    <clipPath id="star-flip-glass"><circle cx="50" cy="50" r="43"/></clipPath>
+    <circle cx="50" cy="50" r="49" style="fill:var(--c2)"/><path fill="none" stroke="#6b1a35" stroke-opacity=".35" stroke-width="3" d="M96 58A46.5 46.5 0 0 1 32 93"/>
+    <g clip-path="url(#star-flip-glass)">
+      <path fill="#bfd9ee" d="M0 0h100v100H0z"/><path fill="#fff" opacity=".5" d="M0 62L62 0H82L0 82zM8 92L98 2v10L16 94z"/>
+      <path fill="#d98d62" d="M42 66h16v16H42z"/>
+      <path style="fill:var(--c1)" d="M8 104c2-18 16-26 32-27 6 6 14 6 20 0 16 1 30 9 32 27z"/><path fill="none" stroke="#8a4a12" stroke-opacity=".4" stroke-width="2" d="M40 77c6 6 14 6 20 0M27 84l3 18M73 84l-3 18"/>
+      <circle cx="31" cy="54" r="4.5" fill="#e8a077"/><circle cx="69" cy="54" r="4.5" fill="#d98d62"/>
+      <path fill="#efab82" d="M32 44c0-10 8-14 18-14s18 4 18 14v11c0 12-8 19-18 19s-18-7-18-19z"/>
+      <circle class="star-flip-cheek" cx="38.5" cy="61" r="4"/><circle class="star-flip-cheek" cx="61.5" cy="61" r="4"/>
+      <circle cx="42.5" cy="54" r="2.6" fill="#2a0a14"/><circle cx="57.5" cy="54" r="2.6" fill="#2a0a14"/>
+      <path class="star-flip-brow" style="--k:-1" d="M38.5 47.5h7.5"/><path class="star-flip-brow" style="--k:1" d="M54 47.5h7.5"/>
+      <path class="star-flip-mouth" d="M42.5 65.5Q50 78 57.5 65.5"/>
+      <path class="star-flip-tuft" style="--k:-13" d="M46 42C42 34 41 28 43 20"/><path class="star-flip-tuft" style="--k:3" d="M50 42C50 34 51 28 54 20"/><path class="star-flip-tuft" style="--k:15" d="M54 42C57 35 62 29 66 25"/>
+      <path class="star-flip-hair" d="M30.5 54C27 44 28 30 34 24C41 15 58 13 67 20C76 27 72 38 69.5 54C68 49 67 45 65.5 41.5C56 45 43 44 36 39.5C33 44 31.5 48 30.5 54z"/>
+    </g>
+  </svg>
+  <span class="star-flip-ask" data-edit="ask">How was your haircut?</span>
+  <div class="star-flip-row">
+    <label class="star-flip-star" style="--i:0"><input class="star-flip-input" type="radio" name="star-flip" value="1" aria-label="1 star, poor"><svg class="star-flip-hole" aria-hidden="true"><use href="#star-flip-cut"/></svg><svg class="star-flip-paper" aria-hidden="true"><use href="#star-flip-fold"/></svg></label>
+    <label class="star-flip-star" style="--i:1"><input class="star-flip-input" type="radio" name="star-flip" value="2" aria-label="2 stars, fair"><svg class="star-flip-hole" aria-hidden="true"><use href="#star-flip-cut"/></svg><svg class="star-flip-paper" aria-hidden="true"><use href="#star-flip-fold"/></svg></label>
+    <label class="star-flip-star" style="--i:2"><input class="star-flip-input" type="radio" name="star-flip" value="3" aria-label="3 stars, good"><svg class="star-flip-hole" aria-hidden="true"><use href="#star-flip-cut"/></svg><svg class="star-flip-paper" aria-hidden="true"><use href="#star-flip-fold"/></svg></label>
+    <label class="star-flip-star" style="--i:3"><input class="star-flip-input" type="radio" name="star-flip" value="4" checked aria-label="4 stars, lovely"><svg class="star-flip-hole" aria-hidden="true"><use href="#star-flip-cut"/></svg><svg class="star-flip-paper" aria-hidden="true"><use href="#star-flip-fold"/></svg></label>
+    <label class="star-flip-star" style="--i:4"><input class="star-flip-input" type="radio" name="star-flip" value="5" aria-label="5 stars, perfect"><svg class="star-flip-hole" aria-hidden="true"><use href="#star-flip-cut"/></svg><svg class="star-flip-paper" aria-hidden="true"><use href="#star-flip-fold"/></svg></label>
+  </div>
+  <div class="star-flip-words" aria-hidden="true"><span>Poor</span><span>Fair</span><span>Good</span><span>Lovely</span><span>Perfect</span></div>
+</fieldset>

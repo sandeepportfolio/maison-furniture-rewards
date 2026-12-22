@@ -1,0 +1,95 @@
+<!--
+{
+  "name": "Find us map",
+  "about": "A paper map unfolded on the table, with a pin on your door and your address on a card.",
+  "motion": "The pin drops, squashes and settles, a ring spreads from the spot, and a dotted route walks over from the station.",
+  "notes": ["The folds are one map drawing shown four times through skewed windows, alternately light and dark.", "Draw your own streets inside #find-us-map. The pin sits at 196, 60 on it."],
+  "tags": ["map", "location", "address", "contact", "directions", "pin"],
+  "size": "s",
+  "frame": [324, 232],
+  "ground": "fog",
+  "controls": [
+    { "var": "--c1", "label": "Pin and route", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Water", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Parks", "type": "color" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 },
+    { "key": "street", "label": "Address", "type": "text", "max": 18 },
+    { "key": "hours", "label": "Hours", "type": "text", "max": 22 }
+  ]
+}
+-->
+<style>
+.find-us {
+  --c1: #ff5a36;
+  --c2: #7fb6e6;
+  --c3: #8ecf9f;
+  --speed: 1;
+  --beat: calc(6.5s / var(--speed));
+  position: relative;
+  width: 324px;
+  height: 232px;
+  color: #121211;
+}
+.find-us-sheet { position: absolute; left: 0; top: 0; width: 324px; height: 232px; overflow: visible; }
+.find-us-pin { transform-origin: 218px 84px; animation: find-us-drop var(--beat) infinite; }
+.find-us-shade { transform-box: fill-box; transform-origin: 0 50%; animation: find-us-shade var(--beat) infinite; }
+.find-us-ring { transform-box: fill-box; transform-origin: center; animation: find-us-ring var(--beat) cubic-bezier(.16, .8, .3, 1) infinite; }
+.find-us-route { clip-path: inset(-10px -10px -10px -10px); animation: find-us-route var(--beat) infinite; }
+.find-us-card { position: absolute; left: 14px; bottom: 9px; display: flex; align-items: center; gap: 13px; height: 62px; padding: 0 10px 0 17px; border-radius: 18px; background: #fffdf8; box-shadow: 0 14px 16px -7px rgb(28 40 56 / .5), 0 3px 5px rgb(28 40 56 / .18); }
+.find-us-card p { margin: 0; font-size: 14px; line-height: 19px; color: #4b5058; }
+.find-us-card .find-us-street { font-size: 18px; line-height: 21px; font-weight: 700; letter-spacing: -.02em; color: #121211; }
+.find-us-go { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px; background: var(--c1); color: #121211; color: oklch(from var(--c1) clamp(.17, (.62 - l) * 999, 1) 0 0); cursor: pointer; transition: transform .16s cubic-bezier(.22, 1, .36, 1); }
+.find-us-go svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
+.find-us-go:hover svg { transform: translate(2px, -2px); }
+.find-us-go:active { transform: scale(.95); }
+.find-us-go:focus-visible { outline: 3px solid #121211; outline-offset: 2px; }
+@keyframes find-us-drop {
+  0% { transform: translateY(-190px) scale(.94, 1.1); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  7% { transform: scale(.96, 1.06); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  9.5% { transform: scale(1.2, .74); animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
+  14% { transform: translateY(-13px) scale(.95, 1.07); animation-timing-function: cubic-bezier(.6, 0, .7, 1); }
+  18% { transform: scale(1.08, .92); }
+  22%, 91% { transform: none; animation-timing-function: cubic-bezier(.6, 0, .9, .5); }
+  98%, 100% { transform: translateY(-190px) scale(.94, 1.1); }
+}
+@keyframes find-us-shade { 0%, 98%, 100% { transform: scale(.2); opacity: 0; } 7%, 91% { transform: none; opacity: 1; } 14% { transform: scale(.9); opacity: .8; } }
+@keyframes find-us-ring { 0%, 7% { transform: scale(.2); opacity: 0; } 8% { transform: scale(.25); opacity: 1; } 32%, 100% { transform: none; opacity: 0; } }
+@keyframes find-us-route { 0%, 24% { clip-path: inset(-10px 100% -10px -10px); animation-timing-function: cubic-bezier(.45, 0, .4, 1); } 50%, 90% { clip-path: inset(-10px -10px -10px -10px); opacity: 1; } 96%, 100% { clip-path: inset(-10px -10px -10px -10px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .find-us * { animation: none !important; }
+  .find-us .find-us-ring { opacity: 0; }
+  .find-us-route { animation: none; }
+}
+</style>
+
+<div class="find-us">
+  <svg class="find-us-sheet" viewBox="0 0 324 232" aria-hidden="true">
+    <defs>
+      <clipPath id="find-us-fold"><path d="M0 0h74v166H0z"/></clipPath>
+      <g id="find-us-map">
+        <path d="M0 0h296v166H0z" fill="#f4ecda"/>
+        <path d="M-6 112q60-8 92 22t96 20 120-22v40H-6z" fill="var(--c2)"/>
+        <path d="M22-4h62v44H22zM232 78l70-16v52l-62 14zM112 84q26-10 42 4t2 28-40 2-4-34z" fill="var(--c3)"/>
+        <g fill="color-mix(in oklab, var(--c3) 70%, #0f3324)"><circle cx="38" cy="14" r="7"/><circle cx="56" cy="24" r="8"/><circle cx="72" cy="10" r="6"/><circle cx="256" cy="98" r="8"/><circle cx="276" cy="88" r="7"/><circle cx="132" cy="100" r="8"/></g>
+        <path d="M-6 58q70-8 116-2t90 4 100-20M96-6q4 70 0 100t-14 78M-6 92q60-14 100 0M200-6l-4 66 34 60 6 50M100 26l100-8 100 6M150 24l-4 36" fill="none" stroke="#fffdf8" stroke-width="11"/>
+        <path d="M112 34l26-3-2 18-22-2zM160 30l28-2-2 24-28-1zM212 28l36 1-4 14-34 6zM12 68l66-6 2 14-66 8zM214 66l28-6 4 10-26 8zM106 68l74 5 2 3-76 1zM112 4l76-6v10l-74 5zM214-4h70v16l-70-2zM8 24h8v22H8z" fill="#e2d5bb"/>
+        <path d="M218 128l12 32" stroke="#fffdf8" stroke-width="11"/>
+        <g class="find-us-route"><path d="M22 88q38-10 74-2l3-26q50-4 97 0" fill="none" stroke="var(--c1)" stroke-width="6" stroke-linecap="round" stroke-dasharray=".1 11"/></g>
+        <circle cx="22" cy="88" r="9" fill="#fffdf8" stroke="#121211" stroke-width="4"/>
+      </g>
+      <g id="find-us-panel"><path d="M0 0h74v166H0z"/></g>
+    </defs>
+    <path d="M14 34l74 12 74-12 74 12 74-12v160l-74 12-74-12-74 12-74-12z" fill="#1c2838" fill-opacity=".2" transform="translate(5 10)"/>
+    <g transform="matrix(1 .16 0 1 14 22)" clip-path="url(#find-us-fold)"><use href="#find-us-map"/></g>
+    <g transform="matrix(1 -.16 0 1 88 33.84)" clip-path="url(#find-us-fold)"><use href="#find-us-map" x="-74"/><use href="#find-us-panel" fill="#1c2838" fill-opacity=".13"/></g>
+    <g transform="matrix(1 .16 0 1 162 22)" clip-path="url(#find-us-fold)"><use href="#find-us-map" x="-148"/></g>
+    <g transform="matrix(1 -.16 0 1 236 33.84)" clip-path="url(#find-us-fold)"><use href="#find-us-map" x="-222"/><use href="#find-us-panel" fill="#1c2838" fill-opacity=".13"/></g>
+    <ellipse class="find-us-ring" cx="210" cy="90" rx="44" ry="25" fill="none" stroke="var(--c1)" stroke-width="4"/>
+    <path class="find-us-shade" d="M210 91q8-13 30-21 26-8 32 0t-20 15-42 6z" fill="#1c2838" fill-opacity=".28"/>
+    <g class="find-us-pin" style="transform-origin: 210px 90px"><path d="M210 90q-4-14-18-26-13-12-13-29a31 31 0 0 1 62 0q0 17-13 29-14 12-18 26z" fill="var(--c1)"/><path d="M216 4.6a31 31 0 0 1 25 30.4q0 17-13 29-14 12-18 26 6-18 13-28 10-14 9-29T216 4.6z" fill="#000" fill-opacity=".16"/><circle cx="210" cy="35" r="13" fill="#fffdf8"/><path d="M187 27q4-12 14-15" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="4.5" stroke-linecap="round"/></g>
+  </svg>
+  <div class="find-us-card">
+    <div><p class="find-us-street" data-edit="street">14 Quay Street</p><p data-edit="hours">Open until six</p></div>
+    <button class="find-us-go" type="button" aria-label="Get directions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M8.5 6H18v9.5"/></svg></button>
+  </div>
+</div>

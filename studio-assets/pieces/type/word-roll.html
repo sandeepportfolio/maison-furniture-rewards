@@ -1,0 +1,80 @@
+<!--
+{
+  "name": "Word roll",
+  "about": "A headline whose last word is printed on a drum that keeps turning to the next one.",
+  "motion": "Each letter rolls up and over the back while the next word follows from below, one letter a beat behind the last.",
+  "notes": [
+    "The words live in one plain list separated by commas. Add as many as you like.",
+    "Screen readers hear the full list once and nothing repeats at them."
+  ],
+  "tags": ["rotating words", "headline", "roll", "text swap", "services", "vertical", "bike shop"],
+  "size": "s",
+  "frame": [300, 200],
+  "ground": "mint",
+  "controls": [
+    { "var": "--c1", "label": "Drum", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Letters", "type": "color", "role": "accent" },
+    { "var": "--hold", "label": "Hold", "type": "range", "min": 0.8, "max": 4, "step": 0.1, "unit": "s" },
+    { "key": "lead", "label": "First words", "type": "text", "max": 14 },
+    { "key": "words", "label": "Rolling words", "type": "text", "max": 60 }
+  ]
+}
+-->
+<style>
+.word-roll {
+  --c1: #0f3324;
+  --c2: #ffdf8e;
+  --hold: 1s;
+  position: relative;
+  width: 300px;
+  height: 200px;
+  font-weight: 800;
+  letter-spacing: -.05em;
+}
+.word-roll-lead { position: absolute; left: 4px; top: 0; margin: 0; font-size: 60px; line-height: 66px; color: color-mix(in oklab, var(--c1) 90%, #000); white-space: nowrap; }
+.word-roll-words { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.word-roll-drum { position: absolute; left: 0; right: 0; top: 76px; height: 112px; overflow: hidden; border-radius: 22px; font-size: 80px; line-height: 104px; color: var(--c2); perspective: 460px; background: linear-gradient(color-mix(in oklab, var(--c1) 62%, #000), color-mix(in oklab, var(--c1) 94%, #fff) 30%, color-mix(in oklab, var(--c1) 87%, #fff) 42%, var(--c1) 66%, color-mix(in oklab, var(--c1) 58%, #000)); box-shadow: 5px 13px 15px -4px color-mix(in oklab, var(--c1) 46%, transparent); }
+.word-roll-drum::after { content: ""; position: absolute; inset: 0; border-radius: 22px; background: linear-gradient(rgb(0 0 0 / .5), transparent 26% 74%, rgb(0 0 0 / .42)); box-shadow: 0 1.5px 0 rgb(255 255 255 / .22) inset; }
+.word-roll-word { position: absolute; left: 18px; top: 0; display: flex; white-space: pre; transform-origin: 0 50%; }
+.word-roll-word span { display: block; -webkit-backface-visibility: hidden; backface-visibility: hidden; transform-origin: 50% 50% -56px; }
+@media (prefers-reduced-motion: reduce) {
+  .word-roll-word span { animation: none; }
+}
+</style>
+
+<div class="word-roll">
+  <p class="word-roll-lead" data-edit="lead">We fix</p>
+  <p class="word-roll-words" data-edit="words">brakes, chains, wheels, wobbles</p>
+  <div class="word-roll-drum" aria-hidden="true"></div>
+</div>
+<script>
+document.querySelectorAll('.word-roll').forEach(root => {
+  const source = root.querySelector('.word-roll-words'), drum = root.querySelector('.word-roll-drum');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const ROLL = 'cubic-bezier(.6, 0, .2, 1.12)'; // both words turn together, a quarter turn apart
+  let at = 0, shown = null, text = '';
+  const put = word => {
+    const el = document.createElement('div'); el.className = 'word-roll-word';
+    for (const ch of word) el.append(Object.assign(document.createElement('span'), { textContent: ch }));
+    drum.append(el);
+    const room = drum.clientWidth - 34;
+    if (el.offsetWidth > room) el.style.transform = `scale(${room / el.offsetWidth})`;
+    return el;
+  };
+  const turn = () => {
+    if (!root.isConnected) return;
+    const words = source.textContent.split(',').map(w => w.trim()).filter(Boolean);
+    if (source.textContent !== text) { text = source.textContent; at = 0; }
+    if (!words.length) words.push(' ');
+    const old = shown;
+    shown = put(words[at++ % words.length]);
+    if (old && !calm.matches) {
+      Array.from(old.children, (s, i) => s.animate([{ transform: 'none' }, { transform: 'rotateX(94deg)' }], { duration: 820, delay: i * 46, easing: ROLL, fill: 'both' }));
+      Array.from(shown.children, (s, i) => s.animate([{ transform: 'rotateX(-94deg)' }, { transform: 'none' }], { duration: 820, delay: i * 46, easing: ROLL, fill: 'both' }));
+      setTimeout(() => old.remove(), 1400);
+    } else if (old) old.remove();
+    setTimeout(turn, 1100 + (parseFloat(getComputedStyle(root).getPropertyValue('--hold')) || 1) * 1000);
+  };
+  turn();
+});
+</script>

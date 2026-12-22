@@ -1,0 +1,97 @@
+<!--
+{
+  "name": "Delivery trail",
+  "about": "Checkout steps as a street: the bakery, the post box, the clock and your front door.",
+  "motion": "The van drives to each step on wheels that turn at the right rate, brakes, and the thing it stopped beside pops into color.",
+  "notes": ["Steps are real buttons with aria-current, so the trail also works as navigation between checkout pages.", "One number, --at, places the van, turns the wheels and fills the road."],
+  "tags": ["checkout", "steps", "progress", "delivery", "van", "stepper", "navigation"],
+  "size": "w",
+  "frame": [592, 220],
+  "ground": "blush",
+  "controls": [
+    { "var": "--c1", "label": "Van and road", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Street", "type": "color", "role": "accent" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 }
+  ],
+  "demo": { "click": ".delivery-trail-step", "every": 2100 }
+}
+-->
+<style>
+.delivery-trail {
+  --c1: #2034cb;
+  --c2: #ff5a36;
+  --speed: 1;
+  --at: 0;
+  --go: calc(1.05s / var(--speed)) cubic-bezier(.65, 0, .3, 1);
+  position: relative;
+  width: 592px;
+  height: 220px;
+  color: #121211;
+}
+.delivery-trail-card { position: absolute; inset: 5px 8px 19px; padding-left: 8px; border-radius: 22px; background: #fffaf7; box-shadow: 0 20px 24px -14px rgb(110 42 26 / .5), 0 3px 6px rgb(110 42 26 / .14); }
+.delivery-trail svg { display: block; overflow: visible; }
+.delivery-trail-sky { position: absolute; inset: 0 0 auto; height: 123px; border-radius: 22px 22px 0 0; overflow: hidden; background: color-mix(in oklab, var(--c2) 13%, #fffaf7); }
+.delivery-trail-sky svg { width: 576px; height: 123px; }
+.delivery-trail-road { position: absolute; left: 16px; right: 16px; top: 118px; height: 10px; border-radius: 5px; background: color-mix(in oklab, var(--c1) 20%, #fffaf7); overflow: hidden; }
+.delivery-trail-road::before { content: ""; position: absolute; inset: 0; border-radius: 5px; background: var(--c1); transform: translateX(calc((3 - var(--at)) * -138px)); transition: transform var(--go); }
+.delivery-trail-van { position: absolute; z-index: 1; left: 79px; top: 61px; width: 77px; transform: translateX(calc(var(--at) * 138px)); transition: transform var(--go); }
+.delivery-trail-turn { transition: transform calc(.26s / var(--speed)); }
+.delivery-trail-van.is-back .delivery-trail-turn { transform: scaleX(-1); }
+.delivery-trail-wheel { transform-box: fill-box; transform-origin: center; transform: rotate(calc(var(--at) * 883deg)); transition: transform var(--go); }
+.delivery-trail-van.is-back .delivery-trail-wheel { transform: rotate(calc(var(--at) * -883deg)); }
+.delivery-trail-body { transform-origin: 70px 64px; }
+.delivery-trail-steps { display: flex; margin: 0; padding: 0; list-style: none; }
+.delivery-trail-step { position: relative; width: 138px; height: 196px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.delivery-trail-step:focus-visible { outline: 3px solid var(--c1); outline-offset: -2px; border-radius: 14px; }
+.delivery-trail-step svg { position: absolute; left: 8px; top: 20px; width: 62px; height: 98px; transform-origin: 50% 100%; transition: transform calc(.6s / var(--speed)) cubic-bezier(.3, 1.9, .5, 1); transition-delay: 0s; }
+.delivery-trail-step:hover svg { transform: scale(1.05); }
+.delivery-trail-full { opacity: 0; transition: opacity calc(.3s / var(--speed)); }
+.delivery-trail-step.is-on .delivery-trail-full { opacity: 1; }
+.delivery-trail-step.is-on svg { transform: scale(1.1); transition-delay: calc(.5s / var(--speed)); }
+.delivery-trail-step.is-on .delivery-trail-full { transition-delay: calc(.5s / var(--speed)); }
+.delivery-trail-step b, .delivery-trail-step small { position: absolute; left: 9px; white-space: nowrap; }
+.delivery-trail-step b { top: 137px; font-size: 19px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
+.delivery-trail-step small { top: 161px; font-size: 14px; line-height: 1.2; color: #4d3a35; }
+@media (prefers-reduced-motion: reduce) {
+  .delivery-trail *, .delivery-trail-road::before { transition: none !important; }
+}
+</style>
+
+<div class="delivery-trail"><div class="delivery-trail-card">
+  <div class="delivery-trail-sky" aria-hidden="true"><svg viewBox="0 0 576 123"><path d="M0 123V74h28V60l22-17 22 17v14h30V52h46v18l20-16 20 16v53zM206 123V66l24-19 24 19v-8h52v24l22-17 22 17v41zM372 123V58h44v16l24-18 24 18v49zM486 123V72h16l22-18 22 18v-16h30v67z" fill="color-mix(in oklab, var(--c2) 21%, #fffaf7)"/><g fill="#fffaf7"><path d="M92 30a9 9 0 0 1 1-18 15 15 0 0 1 28 3 8 8 0 0 1 1 15zM340 26a8 8 0 0 1 1-16 13 13 0 0 1 25 3 7 7 0 0 1 1 13zM506 34a7 7 0 0 1 1-14 12 12 0 0 1 22 2 6 6 0 0 1 1 12z"/></g></svg></div>
+  <div class="delivery-trail-road"></div>
+  <ol class="delivery-trail-steps">
+    <li><button class="delivery-trail-step is-on" type="button" aria-current="step">
+      <svg viewBox="0 0 64 100" aria-hidden="true"><g id="delivery-trail-shop"><path d="M5 38h54v62H5z" fill="var(--wl, #fffaf7)"/><path d="M12 56h22v26H12z" fill="var(--g, #f0c3b6)"/><path d="M40 56h13v44H40z" fill="var(--d, #e9ab9b)"/><path d="M0 26h64l-3 16a6 6 0 0 1-12 1 6 6 0 0 1-12 0 6 6 0 0 1-11 0 6 6 0 0 1-12 0A6 6 0 0 1 3 42z" fill="var(--a, #e9ab9b)"/><path d="M13 26h13v17a6 6 0 0 1-12 0zM38 26h12l-1 17a6 6 0 0 1-12 0z" fill="var(--b, #f8d9cf)"/><path d="M8 14h48v12H8z" fill="var(--d, #e9ab9b)"/><path d="M16 76q0-9 9-9t9 9z" fill="var(--l, #e9ab9b)"/></g><g class="delivery-trail-full" style="--wl: #fff8ef; --g: #bfe0f2; --d: color-mix(in oklab, var(--c1) 88%, #000); --a: var(--c2); --b: #fff8ef; --l: #d58a3c"><use href="#delivery-trail-shop"/></g></svg>
+      <b>Basket</b><small>Two sourdough</small></button></li>
+    <li><button class="delivery-trail-step" type="button">
+      <svg viewBox="0 0 64 100" aria-hidden="true"><g id="delivery-trail-post"><path d="M27 62h10v38H27z" fill="var(--p, #d79583)"/><path d="M6 62V45a15 15 0 0 1 15-15h26a13 13 0 0 1 13 13v19z" fill="var(--a, #e9ab9b)"/><path d="M6 62V45a14 14 0 0 1 28 0v17z" fill="var(--b, #f8d9cf)"/><path d="M12 46h16v5H12z" fill="var(--p, #d79583)"/><path d="M46 45V18h16v11H50v16z" fill="var(--f, #d79583)"/></g><g class="delivery-trail-full" style="--p: #41506b; --a: var(--c2); --b: color-mix(in oklab, var(--c2) 78%, #000); --f: var(--c1)"><use href="#delivery-trail-post"/></g></svg>
+      <b>Address</b><small>14 Quay Street</small></button></li>
+    <li><button class="delivery-trail-step" type="button">
+      <svg viewBox="0 0 64 100" aria-hidden="true"><g id="delivery-trail-time"><path d="M28 54h9v38h-9zM18 90h29v10H18z" fill="var(--p, #d79583)"/><circle cx="32" cy="32" r="28" fill="var(--a, #e9ab9b)"/><circle cx="32" cy="32" r="21" fill="var(--b, #f8d9cf)"/><path d="M32 18v14l10 7" fill="none" stroke="var(--p, #d79583)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g><g class="delivery-trail-full" style="--p: #28324a; --a: var(--c1); --b: #fff8ef"><use href="#delivery-trail-time"/></g></svg>
+      <b>Time</b><small>Friday, 8 to 10</small></button></li>
+    <li><button class="delivery-trail-step" type="button">
+      <svg viewBox="0 0 64 100" aria-hidden="true"><g id="delivery-trail-home"><path d="M43 16h11v22H43z" fill="var(--p, #d79583)"/><path d="M8 44L32 24l24 20v56H8z" fill="var(--wl, #fffaf7)"/><path d="M32 14L0 42l6 8 26-23 26 23 6-8z" fill="var(--a, #e9ab9b)"/><path d="M22 100V74a10 10 0 0 1 20 0v26z" fill="var(--d, #e9ab9b)"/><path d="M25 46h14v11H25z" fill="var(--g, #f0c3b6)"/></g><g class="delivery-trail-full" style="--p: #41506b; --wl: #fff1c9; --a: color-mix(in oklab, var(--c1) 88%, #000); --d: var(--c2); --g: #bfe0f2"><use href="#delivery-trail-home"/></g></svg>
+      <b>Paid</b><small>Thank you</small></button></li>
+  </ol>
+  <div class="delivery-trail-van" aria-hidden="true"><div class="delivery-trail-turn"><svg viewBox="0 0 92 80">
+    <g class="delivery-trail-body"><path d="M2 16a7 7 0 0 1 7-7h49v55H8a6 6 0 0 1-6-6z" fill="color-mix(in oklab, var(--c1) 88%, #fff)"/><path d="M56 22h15q6 0 9 6l7 14q3 5 3 9v8a5 5 0 0 1-5 5H56z" fill="var(--c1)"/><path d="M63 28h8q3 0 4 3l6 12H63z" fill="#cfeafa"/><path d="M2 50h88v9a5 5 0 0 1-5 5H8a6 6 0 0 1-6-6z" fill="color-mix(in oklab, var(--c1) 78%, #000)"/><path d="M13 38q0-15 17-15t17 15q0 4-4 4H17q-4 0-4-4z" fill="#f0b35f"/><path d="M22 36l4-8M30 36l4-8M38 36l3-6" stroke="#9a5a20" stroke-width="2.6" stroke-linecap="round"/><path d="M84 47h6v6h-6z" fill="#ffdf8e"/></g>
+    <g class="delivery-trail-wheel"><circle cx="21" cy="64" r="10" fill="#1b1a19"/><circle cx="21" cy="64" r="4.5" fill="#e9e4da"/><path d="M21 56v16M13 64h16" stroke="#e9e4da" stroke-width="1.6"/></g><g class="delivery-trail-wheel"><circle cx="70" cy="64" r="10" fill="#1b1a19"/><circle cx="70" cy="64" r="4.5" fill="#e9e4da"/><path d="M70 56v16M62 64h16" stroke="#e9e4da" stroke-width="1.6"/></g>
+  </svg></div></div>
+</div></div>
+<script>
+document.querySelectorAll('.delivery-trail').forEach(root => {
+  const steps = [...root.querySelectorAll('.delivery-trail-step')], van = root.querySelector('.delivery-trail-van');
+  let at = 0;
+  steps.forEach((step, i) => step.addEventListener('click', () => {
+    if (i === at) return;
+    van.classList.toggle('is-back', i < at);
+    at = i;
+    root.style.setProperty('--at', at);
+    steps.forEach((s, n) => { s.classList.toggle('is-on', n <= at); if (n === at) s.setAttribute('aria-current', 'step'); else s.removeAttribute('aria-current'); });
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    root.querySelector('.delivery-trail-body').animate([{ transform: 'none' }, { transform: 'rotate(-3deg)', offset: .18 }, { transform: 'rotate(-1deg)', offset: .5 }, { transform: 'rotate(4deg)', offset: .72 }, { transform: 'rotate(-1.5deg)', offset: .87 }, { transform: 'none' }], { duration: 1400 / speed, easing: 'ease-in-out' });
+  }));
+});
+</script>

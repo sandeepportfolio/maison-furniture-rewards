@@ -1,0 +1,101 @@
+<!--
+{
+  "name": "Droplet switch",
+  "about": "A pinched two-way switch for choosing pickup or delivery, with a drop of paint as the thumb.",
+  "motion": "The drop drains out of one side, squeezes through the narrow waist and wells up in the other with a wobble.",
+  "notes": [
+    "The liquid look is an SVG filter: blur the shapes, then sharpen the alpha channel. Keep the icons outside the filtered group.",
+    "Only the checkbox carries state. Off means the first label, on means the second."
+  ],
+  "tags": ["toggle", "switch", "liquid", "gooey", "delivery", "pickup"],
+  "size": "s",
+  "frame": [216, 148],
+  "ground": "blush",
+  "controls": [
+    { "var": "--c1", "label": "Track", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Drop", "type": "color", "role": "accent" },
+    { "key": "off", "label": "Left label", "type": "text", "max": 10 },
+    { "key": "on", "label": "Right label", "type": "text", "max": 10 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "toggle": ".droplet-switch-input", "every": 2000 },
+  "credit": { "by": "njesenberger", "url": "https://uiverse.io/njesenberger/friendly-otter-40", "license": "MIT", "copyright": "Copyright (c) 2023 Uiverse.io" }
+}
+-->
+<style>
+.droplet-switch {
+  --c1: #8a2f5c;
+  --c2: #ffdf8e;
+  --speed: 1;
+  --t: calc(.95s / var(--speed));
+  --spring: linear(0, .158, .499, .853, 1.09, 1.15, 1.12, 1.05, .99, .96, .965, .985, 1.004, 1.008, 1);
+  position: relative;
+  display: block;
+  width: 216px;
+  height: 148px;
+  font: inherit;
+  color: color-mix(in oklab, var(--c1) 55%, #000);
+  cursor: pointer;
+}
+.droplet-switch-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.droplet-switch-art { position: absolute; left: 0; top: 2px; width: 216px; height: 114px; overflow: visible; border-radius: 60px; }
+.droplet-switch-input:focus-visible + .droplet-switch-art { outline: 3px solid currentColor; outline-offset: 3px; }
+.droplet-switch-track { fill: var(--c1); }
+.droplet-switch-lip { fill: none; stroke: color-mix(in oklab, var(--c1) 62%, #000); stroke-width: 9; }
+.droplet-switch-sill { fill: none; stroke: #fff; stroke-opacity: .55; stroke-width: 3; }
+.droplet-switch-drop { fill: var(--c2); }
+.droplet-switch-drop rect { transform-box: fill-box; transform-origin: center; }
+.droplet-switch-bridge { transition: transform calc(var(--t) * .72) cubic-bezier(.65, 0, .3, 1); }
+.droplet-switch-left { transition: transform var(--t) var(--spring) calc(var(--t) * .22); }
+.droplet-switch-right { transform: scale(0); transition: transform calc(var(--t) * .5) cubic-bezier(.5, 0, .4, 1); }
+.droplet-switch-icon { fill: none; stroke: var(--c2); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .8; transform-box: fill-box; transform-origin: center; transition: stroke .25s calc(var(--t) * .16), opacity .25s, transform var(--t) var(--spring); }
+.droplet-switch-pickup { stroke: color-mix(in oklab, var(--c1) 74%, #000); opacity: 1; }
+.droplet-switch-delivery { transform: scale(.82); }
+.droplet-switch-shine { fill: none; stroke: #fff; stroke-width: 7; stroke-linecap: round; opacity: .75; transition: transform calc(var(--t) * .8) cubic-bezier(.65, 0, .3, 1), opacity .15s; }
+.droplet-switch-word { position: absolute; bottom: 0; width: 50%; font-size: 17px; line-height: 22px; font-weight: 600; text-align: center; opacity: .82; transition: opacity .3s, transform var(--t) var(--spring); }
+.droplet-switch-word:nth-of-type(1) { left: 1px; opacity: 1; transform: translateY(-3px); }
+.droplet-switch-word:nth-of-type(2) { right: 1px; }
+.droplet-switch-input:checked ~ .droplet-switch-art .droplet-switch-bridge { transform: translateX(150px); }
+.droplet-switch-input:checked ~ .droplet-switch-art .droplet-switch-left { transform: scale(0); transition: transform calc(var(--t) * .5) cubic-bezier(.5, 0, .4, 1); }
+.droplet-switch-input:checked ~ .droplet-switch-art .droplet-switch-right { transform: none; transition: transform var(--t) var(--spring) calc(var(--t) * .22); }
+.droplet-switch-input:checked ~ .droplet-switch-art .droplet-switch-pickup { stroke: var(--c2); opacity: .8; transform: scale(.82); }
+.droplet-switch-input:checked ~ .droplet-switch-art .droplet-switch-delivery { stroke: color-mix(in oklab, var(--c1) 74%, #000); opacity: 1; transform: none; }
+.droplet-switch-input:checked ~ .droplet-switch-art .droplet-switch-shine { transform: translateX(150px); }
+.droplet-switch-input:checked ~ .droplet-switch-word:nth-of-type(1) { opacity: .82; transform: none; }
+.droplet-switch-input:checked ~ .droplet-switch-word:nth-of-type(2) { opacity: 1; transform: translateY(-3px); }
+@media (prefers-reduced-motion: reduce) {
+  .droplet-switch * { transition-duration: .01s; transition-delay: 0s; }
+}
+</style>
+
+<label class="droplet-switch">
+  <input class="droplet-switch-input" type="checkbox" role="switch" aria-label="Delivery instead of pickup">
+  <svg class="droplet-switch-art" viewBox="0 -6 292 154" aria-hidden="true">
+    <defs>
+      <path id="droplet-switch-shape" d="M71 142C31.8 142 0 110.2 0 71S31.8 0 71 0C110.2 0 119 30 146 30S182 0 221 0S292 31.8 292 71S260.2 142 221 142S173 112 146 112S110.2 142 71 142Z"/>
+      <clipPath id="droplet-switch-clip"><use href="#droplet-switch-shape"/></clipPath>
+      <filter id="droplet-switch-goo" x="-10%" y="-20%" width="120%" height="150%">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="b"/>
+        <feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8" result="g"/>
+        <feOffset in="g" dx="3" dy="9" result="o"/><feGaussianBlur in="o" stdDeviation="4" result="s"/>
+        <feColorMatrix in="s" values="0 0 0 0 .1  0 0 0 0 0  0 0 0 0 .05  0 0 0 .5 0" result="d"/>
+        <feMerge><feMergeNode in="d"/><feMergeNode in="g"/></feMerge>
+      </filter>
+    </defs>
+    <use class="droplet-switch-sill" href="#droplet-switch-shape" y="2.5"/>
+    <use class="droplet-switch-track" href="#droplet-switch-shape"/>
+    <g clip-path="url(#droplet-switch-clip)">
+      <use class="droplet-switch-lip" href="#droplet-switch-shape" x="1" y="2"/>
+      <g class="droplet-switch-drop" filter="url(#droplet-switch-goo)">
+        <rect class="droplet-switch-bridge" x="17" y="43" width="108" height="56" rx="28"/>
+        <rect class="droplet-switch-left" x="14" y="14" width="114" height="114" rx="57"/>
+        <rect class="droplet-switch-right" x="164" y="14" width="114" height="114" rx="57"/>
+      </g>
+    </g>
+    <path class="droplet-switch-shine" d="M31 58C35 45 43 36 53 31"/>
+    <path class="droplet-switch-icon droplet-switch-pickup" d="M49 60h44l4 38H45zM59 66V56a12 12 0 0 1 24 0v10"/>
+    <path class="droplet-switch-icon droplet-switch-delivery" d="M187 51h40v39h-40zM227 62h15l12 14v14h-27zM205 95a6 6 0 1 1-12 0a6 6 0 0 1 12 0zM247 95a6 6 0 1 1-12 0a6 6 0 0 1 12 0z"/>
+  </svg>
+  <span class="droplet-switch-word" data-edit="off">Pickup</span>
+  <span class="droplet-switch-word" data-edit="on">Delivery</span>
+</label>

@@ -1,0 +1,108 @@
+<!--
+{
+  "name": "Bakery counter",
+  "about": "A quantity stepper built like an old shop counter, with number drums, two push buttons and quick packs.",
+  "motion": "The drums roll to the new number like an odometer, spin further for a bigger jump and settle with a small knock.",
+  "notes": [
+    "Each drum is ten faces on a 3D cylinder, 36 degrees apart. The script only turns the cylinder.",
+    "A real number input lies over the drums, so typing and the arrow keys work."
+  ],
+  "tags": ["stepper", "quantity", "number", "odometer", "cart", "bakery"],
+  "size": "s",
+  "frame": [230, 162],
+  "ground": "clay",
+  "controls": [
+    { "var": "--c1", "label": "Buttons", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Case", "type": "color" },
+    { "var": "--c3", "label": "Drums", "type": "color" },
+    { "key": "item", "label": "Item", "type": "text", "max": 18 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "toggle": ".loaf-counter-pick", "every": 2100 }
+}
+-->
+<style>
+.loaf-counter {
+  --c1: #ff5a36;
+  --c2: #23211e;
+  --c3: #fbf4e2;
+  --speed: 1;
+  position: relative;
+  width: 226px;
+  height: 158px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: #1d130a;
+  text-align: center;
+}
+.loaf-counter-item { display: block; height: 26px; font-size: 19px; line-height: 22px; font-weight: 700; }
+.loaf-counter-case { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 88px; padding: 0 10px; border-radius: 24px; background: linear-gradient(165deg, color-mix(in oklab, var(--c2) 80%, #fff), var(--c2) 30%, color-mix(in oklab, var(--c2) 84%, #000)); box-shadow: 1px 1.5px 0 rgb(255 255 255 / .3) inset, 0 -3px 0 rgb(0 0 0 / .35) inset, 5px 11px 13px -3px rgb(58 24 0 / .5); }
+.loaf-counter-step { position: relative; flex: none; width: 46px; height: 50px; margin: 0; padding: 0 0 5px; border: 0; border-radius: 23px; font: inherit; color: color-mix(in oklab, var(--c1) 12%, #100502); background: color-mix(in oklab, var(--c1) 60%, #000); box-shadow: 0 0 0 3px rgb(0 0 0 / .45); cursor: pointer; }
+.loaf-counter-cap { display: grid; place-items: center; height: 45px; border-radius: 23px; background: linear-gradient(155deg, color-mix(in oklab, var(--c1) 62%, #fff), var(--c1) 45%); transition: transform .28s linear(0, .6 25%, 1.12 50%, .97 75%, 1); }
+.loaf-counter-step:hover .loaf-counter-cap { transform: translateY(1px); }
+.loaf-counter-step:active .loaf-counter-cap, .loaf-counter-step[data-down] .loaf-counter-cap { transform: translateY(5px); transition-duration: .05s; }
+.loaf-counter-step svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; }
+.loaf-counter-step:focus-visible, .loaf-counter-window:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
+.loaf-counter-window { position: relative; display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: #000; }
+.loaf-counter-value { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: text; }
+.loaf-counter-slot { position: relative; display: block; width: 44px; height: 64px; overflow: hidden; border-radius: 7px; perspective: 420px; background: color-mix(in oklab, var(--c3) 60%, #000); }
+.loaf-counter-slot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(rgb(28 14 2 / .72), rgb(28 14 2 / .1) 24%, rgb(255 255 255 / .28) 38%, transparent 54%, rgb(28 14 2 / .16) 74%, rgb(28 14 2 / .8)); }
+.loaf-counter-drum { position: absolute; inset: 0; transform-style: preserve-3d; transform: translateZ(-98.5px) rotateX(calc(var(--p, 0) * 36deg)); transition: transform calc(var(--t, .7s) / var(--speed)) linear(0, .06, .22, .45, .68, .86, .98, 1.035, 1.045, 1.03, 1.01, .997, .995, 1); }
+.loaf-counter-drum i { position: absolute; inset: 0; font-size: 50px; line-height: 64px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; color: #1f1a14; background: var(--c3); box-shadow: 0 -.5px 0 rgb(60 40 10 / .35) inset; backface-visibility: hidden; -webkit-backface-visibility: hidden; transform: rotateX(calc(var(--n) * -36deg)) translateZ(98.5px); }
+.loaf-counter-packs { display: flex; justify-content: space-between; margin-top: 13px; }
+.loaf-counter-pack { position: relative; padding: 0 9px; border-radius: 16px; font-size: 14px; line-height: 31px; font-weight: 600; white-space: nowrap; background: rgb(255 255 255 / .26); cursor: pointer; transition: background-color .25s, color .25s; }
+.loaf-counter-pack:hover { background: rgb(255 255 255 / .42); }
+.loaf-counter-pick { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.loaf-counter-pack:has(:checked) { color: #fff; background: var(--c2); }
+.loaf-counter-pack:has(:focus-visible) { outline: 3px solid #fff; outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) {
+  .loaf-counter-drum, .loaf-counter-cap { transition: none; }
+}
+</style>
+
+<fieldset class="loaf-counter" aria-label="Quantity">
+  <span class="loaf-counter-item" data-edit="item">Almond croissants</span>
+  <div class="loaf-counter-case">
+    <button class="loaf-counter-step" type="button" value="-1" aria-label="One fewer"><span class="loaf-counter-cap"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 11h14"/></svg></span></button>
+    <label class="loaf-counter-window">
+      <input class="loaf-counter-value" type="number" inputmode="numeric" min="0" max="99" value="6" aria-label="How many">
+      <span class="loaf-counter-slot" aria-hidden="true"><span class="loaf-counter-drum"><i style="--n:0">0</i><i style="--n:1">1</i><i style="--n:2">2</i><i style="--n:3">3</i><i style="--n:4">4</i><i style="--n:5">5</i><i style="--n:6">6</i><i style="--n:7">7</i><i style="--n:8">8</i><i style="--n:9">9</i></span></span>
+      <span class="loaf-counter-slot" aria-hidden="true"><span class="loaf-counter-drum" style="--p:6"><i style="--n:0">0</i><i style="--n:1">1</i><i style="--n:2">2</i><i style="--n:3">3</i><i style="--n:4">4</i><i style="--n:5">5</i><i style="--n:6">6</i><i style="--n:7">7</i><i style="--n:8">8</i><i style="--n:9">9</i></span></span>
+    </label>
+    <button class="loaf-counter-step" type="button" value="1" aria-label="One more"><span class="loaf-counter-cap"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M4 11h14M11 4v14"/></svg></span></button>
+  </div>
+  <div class="loaf-counter-packs">
+    <label class="loaf-counter-pack"><input class="loaf-counter-pick" type="radio" name="loaf-counter-pack" value="6" checked>Half dozen</label>
+    <label class="loaf-counter-pack"><input class="loaf-counter-pick" type="radio" name="loaf-counter-pack" value="12">Dozen</label>
+    <label class="loaf-counter-pack"><input class="loaf-counter-pick" type="radio" name="loaf-counter-pack" value="24">2 dozen</label>
+  </div>
+</fieldset>
+
+<script>
+document.querySelectorAll('.loaf-counter').forEach(root => {
+  const field = root.querySelector('.loaf-counter-value');
+  const drums = [...root.querySelectorAll('.loaf-counter-drum')], picks = [...root.querySelectorAll('.loaf-counter-pick')];
+  let now = 6;
+  const set = (value, typing) => {
+    const next = Math.min(99, Math.max(0, Math.round(value) || 0)), jump = Math.abs(next - now);
+    drums.forEach((drum, i) => {
+      drum.style.setProperty('--t', Math.min(1.7, .55 + jump * .06) + 's');
+      drum.style.setProperty('--p', i ? next : Math.floor(next / 10));
+    });
+    now = next;
+    if (!typing) field.value = next;
+    picks.forEach(pick => { pick.checked = +pick.value === next; });
+  };
+  root.addEventListener('input', event => {
+    if (event.target === field) set(field.value, true);
+    else if (picks.includes(event.target)) set(+event.target.value);
+  });
+  field.addEventListener('blur', () => { field.value = now; });
+  root.querySelectorAll('.loaf-counter-step').forEach(button => button.addEventListener('click', () => {
+    set(now + +button.value);
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+  }));
+});
+</script>

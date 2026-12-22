@@ -1,0 +1,118 @@
+<!--
+{
+  "name": "Koi dock",
+  "about": "A glass icon dock laid over a pond, with two koi swimming under it.",
+  "motion": "The icons swell in a wave that follows the big fish as it passes beneath. Point at the dock and the wave follows you instead.",
+  "notes": [
+    "Each icon is pushed sideways by the growth of its neighbours, so the gaps stay even through the wave.",
+    "The dock is a real toolbar: every icon is a button with a name."
+  ],
+  "tags": ["dock", "toolbar", "navigation", "icons", "koi", "pond", "glass"],
+  "size": "w",
+  "frame": [540, 190],
+  "ground": "pine",
+  "controls": [
+    { "var": "--c1", "label": "Koi", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Lily pads", "type": "color", "role": "accent" },
+    { "var": "--swell", "label": "Swell", "type": "range", "min": 0, "max": 0.5, "step": 0.02 },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 20, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.glass-dock {
+  --c1: #ff5a36;
+  --c2: #a9e3c6;
+  --swell: .36;
+  --frost: 5px;
+  --speed: 1;
+  position: relative;
+  width: 540px;
+  height: 190px;
+}
+.glass-dock-pond { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.glass-dock-pad { transform-box: fill-box; transform-origin: center; animation: glass-dock-float calc(7s / var(--speed)) cubic-bezier(.65, 0, .35, 1) infinite alternate; }
+.glass-dock-pad:nth-of-type(2n) { animation-direction: alternate-reverse; animation-duration: calc(9s / var(--speed)); }
+.glass-dock-ring { transform-box: fill-box; transform-origin: center; opacity: 0; animation: glass-dock-ring calc(5s / var(--speed)) cubic-bezier(.22, 1, .36, 1) infinite; }
+.glass-dock-ring + .glass-dock-ring { animation-delay: calc(-2.3s / var(--speed)); }
+.glass-dock-tail { transform-origin: -56px 0; animation: glass-dock-swish calc(.8s / var(--speed)) ease-in-out infinite alternate; }
+.glass-dock-fin { transform-origin: 26px 0; animation: glass-dock-fan calc(1.6s / var(--speed)) ease-in-out infinite alternate; }
+.glass-dock-bar { position: absolute; left: 24px; top: 54px; box-sizing: border-box; display: flex; justify-content: center; align-items: flex-end; gap: 14px; width: 492px; height: 88px; padding: 16px; border-radius: 30px; background: linear-gradient(165deg, #ffffff66, #ffffff1f 45%, #ffffff3d); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.7) brightness(1.08); backdrop-filter: blur(var(--frost)) saturate(1.7) brightness(1.08); box-shadow: inset 0 1px 0 #ffffffe6, inset 1px 0 0 #ffffff73, inset 0 -1px 0 #ffffff4d, inset 0 -22px 24px -22px #ffffffa6, 0 1px 2px #0005, 0 22px 28px -14px #020c08e0; }
+.glass-dock-btn { position: relative; flex: none; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 17px; background: linear-gradient(#fffefb, #ebe6da); color: #121211; cursor: pointer; transform-origin: 50% 100%; will-change: transform; box-shadow: inset 0 1px 0 #fff, inset 0 -1px 1px #0000001f, 0 7px 9px -4px #020c0899; }
+.glass-dock-btn::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(color-mix(in oklab, var(--c1) 58%, #fff), color-mix(in oklab, var(--c1) 78%, #fff)); opacity: var(--on, 0); }
+.glass-dock-btn:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.glass-dock-btn svg { position: relative; display: block; width: 30px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.glass-dock-tip { position: absolute; left: 50%; bottom: calc(100% + 7px); padding: 3px 9px 4px; border-radius: 9px; background: #fff; color: #121211; font-size: 13px; font-weight: 500; line-height: 1.2; white-space: nowrap; transform: translate(-50%, 4px) scale(.9); transform-origin: 50% 100%; opacity: 0; transition: opacity .18s, transform .3s cubic-bezier(.22, 1, .36, 1); pointer-events: none; }
+.glass-dock-btn.is-near .glass-dock-tip, .glass-dock-btn:focus-visible .glass-dock-tip { opacity: 1; transform: translate(-50%, 0) scale(.86); }
+@keyframes glass-dock-float { from { transform: rotate(-7deg) translateX(-3px); } to { transform: rotate(8deg) translateX(4px); } }
+@keyframes glass-dock-ring { 0% { opacity: .55; transform: scale(.2); } 60%, 100% { opacity: 0; transform: scale(1); } }
+@keyframes glass-dock-swish { from { transform: rotate(-19deg); } to { transform: rotate(19deg); } }
+@keyframes glass-dock-fan { from { transform: scaleY(.8); } to { transform: scaleY(1.06); } }
+@media (prefers-reduced-motion: reduce) {
+  .glass-dock-pad, .glass-dock-ring, .glass-dock-tail, .glass-dock-fin { animation: none; }
+}
+</style>
+
+<div class="glass-dock">
+  <svg class="glass-dock-pond" viewBox="0 0 540 190" aria-hidden="true">
+    <defs>
+      <clipPath id="glass-dock-c"><path d="M80 0C72-19 42-28 8-25-24-22-46-10-62-4v8c16 6 38 18 70 21 34 3 64-6 72-25z"/></clipPath>
+      <g id="glass-dock-koi"><g class="glass-dock-tail"><path d="M-54 0c-16-4-30-22-46-26 5 10 7 18 7 26s-2 16-7 26c16-4 30-22 46-26z" fill="color-mix(in oklab, var(--c1) 35%, #fff8ee)"/></g><path class="glass-dock-fin" d="M36-20C28-38 10-48-6-48c4 14 14 26 28 28zM36 20C28 38 10 48-6 48c4-14 14-26 28-28z" fill="color-mix(in oklab, var(--c1) 30%, #fff8ee)"/><g clip-path="url(#glass-dock-c)"><path d="M-70-40H90V40H-70z" fill="#fff8ee"/><path d="M96-34C70-30 58-14 62 0s-6 30-26 22-14-22-24-30-6-30 10-32zM-6 4c14 4 12 26-6 26s-34-8-34-20 26-10 40-6zM-40-30c14 4 22 18 10 22s-34 4-40-6z" fill="var(--c1)"/><path d="M-60 0H40" stroke="#000" stroke-opacity=".12" stroke-width="3" stroke-linecap="round"/></g><circle cx="64" cy="-12" r="3.2" fill="#121211"/><circle cx="64" cy="12" r="3.2" fill="#121211"/></g>
+    </defs>
+    <g fill="none" stroke="var(--c2)" stroke-width="2"><circle class="glass-dock-ring" cx="372" cy="34" r="40"/><circle class="glass-dock-ring" cx="176" cy="162" r="34"/></g>
+    <g fill="#000" opacity=".32"><g class="glass-dock-shade"><ellipse rx="70" ry="22"/></g><g class="glass-dock-shade"><ellipse rx="48" ry="15"/></g></g>
+    <g class="glass-dock-fish"><use href="#glass-dock-koi"/></g>
+    <g class="glass-dock-fish"><use href="#glass-dock-koi" transform="scale(.66)"/></g>
+    <g fill="var(--c2)"><path class="glass-dock-pad" d="M38 34l31-13a34 34 0 1 0 3 17z"/><path class="glass-dock-pad" d="M508 164l-32 12a34 34 0 1 0-1-22z"/><path class="glass-dock-pad" d="M452 172l17-10a20 20 0 1 0 2 12z" fill="color-mix(in oklab, var(--c2) 70%, #0f3324)"/><path class="glass-dock-pad" d="M86 22l-14-9a17 17 0 1 0 0 19z" fill="color-mix(in oklab, var(--c2) 70%, #0f3324)"/></g>
+  </svg>
+  <div class="glass-dock-bar" role="toolbar" aria-label="Shortcuts">
+    <button class="glass-dock-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span class="glass-dock-tip">Home</span></button>
+    <button class="glass-dock-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 21v-7h-2V8c0-3 1-5 2-5z"/></svg><span class="glass-dock-tip">Menu</span></button>
+    <button class="glass-dock-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.5 3v4M15.5 3v4M9 15l2 2 4-4"/></svg><span class="glass-dock-tip">Book</span></button>
+    <button class="glass-dock-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 11a1.5 1.5 0 0 1-1.5 1h-9A1.5 1.5 0 0 1 6 19zM9 10.5V7a3 3 0 0 1 6 0v3.5"/></svg><span class="glass-dock-tip">Shop</span></button>
+    <button class="glass-dock-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6 7-11.5A7 7 0 0 0 5 9.5C5 15 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span class="glass-dock-tip">Find us</span></button>
+    <button class="glass-dock-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4H5.5A1.5 1.5 0 0 0 4 5.5C4 13.5 10.5 20 18.5 20a1.5 1.5 0 0 0 1.5-1.5v-3l-4.5-1.5-1.8 1.8a12 12 0 0 1-5.5-5.5L10 8.5z"/></svg><span class="glass-dock-tip">Call</span></button>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.glass-dock').forEach(root => {
+  const bar = root.querySelector('.glass-dock-bar'), icons = [...root.querySelectorAll('.glass-dock-btn')];
+  const fish = [...root.querySelectorAll('.glass-dock-fish')], shade = [...root.querySelectorAll('.glass-dock-shade')], big = icons.map(() => 0);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let speed = 1, swell = .36, clock = 1.4, last = 0, n = 0, pointer = null;
+  const swim = (i, a, r) => {
+    const x = 270 + r * Math.cos(a), y = 96 + 58 * Math.sin(2 * a), turn = Math.atan2(116 * Math.cos(2 * a), -r * Math.sin(a)) * 180 / Math.PI;
+    fish[i].setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${turn.toFixed(2)})`);
+    shade[i].setAttribute('transform', `translate(${(x + 8).toFixed(2)} ${(y + 13).toFixed(2)}) rotate(${turn.toFixed(2)})`);
+    return x;
+  };
+  const frame = now => {
+    if (!root.isConnected) return;
+    if (n++ % 20 === 0) { const s = getComputedStyle(root); speed = +s.getPropertyValue('--speed') || 1; swell = +s.getPropertyValue('--swell'); }
+    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+    if (!calm.matches) clock += dt * speed;
+    const lead = swim(0, clock * .52, 186);
+    swim(1, clock * .52 + 2.7, 200);
+    const mid = pointer === null ? lead : pointer, ease = 1 - Math.exp(-dt * 11);
+    let near = -1, best = 42;
+    icons.forEach((_, i) => {
+      const gap = Math.abs(95 + i * 70 - mid), to = gap < 130 ? (1 + Math.cos(gap / 130 * Math.PI)) / 2 : 0;
+      big[i] += (to - big[i]) * (n < 3 ? 1 : ease);
+      if (gap < best) { best = gap; near = i; }
+    });
+    const grow = big.map(b => b * swell * 56), all = grow.reduce((a, b) => a + b, 0);
+    let push = -all / 2;
+    icons.forEach((icon, i) => {
+      icon.style.transform = `translateX(${(push + grow[i] / 2).toFixed(2)}px) scale(${(1 + big[i] * swell).toFixed(4)})`;
+      icon.style.setProperty('--on', big[i].toFixed(3));
+      icon.classList.toggle('is-near', i === near);
+      push += grow[i];
+    });
+    requestAnimationFrame(frame);
+  };
+  bar.addEventListener('pointermove', e => { const b = root.getBoundingClientRect(); pointer = (e.clientX - b.left) / b.width * 540; });
+  bar.addEventListener('pointerleave', () => { pointer = null; });
+  requestAnimationFrame(frame);
+});
+</script>

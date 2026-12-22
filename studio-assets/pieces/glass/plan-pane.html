@@ -1,0 +1,78 @@
+<!--
+{
+  "name": "Lawn plan",
+  "about": "A price card in clear glass over a lawn that is being mown while you read it.",
+  "motion": "The mower works up and down six rows, passing under the glass and leaving a fresh stripe behind it. The grass and daisies grow back before the next cut.",
+  "notes": [
+    "The mower follows an offset-path and each stripe grows at exactly the same pace, so the cut edge always sits under the blades.",
+    "The mower leaves and re-enters outside the lawn, so the loop has no jump."
+  ],
+  "tags": ["pricing", "plan", "price card", "lawn", "garden", "service", "glass"],
+  "size": "t",
+  "frame": [270, 440],
+  "ground": "leaf",
+  "controls": [
+    { "var": "--c1", "label": "Grass", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Mower", "type": "color", "role": "accent" },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 2, "max": 24, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "plan", "label": "Plan", "type": "text", "max": 16 },
+    { "key": "price", "label": "Price", "type": "text", "max": 6 }
+  ]
+}
+-->
+<style>
+.plan-pane {
+  --c1: #1b7a55;
+  --c2: #ff5a36;
+  --frost: 7px;
+  --speed: 1;
+  --lap: calc(21s / var(--speed));
+  position: relative;
+  width: 270px;
+  height: 440px;
+  color: #121211;
+}
+.plan-pane-lawn { position: absolute; inset: 0; border-radius: 30px; overflow: hidden; background: color-mix(in oklab, var(--c1) 88%, #000); box-shadow: 0 18px 24px -14px color-mix(in srgb, var(--c1) 45%, #0a1c08cc); }
+.plan-pane-daisy { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plan-pane-row { position: absolute; top: -36px; width: 45.5px; height: 512px; transform-origin: 50% 100%; background: color-mix(in oklab, var(--c1) 66%, #dff0a8); animation: plan-pane-cut var(--lap) linear infinite; animation-delay: calc(var(--lap) * (var(--i) * .1698 - 1)); }
+.plan-pane-row:nth-of-type(even) { transform-origin: 50% 0; background: color-mix(in oklab, var(--c1) 86%, #dff0a8); }
+.plan-pane-mower { position: absolute; left: 0; top: 0; width: 46px; height: 46px; offset-path: path("M22 476V-36C22 -66 67 -66 67 -36V476C67 506 112 506 112 476V-36C112 -66 157 -66 157 -36V476C157 506 202 506 202 476V-36C202 -66 247 -66 247 -36V476"); offset-rotate: auto; animation: plan-pane-mow var(--lap) linear infinite; }
+.plan-pane-mower svg { display: block; width: 100%; overflow: visible; }
+.plan-pane-glass { position: absolute; left: 24px; right: 24px; top: 48px; bottom: 48px; box-sizing: border-box; display: flex; flex-direction: column; padding: 22px 20px 18px; border-radius: 26px; background: linear-gradient(158deg, #ffffffbf, #ffffff75 46%, #ffffff94); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.8); backdrop-filter: blur(var(--frost)) saturate(1.8); box-shadow: inset 0 1.5px 0 #fff, inset 1px 0 0 #ffffffb3, inset 0 -1px 0 #ffffff80, inset 0 -28px 30px -28px #fff, 0 1px 2px #0004, 0 24px 26px -14px color-mix(in srgb, var(--c1) 40%, #04120a); }
+.plan-pane-glass h3 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; }
+.plan-pane-cost { margin: 12px 0 0; font-size: 17px; line-height: 1; }
+.plan-pane-cost b { margin-right: 6px; font-size: 68px; font-weight: 500; line-height: .86; letter-spacing: -.06em; }
+.plan-pane-glass ul { flex: 1; display: grid; align-content: center; gap: 11px; margin: 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.25; }
+.plan-pane-glass li { display: flex; align-items: center; gap: 10px; }
+.plan-pane-glass li svg { flex: none; width: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.plan-pane-go { display: block; width: 100%; height: 52px; padding: 0; border: 0; border-radius: 16px; background: #121211; color: #fff; font: inherit; font-size: 17px; font-weight: 500; cursor: pointer; box-shadow: inset 0 1px 0 #fff5, 0 10px 12px -6px #0a1c08a6; transition: transform .2s cubic-bezier(.22, 1, .36, 1), background-color .2s; }
+.plan-pane-go:hover { background: color-mix(in oklab, var(--c1) 55%, #000); transform: translateY(-2px); }
+.plan-pane-go:active { transform: scale(.975); }
+.plan-pane-go:focus-visible { outline: 2.5px solid #121211; outline-offset: 3px; }
+@keyframes plan-pane-cut { 0% { transform: scaleY(0); opacity: 1; } 15.1%, 82% { transform: scaleY(1); opacity: 1; } 96% { transform: scaleY(1); opacity: 0; } 96.1%, 100% { transform: scaleY(0); opacity: 0; } }
+@keyframes plan-pane-mow { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .plan-pane-row, .plan-pane-mower { animation: none; }
+  .plan-pane-row:nth-of-type(n+4) { transform: scaleY(0); }
+  .plan-pane-mower { offset-distance: 53%; }
+}
+</style>
+
+<section class="plan-pane" aria-label="Lawn plan">
+  <div class="plan-pane-lawn" aria-hidden="true">
+    <svg class="plan-pane-daisy" viewBox="0 0 270 440"><defs><path id="plan-pane-d" d="M14 40h.1M33 118h.1M10 206h.1M30 300h.1M16 392h.1M60 22h.1M82 84h.1M64 190h.1M86 260h.1M58 352h.1M80 420h.1M108 60h.1M126 150h.1M104 240h.1M124 330h.1M106 410h.1M150 24h.1M172 110h.1M150 200h.1M174 290h.1M152 380h.1M196 70h.1M218 160h.1M198 250h.1M216 340h.1M200 424h.1M240 34h.1M260 122h.1M238 214h.1M258 306h.1M240 396h.1"/></defs><g fill="none" stroke-linecap="round"><use href="#plan-pane-d" stroke="#fff" stroke-width="18"/><use href="#plan-pane-d" stroke="#ffc93c" stroke-width="7"/></g></svg>
+    <i class="plan-pane-row" style="--i:0;left:0"></i><i class="plan-pane-row" style="--i:1;left:45px"></i><i class="plan-pane-row" style="--i:2;left:90px"></i><i class="plan-pane-row" style="--i:3;left:135px"></i><i class="plan-pane-row" style="--i:4;left:180px"></i><i class="plan-pane-row" style="--i:5;left:225px"></i>
+    <div class="plan-pane-mower"><svg viewBox="0 0 46 46"><path d="M2 12L-26 9M2 34L-26 37M-26 6V40" fill="none" stroke="#121211" stroke-width="4" stroke-linecap="round"/><path d="M0 3h11v7H0zM33 3h11v7H33zM0 36h11v7H0zM33 36h11v7H33z" fill="#121211"/><rect x="-1" y="6" width="48" height="34" rx="11" fill="var(--c2)"/><path d="M36 6a11 11 0 0 1 11 11v12a11 11 0 0 1-11 11z" fill="#000" opacity=".22"/><circle cx="21" cy="23" r="10" fill="#121211"/><circle cx="21" cy="23" r="4.5" fill="#fff8ea"/></svg></div>
+  </div>
+  <div class="plan-pane-glass">
+    <h3 data-edit="plan">Weekly mow</h3>
+    <p class="plan-pane-cost"><b data-edit="price">$45</b>a visit</p>
+    <ul>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6.5"/></svg>Edges trimmed</li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6.5"/></svg>Clippings taken</li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6.5"/></svg>Skip any week</li>
+    </ul>
+    <button class="plan-pane-go" type="button">Book a first cut</button>
+  </div>
+</section>

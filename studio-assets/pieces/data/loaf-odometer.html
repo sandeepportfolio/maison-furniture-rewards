@@ -1,0 +1,106 @@
+<!--
+{
+  "name": "Loaf counter wheels",
+  "about": "A running total on real number wheels, like the mileage in an old delivery van.",
+  "motion": "Each new batch spins the last wheel to its number. When a wheel passes nine it nudges the next one round with it.",
+  "notes": [
+    "The count is sample data. To show your own, delete the setTimeout(bake) lines and change the number in the markup: the wheels roll to it.",
+    "The wheels are real cylinders, ten faces each, turned with rotateX."
+  ],
+  "tags": ["odometer", "counter", "number", "total", "stats", "rolling digits", "bakery", "milestone"],
+  "size": "s",
+  "frame": [300, 206],
+  "ground": "#e0a11b",
+  "controls": [
+    { "var": "--c1", "label": "Case", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Last wheel", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Wheels", "type": "color" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2.5, "step": 0.05 },
+    { "key": "label", "label": "Label", "type": "text", "max": 24 },
+    { "key": "count", "label": "Count", "type": "text", "max": 6 }
+  ]
+}
+-->
+<style>
+.loaf-odometer {
+  --c1: #2034cb;
+  --c2: #ff5a36;
+  --c3: #fbf6ea;
+  --speed: 1;
+  position: relative;
+  width: 300px;
+  height: 206px;
+}
+.loaf-odometer-case { position: absolute; left: 4px; top: 4px; width: 288px; height: 182px; border-radius: 26px; background: linear-gradient(145deg, color-mix(in oklab, var(--c1) 74%, #fff), var(--c1) 38%, color-mix(in oklab, var(--c1) 84%, #000)); box-shadow: 0 1.5px 0 rgb(255 255 255 / .5) inset, 0 -4px 0 rgb(0 0 0 / .24) inset, 0 5px 0 color-mix(in oklab, var(--c1) 54%, #000), 8px 20px 18px -4px rgb(78 44 0 / .55); }
+.loaf-odometer-label { position: absolute; left: 22px; right: 22px; top: 15px; margin: 0; font-size: 21px; line-height: 28px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; color: #fff; }
+.loaf-odometer-count { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.loaf-odometer-window { position: absolute; left: 16px; right: 16px; top: 54px; height: 108px; overflow: hidden; border-radius: 13px; background: #0b0a0d; box-shadow: 0 0 0 3px color-mix(in oklab, var(--c1) 50%, #000), 0 5px 0 rgb(255 255 255 / .22); }
+.loaf-odometer-wheels { position: absolute; inset: 0 4px; display: flex; gap: 3px; perspective: 640px; }
+.loaf-odometer-wheel { position: relative; flex: 1; transform-style: preserve-3d; }
+.loaf-odometer-wheel i { position: absolute; left: 0; right: 0; top: 50%; height: 0; font-style: normal; transform-style: preserve-3d; }
+.loaf-odometer-wheel b { position: absolute; left: 0; right: 0; top: -29px; height: 58.4px; font-size: 57px; line-height: 57px; font-weight: 700; letter-spacing: -.04em; text-align: center; font-variant-numeric: tabular-nums; color: #17151a; background: var(--c3); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.loaf-odometer-wheel:last-child b { color: #17151a; background: var(--c2); }
+.loaf-odometer-window::after { content: ""; position: absolute; inset: 0; border-radius: 13px; background: linear-gradient(rgb(0 0 0 / .82), rgb(0 0 0 / .3) 17%, transparent 36%, rgb(255 255 255 / .2) 44%, transparent 56%, rgb(0 0 0 / .26) 80%, rgb(0 0 0 / .78)); box-shadow: 0 5px 9px rgb(0 0 0 / .6) inset; }
+@media (prefers-reduced-motion: reduce) {
+  .loaf-odometer-wheel i { transition: none; }
+}
+</style>
+
+<div class="loaf-odometer">
+  <div class="loaf-odometer-case">
+    <p class="loaf-odometer-label" data-edit="label">Loaves baked since May</p>
+    <p class="loaf-odometer-count" data-edit="count">04786</p>
+    <div class="loaf-odometer-window" role="img" aria-label="Sample count"><div class="loaf-odometer-wheels"></div></div>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.loaf-odometer').forEach(root => {
+  const source = root.querySelector('.loaf-odometer-count'), box = root.querySelector('.loaf-odometer-wheels');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), R = 89.6;
+  const batches = [7, 12, 3, 24, 9, 6];
+  let wheels = [], text = '', from = 0, to = 0, start = 0, time = 1, value = 0, running = false, batch = 0;
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const build = n => {
+    box.textContent = '';
+    wheels = Array.from({ length: n }, () => {
+      const wheel = document.createElement('span'), axle = document.createElement('i');
+      wheel.className = 'loaf-odometer-wheel';
+      for (let d = 0; d < 10; d++) {
+        const face = document.createElement('b'); face.textContent = d; face.style.transform = `rotateX(${-36 * d}deg) translateZ(${R}px)`;
+        axle.append(face);
+      }
+      wheel.append(axle); box.append(wheel);
+      return axle;
+    });
+  };
+  const draw = () => wheels.forEach((axle, i) => {
+    const size = 10 ** (wheels.length - 1 - i), low = value % size; // a wheel turns only while the one beside it goes from 9 to 0
+    const at = size === 1 ? value : Math.floor(value / size) + Math.max(0, low - size + 1);
+    axle.style.transform = `translateZ(${-R}px) rotateX(${(at % 10 * 36).toFixed(2)}deg)`;
+  });
+  const frame = now => {
+    if (!root.isConnected) return;
+    const p = Math.min(1, (now - start) / time);
+    value = from + (to - from) * (1 - (1 - p) ** 4) + Math.sin(p * Math.PI) * p ** 5; // runs on a hair, then settles
+    if (p === 1) value = to;
+    value = Math.max(0, value);
+    draw();
+    if (p < 1) requestAnimationFrame(frame); else running = false;
+  };
+  const roll = next => {
+    from = value; to = next; start = performance.now(); time = Math.min(2600, 900 + Math.abs(to - from) * 60) / speed();
+    box.parentNode.setAttribute('aria-label', 'Sample count, ' + Math.round(to));
+    if (calm.matches) { value = to; draw(); } else if (!running) { running = true; requestAnimationFrame(frame); }
+  };
+  const bake = () => {
+    if (!root.isConnected) return;
+    if (source.textContent !== text) { // new number in the markup
+      const digits = source.textContent.replace(/\D/g, '') || '0'; text = source.textContent;
+      if (digits.length !== wheels.length) { build(digits.length); value = Math.max(0, +digits - 38); }
+      roll(+digits);
+    } else if (!calm.matches) roll((to + batches[batch++ % batches.length]) % 10 ** wheels.length);
+    setTimeout(bake, calm.matches ? 800 : 3000 / speed());
+  };
+  bake();
+});
+</script>

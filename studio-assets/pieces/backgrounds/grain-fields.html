@@ -1,0 +1,124 @@
+<!--
+{
+  "name": "Grain fields",
+  "about": "Two colors sprayed over each other in soft curved fields, grainy like a printed poster.",
+  "motion": "The fields swell and lean into each other over about twenty seconds, while the grain stays put like paper.",
+  "notes": ["The grain decides which color a pixel leans to, so it reads as ink on paper and not as a film on top."],
+  "tags": ["gradient", "grain", "noise", "poster", "soft", "risograph", "hero"],
+  "size": "s",
+  "fill": true,
+  "ground": "butter",
+  "webgl": true,
+  "controls": [
+    { "var": "--c1", "label": "Deep color", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Light color", "type": "color", "role": "accent" },
+    { "var": "--grain", "label": "Grain", "type": "range", "min": 0, "max": 1, "step": 0.02 },
+    { "var": "--zoom", "label": "Scale", "type": "range", "min": 0.5, "max": 2.5, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.grain-fields {
+  --c1: #1b7a55;
+  --c2: #ffdf8e;
+  --grain: 0.5;
+  --zoom: 1;
+  --speed: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 120px;
+  overflow: hidden;
+  background: radial-gradient(120% 130% at 85% 110%, var(--c1) 20%, var(--c2) 75%);
+}
+.grain-fields canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
+@media (prefers-reduced-motion: reduce) {
+  .grain-fields canvas { transition: none; }
+}
+</style>
+
+<div class="grain-fields" aria-hidden="true"><canvas></canvas></div>
+
+<script>
+document.querySelectorAll('.grain-fields').forEach(root => {
+  const COLORS = ['--c1', '--c2'], NUMBERS = ['--grain', '--zoom'];
+  const SCENE = `
+    float hash(vec2 p) {
+      vec3 q = fract(vec3(p.xyx) * .1031);
+      q += dot(q, q.yzx + 33.33);
+      return fract((q.x + q.y) * q.z);
+    }
+    // A field is a solid disc: one color at its rim, fading to another at its heart.
+    void field(inout vec3 col, vec2 q, vec2 at, float r, vec3 rim, vec3 heart, float dust) {
+      float d = length(q - at) / r, k = smoothstep(.12, 1., d);
+      vec3 face = mix(heart, rim, clamp(k + dust * smoothstep(0., .3, k) * smoothstep(1.25, .6, k), 0., 1.));
+      col = mix(col, face, smoothstep(1.003, .997, d));
+    }
+    void main() {
+      vec2 p = vec2(gl_FragCoord.x, size.y * size.z - gl_FragCoord.y) / size.z;
+      vec2 q = (p - size.xy * .5) / min(size.x, size.y) / zoom, cell = floor(p * 1.5);
+      float t = time * .42, speck = hash(cell) + hash(cell + 71.) - 1., dust = speck * grain * .85;
+      vec3 mid = mix(c1, c2, .5), pale = mix(c2, vec3(1), .35), col = mix(pale, c2, .5 + .5 * q.y + dust * .4);
+      field(col, q, vec2(-.72 + .1 * sin(t), .6 + .08 * cos(t * .8)), 1.04 + .05 * sin(t * .7), mid, c2, dust);
+      field(col, q, vec2(.88 + .1 * cos(t * .9), -.22 + .13 * sin(t * .6)), .86, c1, c2, dust);
+      field(col, q, vec2(.2 + .17 * sin(t * .7 + 2.), .72 + .1 * cos(t)), .46, pale, mix(mid, c2, .3), dust);
+      col += speck * grain * .035;
+      ink = vec4(col, 1);
+    }`;
+  // One triangle covers the whole box. Settings are read a few times a second.
+  const canvas = root.querySelector('canvas');
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
+  if (!gl) return; // no WebGL: the CSS background stays
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const program = gl.createProgram();
+  const add = (type, code) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, '#version 300 es\n' + code);
+    gl.compileShader(shader);
+    gl.attachShader(program, shader);
+  };
+  add(gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }');
+  add(gl.FRAGMENT_SHADER, `precision highp float;
+    uniform vec3 size, ${COLORS.map(n => n.slice(2))};
+    uniform float time, ${NUMBERS.map(n => n.slice(2))};
+    out vec4 ink;` + SCENE);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+  gl.useProgram(program);
+  const at = name => gl.getUniformLocation(program, name.replace('--', ''));
+  let time = 7, speed = 1, last = 0, next = 0, seen = true;
+  const read = () => {
+    const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+    const grow = Math.min(2, .7 + Math.min(root.clientWidth, root.clientHeight) / 900); // bigger box, bolder pattern
+    for (const name of COLORS) {
+      const n = parseInt(get(name).slice(1), 16);
+      gl.uniform3f(at(name), (n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255);
+    }
+    for (const name of NUMBERS) gl.uniform1f(at(name), parseFloat(get(name)) * (/px$/.test(get(name)) ? grow : 1));
+    speed = parseFloat(get('--speed'));
+  };
+  const draw = () => { gl.uniform1f(at('time'), time); gl.drawArrays(gl.TRIANGLES, 0, 3); canvas.style.opacity = 1; };
+  new ResizeObserver(() => {
+    const ratio = Math.min(devicePixelRatio || 1, 1.5), w = root.clientWidth, h = root.clientHeight;
+    if (!w || !h) return;
+    canvas.width = w * ratio; canvas.height = h * ratio;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform3f(at('size'), w, h, canvas.width / w);
+    read(); draw();
+  }).observe(root);
+  new IntersectionObserver(list => { seen = list[0].isIntersecting; }).observe(root);
+  const frame = now => {
+    if (!root.isConnected) return;
+    requestAnimationFrame(frame);
+    const step = Math.min(now - last, 50) / 1000, due = now > next;
+    last = now;
+    if (!seen) return;
+    if (due) { next = now + 200; read(); }
+    if (!calm.matches) time += step * speed;
+    else if (!due) return;
+    draw();
+  };
+  requestAnimationFrame(frame);
+});
+</script>

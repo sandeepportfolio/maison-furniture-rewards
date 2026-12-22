@@ -1,0 +1,90 @@
+<!--
+{
+  "name": "Sand timer",
+  "about": "A turned-brass hourglass that runs out, thinks about it, then flips itself over.",
+  "motion": "The top level sinks into a funnel while a cone grows below. When the last grains land it swings over with a little overshoot and starts again.",
+  "notes": [
+    "The full bottom, turned upside down, matches the full top. That is why the loop has no jump.",
+    "The funnel and the cone are two halves of sand with an animated skew."
+  ],
+  "tags": ["loader", "hourglass", "timer", "waiting", "booking", "spinner", "sand"],
+  "size": "s",
+  "frame": [196, 208],
+  "ground": "night",
+  "controls": [
+    { "var": "--c1", "label": "Sand", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Frame", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Glass", "type": "color" },
+    { "var": "--cone", "label": "Cone", "type": "range", "min": 0, "max": 28, "step": 1, "unit": "deg" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.sand-timer {
+  --c1: #ff6a47;
+  --c2: #ffdf8e;
+  --c3: #bfd9ee;
+  --cone: 18deg;
+  --speed: 1;
+  --t: calc(6s / var(--speed));
+  position: relative;
+  width: 196px;
+  height: 208px;
+}
+.sand-timer svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.sand-timer-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sand-timer-flip { animation: sand-timer-flip var(--t) infinite; }
+.sand-timer-top, .sand-timer-low { animation: sand-timer-top var(--t) infinite; }
+.sand-timer-low { transform: translateY(70px); animation-name: sand-timer-low; }
+.sand-timer-half { --s: 1; animation: sand-timer-dip var(--t) infinite; }
+.sand-timer-r { --s: -1; }
+.sand-timer-low .sand-timer-half { animation-name: sand-timer-heap; }
+.sand-timer-stream { transform-origin: 0 0; animation: sand-timer-stream var(--t) linear infinite; }
+.sand-timer-grains { animation: sand-timer-grains calc(var(--t) / 12) linear infinite; }
+.sand-timer-shine { animation: sand-timer-shine var(--t) linear infinite; }
+.sand-timer-shadow { transform-origin: 98px 0; animation: sand-timer-shadow var(--t) cubic-bezier(.65, 0, .35, 1) infinite; }
+@keyframes sand-timer-flip { from, 80% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .5, 1); } 83% { transform: rotate(-9deg); animation-timing-function: cubic-bezier(.6, 0, .3, 1); } 93% { transform: rotate(188deg); animation-timing-function: ease-in-out; } 97% { transform: rotate(178.5deg); animation-timing-function: ease-in-out; } to { transform: rotate(180deg); } }
+@keyframes sand-timer-top { from, 3% { transform: none; animation-timing-function: cubic-bezier(.45, .3, .75, .7); } 76%, to { transform: translateY(66px); } }
+@keyframes sand-timer-low { from, 5% { transform: translateY(70px); animation-timing-function: cubic-bezier(.3, .4, .6, .75); } 77%, 86% { transform: none; animation-timing-function: cubic-bezier(.4, 0, .6, 1); } 94%, to { transform: translateY(-25px); } }
+@keyframes sand-timer-dip { from, 3% { transform: none; animation-timing-function: cubic-bezier(.2, .8, .4, 1); } 30%, to { transform: skewY(calc(var(--cone) * var(--s))); } }
+@keyframes sand-timer-heap { from, 5% { transform: none; animation-timing-function: cubic-bezier(.2, .8, .4, 1); } 35%, 85% { transform: skewY(calc(var(--cone) * var(--s) * -1)); animation-timing-function: cubic-bezier(.65, 0, .35, 1); } 94%, to { transform: none; } }
+@keyframes sand-timer-stream { from, 1% { transform: scaleY(0); opacity: 1; } 5%, 75% { transform: none; opacity: 1; } 77%, to { opacity: 0; } }
+@keyframes sand-timer-grains { to { stroke-dashoffset: -12; } }
+@keyframes sand-timer-shine { from, 80%, to { opacity: 1; } 84%, 96% { opacity: 0; } }
+@keyframes sand-timer-shadow { from, 80%, 97%, to { transform: none; } 88% { transform: scaleX(1.35); } }
+@media (prefers-reduced-motion: reduce) {
+  .sand-timer * { animation: none; }
+  .sand-timer-top { transform: translateY(26px); }
+  .sand-timer-low { transform: translateY(24px); }
+  .sand-timer-top .sand-timer-half { transform: skewY(calc(var(--cone) * var(--s))); }
+  .sand-timer-low .sand-timer-half { transform: skewY(calc(var(--cone) * var(--s) * -1)); }
+}
+</style>
+
+<div class="sand-timer" role="status">
+  <svg viewBox="0 0 196 208" aria-hidden="true">
+    <defs>
+      <clipPath id="sand-timer-up"><path d="M-42-74H42V-52C42-24 5-20 4 0H-4C-5-20-42-24-42-52Z"/></clipPath>
+      <clipPath id="sand-timer-down"><path d="M-42 74H42V52C42 24 5 20 4 0H-4C-5 20-42 24-42 52Z"/></clipPath>
+      <linearGradient id="sand-timer-sand"><stop stop-color="color-mix(in oklab, var(--c1) 82%, #fff)"/><stop offset=".55" stop-color="var(--c1)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 82%, #fff)"/></linearGradient>
+      <linearGradient id="sand-timer-brass"><stop stop-color="color-mix(in oklab, var(--c2) 72%, #5a2a00)"/><stop offset=".22" stop-color="color-mix(in oklab, var(--c2) 70%, #fff)"/><stop offset=".5" stop-color="var(--c2)"/><stop offset=".78" stop-color="color-mix(in oklab, var(--c2) 70%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c2) 72%, #5a2a00)"/></linearGradient>
+      <g id="sand-timer-cap"><rect x="-64" y="-94" width="128" height="11" rx="5.5" fill="url(#sand-timer-brass)"/><rect x="-55" y="-84" width="110" height="10" rx="3" fill="color-mix(in oklab, var(--c2) 74%, #5a2a00)"/><path d="M-50-79H50" stroke="var(--c2)" stroke-width="2" stroke-opacity=".6"/></g>
+      <g id="sand-timer-post"><path d="M53-76V76" stroke="color-mix(in oklab, var(--c2) 78%, #5a2a00)" stroke-width="7"/><path d="M53-76V76" stroke="color-mix(in oklab, var(--c2) 76%, #fff)" stroke-width="2"/><path d="M53-34V-22M53 22V34M53-5V5" stroke="var(--c2)" stroke-width="12" stroke-linecap="round"/></g>
+    </defs>
+    <ellipse class="sand-timer-shadow" cx="98" cy="202" rx="60" ry="5" fill="#000" fill-opacity=".5"/>
+    <g transform="translate(98 104)"><g class="sand-timer-flip">
+      <use href="#sand-timer-post"/><use href="#sand-timer-post" transform="scale(-1)"/>
+      <path d="M-42-74H42V-52C42-24 5-20 5 0 5 20 42 24 42 52V74H-42V52C-42 24-5 20-5 0-5-20-42-24-42-52Z" fill="var(--c3)" fill-opacity=".2"/>
+      <g clip-path="url(#sand-timer-up)"><g class="sand-timer-top" fill="url(#sand-timer-sand)"><path class="sand-timer-half" d="M-60-49H.5V60H-60Z"/><path class="sand-timer-half sand-timer-r" d="M60-49H-.5V60H60Z"/></g></g>
+      <g clip-path="url(#sand-timer-down)">
+        <g class="sand-timer-stream"><path d="M0-4V76" stroke="var(--c1)" stroke-width="4"/><path class="sand-timer-grains" d="M0-4V76" stroke="color-mix(in oklab, var(--c1) 50%, #fff)" stroke-width="2" stroke-dasharray="5 7"/></g>
+        <g class="sand-timer-low" fill="url(#sand-timer-sand)"><path class="sand-timer-half" d="M-60 26H.5V74H-60Z"/><path class="sand-timer-half sand-timer-r" d="M60 26H-.5V74H60Z"/></g>
+      </g>
+      <path d="M-42-74V-52C-42-24-5-20-5 0-5 20-42 24-42 52V74M42-74V-52C42-24 5-20 5 0 5 20 42 24 42 52V74" fill="none" stroke="color-mix(in oklab, var(--c3) 60%, #fff)" stroke-width="3"/>
+      <g class="sand-timer-shine" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="5" stroke-opacity=".8"><path d="M-32-66V-52Q-31-40-23-32M-32 66V54Q-31 44-25 37"/></g>
+      <use href="#sand-timer-cap"/><use href="#sand-timer-cap" transform="scale(-1)"/>
+    </g></g>
+  </svg>
+  <span class="sand-timer-sr">Loading</span>
+</div>

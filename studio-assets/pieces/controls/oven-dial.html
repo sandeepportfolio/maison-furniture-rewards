@@ -1,0 +1,144 @@
+<!--
+{
+  "name": "Oven dial",
+  "about": "A big enamel oven knob that picks one of five bakes, with a round window to watch it.",
+  "motion": "The knob swings to the new setting, runs past the notch and drops back into it. The heat wedge fills, the window lights and the new bake rises and browns.",
+  "notes": [
+    "Five radio buttons do the work. Dragging the knob picks the nearest one.",
+    "One registered number turns the grip, the wedge and the shading."
+  ],
+  "tags": ["dial", "knob", "radio", "temperature", "oven", "settings"],
+  "size": "l",
+  "frame": [404, 326],
+  "ground": "ember",
+  "controls": [
+    { "var": "--c1", "label": "Knob", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Heat", "type": "color", "role": "accent" },
+    { "var": "--ink", "label": "Print", "type": "color" },
+    { "key": "name", "label": "Oven name", "type": "text", "max": 12 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "toggle": ".oven-dial-pick", "every": 1900 },
+  "credit": { "by": "Subaashbala", "url": "https://uiverse.io/Subaashbala/silly-sheep-7", "license": "MIT", "copyright": "Copyright (c) 2023 Uiverse.io" }
+}
+-->
+<style>
+@property --oven-dial-a { syntax: "<number>"; inherits: true; initial-value: -80; }
+.oven-dial {
+  --c1: #f3f0e9;
+  --c2: #ffe39a;
+  --ink: #2a0f08;
+  --speed: 1;
+  position: relative;
+  width: 404px;
+  height: 326px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: var(--ink);
+  --oven-dial-a: -80;
+  transition: --oven-dial-a calc(.95s / var(--speed)) linear(0, .05, .2, .43, .68, .89, 1.03, 1.085, 1.075, 1.035, .995, .978, .985, .998, 1.004, 1);
+}
+.oven-dial:has([value="90"]:checked) { --oven-dial-a: -40; }
+.oven-dial:has([value="350"]:checked) { --oven-dial-a: 0; }
+.oven-dial:has([value="400"]:checked) { --oven-dial-a: 40; }
+.oven-dial:has([value="450"]:checked) { --oven-dial-a: 80; }
+.oven-dial-mark { position: absolute; width: 92px; padding: 5px 0; margin: -29px 0 0 -46px; border-radius: 14px; text-align: center; font-size: 22px; line-height: 25px; font-weight: 700; cursor: pointer; transition: transform calc(.4s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
+.oven-dial-mark small { display: block; font-size: 16px; line-height: 19px; font-weight: 500; }
+.oven-dial-mark:has(:checked) { transform: scale(1.16); }
+.oven-dial-mark:nth-child(1) { left: 40px; top: 178px; }
+.oven-dial-mark:nth-child(2) { left: 88px; top: 82px; }
+.oven-dial-mark:nth-child(3) { left: 202px; top: 33px; }
+.oven-dial-mark:nth-child(4) { left: 316px; top: 82px; }
+.oven-dial-mark:nth-child(5) { left: 363px; top: 178px; }
+.oven-dial-pick { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.oven-dial-mark:has(:focus-visible) { outline: 3px solid var(--ink); }
+.oven-dial-ring { position: absolute; left: 52px; top: 60px; width: 300px; height: 300px; overflow: visible; pointer-events: none; }
+.oven-dial-cold { fill: color-mix(in srgb, var(--ink) 24%, transparent); }
+.oven-dial-hot { fill: var(--c2); mask: conic-gradient(from -100deg, #000 calc((var(--oven-dial-a) + 100) * 1deg), transparent 0); }
+.oven-dial-body { position: absolute; left: 102px; top: 110px; width: 200px; height: 200px; border-radius: 50%; cursor: grab; touch-action: none; }
+.oven-dial-body::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; box-shadow: 14px 24px 22px rgb(70 8 0 / .5), 6px 9px 7px rgb(70 8 0 / .45); }
+.oven-dial-skirt { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 135deg, color-mix(in oklab, var(--c1) 42%, #2a1a12), color-mix(in oklab, var(--c1) 66%, #2a1a12) 25%, #fff 50%, color-mix(in oklab, var(--c1) 70%, #2a1a12) 75%, color-mix(in oklab, var(--c1) 42%, #2a1a12)); }
+.oven-dial-skirt::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: linear-gradient(135deg, color-mix(in oklab, var(--c1) 60%, #fff), var(--c1) 45%, color-mix(in oklab, var(--c1) 80%, #4a2a18)); box-shadow: 0 0 0 1px rgb(40 14 4 / .3); }
+.oven-dial-cast, .oven-dial-grip { position: absolute; left: 50%; top: 10px; width: 58px; height: 180px; margin-left: -29px; border-radius: 26px; transform: rotate(calc(var(--oven-dial-a) * 1deg)); }
+.oven-dial-cast { background: rgb(60 24 8 / .4); transform: translate(9px, 14px) rotate(calc(var(--oven-dial-a) * 1deg)); }
+.oven-dial-cast-in { position: absolute; inset: 9px; border-radius: 50%; overflow: hidden; }
+.oven-dial-cast-in .oven-dial-cast { top: 1px; }
+.oven-dial-grip { overflow: hidden; background: color-mix(in oklab, var(--c1) 88%, #7a5a40); }
+.oven-dial-side { position: absolute; inset: 0; --lit: calc(.5 * (cos(var(--oven-dial-a) * 1deg) + sin(var(--oven-dial-a) * 1deg))); }
+.oven-dial-side::before, .oven-dial-side::after { content: ""; position: absolute; inset: 0; }
+.oven-dial-side::before { background: #fff; opacity: calc(.5 + var(--lit)); }
+.oven-dial-side::after { background: #3c1a0c; opacity: calc(0 - var(--lit)); }
+.oven-dial-side:nth-child(1) { right: 30%; mask: linear-gradient(90deg, #000 45%, transparent); }
+.oven-dial-side:nth-child(2) { left: 30%; mask: linear-gradient(-90deg, #000 45%, transparent); }
+.oven-dial-side:nth-child(2)::before { opacity: calc(0 - var(--lit)); }
+.oven-dial-side:nth-child(2)::after { opacity: calc(.08 + .8 * var(--lit)); }
+.oven-dial-face { position: absolute; inset: 3px 9px; border-radius: 20px; background: linear-gradient(calc((135 - var(--oven-dial-a)) * 1deg), color-mix(in oklab, var(--c1) 74%, #fff), var(--c1) 70%); }
+.oven-dial-line { position: absolute; left: 50%; top: 11px; width: 7px; height: 46px; margin-left: -3.5px; border-radius: 4px; background: var(--ink); }
+.oven-dial-foot { position: absolute; left: 6px; bottom: 6px; font-size: 18px; line-height: 22px; font-weight: 600; }
+.oven-dial-glass { position: absolute; right: 2px; bottom: 0; width: 98px; height: 98px; overflow: visible; filter: drop-shadow(5px 9px 7px rgb(70 8 0 / .42)); pointer-events: none; }
+.oven-dial-rim { fill: color-mix(in oklab, var(--c1) 88%, #7a5a40); }
+.oven-dial-rim-hi { fill: none; stroke: color-mix(in oklab, var(--c1) 40%, #fff); stroke-width: 2.5; stroke-linecap: round; }
+.oven-dial-heat { fill: var(--c2); transition: opacity .4s calc(.3s / var(--speed)); }
+.oven-dial:has([value="off"]:checked) .oven-dial-heat { opacity: 0; }
+.oven-dial-food { opacity: 0; transform-origin: 50px 72px; }
+.oven-dial:has([value="90"]:checked) .oven-dial-food:nth-child(1), .oven-dial:has([value="350"]:checked) .oven-dial-food:nth-child(2), .oven-dial:has([value="400"]:checked) .oven-dial-food:nth-child(3), .oven-dial:has([value="450"]:checked) .oven-dial-food:nth-child(4) { opacity: 1; animation: oven-dial-rise calc(1.2s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
+@keyframes oven-dial-rise { 0% { opacity: 0; transform: scale(.8, .2); filter: saturate(.3) brightness(1.5); } 12% { opacity: 1; } 45% { transform: scale(.94, 1.12); filter: saturate(.6) brightness(1.25); } 72% { transform: scale(1.03, .96); } 100% { transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .oven-dial, .oven-dial * { transition: none; animation: none !important; }
+}
+</style>
+
+<fieldset class="oven-dial" aria-label="Oven setting">
+  <div class="oven-dial-marks">
+    <label class="oven-dial-mark"><input class="oven-dial-pick" type="radio" name="oven-dial" value="off">Off</label>
+    <label class="oven-dial-mark"><input class="oven-dial-pick" type="radio" name="oven-dial" value="90">Proof<small>90°</small></label>
+    <label class="oven-dial-mark"><input class="oven-dial-pick" type="radio" name="oven-dial" value="350" checked>Cake<small>350°</small></label>
+    <label class="oven-dial-mark"><input class="oven-dial-pick" type="radio" name="oven-dial" value="400">Pastry<small>400°</small></label>
+    <label class="oven-dial-mark"><input class="oven-dial-pick" type="radio" name="oven-dial" value="450">Bread<small>450°</small></label>
+  </div>
+  <svg class="oven-dial-ring oven-dial-cold" viewBox="0 0 300 300" aria-hidden="true"><path id="oven-dial-wedge" d="M38.7 130.4L35.8 129.9Q38.8 109.6 48.6 91.4Q58.4 73.3 74 59.4Q89.6 45.6 109.2 37.8Q128.8 30.1 150 29.5Q171.2 28.9 191.6 35.7Q211.9 42.5 228.9 56Q245.8 69.5 257.3 88.1Q268.7 106.7 273.1 128.3L261.3 130.4A113 113 0 0 0 38.7 130.4Z"/></svg>
+  <svg class="oven-dial-ring oven-dial-hot" viewBox="0 0 300 300" aria-hidden="true"><use href="#oven-dial-wedge"/></svg>
+  <div class="oven-dial-body" aria-hidden="true">
+    <span class="oven-dial-skirt"></span>
+    <span class="oven-dial-cast-in"><i class="oven-dial-cast"></i></span>
+    <span class="oven-dial-grip"><i class="oven-dial-side"></i><i class="oven-dial-side"></i><i class="oven-dial-face"></i><i class="oven-dial-line"></i></span>
+  </div>
+  <span class="oven-dial-foot" data-edit="name">Oven two</span>
+  <svg class="oven-dial-glass" viewBox="0 0 100 100" aria-hidden="true">
+    <circle class="oven-dial-rim" cx="50" cy="50" r="50"/><path class="oven-dial-rim-hi" d="M4 60A47 47 0 0 1 60 4"/>
+    <circle cx="50" cy="50" r="41" fill="#3a1408"/><circle class="oven-dial-heat" cx="50" cy="50" r="41"/><path fill="#7a2a08" opacity=".26" d="M9.8 58C24 66 76 66 90.2 58A41 41 0 0 1 9.8 58z"/>
+    <path stroke="#3a1408" stroke-width="2.6" d="M15 72.5h70"/>
+    <g>
+      <g class="oven-dial-food"><path fill="#fff1cf" d="M30 53c-1-16 9-23 20-23s21 7 20 23z"/><path fill="#fff" d="M36 46c1-7 5-11 11-12-4 4-6 8-7 13z"/><path fill="#2034cb" d="M26 51h48c0 12-7 20-15 20H41c-8 0-15-8-15-20z"/><path fill="#5a6ae6" d="M26 51h48l-1 5H27z"/></g>
+      <g class="oven-dial-food"><path fill="#8a3f1c" d="M27 48h46v20a3 3 0 0 1-3 3H30a3 3 0 0 1-3-3z"/><path fill="#fffaf0" d="M25 49c-1-9 11-14 25-14s26 5 25 14c0 6-6 6-7 1-1 9-8 9-9 1-1 5-7 5-8 0-1 11-9 11-10 0-1 6-7 6-8 0-1 4-8 4-8-2z"/><path fill="#f0d9c0" d="M27 60h46v3H27z"/><circle cx="50" cy="31" r="5.5" fill="#c81e3a"/></g>
+      <g class="oven-dial-food"><path fill="#d9822b" d="M18 70c-4-8 5-24 17-30 9-5 21-5 30 0 12 6 21 22 17 30-4 4-11 1-14-6-4-7-10-10-18-10s-14 3-18 10c-3 7-10 10-14 6z"/><path fill="#f3b25c" d="M23 58c4-8 9-13 16-16l3 11c-5 1-8 4-11 9zM45 40c4-1 8-1 12 0l-3 11h-6z"/><path fill="none" stroke="#97500f" stroke-width="2.2" stroke-linecap="round" d="M22 57l10 7M38 41l5 12M62 41l-5 12M78 57l-10 7"/></g>
+      <g class="oven-dial-food"><path fill="#b9651f" d="M24 52c-6-15 9-22 26-22s32 7 26 22v16a3 3 0 0 1-3 3H27a3 3 0 0 1-3-3z"/><path fill="#8f4711" d="M68 33c9 4 11 11 8 19v16a3 3 0 0 1-3 3h-7V52c4-7 4-13 2-19z"/><path fill="none" stroke="#ffe1a8" stroke-width="4.5" stroke-linecap="round" d="M34 37l7 9M46 34l7 9M58 34l6 8"/></g>
+    </g>
+    <path fill="#fff" opacity=".34" d="M16 48C17 30 30 17 47 16C36 24 26 36 22 52C19 53 16 52 16 48z"/>
+  </svg>
+</fieldset>
+
+<script>
+document.querySelectorAll('.oven-dial').forEach(root => {
+  const knob = root.querySelector('.oven-dial-body'), picks = [...root.querySelectorAll('.oven-dial-pick')];
+  let held = false, last = -1;
+  const turn = event => {
+    const box = knob.getBoundingClientRect();
+    const x = event.clientX - box.left - box.width / 2, y = event.clientY - box.top - box.height / 2;
+    if (Math.hypot(x, y) < box.width * .1) return;
+    const angle = Math.atan2(x, -y) * 180 / Math.PI;
+    const next = Math.max(0, Math.min(4, Math.round((Math.max(-100, Math.min(100, angle)) + 80) / 40)));
+    if (next === last) return;
+    last = next;
+    if (picks[next].checked) return;
+    picks[next].checked = true;
+    picks[next].dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  knob.addEventListener('pointerdown', event => { held = true; last = -1; knob.setPointerCapture(event.pointerId); turn(event); });
+  knob.addEventListener('pointermove', event => { if (held) turn(event); });
+  knob.addEventListener('pointerup', () => { held = false; });
+  knob.addEventListener('pointercancel', () => { held = false; });
+});
+</script>

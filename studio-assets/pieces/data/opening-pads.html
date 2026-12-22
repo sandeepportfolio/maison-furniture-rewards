@@ -1,0 +1,86 @@
+<!--
+{
+  "name": "Opening day pads",
+  "about": "A countdown to opening day on four tear-off paper pads.",
+  "motion": "Every second the top page rips from its pad, swings on one corner and drops away. Minutes, hours and days follow when they change.",
+  "notes": [
+    "It is a real countdown. Write the day as 1 March and it finds the next one, or add a year.",
+    "Only pages that change are torn off, and the time is read from the clock each second, so it never drifts."
+  ],
+  "tags": ["countdown", "timer", "opening", "launch", "calendar", "tear off", "coming soon", "days"],
+  "size": "s",
+  "frame": [300, 200],
+  "ground": "cobalt",
+  "controls": [
+    { "var": "--c1", "label": "Binding", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Paper", "type": "color" },
+    { "var": "--c3", "label": "Heading", "type": "color" },
+    { "key": "title", "label": "Heading", "type": "text", "max": 14 },
+    { "key": "day", "label": "Opening day", "type": "text", "max": 16 }
+  ]
+}
+-->
+<style>
+.opening-pads {
+  --c1: #ff5a36;
+  --c2: #fffaf0;
+  --c3: #ffffff;
+  position: relative;
+  width: 300px;
+  height: 200px;
+  color: #17151a;
+}
+.opening-pads-title { margin: 0; padding: 0 0 0 5px; font-size: 27px; line-height: 38px; font-weight: 700; letter-spacing: -.035em; white-space: nowrap; color: var(--c3); }
+.opening-pads-row { position: absolute; left: 3px; right: 3px; top: 48px; display: flex; gap: 8px; }
+.opening-pads-pad { flex: 1; text-align: center; }
+.opening-pads-pad:first-child { flex: 1.480; }
+.opening-pads-block { position: relative; height: 106px; border-radius: 6px; background: color-mix(in oklab, var(--c2) 78%, #8d7c58); box-shadow: 0 3px 0 color-mix(in oklab, var(--c2) 88%, #8d7c58), 0 4px 0 color-mix(in oklab, var(--c2) 60%, #8d7c58), 0 6px 0 color-mix(in oklab, var(--c2) 88%, #8d7c58), 5px 15px 12px -1px rgb(4 6 52 / .55); }
+.opening-pads-page { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(rgb(60 40 0 / .18) 22px, transparent 30px), var(--c2); font-size: 47px; line-height: 126px; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: tabular-nums; transform-origin: 4px 22px; }
+.opening-pads-block::after { content: ""; position: absolute; z-index: 2; left: -2px; right: -2px; top: -3px; height: 24px; border-radius: 7px 7px 3px 3px; background: radial-gradient(circle at 5px 5px, #fff 0 1.500px, rgb(0 0 0 / .4) 2px 4.500px, transparent 5px) 14px 7px / calc(100% - 38px) 12px repeat-x, linear-gradient(color-mix(in oklab, var(--c1) 72%, #fff), var(--c1) 34%, color-mix(in oklab, var(--c1) 84%, #000)); box-shadow: 0 2px 3px rgb(40 20 0 / .4); }
+.opening-pads-pad p { margin: 14px 0 0; font-size: 16px; line-height: 20px; font-weight: 600; color: var(--c3); }
+@media (prefers-reduced-motion: reduce) {
+  .opening-pads-page { transition: none; }
+}
+</style>
+
+<div class="opening-pads">
+  <p class="opening-pads-title"><span data-edit="title">Doors open</span> <time class="opening-pads-day" data-edit="day">1 March</time></p>
+  <div class="opening-pads-row" role="timer" aria-live="off">
+    <div class="opening-pads-pad"><div class="opening-pads-block"><div class="opening-pads-page">70</div></div><p>days</p></div>
+    <div class="opening-pads-pad"><div class="opening-pads-block"><div class="opening-pads-page">08</div></div><p>hrs</p></div>
+    <div class="opening-pads-pad"><div class="opening-pads-block"><div class="opening-pads-page">24</div></div><p>min</p></div>
+    <div class="opening-pads-pad"><div class="opening-pads-block"><div class="opening-pads-page">30</div></div><p>sec</p></div>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.opening-pads').forEach(root => {
+  const day = root.querySelector('.opening-pads-day'), pages = Array.from(root.querySelectorAll('.opening-pads-page'));
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const left = () => { // seconds until the next time that day comes round
+    const text = day.textContent.trim(), now = new Date(), dated = /\d{4}/.test(text);
+    let to = new Date(dated ? text : `${text} ${now.getFullYear()}`);
+    if (!dated && to < now) to = new Date(`${text} ${now.getFullYear() + 1}`);
+    return isNaN(to) ? 0 : Math.max(0, Math.ceil((to - now) / 1000));
+  };
+  const tear = (page, text, i) => {
+    const old = page.cloneNode(true); old.setAttribute('aria-hidden', 'true');
+    page.textContent = text; page.after(old);
+    if (calm.matches || !old.animate) return old.remove();
+    const lean = i % 2 ? -1 : 1;
+    old.style.transformOrigin = lean > 0 ? '4px 22px' : 'calc(100% - 4px) 22px';
+    old.animate([
+      { transform: 'none', boxShadow: '0 0 0 rgb(4 6 52 / 0)', easing: 'cubic-bezier(.5, 0, .8, .5)' },
+      { transform: `translateY(3px) rotate(${lean * 9}deg)`, boxShadow: '6px 12px 10px rgb(4 6 52 / .4)', offset: .3, easing: 'cubic-bezier(.4, 0, .9, .6)' },
+      { transform: `translate(${lean * -14}px, 60px) rotate(${lean * 22}deg)`, opacity: 1, offset: .72 },
+      { transform: `translate(${lean * -22}px, 150px) rotate(${lean * 34}deg)`, opacity: 0 }
+    ], { duration: 760, fill: 'both' }).onfinish = () => old.remove();
+  };
+  const tick = () => {
+    if (!root.isConnected) return;
+    const s = left(), two = n => String(n).padStart(2, '0');
+    [String(Math.floor(s / 86400)), two(Math.floor(s / 3600) % 24), two(Math.floor(s / 60) % 60), two(s % 60)].forEach((text, i) => { if (pages[i].textContent !== text) tear(pages[i], text, i); });
+    setTimeout(tick, 1010 - Date.now() % 1000);
+  };
+  tick();
+});
+</script>

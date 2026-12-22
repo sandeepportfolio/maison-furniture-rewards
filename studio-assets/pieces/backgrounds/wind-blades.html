@@ -1,0 +1,141 @@
+<!--
+{
+  "name": "Wind blades",
+  "about": "A wall of small folded paper blades, each on its own pin, showing which way the wind blows.",
+  "motion": "Gusts cross the wall and the blades swing, overshoot and settle, flashing pale as they catch the light. They also turn from a pointer.",
+  "notes": [
+    "Every blade is a damped spring chasing the wind, so gusts leave a flutter behind them.",
+    "Pixel sizes suit a small panel and grow gently with the box."
+  ],
+  "tags": ["wind", "needles", "field", "kinetic", "paper", "pattern", "interactive"],
+  "size": "l",
+  "fill": true,
+  "ground": "sky",
+  "controls": [
+    { "var": "--c1", "label": "Shaded side", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Lit side", "type": "color", "role": "accent" },
+    { "var": "--c3", "label": "Wall", "type": "color" },
+    { "var": "--gap", "label": "Spacing", "type": "range", "min": 18, "max": 70, "step": 1, "unit": "px" },
+    { "var": "--wind", "label": "Wind", "type": "range", "min": 0.2, "max": 2, "step": 0.05 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.wind-blades {
+  --c1: #2034cb;
+  --c2: #ffffff;
+  --c3: #bfd9ee;
+  --gap: 32px;
+  --wind: 1;
+  --speed: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 140px;
+  overflow: hidden;
+  background: var(--c3);
+}
+.wind-blades canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .4s; }
+@media (prefers-reduced-motion: reduce) {
+  .wind-blades canvas { transition: none; }
+}
+</style>
+
+<div class="wind-blades" aria-hidden="true"><canvas></canvas></div>
+
+<script>
+document.querySelectorAll('.wind-blades').forEach(root => {
+  const COLORS = ['--c1', '--c2', '--c3'], NUMBERS = ['--gap', '--wind', '--speed'];
+  const canvas = root.querySelector('canvas'), ctx = canvas.getContext('2d');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let w = 0, h = 0, time = 10, last = 0, next = 0, seen = true, set = {};
+  const read = () => {
+    const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+    const grow = Math.min(2, .7 + Math.min(w, h) / 900); // bigger box, bolder pattern
+    set = {};
+    for (const name of COLORS) set[name.slice(2)] = parseInt(get(name).slice(1), 16);
+    for (const name of NUMBERS) set[name.slice(2)] = parseFloat(get(name)) * (/px$/.test(get(name)) ? grow : 1);
+  };
+  // Colors are plain numbers: mix() blends two, ink() turns one into a CSS color.
+  const mix = (a, b, k) => [16, 8, 0].reduce((n, s) => n | Math.round((a >> s & 255) * (1 - k) + (b >> s & 255) * k) << s, 0);
+  const ink = (n, alpha = '') => '#' + n.toString(16).padStart(6, '0') + alpha;
+  let blades = [], key = '', hand = null;
+  root.addEventListener('pointermove', e => { const box = root.getBoundingClientRect(); hand = { x: (e.clientX - box.left) * w / box.width, y: (e.clientY - box.top) * h / box.height }; });
+  root.addEventListener('pointerleave', () => { hand = null; });
+  // Which way the air moves at a point, in radians. A gust is a wide crest rolling to the right.
+  const wind = (x, y) => {
+    x /= 260; y /= 260;
+    const gust = Math.max(0, Math.sin(x * 1.5 - y * .6 - time * 1.05 + .8 * Math.sin(y * 1.3 + time * .2)));
+    return -.62 + .5 * Math.sin(y * 1.7 + time * .23) * Math.cos(x * 1.1 - time * .17) + set.wind * gust ** 2 * 1.5;
+  };
+  const plant = () => {
+    const now = [w, h, set.gap].join();
+    if (now === key) return;
+    key = now; blades = [];
+    const g = set.gap, high = g * .866;
+    for (let j = -1; j * high < h + g; j++) for (let i = -1; i * g < w + g; i++) {
+      const x = i * g + (j & 1) * g / 2, y = j * high + g * .3;
+      blades.push({ x, y, a: wind(x, y), v: 0 });
+    }
+  };
+  const draw = step => {
+    plant();
+    const long = set.gap * .55, wide = set.gap * .185, shades = 14, faces = Array.from({ length: shades }, () => new Path2D()), shadow = new Path2D();
+    for (const b of blades) {
+      let to = wind(b.x, b.y);
+      if (hand && step) {
+        const dx = b.x - hand.x, dy = b.y - hand.y, near = Math.exp(-(dx * dx + dy * dy) / 9000);
+        let turn = Math.atan2(dy, dx) - to;
+        turn -= Math.PI * Math.round(turn / Math.PI); // a blade has two ends, so take the short way
+        to += turn * near;
+      }
+      if (!step) { b.a = to; b.v = 0; } // a still picture, already settled
+      for (let i = 0; i < 2 && step; i++) { b.v += ((to - b.a) * 46 - b.v * 5) * step / 2; b.a += b.v * step / 2; }
+      const c = Math.cos(b.a), s = Math.sin(b.a), ax = c * long, ay = s * long, bx = -s * wide, by = c * wide;
+      for (const side of [1, -1]) {
+        // The fold tips each half away from the other; light comes from the upper left.
+        const lit = .5 + .5 * (-bx * side * .55 - by * side * .83) / wide;
+        const p = faces[Math.round(Math.min(1, Math.max(0, lit * 1.15 - .08)) * (shades - 1))];
+        p.moveTo(b.x - ax, b.y - ay); p.lineTo(b.x + ax, b.y + ay); p.lineTo(b.x - ax * .16 + bx * side, b.y - ay * .16 + by * side); p.closePath();
+      }
+      const lift = 3 + Math.min(4, Math.abs(b.v) * 1.4), x = b.x + lift * .7, y = b.y + lift * 1.2;
+      shadow.moveTo(x - ax, y - ay); shadow.lineTo(x - ax * .16 + bx, y - ay * .16 + by); shadow.lineTo(x + ax, y + ay); shadow.lineTo(x - ax * .16 - bx, y - ay * .16 - by); shadow.closePath();
+    }
+    const paper = ctx.createLinearGradient(0, 0, w * .5, h);
+    paper.addColorStop(0, ink(mix(set.c3, 0xffffff, .3)));
+    paper.addColorStop(1, ink(mix(set.c3, mix(set.c1, 0x0a2233, .4), .07)));
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = ink(mix(set.c3, mix(set.c1, 0x0a2a3a, .55), .36));
+    ctx.fill(shadow);
+    faces.forEach((p, i) => { // shaded side, then a tint of the wall, then the lit side
+      const k = i / (shades - 1), half = mix(set.c1, set.c3, .72);
+      ctx.fillStyle = ink(k < .5 ? mix(set.c1, half, k * 2) : mix(half, set.c2, k * 2 - 1));
+      ctx.fill(p);
+    });
+  };
+  new ResizeObserver(() => {
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    w = root.clientWidth; h = root.clientHeight;
+    if (!w || !h) return;
+    canvas.width = w * ratio; canvas.height = h * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    read(); draw(0);
+    canvas.style.opacity = 1;
+  }).observe(root);
+  new IntersectionObserver(list => { seen = list[0].isIntersecting; }).observe(root);
+  const frame = now => {
+    if (!root.isConnected) return;
+    requestAnimationFrame(frame);
+    if (now - last < 13 || !seen || !w) return; // 60 frames a second is plenty here
+    const step = Math.min(now - last, 60) / 1000 * set.speed, due = now > next;
+    last = now;
+    if (due) { next = now + 200; read(); }
+    if (!calm.matches) time += step;
+    else if (!due) return;
+    draw(calm.matches ? 0 : step);
+  };
+  requestAnimationFrame(frame);
+});
+</script>

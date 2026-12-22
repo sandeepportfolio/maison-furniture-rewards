@@ -1,0 +1,135 @@
+<!--
+{
+  "name": "Contour hills",
+  "about": "A map of low hills built from sheets of cut paper, one sheet for every contour line.",
+  "motion": "The land shifts as slowly as weather, so hills join, part and wander across the map.",
+  "notes": ["land() is the height of the ground. Everything else is drawn from it with marching squares."],
+  "tags": ["topographic", "map", "contour", "hills", "paper", "landscape", "outdoors"],
+  "size": "s",
+  "fill": true,
+  "ground": "leaf",
+  "controls": [
+    { "var": "--c1", "label": "High ground", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Low ground", "type": "color", "role": "accent" },
+    { "var": "--sheets", "label": "Contours", "type": "range", "min": 4, "max": 16, "step": 1 },
+    { "var": "--hill", "label": "Hill size", "type": "range", "min": 50, "max": 260, "step": 5, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ]
+}
+-->
+<style>
+.contour-hills {
+  --c1: #1b7a55;
+  --c2: #dbe8c2;
+  --sheets: 9;
+  --hill: 96px;
+  --speed: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 120px;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--c2) 70%, var(--c1));
+}
+.contour-hills canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .4s; }
+@media (prefers-reduced-motion: reduce) {
+  .contour-hills canvas { transition: none; }
+}
+</style>
+
+<div class="contour-hills" aria-hidden="true"><canvas></canvas></div>
+
+<script>
+document.querySelectorAll('.contour-hills').forEach(root => {
+  const COLORS = ['--c1', '--c2'], NUMBERS = ['--sheets', '--hill', '--speed'];
+  const canvas = root.querySelector('canvas'), ctx = canvas.getContext('2d');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let w = 0, h = 0, time = 40, last = 0, next = 0, seen = true, set = {};
+  const read = () => {
+    const css = getComputedStyle(root), get = name => css.getPropertyValue(name).trim();
+    const grow = Math.min(2, .7 + Math.min(w, h) / 900); // bigger box, bolder pattern
+    set = {};
+    for (const name of COLORS) set[name.slice(2)] = parseInt(get(name).slice(1), 16);
+    for (const name of NUMBERS) set[name.slice(2)] = parseFloat(get(name)) * (/px$/.test(get(name)) ? grow : 1);
+  };
+  // Colors are plain numbers: mix() blends two, ink() turns one into a CSS color.
+  const mix = (a, b, k) => [16, 8, 0].reduce((n, s) => n | Math.round((a >> s & 255) * (1 - k) + (b >> s & 255) * k) << s, 0);
+  const ink = (n, alpha = '') => '#' + n.toString(16).padStart(6, '0') + alpha;
+  const land = (x, y) => {
+    const t = time * .16;
+    x += .7 * Math.sin(y * .8 + t) + .25 * Math.sin(y * 1.9 - t * 1.4);
+    y += .6 * Math.sin(x * .7 - t * .8 + 2);
+    return .5 + .23 * Math.sin(x * .9 + t * .6) * Math.cos(y * 1.1 - t * .5) + .15 * Math.sin(x * 1.7 - y * .8 + t) + .1 * Math.cos(y * 2.1 + x * .6 - t * 1.2);
+  };
+  const draw = () => {
+    const g = Math.max(6, Math.min(11, w / 70)), cols = Math.ceil(w / g) + 1, rows = Math.ceil(h / g) + 1;
+    const v = new Float32Array((cols + 1) * (rows + 1)), n = Math.round(set.sheets);
+    for (let y = 0; y <= rows; y++) for (let x = 0; x <= cols; x++) v[y * (cols + 1) + x] = land((x * g - w / 2) / set.hill, (y * g - h / 2) / set.hill);
+    ctx.fillStyle = ink(mix(set.c2, 0xffffff, .25));
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 1; i <= n; i++) {
+      const level = .06 + .86 * i / (n + 1), sheet = new Path2D(), edge = new Path2D();
+      for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+        const k = y * (cols + 1) + x, c = [v[k], v[k + 1], v[k + cols + 2], v[k + cols + 1]].map(a => a - level);
+        const inside = c.filter(a => a > 0).length;
+        if (!inside) continue;
+        if (inside === 4) { // join whole cells into one long strip
+          let end = x + 1;
+          while (end < cols && v[y * (cols + 1) + end + 1] > level && v[(y + 1) * (cols + 1) + end + 1] > level) end++;
+          sheet.rect(x * g, y * g, (end - x) * g, g);
+          x = end - 1;
+          continue;
+        }
+        const px = [x, x + 1, x + 1, x], py = [y, y, y + 1, y + 1], out = [], cut = [];
+        for (let a = 0; a < 4; a++) {
+          const b = (a + 1) % 4;
+          if (c[a] > 0) out.push([px[a], py[a]]);
+          if (c[a] > 0 === c[b] > 0) continue;
+          const f = c[a] / (c[a] - c[b]), at = [px[a] + (px[b] - px[a]) * f, py[a] + (py[b] - py[a]) * f];
+          out.push(at);
+          cut.push([at, c[a] > 0]);
+        }
+        out.forEach((p, j) => sheet[j ? 'lineTo' : 'moveTo'](p[0] * g, p[1] * g));
+        sheet.closePath();
+        if (!cut[0][1]) cut.push(cut.shift());
+        for (let j = 0; j < cut.length; j += 2) { edge.moveTo(cut[j][0][0] * g, cut[j][0][1] * g); edge.lineTo(cut[j + 1][0][0] * g, cut[j + 1][0][1] * g); }
+      }
+      const tone = i / n;
+      // Shadow down and to the right, then the sheet, then its lit edge
+      ctx.save();
+      ctx.translate(1.6, 3);
+      ctx.fillStyle = ink(mix(set.c1, 0, .55), '2e');
+      ctx.fill(sheet);
+      ctx.restore();
+      ctx.fillStyle = ink(mix(set.c2, set.c1, tone ** 1.25));
+      ctx.fill(sheet);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = i % 4 ? .9 : 1.8;
+      ctx.strokeStyle = i % 4 ? 'rgba(255,255,255,.42)' : ink(mix(set.c1, 0, .35));
+      ctx.stroke(edge);
+    }
+  };
+  new ResizeObserver(() => {
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    w = root.clientWidth; h = root.clientHeight;
+    if (!w || !h) return;
+    canvas.width = w * ratio; canvas.height = h * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    read(); draw(0);
+    canvas.style.opacity = 1;
+  }).observe(root);
+  new IntersectionObserver(list => { seen = list[0].isIntersecting; }).observe(root);
+  const frame = now => {
+    if (!root.isConnected) return;
+    requestAnimationFrame(frame);
+    if (now - last < 30 || !seen || !w) return; // 30 frames a second is plenty here
+    const step = Math.min(now - last, 60) / 1000 * set.speed, due = now > next;
+    last = now;
+    if (due) { next = now + 200; read(); }
+    if (!calm.matches) time += step;
+    else if (!due) return;
+    draw(calm.matches ? 0 : step);
+  };
+  requestAnimationFrame(frame);
+});
+</script>

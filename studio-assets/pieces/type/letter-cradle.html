@@ -1,0 +1,128 @@
+<!--
+{
+  "name": "Letter cradle",
+  "about": "A word hung letter by letter from a brass rail, like the steel balls of a Newton's cradle.",
+  "motion": "The first letter is pulled back and let go. It knocks the row, the last letter kicks out, and the swing passes back and forth until it dies down.",
+  "notes": [
+    "Each letter is one pendulum turned around the rail. When two touch, they trade speeds, which is all a cradle needs.",
+    "Letters can be dragged. Keep the pointer events if you move this into a component."
+  ],
+  "tags": ["newton's cradle", "pendulum", "physics", "headline", "welcome", "hanging letters", "swing"],
+  "size": "w",
+  "frame": [640, 232],
+  "ground": "blush",
+  "controls": [
+    { "var": "--c1", "label": "Letters", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Rail", "type": "color", "role": "accent" },
+    { "var": "--pull", "label": "Pull", "type": "range", "min": 15, "max": 50, "step": 1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.4, "max": 2, "step": 0.05 },
+    { "key": "word", "label": "Word", "type": "text", "max": 9 }
+  ],
+  "credit": { "by": "Kokonut UI (Dorian Baffier)", "url": "https://github.com/kokonut-labs/kokonutui/blob/main/components/kokonutui/cradle-text.tsx", "license": "MIT", "copyright": "Copyright (c) 2025 kokonutUI" }
+}
+-->
+<style>
+.letter-cradle {
+  --c1: #8a2f5c;
+  --c2: #e0a11b;
+  --pull: 36;
+  --speed: 1;
+  position: relative;
+  width: 640px;
+  height: 232px;
+}
+.letter-cradle-word { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.letter-cradle-rail { position: absolute; z-index: 2; left: 34px; right: 34px; top: 12px; height: 15px; border-radius: 8px; background: linear-gradient(color-mix(in oklab, var(--c2) 78%, #fff) 0 12%, color-mix(in oklab, var(--c2) 38%, #fff) 22%, var(--c2) 48%, color-mix(in oklab, var(--c2) 66%, #3a1c00) 92%); box-shadow: 12px 20px 12px -3px color-mix(in oklab, var(--c1) 34%, transparent); }
+.letter-cradle-rail::before, .letter-cradle-rail::after { content: ""; position: absolute; top: -5px; width: 25px; height: 25px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, color-mix(in oklab, var(--c2) 22%, #fff) 0 9%, color-mix(in oklab, var(--c2) 82%, #fff) 26%, var(--c2) 52%, color-mix(in oklab, var(--c2) 62%, #3a1c00)); }
+.letter-cradle-rail::before { left: -13px; }
+.letter-cradle-rail::after { right: -13px; }
+.letter-cradle-row { position: absolute; left: 0; right: 0; top: 20px; display: flex; justify-content: center; transform-origin: 50% 0; }
+.letter-cradle-letter { position: relative; padding-top: 72px; margin: 0 1.5px; font-size: 122px; line-height: 108px; font-weight: 800; letter-spacing: 0; color: color-mix(in oklab, var(--c1) 92%, #fff); transform-origin: 50% 0; will-change: transform; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.letter-cradle-letter span { display: block; text-shadow: -1px -1px 0 color-mix(in oklab, var(--c1) 58%, #fff), 1px 1px 0 color-mix(in oklab, var(--c1) 78%, #000), 2px 2px 0 color-mix(in oklab, var(--c1) 74%, #000), 3px 3px 0 color-mix(in oklab, var(--c1) 70%, #000), 4px 4px 0 color-mix(in oklab, var(--c1) 66%, #000), 5px 5px 0 color-mix(in oklab, var(--c1) 62%, #000), 18px 24px 16px color-mix(in oklab, var(--c1) 40%, transparent); }
+.letter-cradle-letter svg { position: absolute; left: 50%; top: 0; width: 36px; height: 94px; margin-left: -18px; overflow: visible; fill: none; stroke: color-mix(in oklab, var(--c1) 56%, #000); stroke-width: 1.7; stroke-linecap: round; }
+.letter-cradle-letter:active { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) {
+  .letter-cradle-letter { will-change: auto; }
+}
+</style>
+
+<div class="letter-cradle">
+  <p class="letter-cradle-word" data-edit="word">WELCOME</p>
+  <div class="letter-cradle-rail" aria-hidden="true"></div>
+  <div class="letter-cradle-row" aria-hidden="true"></div>
+</div>
+<script>
+document.querySelectorAll('.letter-cradle').forEach(root => {
+  const word = root.querySelector('.letter-cradle-word'), row = root.querySelector('.letter-cradle-row');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), REACH = 130, STEP = 1 / 480;
+  let letters = [], text = null, held = null, last = 0, spare = 0, next = 0, look = 0, lift = 0, from = 0, pull = .6, speed = 1;
+  const build = () => {
+    text = word.textContent;
+    row.textContent = '';
+    letters = Array.from(text.trim() || ' ', ch => {
+      const el = document.createElement('div'), face = document.createElement('span');
+      el.className = 'letter-cradle-letter'; face.textContent = ch === ' ' ? '\u00a0' : ch;
+      el.innerHTML = '<svg viewBox="0 0 36 94"><path d="M4 0L18 92L32 0"/></svg>';
+      el.append(face); row.append(el);
+      return { el, a: 0, v: 0 };
+    });
+  };
+  const angle = e => { // pointer to rail, in the piece's own pixels
+    const box = root.getBoundingClientRect(), k = box.width / root.offsetWidth, el = held.el;
+    const px = (e.clientX - box.left) / k - row.offsetLeft - el.offsetLeft - el.offsetWidth / 2, py = (e.clientY - box.top) / k - row.offsetTop;
+    return Math.max(-1, Math.min(1, Math.atan2(px, Math.max(30, py))));
+  };
+  row.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.letter-cradle-letter'); if (!el) return;
+    held = letters.find(l => l.el === el); held.grab = held.a - angle(e); held.to = held.a; el.setPointerCapture(e.pointerId); lift = 0;
+  });
+  row.addEventListener('pointermove', e => { if (held) held.to = angle(e) + held.grab; });
+  const drop = () => { if (held) { held = null; next = performance.now() + 7000; } };
+  row.addEventListener('pointerup', drop); row.addEventListener('pointercancel', drop);
+
+  const step = () => {
+    let busy = 0;
+    for (const l of letters) {
+      if (l === held) { l.v = (l.to - l.a) * 26; l.a += l.v * STEP; continue; }
+      busy = Math.max(busy, Math.abs(l.a) + Math.abs(l.v) * .1);
+      l.v -= (46 * Math.sin(l.a) + l.v * (Math.abs(l.a) < .03 ? .6 : .3)) * STEP;
+      l.a += l.v * STEP;
+    }
+    for (let n = 0, m = letters.length - 1; n < m * 4; n++) { // sweep right, then left
+      const i = n / m & 1 ? m - n % m : n % m + 1, a = letters[i - 1], b = letters[i], over = (a.a - b.a) * REACH;
+      if (over <= 0) continue;
+      if (a.v > b.v) { // they meet: trade speeds, as steel balls do
+        const va = a.v; a.v = a === held ? a.v : b.v; b.v = b === held ? b.v : va;
+      }
+      const fix = over / REACH;
+      if (a === held) b.a += fix; else if (b === held) a.a -= fix; else { a.a -= fix / 2; b.a += fix / 2; }
+    }
+    return busy;
+  };
+  const frame = now => {
+    if (!root.isConnected) return;
+    if (now > look) {
+      look = now + 300;
+      const css = getComputedStyle(root);
+      pull = (parseFloat(css.getPropertyValue('--pull')) || 36) * Math.PI / 180;
+      speed = parseFloat(css.getPropertyValue('--speed')) || 1;
+      if (word.textContent !== text) { build(); next = 0; }
+      row.style.transform = `scale(${Math.min(1, 520 / Array.from(row.children).reduce((n, c) => n + c.offsetWidth + 3, 0))})`;
+    }
+    const dt = Math.min(.04, (now - last) / 1000) * speed; last = now;
+    if (calm.matches) { letters.forEach(l => { l.el.style.transform = ''; }); return void setTimeout(() => requestAnimationFrame(frame), 600); }
+    if (!held && now > next) { if (!lift) { lift = now; from = letters[0].a; } }
+    if (lift) { // draw the first letter back, hold it a beat, let go
+      const p = Math.min(1, (now - lift) / 620), l = letters[0];
+      l.a = from + (-pull - from) * (1 - (1 - p) ** 3); l.v = 0;
+      if (now - lift > 760) { lift = 0; next = now + 9200 / speed; }
+    }
+    spare += dt;
+    while (spare > STEP) { const l = letters[0], a = l.a; step(); if (lift) { l.a = a; l.v = 0; } spare -= STEP; }
+    for (const l of letters) l.el.style.transform = `rotate(${(-l.a * 180 / Math.PI).toFixed(2)}deg)`;
+    requestAnimationFrame(frame);
+  };
+  build();
+  requestAnimationFrame(frame);
+});
+</script>
