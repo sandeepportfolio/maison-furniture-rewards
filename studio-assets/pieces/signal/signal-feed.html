@@ -1,0 +1,321 @@
+<!--
+{
+  "name": "Signal activity feed",
+  "about": "What happened today, newest first. Every stroke is one thing somebody did, standing at its time, and each row holds one person doing one thing.",
+  "motion": "Pull the needle back and the day runs backward: strokes sink, rows change places and the figure counts down. Open a row and its strokes walk down to their lines.",
+  "notes": [
+    "The day is the list at the top of the script: a time in minutes since midnight, who did it, what it was and the detail. The words for each kind of thing are in the object under it.",
+    "To add something new, send it to the element: root.dispatchEvent(new CustomEvent('add', { detail: { at: 985, who: 'Theo', did: 'order', what: 'Order 1045 to Pier 9' } })). It arrives at the needle and its row moves to the top.",
+    "It sends time with detail { at, count } while the needle moves and open with detail { who, did, open } when a row is opened or shut.",
+    "The needle is a slider: arrow keys move ten minutes, Page Up and Page Down an hour, End goes back to now."
+  ],
+  "tags": ["activity feed", "timeline", "notifications", "history", "log", "audit log", "recent activity", "news feed", "team"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Needle", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Strokes", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 900 },
+      { "drag": ".signal-feed-head", "by": [-110, 0], "ms": 2400, "then": 1200 },
+      { "press": ".signal-feed-now", "then": 1900 },
+      { "press": ".signal-feed-row.is-first .signal-feed-line", "then": 2400 },
+      { "press": ".signal-feed-row.is-first .signal-feed-line", "then": 1400 }
+    ]
+  }
+}
+-->
+<style>
+.signal-feed {
+  --c1: #ff4417;
+  --c2: #121014;
+  --surface: #b9efd0;
+  --speed: 1;
+  --idle: color-mix(in oklab, var(--ink) 30%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-feed, .signal-feed-now {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-feed *, .signal-feed *::before { box-sizing: border-box; margin: 0; }
+.signal-feed-card { position: relative; height: 580px; border-radius: 32px; overflow: clip; background: var(--surface); -webkit-user-select: none; user-select: none; }
+.signal-feed-title { position: absolute; left: 24px; top: 19px; font: inherit; line-height: 22px; color: var(--quiet); }
+.signal-feed-title b { font-weight: 600; color: var(--ink); }
+.signal-feed-total { position: absolute; left: 24px; top: 38px; height: 1em; margin-left: -.035em; font-size: 140px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
+.signal-feed-part, .signal-feed-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-feed-probe { visibility: hidden; }
+.signal-feed-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-feed-digit span { display: block; }
+.signal-feed-digit span span { height: 1em; }
+.signal-feed-side { position: absolute; left: 0; top: 117px; line-height: 22px; white-space: nowrap; color: var(--quiet); }
+.signal-feed-side b { display: block; font-weight: 600; color: var(--ink); }
+.signal-feed-now { --surface: var(--c1); position: absolute; right: 16px; top: 14px; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--surface); font: inherit; font-weight: 600; letter-spacing: inherit; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), opacity calc(.16s / var(--speed)), visibility calc(.16s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-feed-now.is-off { visibility: hidden; opacity: 0; transform: scale(.8); }
+.signal-feed-now:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+
+/* The hours, and the head of the needle that runs along them. */
+.signal-feed-hours span { position: absolute; left: 0; top: 173px; width: 40px; margin-left: -20px; font-size: 15px; line-height: 22px; text-align: center; color: var(--quiet); }
+.signal-feed-head { position: absolute; left: -22px; top: 162px; width: 44px; height: 44px; outline: 0; cursor: ew-resize; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.signal-feed-head::before { content: ""; position: absolute; inset: 14px; border-radius: 50%; background: var(--c1); }
+.signal-feed-head:focus-visible::before { box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--ring); }
+
+.signal-feed-list { position: absolute; inset: 202px 0 0; overflow: hidden auto; touch-action: pan-y; scrollbar-width: none; }
+/* A row covers the one it passes, so words never lie on words. */
+.signal-feed-row { position: absolute; left: 0; right: 0; top: 0; padding: 0 24px; overflow: clip; background: var(--surface); }
+.signal-feed-line { position: relative; display: flex; justify-content: space-between; gap: 12px; width: 100%; height: 64px; padding: 0; border: 0; background: none; color: var(--quiet); font: inherit; line-height: 24px; letter-spacing: inherit; text-align: left; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.signal-feed-line:disabled { cursor: default; }
+.signal-feed-line b { font-weight: 600; color: var(--ink); }
+.signal-feed-line span { color: var(--ink); }
+.signal-feed-line:focus-visible { outline: 0; }
+.signal-feed-line:focus-visible b { outline: 3px solid var(--ring); outline-offset: 1px; border-radius: 4px; }
+/* One dot is ten minutes in which nothing happened. */
+.signal-feed-dots { position: absolute; left: 24px; right: 24px; top: 56px; height: 4px; background: var(--idle); -webkit-mask: radial-gradient(circle, #000 1.5px, transparent 1.9px) 0 0 / calc(100% / var(--slots)) 100%; mask: radial-gradient(circle, #000 1.5px, transparent 1.9px) 0 0 / calc(100% / var(--slots)) 100%; pointer-events: none; }
+.signal-feed-row i { position: absolute; left: 22px; top: 0; width: 4px; height: 60px; border-radius: 2px; background: var(--c2); pointer-events: none; }
+.signal-feed-row .signal-feed-needle { left: 21.5px; width: 5px; border-radius: 2.5px; background: var(--c1); }
+.signal-feed-item { position: absolute; left: 40px; right: 24px; top: 28px; font-size: 16px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.signal-feed-item span { display: inline-block; min-width: 48px; color: var(--quiet); }
+.signal-feed-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) {
+  .signal-feed * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-feed">
+  <section class="signal-feed-card" aria-label="What happened today">
+    <h3 class="signal-feed-title"></h3>
+    <div class="signal-feed-total" aria-hidden="true"></div>
+    <p class="signal-feed-side"></p>
+    <button class="signal-feed-now is-off" type="button">Now</button>
+    <div class="signal-feed-hours" aria-hidden="true"></div>
+    <div class="signal-feed-head" role="slider" tabindex="0" aria-label="Look back in the day"></div>
+    <div class="signal-feed-list"><div class="signal-feed-rows"></div></div>
+    <p class="signal-feed-live" role="status"></p>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-feed').forEach(root => {
+  // Times are minutes since midnight. h(16, 12) is 4:12 pm.
+  const h = (hour, minute) => hour * 60 + minute, shop = 'Canal Street', opens = h(8, 0), closes = h(17, 0);
+  let now = h(16, 20);
+  const day = [
+    { at: h(8, 42), who: 'Ana', did: 'review', what: 'Sofia, 5 stars' }, { at: h(9, 15), who: 'Theo', did: 'order', what: 'Order 1031 to Elm Street' }, { at: h(10, 24), who: 'Theo', did: 'order', what: 'Order 1034 to Harbor Hotel' },
+    { at: h(10, 41), who: 'Leo', did: 'photo', what: 'Winter wreath' }, { at: h(11, 3), who: 'Leo', did: 'photo', what: 'Front window' }, { at: h(11, 47), who: 'Theo', did: 'order', what: 'Order 1036 to Mill Lane' },
+    { at: h(12, 18), who: 'Ana', did: 'review', what: 'Marco, 4 stars' }, { at: h(12, 42), who: 'Maya', did: 'price', what: 'Peonies to $24' }, { at: h(13, 3), who: 'Maya', did: 'price', what: 'Roses to $18' }, { at: h(13, 21), who: 'Maya', did: 'price', what: 'Tulips to $14' },
+    { at: h(13, 36), who: 'Theo', did: 'order', what: 'Order 1039 to Pier 9' }, { at: h(13, 44), who: 'Maya', did: 'price', what: 'Dahlias to $21' }, { at: h(14, 5), who: 'Ines', did: 'refund', what: 'Order 1038, $46' }, { at: h(14, 40), who: 'Ana', did: 'review', what: 'Jules, 5 stars' },
+    { at: h(15, 1), who: 'Theo', did: 'order', what: 'Order 1042 to Oak Street' }, { at: h(15, 52), who: 'Theo', did: 'order', what: 'Order 1044 to King’s Yard' }, { at: h(16, 12), who: 'Maya', did: 'price', what: 'Ranunculus to $16' }
+  ];
+  const words = { price: ['changed', 'a price', 'prices'], order: ['delivered', 'an order', 'orders'], review: ['answered', 'a review', 'reviews'], photo: ['added', 'a photo', 'photos'], refund: ['refunded', 'an order', 'orders'] };
+
+  const clock = t => `${Math.floor(t / 60 + 11) % 12 + 1}:${String(t % 60).padStart(2, '0')}`, half = t => t < 720 ? 'am' : 'pm';
+  const find = name => root.querySelector('.signal-feed-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-feed-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-feed-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      const small = Math.min(1, room() / (x * size));
+      fit[jump ? 'set' : 'go'](small);
+      return x * size * small; // how wide it is now
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+
+  const slots = (closes - opens) / 10, tall = 74, base = 60; // a row is 74px and its strokes stand 60px down
+  const card = find('card'), list = find('list'), rows = find('rows'), side = find('side'), head = find('head'), back = find('now');
+  const total = counter(find('total'), () => card.clientWidth - 150), beside = spring(0, .4, .06), needle = spring(now - opens, .2, .04), groups = new Map();
+  let at = now, wide = 292;
+  root.style.setProperty('--slots', slots);
+  const hours = Array.from({ length: Math.floor((closes - opens) / 120) + 1 }, (_, i) => { const el = document.createElement('span'), t = opens + 60 + i * 120; el.textContent = Math.floor(t / 60 + 11) % 12 + 1; find('hours').append(el); return { el, t: t - opens }; });
+
+  /** One more stroke, in the row of the same person doing the same thing. */
+  function add(thing) {
+    const key = thing.who + ' ' + thing.did;
+    let g = groups.get(key);
+    if (!g) {
+      const el = make('div', 'row', rows); el.innerHTML = '<button class="signal-feed-line" type="button"></button><div class="signal-feed-dots"></div><i class="signal-feed-needle"></i>';
+      g = { ...thing, el, line: el.firstChild, dots: el.children[1], needle: el.lastChild, things: [], open: false, rank: 99, y: spring(0, .46, .1), deep: spring(tall, .42, .1), shut: spring(1, .3, .06), seen: spring(0, .2, .02) };
+      g.line.addEventListener('click', () => { if (dragged) return; g.open = !g.open; write(); root.dispatchEvent(new CustomEvent('open', { bubbles: true, detail: { who: g.who, did: g.did, open: g.open } })); });
+      groups.set(key, g);
+    }
+    const item = make('p', 'item', g.el), stroke = make('i', 'stroke', g.el);
+    item.innerHTML = '<span></span>'; item.firstChild.textContent = clock(thing.at); item.append(thing.what);
+    g.things.unshift({ ...thing, item, stroke, x: spring(0, .42, .1), y: spring(base, .42, .1), long: spring(0, .46, .2), seen: spring(0, .16, .02), slot: Math.floor((thing.at - opens) / 10) + .5 });
+    g.things.sort((a, b) => b.at - a.at);
+  }
+
+  /** Put every row where it belongs at the time of the needle, newest first. */
+  function write(jump) {
+    const how = jump ? 'set' : 'go', pitch = wide / slots;
+    let count = 0, y = 0, rank = 0;
+    for (const g of groups.values()) { g.past = g.things.filter(t => t.at <= at); count += g.past.length; }
+    const order = [...groups.values()].sort((a, b) => (b.past.length ? b.past[0].at : 0) - (a.past.length ? a.past[0].at : 0));
+    for (const g of order) {
+      const n = g.past.length, open = g.open && n > 1, [verb, one, many] = words[g.did], was = g.seen.to;
+      g.el.style.zIndex = rank < g.rank ? 2 : rank > g.rank ? 0 : 1; g.rank = rank; // whoever goes up passes in front
+      g.el.classList.toggle('is-first', !rank);
+      g.seen[how](n ? 1 : 0); g.el.inert = !n;
+      if (n) {
+        g.y[was ? how : 'set'](y); g.deep[how](open ? 28 + n * 30 + 18 : tall); g.shut[how](open ? 0 : 1);
+        const html = `<span><b></b> ${verb} ${n > 1 ? n + ' ' + many : one}</span>${clock(g.past[0].at)}`;
+        if (g.html !== html) { g.line.innerHTML = g.html = html; g.line.querySelector('b').textContent = g.who; }
+        g.line.disabled = n < 2; g.line.setAttribute('aria-expanded', open);
+        y += open ? 28 + n * 30 + 18 : tall; rank++;
+      }
+      g.things.forEach(t => { // on the lane, or beside their own line
+        const i = g.past.indexOf(t), here = i >= 0, line = open && here, wait = jump ? 0 : Math.max(0, i) * .018;
+        t.x[how](line ? 0 : t.slot * pitch - 2, wait); t.y[how](line ? 28 + i * 30 + 21 : base, wait);
+        t.long[how](line ? 18 : here ? 28 : 4, wait); t.seen[how](line ? 1 : 0, line ? .08 + wait : 0);
+        t.item.style.top = 28 + i * 30 + 'px'; t.item.setAttribute('aria-hidden', !line); t.stroke.style.background = here ? '' : 'var(--idle)';
+      });
+    }
+    rows.style.height = y + 'px';
+    needle[how](at - opens); beside[how](30 + total.show(String(count), jump));
+    side.innerHTML = `<b>${count === 1 ? 'thing' : 'things'} done</b>by ${clock(at)} ${half(at)}`;
+    back.classList.toggle('is-off', at === now);
+    head.setAttribute('aria-valuemin', opens); head.setAttribute('aria-valuemax', now); head.setAttribute('aria-valuenow', at); head.setAttribute('aria-valuetext', `${clock(at)} ${half(at)}, ${count} things done`);
+    return count;
+  }
+  function move(t) {
+    t = keep(Math.round(t), opens, now); if (t === at) return;
+    at = t; const count = write();
+    root.dispatchEvent(new CustomEvent('time', { bubbles: true, detail: { at, count } }));
+  }
+
+  function draw() {
+    const place = minutes => (minutes + 5) / (closes - opens) * wide, x = place(needle.x); // a stroke stands in the middle of its ten minutes
+    for (const g of groups.values()) {
+      const shut = keep(g.shut.x, 0, 1);
+      g.el.style.transform = `translateY(${g.y.x}px)`; g.el.style.height = g.deep.x + 'px'; g.el.style.opacity = g.seen.x; g.el.style.visibility = g.seen.x < .01 ? 'hidden' : '';
+      g.dots.style.opacity = shut; g.needle.style.transform = `translate(${x}px,3px)`; g.needle.style.clipPath = `inset(${60 - 33 * shut}px 0 0 round 2.5px)`;
+      for (const t of g.things) {
+        const off = t.slot * wide / slots - x, aside = 6 * shut * (off > 0 ? 1 : -1) * Math.exp(-((off / 7) ** 2)); // room for the needle
+        const near = shut * Math.exp(-((off / 13) ** 2)) * keep((t.long.x - 4) / 24, 0, 1); // strokes swell as the needle passes
+        t.stroke.style.transform = `translate(${t.x.x + 2 + aside}px,${t.y.x - base}px)`; t.stroke.style.clipPath = `inset(${keep(base - t.long.x - 7 * near, 0, base)}px 0 0 round 2px)`;
+        t.item.style.opacity = t.seen.x; t.item.style.visibility = t.seen.x < .01 ? 'hidden' : '';
+      }
+    }
+    for (const t of hours) { const hx = 24 + place(t.t); t.el.style.transform = `translateX(${hx}px)`; t.el.style.opacity = keep((Math.abs(hx - 24 - x) - 13) / 9, 0, 1); }
+    head.style.transform = `translateX(${24 + x}px)`; side.style.transform = `translateX(${beside.x}px)`;
+    total.draw();
+  }
+
+  // ── Hands. The head of the needle, or a sideways pull anywhere on the rows.
+  let held = null, dragged = false;
+  card.addEventListener('pointerdown', e => {
+    dragged = false; if (e.button > 0 || !(e.target === head || list.contains(e.target))) return;
+    held = { x: e.clientX, y: e.clientY, at, on: e.target === head };
+    if (held.on) try { head.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
+  });
+  card.addEventListener('pointermove', e => {
+    if (!held) return;
+    const by = (e.clientX - held.x) * card.clientWidth / card.getBoundingClientRect().width; // the picture may be shown scaled
+    if (!held.on && Math.abs(by) > 6 && Math.abs(by) > Math.abs(e.clientY - held.y)) { held.on = dragged = true; try { list.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } }
+    if (held.on) move(held.at + by / wide * (closes - opens));
+  });
+  for (const name of ['pointerup', 'pointercancel', 'pointerleave']) card.addEventListener(name, () => { held = null; });
+  head.addEventListener('keydown', e => {
+    const by = { ArrowRight: 10, ArrowUp: 10, ArrowLeft: -10, ArrowDown: -10, PageUp: 60, PageDown: -60, Home: -999, End: 999 }[e.key];
+    if (by) { e.preventDefault(); move(at + by); }
+  });
+  back.addEventListener('click', () => { const held = document.activeElement === back; move(now); if (held) head.focus({ preventScroll: true }); });
+  root.addEventListener('add', e => { // something new, sent by your page
+    const live = at === now; add(e.detail); now = Math.max(now, e.detail.at); if (live) at = now;
+    size(false); write(); find('live').textContent = `${e.detail.who} ${words[e.detail.did][0]} ${words[e.detail.did][1]}. ${e.detail.what}`;
+  });
+
+  find('title').innerHTML = `<b>${shop}</b> today`;
+  day.forEach(add);
+  function size(jump = true) { if (!card.clientWidth) return; wide = card.clientWidth - 48; if (jump) { write(true); draw(); } }
+  new ResizeObserver(() => size()).observe(card);
+  size();
+});
+</script>

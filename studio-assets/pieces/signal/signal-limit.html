@@ -1,0 +1,290 @@
+<!--
+{
+  "name": "Signal usage limit",
+  "about": "What you have used, what is left and what happens next. One stroke is 20 messages, and past the limit the giant figure turns into what the extra costs.",
+  "motion": "The limit is a post the strokes run into. Go over and the extra ones crowd against it and push it aside. Take some away or raise the limit and it swings upright again.",
+  "notes": [
+    "What is used, the limit, the higher limit, the price of one extra message and how far over you may go are in the first lines of the script.",
+    "It sends change with detail { used, limit, left, over, cost } for every step and raise with the same detail when the limit is changed.",
+    "To set it from your page, send root.dispatchEvent(new CustomEvent('use', { detail: { used: 940 } })).",
+    "Plus and minus repeat while you hold them. The strokes are a slider and take arrow keys, Page Up and Page Down."
+  ],
+  "tags": ["usage meter", "quota", "limit", "budget", "plan usage", "progress bar", "billing", "storage", "upgrade"],
+  "size": "w",
+  "frame": [700, 240],
+  "phone": [358, 368],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Extra", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Used part", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 900 },
+      { "press": ".signal-limit-more", "then": 700 },
+      { "drag": ".signal-limit-needle", "by": [66, 0], "ms": 1500, "then": 1500 },
+      { "press": ".signal-limit-raise", "then": 2000 },
+      { "press": ".signal-limit-raise", "then": 1500 },
+      { "drag": ".signal-limit-needle", "by": [-64, 0], "ms": 900, "then": 900 },
+      { "press": ".signal-limit-less", "then": 1200 }
+    ]
+  }
+}
+-->
+<style>
+.signal-limit {
+  --c1: #ff6a4d;
+  --c2: #ffd0dc;
+  --surface: #5a1a2b;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 15%, var(--surface));
+  --idle: color-mix(in oklab, var(--ink) 34%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-limit, .signal-limit-row button {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-limit *, .signal-limit *::before { box-sizing: border-box; margin: 0; }
+.signal-limit-card { position: relative; height: 240px; border-radius: 32px; overflow: clip; background: var(--surface); -webkit-user-select: none; user-select: none; }
+.signal-limit-total { position: absolute; left: 28px; top: 5px; height: 1em; margin-left: -.035em; font-size: 124px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
+.signal-limit-part, .signal-limit-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-limit-probe { visibility: hidden; }
+.signal-limit-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-limit-digit span { display: block; }
+.signal-limit-digit span span { height: 1em; }
+.signal-limit-side { position: absolute; left: 0; top: 73px; line-height: 22px; white-space: nowrap; color: var(--quiet); }
+.signal-limit-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.signal-limit-side b { display: block; font-weight: 600; color: var(--ink); }
+
+.signal-limit-row { position: absolute; right: 20px; top: 18px; display: flex; gap: 6px; }
+.signal-limit-row button { --surface: var(--soft); width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: var(--surface); font: inherit; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; cursor: pointer; touch-action: manipulation; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.15s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-limit-row button svg { display: block; margin: auto; }
+.signal-limit-row button:disabled { background: none; color: var(--quiet); cursor: default; }
+.signal-limit-row .signal-limit-raise { --surface: var(--c1); width: 152px; }
+.signal-limit-row .is-raised { --surface: var(--c2); }
+.signal-limit-row button:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-limit-row button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+
+/* The strokes stand on the bottom edge and turn about their feet. */
+.signal-limit-field { position: absolute; inset: auto 0 0; height: 112px; outline: 0; cursor: ew-resize; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.signal-limit-field i { position: absolute; left: -2.5px; bottom: -8px; width: 5px; height: 104px; background: var(--idle); transform-origin: 50% 96px; pointer-events: none; }
+.signal-limit-field .is-used { background: var(--c2); }
+.signal-limit-field .is-over, .signal-limit-field .signal-limit-needle { background: var(--c1); }
+.signal-limit-field .signal-limit-post { left: -4px; width: 8px; border-radius: 4px; background: var(--ink); }
+.signal-limit-mark { position: absolute; left: -30px; bottom: 0; width: 60px; font-size: 15px; line-height: 20px; text-align: center; color: var(--quiet); pointer-events: none; }
+/* The needle is cut to its length, so its ring is a wider line behind it, with a gap between them. */
+.signal-limit-field .signal-limit-ring { left: -8.5px; width: 17px; background: var(--ring); opacity: 0; }
+.signal-limit-ring::before { content: ""; position: absolute; inset: 21px 3px 0; border-radius: 5.5px 5.5px 0 0; background: var(--surface); }
+.signal-limit-field:focus-visible .signal-limit-ring { opacity: 1; }
+
+@container (max-width: 560px) {
+  .signal-limit-card { height: 368px; }
+  .signal-limit-total { left: 22px; top: 2px; }
+  .signal-limit-side { left: 22px; top: 120px; }
+  .signal-limit-row { left: 20px; top: 178px; }
+  .signal-limit-row button { width: 56px; height: 56px; border-radius: 28px; }
+  .signal-limit-row .signal-limit-raise { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-limit * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-limit">
+  <section class="signal-limit-card" aria-label="Messages this month">
+    <div class="signal-limit-total" aria-hidden="true"></div>
+    <p class="signal-limit-side" aria-hidden="true"></p>
+    <p class="signal-limit-live" role="status"></p>
+    <div class="signal-limit-field" role="slider" tabindex="0" aria-label="Messages used">
+      <i class="signal-limit-post"></i>
+      <span class="signal-limit-mark" aria-hidden="true"></span>
+    </div>
+    <div class="signal-limit-row">
+      <button class="signal-limit-less" type="button" aria-label="20 messages fewer"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M3 10h14"/></svg></button>
+      <button class="signal-limit-more" type="button" aria-label="20 messages more"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M3 10h14M10 3v14"/></svg></button>
+      <button class="signal-limit-raise" type="button"></button>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-limit').forEach(root => {
+  // One stroke is 20 messages. most is how far over the limit you may go before sending stops.
+  const plans = [1000, 1500], step = 20, each = .02, most = 300, renews = 'Jan 1';
+  let used = 920, plan = 0;
+
+  const find = name => root.querySelector('.signal-limit-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-limit-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+  const plain = n => n.toLocaleString('en-US'), money = n => '$' + n.toFixed(2);
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-limit-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      const small = Math.min(1, room() / (x * size));
+      fit[jump ? 'set' : 'go'](small);
+      return x * size * small; // how wide it is now
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+
+  const card = find('card'), field = find('field'), side = find('side'), row = find('row'), post = find('post'), mark = find('mark'), more = find('more'), less = find('less'), raise = find('raise'), figure = find('total');
+  const strokes = Array.from({ length: (plans[1] + most) / step }, () => { const el = make('i', 'stroke', field); field.prepend(el); return el; }).reverse();
+  const ring = make('i', 'ring', field), needle = make('i', 'needle', field);
+  const at = spring(used / step, .3, .1), end = spring(plans[0] / step, .5, .1), lean = spring(0, .55, .34), beside = spring(0, .4, .06);
+  const stacked = () => card.clientWidth <= 560, total = counter(figure, () => card.clientWidth - (stacked() ? 40 : 320));
+  const limit = () => plans[plan], over = () => Math.max(0, used - limit());
+  let wide = 588, foot = 28;
+
+  function write(jump) {
+    const how = jump ? 'set' : 'go', extra = over(), left = limit() - used, full = extra === most;
+    at[how](used / step); end[how](limit() / step); lean[how](extra ? 7 + 30 * (1 - Math.exp(-extra / step / 5)) : 0); // degrees
+    figure.style.marginLeft = extra ? '-.078em' : ''; // a dollar sign has air on its left
+    beside[how](28 + 16 + total.show(extra ? money(extra * each) : plain(left), jump));
+    side.innerHTML = extra ? `<b>for ${plain(extra)} messages over</b>${full ? 'and sending stops here' : 'on your next bill, ' + renews}` : `<b>messages left</b>then ${each * 100}¢ each until ${renews}`;
+    find('live').textContent = `${extra ? money(extra * each) : plain(left)} ${side.firstChild.textContent}, ${side.lastChild.textContent}`;
+    raise.textContent = plan ? `Back to ${plain(plans[0])}` : `Raise to ${plain(plans[1])}`; raise.classList.toggle('is-raised', !!plan);
+    more.disabled = full; less.disabled = !used; mark.textContent = plain(limit());
+    field.setAttribute('aria-valuemin', 0); field.setAttribute('aria-valuemax', limit() + most); field.setAttribute('aria-valuenow', used); field.setAttribute('aria-valuetext', `${plain(used)} of ${plain(limit())} used`);
+  }
+  const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { used, limit: limit(), left: Math.max(0, limit() - used), over: over(), cost: +(over() * each).toFixed(2) } }));
+  function use(n) { n = keep(Math.round(n / step) * step, 0, limit() + most); if (n !== used) { used = n; write(); tell('change'); } }
+  raise.addEventListener('click', () => { plan = 1 - plan; used = Math.min(used, limit() + most); write(); tell('raise'); });
+  root.addEventListener('use', e => use(e.detail.used));
+
+  // ── Plus and minus. Hold one and it goes on.
+  let hold = null, ran = false;
+  [[more, 1], [less, -1]].forEach(([el, by]) => {
+    el.addEventListener('pointerdown', e => { if (e.button > 0) return; ran = false; hold = { by, wait: .4 }; wake(); });
+    for (const name of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(name, () => { hold = null; });
+    el.addEventListener('click', () => { if (!ran) use(used + by * step); ran = false; });
+  });
+
+  function draw(dt = 0) {
+    if (hold && (hold.wait -= dt) <= 0) { hold.wait = .07; ran = true; use(used + hold.by * step); if (more.disabled || less.disabled) hold = null; }
+    const n = at.x, N = end.x, pitch = wide / N, extra = Math.max(0, n - N), crowd = 9 + 1.8 * extra, tall = 96, slim = Math.min(5, pitch * .52);
+    // Past the limit the strokes have no room left, so they close up toward the post and lean on it.
+    const still = Math.exp(-n / crowd), spot = i => foot + pitch * (i - (extra && extra * (Math.exp(-Math.max(0, n - i) / crowd) - still) / (1 - still))), tilt = i => lean.x * Math.exp(-Math.max(0, n - i) / (4 + extra * 1.2));
+    const put = (el, x, turn, long, thin) => { el.style.transform = `translateX(${x}px) rotate(${turn}deg)`; el.style.clipPath = `inset(${tall - long}px ${(5 - thin) / 2}px 0 round ${thin / 2}px)`; };
+    strokes.forEach((el, i) => {
+      const on = keep(n - i, 0, 1), here = keep(Math.max(N, n) - i, 0, 1), far = n - i - .5, near = Math.exp(-((far / 4) ** 2)), aside = extra ? 0 : Math.sign(-far) * 4 * Math.exp(-Math.abs(far) / 1.3), rest = i % 5 === 4 ? 24 : 14; // a longer stroke is a hundred
+      el.style.visibility = here ? '' : 'hidden'; if (!here) return;
+      el.classList.toggle('is-used', on > .5); el.classList.toggle('is-over', on > .5 && i >= N - .01);
+      put(el, spot(i + .5) + aside, on ? tilt(i + .5) : 0, here * (rest + (48 - rest) * on + 10 * near * on), slim);
+    });
+    const x = spot(n) + 2.5 * keep(n - N + 1, 0, 1) * -1, turn = tilt(n);
+    needle.style.transform = ring.style.transform = `translateX(${x}px) rotate(${turn}deg)`; needle.style.clipPath = 'inset(24px 0 0 round 2.5px)'; ring.style.clipPath = 'inset(18px 0 0 round 8.5px)';
+    const stop = foot + wide + 6, angle = Math.max(lean.x, turn) * Math.PI / 180;
+    post.style.transform = `translateX(${stop}px) rotate(${Math.max(lean.x, turn)}deg)`;
+    mark.style.transform = `translate(${Math.min(stop + Math.sin(angle) * tall, card.clientWidth - 42)}px,${-Math.cos(angle) * tall - 6}px)`;
+    side.style.transform = stacked() ? '' : `translateX(${beside.x}px)`;
+    total.draw();
+    return !!hold;
+  }
+
+  // ── The strokes. Past the post every 6px is one stroke more. The picture may be shown scaled, so screen pixels are turned back into its own.
+  let held = null;
+  const px = e => { const box = field.getBoundingClientRect(); return (e.clientX - box.left) * field.clientWidth / box.width - foot; };
+  const place = () => over() ? wide + over() / step * 6 : used / limit() * wide;
+  field.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    held = Math.abs(px(e) - place()) < 26 || over() && px(e) > wide - 30 ? place() - px(e) : 0; // the needle by where you took it, or to where you pressed
+    try { field.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
+    pull(e);
+  });
+  function pull(e) { const x = px(e) + held; use(x > wide ? limit() + (x - wide) / 6 * step : x / wide * limit()); }
+  field.addEventListener('pointermove', e => { if (held !== null) pull(e); });
+  for (const name of ['pointerup', 'pointercancel']) field.addEventListener(name, () => { held = null; });
+  field.addEventListener('keydown', e => {
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -999, End: 999 }[e.key];
+    if (by) { e.preventDefault(); use(used + by * step); }
+  });
+
+  function size() { if (!card.clientWidth) return; foot = stacked() ? 24 : 30; wide = card.clientWidth - foot - (stacked() ? 78 : 92); write(true); draw(); }
+  new ResizeObserver(size).observe(card);
+  size();
+});
+</script>

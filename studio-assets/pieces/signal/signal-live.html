@@ -1,0 +1,291 @@
+<!--
+{
+  "name": "Signal live number",
+  "about": "A number that changes every second, with the last seconds behind it as strokes. Point at one to read that moment, or pause.",
+  "motion": "Each second a stroke runs in at the needle and pushes the others along. After a pause, all the seconds you missed run in one behind the other.",
+  "notes": [
+    "The strokes start with the list called past, one number a second, and next makes up the numbers that follow.",
+    "To show your own, send each one to the outer element: root.dispatchEvent(new CustomEvent('add', { detail: 4.2 })). The first one stops the made-up numbers.",
+    "It sends read with detail { value, ago } when someone points at a stroke, and pause and resume.",
+    "Hover, drag or use the arrow keys to read a moment, Escape goes back to now. Nothing is lost while it is paused."
+  ],
+  "tags": ["live chart", "real time", "live counter", "monitor", "stream", "energy", "solar power", "sensor", "stats", "dashboard"],
+  "size": "w",
+  "frame": [700, 240],
+  "phone": [358, 360],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Needle", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Strokes", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 3200 },
+      { "drag": ".signal-live-plot", "by": [-130, 0], "ms": 1700, "then": 2600 },
+      { "key": "Escape", "on": ".signal-live-plot", "then": 2800 },
+      { "press": ".signal-live-go", "then": 4200 },
+      { "press": ".signal-live-go", "then": 2600 }
+    ]
+  }
+}
+-->
+<style>
+.signal-live {
+  --c1: #ff6a3d;
+  --c2: #d9f58a;
+  --surface: #0e4a3c;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 14%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-live, .signal-live-go, .signal-live-tag {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-live *, .signal-live *::before { box-sizing: border-box; margin: 0; }
+.signal-live-card { position: relative; height: 240px; border-radius: 32px; overflow: clip; background: var(--surface); }
+
+/* The strokes stand on the bottom edge and leave through the left one. One stroke is one second. */
+.signal-live-plot { position: absolute; left: 0; top: 0; bottom: 0; width: calc(100% - 330px); outline: 0; cursor: ew-resize; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.signal-live-plot i { position: absolute; left: -2px; top: 0; width: 4px; height: 300px; border-radius: 2px; background: var(--c2); transition: opacity calc(.2s / var(--speed)); }
+.signal-live-plot .is-far { opacity: .38; }
+.signal-live-plot .signal-live-needle { left: -2.5px; width: 5px; border-radius: 2.5px; background: var(--c1); }
+.signal-live-plot .signal-live-stem { left: -1px; width: 2px; border-radius: 0; background: var(--c1); }
+.signal-live-tag { --surface: var(--c1); position: absolute; left: 0; top: 24px; height: 34px; padding: 0 13px; border-radius: 17px; background: var(--surface); font-size: 15px; font-weight: 600; line-height: 34px; white-space: nowrap; pointer-events: none; }
+.signal-live-plot:focus-visible .signal-live-tag { outline: 3px solid var(--ring); outline-offset: 2px; }
+
+.signal-live-side { position: absolute; left: calc(100% - 302px); right: 24px; top: 20px; bottom: 22px; }
+.signal-live-top { display: flex; align-items: center; justify-content: space-between; height: 44px; }
+.signal-live-title { font: inherit; white-space: nowrap; color: var(--quiet); }
+.signal-live-total { position: relative; height: 1em; margin: -9px 0 0 -.035em; font-size: 148px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; transition: color calc(.15s / var(--speed)); }
+.signal-live-total.is-past { color: var(--quiet); }
+.signal-live-part, .signal-live-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-live-probe { visibility: hidden; }
+.signal-live-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-live-digit span { display: block; }
+.signal-live-digit span span { height: 1em; }
+.signal-live-line { position: absolute; left: 0; bottom: 0; line-height: 22px; white-space: nowrap; color: var(--quiet); }
+.signal-live-line b { font-weight: 600; color: var(--ink); }
+.signal-live-go { --surface: var(--soft); height: 44px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--surface); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.15s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-live-go.is-held { --surface: var(--c1); }
+.signal-live-go:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-live-go:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+
+@container (max-width: 600px) {
+  .signal-live-card { height: 360px; }
+  .signal-live-plot { width: calc(100% - 26px); top: 226px; }
+  .signal-live-tag { top: 0; }
+  .signal-live-side { left: 20px; right: 16px; top: 16px; bottom: auto; height: 210px; }
+  .signal-live-total { margin-top: -7px; font-size: 162px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-live * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-live">
+  <section class="signal-live-card" aria-label="Live power from the roof">
+    <div class="signal-live-plot" role="slider" tabindex="0" aria-label="Seconds ago">
+      <div class="signal-live-tag" aria-hidden="true"></div>
+    </div>
+    <div class="signal-live-side">
+      <div class="signal-live-top"><h3 class="signal-live-title">Solar power</h3><button class="signal-live-go" type="button"></button></div>
+      <div class="signal-live-total" aria-hidden="true"></div>
+      <p class="signal-live-line"></p>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-live').forEach(root => {
+  // Kilowatts, one number a second. The last one is now.
+  const past = [2.1,2.3,2.2,2.6,3.1,3.6,4,4.3,4.5,4.6,4.6,4.7,4.8,4.8,4.7,4.8,4.9,4.9,4.8,4.6,4.1,3.4,2.7,2.2,1.9,1.8,1.7,1.8,1.8,2,2.4,3,3.7,4.3,4.6,4.8,4.9,5,5,5.1,5.1,5,5.1,5.2,5.2,5.1,5.2,5.3,5.3,5.2,5.1,4.9,4.4,3.8,3.5,3.7,4.2,4.7,4.9,5];
+  const unit = 'kW', most = 6;
+
+  const find = name => root.querySelector('.signal-live-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-live-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-live-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      fit[jump ? 'set' : 'go'](Math.min(1, room() / (x * size)));
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+  // Made-up weather: sun, and now and then a cloud. Take it out when you send your own numbers.
+  let cloud = 0, sun = 5.1;
+  function next() {
+    if (cloud < -9 && Math.random() < .16) cloud = 5 + Math.random() * 7; cloud--;
+    sun = keep(sun + (Math.random() - .5) * .16, 4.5, 5.6);
+    const now = all[all.length - 1], to = cloud > 0 ? 1.7 : sun;
+    return Math.round((now + (to - now) * .34 + (Math.random() - .5) * .14) * 10) / 10;
+  }
+
+  const plot = find('plot'), tag = find('tag'), go = find('go'), line = find('line'), count = 64;
+  const all = [...past], waiting = [], strokes = []; // all is what the strokes show. waiting is what came in during a pause
+  const stem = make('i', 'stem', plot), needle = make('i', 'needle', plot), at = spring(0, .2, .06), rise = spring(0, .34, .14), show = spring(0, .2, .04);
+  const total = counter(find('total'), () => find('side').clientWidth);
+  let paused = false, picked = null, pitch = 9, height = 0, room = 0, tagWide = 0, head = 70, timer = 0, own = false; // picked is a stroke, or null while the needle is on now
+  const tall = n => Math.max(6, n / most * (height - head)), k = n => n.toFixed(1), held = () => paused || picked;
+
+  /** Put new seconds in. Each is born under the needle, and the older they are the sooner they leave it. */
+  function add(values) {
+    for (const value of values) {
+      all.push(value); if (all.length > count) all.shift();
+      const el = make('i', 'one', plot); plot.insertBefore(el, stem);
+      strokes.unshift({ el, value, age: spring(0, .44, .16) });
+      if (strokes.length > count) { const old = strokes.pop(); old.el.remove(); springs.delete(old.age); }
+    }
+    const late = Math.min(.06, .9 / values.length);
+    strokes.forEach((s, i) => s.age.go(i, i < values.length ? (values.length - 1 - i) * late : (i - values.length) * .004));
+  }
+  function write(jump) {
+    const how = jump ? 'set' : 'go', i = picked ? strokes.indexOf(picked) : 0, s = strokes[i], ago = i + waiting.length, before = strokes[Math.min(i + 10, strokes.length - 1)].value, change = Math.round((s.value - before) * 10) / 10;
+    at[how](i); rise[how](s.value); show[how](held() ? 1 : 0);
+    if (held()) { tag.textContent = ago ? `${ago} s ago` : 'Now'; tagWide = tag.offsetWidth; }
+    for (const one of strokes) one.el.classList.toggle('is-far', !!picked && one !== picked);
+    line.innerHTML = `<b>${unit}</b>${change ? `, ${change > 0 ? 'up' : 'down'} ${k(Math.abs(change))} in 10 s` : ', the same as 10 s ago'}`;
+    go.textContent = paused ? waiting.length ? `Catch up ${waiting.length} s` : 'Resume' : 'Pause'; go.classList.toggle('is-held', paused);
+    find('total').classList.toggle('is-past', !!(held() && ago));
+    if (jump || held()) for (const [a, v] of [['min', 0], ['max', strokes.length - 1], ['now', i], ['text', `${k(s.value)} ${unit}, ${ago ? ago + ' seconds ago' : 'now'}`]]) plot.setAttribute('aria-value' + a, v); // not every second, or a screen reader would never stop
+    total.show(k(s.value), jump);
+  }
+  function arrive(value) { if (held()) waiting.push(value); else add([value]); write(); }
+  /** Let the missed seconds in. */
+  function release() { if (held()) return; if (waiting.length) add(waiting.splice(0)); write(); }
+  function second() { if (!root.isConnected || own) return; arrive(next()); timer = setTimeout(second, 1000); }
+  function pick(s) { if (s === picked) return; picked = s; if (s) { write(); root.dispatchEvent(new CustomEvent('read', { bubbles: true, detail: { value: s.value, ago: strokes.indexOf(s) + waiting.length } })); } else if (paused) write(); else release(); }
+
+  function draw() {
+    const x = n => room - n * pitch, center = x(at.x);
+    strokes.forEach(s => { // the strokes keep a little distance from the needle, and the one behind it is not seen
+      const off = x(s.age.x) - center, push = 7 * Math.sign(off) * (1 - Math.exp(-Math.abs(off) / 11)) * Math.exp(-Math.abs(off) / 60);
+      s.el.style.transform = `translate(${x(s.age.x) + push}px,${height - tall(s.value)}px)`;
+      s.el.style.visibility = Math.abs(off) < 2 ? 'hidden' : '';
+    });
+    const top = height - tall(rise.x);
+    needle.style.transform = `translate(${center}px,${top}px)`;
+    stem.style.transform = `translate(${center}px,${top - 292}px)`; stem.style.clipPath = `inset(${Math.max(0, head - 12 - top + 292)}px 0 0)`;
+    stem.style.opacity = tag.style.opacity = show.x;
+    tag.style.transform = `translateX(${keep(center - tagWide / 2, 14, room - tagWide + 4)}px)`;
+    total.draw();
+  }
+
+  go.addEventListener('click', () => {
+    paused = !paused; if (!paused) picked = null;
+    root.dispatchEvent(new CustomEvent(paused ? 'pause' : 'resume', { bubbles: true }));
+    paused ? write() : release();
+  });
+  root.addEventListener('add', e => { own = true; clearTimeout(timer); arrive(+e.detail); });
+
+  // ── Reading. The picture may be shown scaled, so screen pixels are turned back into its own.
+  let back = 0;
+  function read(e) {
+    const box = plot.getBoundingClientRect(), n = Math.round((room - (e.clientX - box.left) * plot.clientWidth / box.width) / pitch);
+    clearTimeout(back); pick(n < 1 ? null : strokes[Math.min(n, strokes.length - 1)]);
+  }
+  plot.addEventListener('pointerdown', read);
+  plot.addEventListener('pointermove', read);
+  plot.addEventListener('pointerleave', e => { clearTimeout(back); back = setTimeout(() => pick(null), e.pointerType === 'mouse' ? 120 : 2600); });
+  plot.addEventListener('blur', () => pick(null));
+  plot.addEventListener('keydown', e => {
+    const by = { ArrowLeft: 1, ArrowDown: 1, ArrowRight: -1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[e.key], i = picked ? strokes.indexOf(picked) : 0;
+    if (by) { const n = Math.min(strokes.length - 1, i + by); pick(n < 1 ? null : strokes[n]); } else if (e.key === 'Escape' || e.key === 'Home') pick(null); else if (e.key === 'End') pick(strokes[strokes.length - 1]); else return;
+    e.preventDefault();
+  });
+
+  function size() {
+    if (!plot.clientWidth) return;
+    room = plot.clientWidth; height = plot.clientHeight; head = tag.offsetTop + 46;
+    for (const s of strokes) s.age.set(strokes.indexOf(s));
+    write(true); draw();
+  }
+  past.forEach(v => { const el = make('i', 'one', plot); plot.insertBefore(el, stem); strokes.unshift({ el, value: v, age: spring(0, .42, .16) }); });
+  new ResizeObserver(size).observe(plot);
+  size();
+  timer = setTimeout(second, 1000);
+});
+</script>

@@ -1,0 +1,349 @@
+<!--
+{
+  "name": "Signal focus timer",
+  "about": "A focus timer you wind like a kitchen timer. Turn the ring to set 5 to 60 minutes, and at the end it shows what you did today.",
+  "motion": "Every stroke is a minute. When you start, only your minutes stay standing and they burn down one by one. At the end the ring unrolls into rows, one for each time you focused today.",
+  "notes": [
+    "The first lines of the script hold today's sessions and the minutes it starts with. Load your own there and save on finish.",
+    "It sends start, pause and finish events. finish has detail { minutes, early, today }. Play a sound or send a notification there.",
+    "It counts from the clock, so it stays right in a hidden tab. Less than a minute is not counted.",
+    "The ring is a slider: arrow keys change a minute, Page Up and Page Down five."
+  ],
+  "tags": ["timer", "focus timer", "pomodoro", "countdown", "productivity", "dial", "time tracker", "session"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Start button", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Minutes", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 700 },
+      { "drag": ".signal-timer-needle", "by": [-186, -50], "ms": 1500, "then": 900 },
+      { "press": ".signal-timer-go", "then": 3400 },
+      { "press": ".signal-timer-go", "then": 1300 },
+      { "press": ".signal-timer-more", "then": 1300 },
+      { "press": ".signal-timer-less", "then": 3400 },
+      { "press": ".signal-timer-go", "then": 1000 }
+    ]
+  }
+}
+-->
+<style>
+.signal-timer {
+  --c1: #ff4417;
+  --c2: #ffbcd6;
+  --surface: #121014;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 16%, var(--surface));
+  --idle: color-mix(in oklab, var(--ink) 32%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-timer, .signal-timer-go, .signal-timer-less, .signal-timer-more {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-timer *, .signal-timer *::before { box-sizing: border-box; margin: 0; }
+.signal-timer-card { position: relative; height: 580px; border-radius: 32px; overflow: clip; background: var(--surface); -webkit-user-select: none; user-select: none; }
+.signal-timer-say { position: absolute; left: 24px; right: 24px; top: 22px; display: flex; justify-content: space-between; line-height: 24px; white-space: nowrap; }
+.signal-timer-say b { font-weight: 600; }
+.signal-timer-say span { color: var(--quiet); }
+
+.signal-timer-total { position: absolute; left: 24px; top: 46px; height: 1em; margin-left: -.035em; font-size: 112px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; transition: color calc(.2s / var(--speed)); }
+.signal-timer-card.is-rest .signal-timer-total { color: var(--quiet); }
+.signal-timer-part, .signal-timer-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-timer-probe { visibility: hidden; }
+.signal-timer-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-timer-digit span { display: block; }
+.signal-timer-digit span span { height: 1em; }
+.signal-timer-unit { position: absolute; left: 0; top: 100px; font-size: 19px; font-weight: 600; line-height: 24px; letter-spacing: -.02em; opacity: 0; transition: opacity calc(.08s / var(--speed)); }
+.signal-timer-unit span { display: block; color: var(--quiet); }
+.signal-timer-card.is-done .signal-timer-unit { opacity: 1; transition: opacity calc(.2s / var(--speed)) calc(.15s / var(--speed)); }
+
+/* The ring. A stroke stands on its foot and turns around it. */
+.signal-timer-dial { position: absolute; left: 50%; top: 350px; width: 332px; height: 332px; margin: -166px; border-radius: 50%; outline: 0; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.signal-timer-dial:active { cursor: grabbing; }
+.signal-timer-dial[aria-disabled=true] { pointer-events: none; }
+.signal-timer-stroke, .signal-timer-needle { position: absolute; left: -1.5px; top: -100px; width: 3px; height: 100px; border-radius: 1.5px; background: var(--idle); transform-origin: 50% 100%; pointer-events: none; transition: background-color calc(.12s / var(--speed)); }
+.signal-timer-stroke.is-lit { background: var(--c2); }
+.signal-timer-needle { left: -2.5px; top: -52px; width: 5px; height: 52px; border-radius: 2.5px; background: var(--c1); }
+.signal-timer-dial:focus-visible .signal-timer-needle { outline: 3px solid var(--ring); outline-offset: 3px; }
+.signal-timer-row { position: absolute; left: 24px; right: 24px; top: 0; display: flex; justify-content: space-between; font-size: 15px; line-height: 20px; color: var(--quiet); animation: signal-timer-in calc(.3s / var(--speed)) calc(.3s / var(--speed)) backwards; }
+.signal-timer-row b { font-weight: 600; color: var(--ink); }
+@keyframes signal-timer-in { from { opacity: 0; } }
+
+.signal-timer button { position: absolute; padding: 0; border: 0; background: var(--surface); font: inherit; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; cursor: pointer; transition: background-color calc(.2s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-timer .signal-timer-go { --surface: var(--c1); left: 0; top: 0; }
+.signal-timer .signal-timer-go.is-run { --surface: var(--soft); }
+.signal-timer .signal-timer-less, .signal-timer .signal-timer-more { --surface: var(--soft); left: 20px; bottom: 20px; width: 84px; height: 44px; border-radius: 22px; }
+.signal-timer .signal-timer-more { left: auto; right: 20px; }
+.signal-timer button:disabled { color: var(--quiet); cursor: default; }
+.signal-timer button span { display: block; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); }
+.signal-timer button:active span { transform: scale(.92); transition-duration: calc(.08s / var(--speed)); }
+.signal-timer-go span { font-size: 27px; letter-spacing: -.035em; }
+.signal-timer-card.is-done .signal-timer-go span { font-size: 19px; letter-spacing: -.02em; }
+.signal-timer button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+.signal-timer-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) {
+  .signal-timer * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-timer">
+  <section class="signal-timer-card" aria-label="Focus timer">
+    <p class="signal-timer-say"><b></b><span></span></p>
+    <div class="signal-timer-total" aria-hidden="true"></div>
+    <p class="signal-timer-unit">minutes<span>today</span></p>
+    <div class="signal-timer-rows"></div>
+    <div class="signal-timer-dial" role="slider" tabindex="0" aria-label="Minutes to focus" aria-valuemin="5" aria-valuemax="60"></div>
+    <button class="signal-timer-less" type="button"><span></span></button>
+    <button class="signal-timer-more" type="button"><span></span></button>
+    <button class="signal-timer-go" type="button"><span></span></button>
+    <p class="signal-timer-live" role="status"></p>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-timer').forEach(root => {
+  // What was done today, and how long a new session is.
+  const today = [{ from: '9:10 am', minutes: 25 }, { from: '10:05 am', minutes: 45 }], usual = 25;
+
+  const find = name => root.querySelector('.signal-timer-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-timer-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n)), mix = (a, b, t) => a + (b - a) * t, sum = list => list.reduce((a, b) => a + b, 0);
+  const clock = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    draw();
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+
+  // ── A figure whose digits turn like a counter, always the short way round. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-timer-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'01234567890'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1);
+        if (digit) p.turn[how](p.turn.to + ((c - p.turn.to) % 10 + 15) % 10 - 5);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      fit[jump ? 'set' : 'go'](Math.min(1, room() / (x * size)));
+      return x * size; // px
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-(p.turn.x % 10 + 10) % 10}em)`;
+        }
+      }
+    };
+  }
+
+  // ── The strokes. One is a minute, on the ring and in the rows of the day.
+  const card = find('card'), dial = find('dial'), go = find('go'), less = find('less'), more = find('more'), unit = find('unit'), rows = find('rows'), say = find('say'), live = find('live');
+  const needle = make('i', 'needle', dial), strokes = [], total = counter(find('total'), () => state === 'done' ? 200 : card.clientWidth - 46);
+  const at = spring(0, .2, .06), near = spring(1, .34, .1), flat = spring(0, .46, .08); // the needle, its swell, and the round button turning into a bar
+  const hub = 350, foot = 112, disc = 82;
+  let state = 'set', minutes = usual, left = usual * 60, end = 0, begun = 0, early = false, timer = 0, wide = 340;
+  function pool(count) {
+    while (strokes.length < count) { // past sixty, a new stroke starts right behind one that is there
+      const i = strokes.length, twin = strokes[i % 60], el = document.createElement('i');
+      dial.insertBefore(el, needle);
+      strokes.push({ el, minute: i % 60 + 1, tall: spring(twin ? twin.tall.x : 14, .4, .14), row: spring(0, .56, .1), x: 0, y: 0 });
+    }
+  }
+
+  /** Say where things stand. */
+  function write(jump) {
+    const how = jump ? 'set' : 'go', done = state === 'done', run = state === 'run', set = state === 'set', time = Math.ceil(left), open = left / 60;
+    const all = sum(today.map(s => s.minutes)), spent = Math.floor((minutes * 60 - left) / 60);
+    for (const name of ['run', 'rest', 'done']) card.classList.toggle('is-' + name, state === name);
+    say.firstChild.textContent = { set: 'Focus for', run: `Until ${clock(end)}`, rest: 'Paused', done: spent ? `${spent} min done` : 'Under a minute, not counted' }[state];
+    say.lastChild.textContent = done ? spent ? early ? 'stopped early' : 'as planned' : '' : all ? `${all} min today` : '';
+    const size = total.show(done ? String(all) : `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, jump);
+    if (done) unit.style.transform = `translateX(${24 + size + 8}px)`;
+    go.firstChild.textContent = { set: 'Start', run: 'Pause', rest: 'Resume', done: 'New session' }[state]; go.classList.toggle('is-run', run);
+    less.firstChild.textContent = set ? '−5 min' : 'Finish'; more.firstChild.textContent = '+5 min';
+    less.disabled = set && minutes <= 5; more.disabled = set ? minutes >= 60 : left > 55 * 60; less.inert = more.inert = done;
+    less.setAttribute('aria-label', set ? '5 minutes less' : 'Finish early'); more.setAttribute('aria-label', '5 minutes more');
+    dial.setAttribute('aria-disabled', !set); dial.setAttribute('aria-valuenow', Math.round(open)); dial.setAttribute('aria-valuetext', `${Math.round(open)} minutes`); dial.tabIndex = set ? 0 : -1;
+    at[how](open); near[how]({ set: 1, run: .75, rest: .2, done: 0 }[state]); flat[how](done ? 1 : 0);
+    if (!done) strokes.forEach((s, i) => {
+      const on = s.minute - 1 < open, mark = s.minute % 5 ? 14 : 28, away = Math.abs(s.minute - open);
+      s.el.className = 'signal-timer-stroke' + (on ? ' is-lit' : '');
+      s.tall[how](set || on ? state === 'rest' ? mark * .6 : mark : 3, Math.min(away, 60 - away) * .006);
+      s.row[how](0, jump ? 0 : (59 - i % 60) * .003);
+    });
+  }
+
+  /** Unroll the ring into the day: a row for each session, a stroke for each minute. */
+  function unroll(jump) {
+    const show = today.slice(-4), step = Math.min(146, 294 / show.length), pitch = (wide - 51) / 59;
+    pool(sum(show.map(s => s.minutes)));
+    let n = 0; rows.textContent = '';
+    show.forEach((s, r) => {
+      const line = make('p', 'row', rows), top = 188 + r * step;
+      line.innerHTML = '<span></span><b></b>'; line.firstChild.textContent = s.from; line.lastChild.textContent = `${s.minutes} min`; line.style.top = top + 'px';
+      for (let k = 0; k < s.minutes; k++, n++) {
+        const one = strokes[n], how = jump ? 'set' : 'go', wait = n % 60 * .004;
+        one.x = 25.5 + k * pitch; one.y = top + step - 22; one.el.className = 'signal-timer-stroke is-lit';
+        one.tall[how]((step - 50) * ((k + 1) % 5 ? .66 : 1), wait); one.row[how](1, wait);
+      }
+    });
+    for (; n < strokes.length; n++) strokes[n].tall[jump ? 'set' : 'go'](0);
+  }
+
+  function draw() {
+    const x0 = wide / 2, now = at.x, burning = state === 'run' || state === 'rest';
+    strokes.forEach(s => {
+      let away = Math.abs(s.minute - now) % 60; away = Math.min(away, 60 - away);
+      let tall = s.tall.x + Math.max(0, 44 - s.tall.x) * near.x * Math.exp(-((away / 3.2) ** 2)) * keep(s.tall.x / 14, 0, 1);
+      if (burning && s.minute - 1 < now && s.minute > now) tall = 3 + (tall - 3) * (now - s.minute + 1); // this minute burns down
+      const t = s.row.x, turn = s.minute * 6, a = turn * Math.PI / 180, flatTurn = turn > 180 ? 360 : 0;
+      s.el.style.transform = `translate(${mix(166 + foot * Math.sin(a), s.x - x0 + 166, t)}px,${mix(166 - foot * Math.cos(a), s.y - hub + 166, t)}px) rotate(${mix(turn, flatTurn, t)}deg)`;
+      s.el.style.clipPath = `inset(${100 - keep(tall, 0, 100)}px 0 0 round 1.5px)`;
+    });
+    const a = now * Math.PI / 30;
+    needle.style.transform = `translate(${166 + (foot - 2) * Math.sin(a)}px,${166 - (foot - 2) * Math.cos(a)}px) rotate(${now * 6}deg) scaleY(${state === 'done' ? keep(near.x, 0, 1) : .72 + .28 * keep(near.x, 0, 1)})`;
+    const f = flat.x, high = mix(disc * 2, 56, f), across = mix(disc * 2, wide - 40, f);
+    go.style.cssText = `width:${across}px;height:${high}px;border-radius:${high / 2}px;transform:translate(${x0 - across / 2}px,${mix(hub - disc, 504, f)}px)`;
+    less.style.visibility = more.style.visibility = f > .8 ? 'hidden' : ''; // the bar covers them
+    total.draw();
+  }
+
+  // ── What can happen.
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  function beat() { // once a second, by the clock on the wall
+    clearTimeout(timer);
+    if (state !== 'run' || !root.isConnected) return;
+    left = Math.max(0, (end - Date.now()) / 1000);
+    if (!left) return finish();
+    write();
+    timer = setTimeout(beat, left % 1 * 1000 + 4);
+  }
+  function start() {
+    if (state === 'set') { begun = Date.now(); left = minutes * 60; }
+    end = Date.now() + left * 1000; state = 'run'; live.textContent = `${Math.ceil(left / 60)} minutes, until ${clock(end)}`;
+    beat(); tell('start', { minutes: Math.ceil(left / 60) });
+  }
+  function pause() { beat(); if (state !== 'run') return; clearTimeout(timer); state = 'rest'; live.textContent = 'Paused'; write(); tell('pause', { left: Math.ceil(left) }); }
+  function finish() {
+    if (state === 'run') left = Math.max(0, (end - Date.now()) / 1000);
+    clearTimeout(timer); early = left > 0; state = 'done';
+    const spent = Math.floor((minutes * 60 - left) / 60);
+    if (spent) today.push({ from: clock(begun), minutes: spent });
+    const all = sum(today.map(s => s.minutes));
+    write(); unroll();
+    live.textContent = `${say.firstChild.textContent}. ${all} minutes today`;
+    if (document.activeElement !== go && card.contains(document.activeElement)) go.focus({ preventScroll: true });
+    tell('finish', { minutes: spent, early, today: all });
+  }
+  function set(n) { n = keep(Math.round(n), 5, 60); if (state === 'set' && n !== minutes) { minutes = n; left = n * 60; write(); } }
+
+  go.addEventListener('click', () => {
+    if (state === 'run') return pause();
+    if (state !== 'done') return start();
+    state = 'set'; minutes = usual; left = minutes * 60; rows.textContent = ''; live.textContent = ''; write();
+  });
+  less.addEventListener('click', () => { if (state === 'set') set(minutes - 5); else if (state !== 'done') finish(); });
+  more.addEventListener('click', () => {
+    if (state === 'set') return set(minutes + 5);
+    if (state === 'run') left = (end - Date.now()) / 1000;
+    left += 300; minutes += 5; end += 300000;
+    state === 'run' ? beat() : write();
+  });
+
+  // ── The ring. Press anywhere on it, then turn. It stops at 5 and at 60 and never jumps across the top.
+  let grip = null, turned = 0;
+  function spot(e) { const box = dial.getBoundingClientRect(); return (Math.atan2(e.clientX - box.left - box.width / 2, box.top + box.height / 2 - e.clientY) / Math.PI * 30 + 60) % 60; }
+  dial.addEventListener('pointerdown', e => {
+    if (e.button > 0 || state !== 'set') return;
+    try { dial.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
+    grip = spot(e); const near = grip - minutes % 60;
+    if (Math.abs(near) > 2 && Math.abs(near) < 58) set(grip < .5 ? 60 : grip); // a press on another stroke goes there
+    turned = minutes;
+  });
+  dial.addEventListener('pointermove', e => {
+    if (grip === null) return;
+    const now = spot(e); turned = keep(turned + ((now - grip + 90) % 60) - 30, 5, 60); grip = now; set(turned);
+  });
+  for (const name of ['pointerup', 'pointercancel']) dial.addEventListener(name, () => { grip = null; });
+  dial.addEventListener('keydown', e => {
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -99, End: 99 }[e.key];
+    if (by) { e.preventDefault(); set(minutes + by); }
+  });
+
+  pool(60);
+  new ResizeObserver(() => { if (!card.clientWidth) return; wide = card.clientWidth; write(true); if (state === 'done') unroll(true); draw(); }).observe(card);
+});
+</script>

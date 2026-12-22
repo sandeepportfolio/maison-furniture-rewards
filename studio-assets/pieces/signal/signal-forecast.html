@@ -1,0 +1,305 @@
+<!--
+{
+  "name": "Signal sales forecast",
+  "about": "A sales forecast you can pull. The year so far stands in solid strokes, the rest is a forecast, and its end is yours to move.",
+  "motion": "The forecast bends like a rod fixed at today: most near the end you hold, least near today. Let go and it sways once and rests.",
+  "notes": [
+    "Sales are in thousands a week in now and then at the top of the script: this year so far, and all of last year. The forecast is last year's weeks at this year's pace.",
+    "One stroke is a week, as tall as everything sold up to then. The gap in a stroke, or the dot above it, is where last year stood.",
+    "most is the most you can make in a month. The end stops where a month would need more than that.",
+    "It sends a change event with detail { total, months: [{ name, need }] }, in thousands.",
+    "Drag the round handle or use Up and Down, Page Up and Page Down. Left and Right read one month, Escape goes back to the forecast."
+  ],
+  "tags": ["forecast", "projection", "goal", "target", "sales chart", "analytics", "revenue", "what if", "planning", "dashboard"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 580],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Handle", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Sales so far", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 1200 },
+      { "drag": ".signal-forecast-pull", "by": [0, -24], "ms": 1100, "then": 2400 },
+      { "drag": ".signal-forecast-pull", "by": [0, -80], "ms": 1000, "then": 1800 },
+      { "press": ".signal-forecast-back", "then": 1800 },
+      { "press": ".signal-forecast-back", "then": 2200 },
+      { "press": ".signal-forecast-back", "then": 1400 }
+    ]
+  }
+}
+-->
+<style>
+.signal-forecast {
+  --c1: #ffd23f;
+  --c2: #ffffff;
+  --surface: #2442d6;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 14%, var(--surface));
+  --idle: color-mix(in oklab, var(--ink) 34%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-forecast, .signal-forecast-back, .signal-forecast-pull {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-forecast *, .signal-forecast *::before { box-sizing: border-box; margin: 0; }
+.signal-forecast-card { position: relative; height: 580px; padding: 28px 32px; border-radius: 32px; overflow: clip; background: var(--surface); }
+.signal-forecast-title { font: inherit; font-size: 19px; line-height: 26px; letter-spacing: -.02em; color: var(--quiet); }
+
+.signal-forecast-total { position: relative; width: max-content; height: 1em; margin: 6px 0 0 -.078em; font-size: 152px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
+.signal-forecast-part, .signal-forecast-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-forecast-probe { visibility: hidden; }
+.signal-forecast-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-forecast-digit span { display: block; }
+.signal-forecast-digit span span { height: 1em; }
+
+.signal-forecast-line { width: 366px; min-height: 52px; margin-top: 6px; font-size: 19px; line-height: 26px; letter-spacing: -.02em; text-wrap: pretty; color: var(--quiet); }
+.signal-forecast-line b { font-weight: 600; color: var(--ink); }
+.signal-forecast-back { --surface: var(--soft); position: relative; z-index: 2; height: 44px; margin-top: 20px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--surface); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); -webkit-tap-highlight-color: transparent; }
+/* The sample shows how last year is drawn: a gap in the stroke. */
+.signal-forecast-back.is-last::before { content: ""; display: inline-block; width: 5px; height: 19px; margin-right: 10px; border-radius: 2.5px; background: var(--ink); vertical-align: -4px; -webkit-mask: linear-gradient(#000 7px, transparent 7px 10px, #000 10px); mask: linear-gradient(#000 7px, transparent 7px 10px, #000 10px); }
+.signal-forecast-back:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+
+/* The strokes stand on the bottom edge of the panel. */
+.signal-forecast-plot { position: absolute; inset: 0; overflow: clip; border-radius: inherit; }
+.signal-forecast-plot i { position: absolute; left: 0; top: 0; width: var(--wide); height: 120%; border-radius: var(--wide); background: var(--idle); transition: opacity calc(.2s / var(--speed)); }
+.signal-forecast-plot .is-made { background: var(--c2); }
+.signal-forecast-plot .signal-forecast-tip { height: 16px; background: var(--ink); }
+.signal-forecast-plot .signal-forecast-cut { height: 3px; border-radius: 0; background: var(--surface); }
+.signal-forecast-plot .is-hot { background: var(--c1); }
+.signal-forecast-plot .is-over { height: var(--wide); border-radius: var(--wide); background: var(--idle); }
+.signal-forecast-plot i.is-far:not(.is-hot) { opacity: .42; }
+.signal-forecast-plot span { position: absolute; left: 0; top: 0; padding: 0 2px; border-radius: 6px; background: var(--surface); font-size: 15px; line-height: 20px; letter-spacing: -.02em; text-align: center; white-space: nowrap; color: var(--quiet); }
+.signal-forecast-plot span b { display: block; font-size: 17px; font-weight: 600; color: var(--ink); }
+.signal-forecast-plot .is-on, .signal-forecast-plot .is-now { color: var(--ink); }
+
+.signal-forecast-pull { --surface: var(--c1); position: absolute; left: -24px; top: -24px; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--surface); cursor: ns-resize; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.signal-forecast-back:focus-visible, .signal-forecast-pull:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+
+@container (max-width: 660px) {
+  .signal-forecast-card { padding: 22px 20px; }
+  .signal-forecast-title { font-size: 17px; line-height: 23px; }
+  .signal-forecast-total { font-size: 122px; }
+  .signal-forecast-line { width: auto; min-height: 46px; font-size: 17px; line-height: 23px; }
+  .signal-forecast-back { margin-top: 14px; }
+  .signal-forecast-plot span b, .signal-forecast-plot .is-small { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-forecast * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-forecast">
+  <section class="signal-forecast-card" aria-label="Sales forecast">
+    <div class="signal-forecast-plot" aria-hidden="true"></div>
+    <h3 class="signal-forecast-title"></h3>
+    <div class="signal-forecast-total" aria-hidden="true"></div>
+    <p class="signal-forecast-line" aria-live="polite"></p>
+    <button class="signal-forecast-back" type="button"></button>
+    <div class="signal-forecast-pull" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Where the year ends"><svg width="22" height="28" viewBox="0 0 22 28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 9.5 5.5-5.5 5.5 5.5m-11 9 5.5 5.5 5.5-5.5"/></svg></div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-forecast').forEach(root => {
+  // Sales a week, in thousands of dollars, from the 1st of July: this year so far, and all of last year.
+  const now = [7.7,7.5,7.3,7.9,8.2,7.4,6.6,6.2,8.7,8.2,7.2,6.6,6.8,8.6,8.2,8.3,7,10,8.5,12.2,12,10.1,10.7,13.2,17];
+  const then = [6.4,6.7,6.8,7.1,7,7.4,5.3,6.3,7.3,6.7,7.3,5.5,6.3,7.5,8.3,8.4,6.8,8,8.2,10.2,9.7,8.1,9.9,12.2,15.1,12.8,4.8,6.7,5.3,5.3,6.6,13.1,8.3,7,7,7.4,6.2,8,7.4,9.2,9,7.3,7.5,11.5,11.4,11,12.1,8.4,6.7,8.7,7.7,7.6];
+  const months = ['July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March', 'April', 'May', 'June'].map((name, i) => ({ name, from: [0, 4, 8][i % 3] + 13 * (i / 3 | 0), size: i % 3 === 2 ? 5 : 4 })); // 4, 4 and 5 weeks a quarter
+  const year = 'the year to June', most = 72; // the most you can make in a month
+
+  const find = name => root.querySelector('.signal-forecast-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-forecast-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-forecast-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      fit[jump ? 'set' : 'go'](Math.min(1, room() / (x * size)));
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+  // ── The sums. sold[i] is everything sold up to week i.
+  const count = then.length, today = now.length, add = list => list.reduce((a, b) => a + b, 0), run = list => { let sum = 0; return list.map(n => sum += n); };
+  const made = add(now), pace = made / add(then.slice(0, today)), past = run(then), plain = then.map((n, i) => i < today ? now[i] : n * pace);
+  const lean = plain.map((n, i) => Math.max(0, i - today) * n), forecast = Math.round(add(plain));
+  /** Every week of a year that ends at goal. More is asked mostly of the last weeks, less is taken from all of them alike. */
+  const weeks = goal => { const extra = goal - add(plain), rest = add(plain) - made; return plain.map((n, i) => i < today ? n : extra > 0 ? n + extra * lean[i] / add(lean) : n * (1 + extra / rest)); };
+  const month = (list, m) => add(list.slice(m.from, m.from + m.size)), ahead = months.filter(m => m.from >= today);
+  const low = Math.ceil(made), old = Math.round(past[count - 1]);
+  let high = forecast;
+  while (ahead.every(m => month(weeks(high + 1), m) <= most)) high++;
+
+  const plot = find('plot'), pull = find('pull'), line = find('line'), back = find('back');
+  const layer = name => then.map((_, i) => Object.assign(make('i', name + (i < today ? ' is-made' : i === count - 1 ? ' is-hot' : ''), plot), { week: i }));
+  const bars = layer('bar'), tips = layer('tip').slice(today), cuts = layer('cut'), names = months.map((m, i) => make('span', 'name' + (m.from <= today && m.from + m.size > today ? ' is-now' : i % 3 < 2 && i ? ' is-small' : ''), plot)); // is-small goes on a phone
+  const end = spring(forecast, .5, .3), lag = spring(forecast, .55, .5); // the end, and the middle of the rod trailing behind it
+  const total = counter(find('total'), () => root.clientWidth > 660 ? 440 : root.clientWidth - 40);
+  let goal = forecast, picked = null, held = null, unit = 1, wide = 5, first = 32, pitch = 12, height = 0, tall = [];
+
+  function write(jump) {
+    const list = weeks(goal), full = goal === high, need = add(ahead.map(m => month(list, m))) / ahead.length, before = add(ahead.map(m => month(then, m))) / ahead.length;
+    const k = n => '$' + (Math.round(n) ? Math.round(n) + 'k' : 0), change = Math.round((goal / old - 1) * 100);
+    find('title').textContent = (goal === forecast ? 'Forecast for ' : 'Your goal for ') + year;
+    if (picked) line.innerHTML = `<b>${picked.name} ${picked.from < today ? picked.from + picked.size > today ? 'would end at' : 'made' : 'would need'} ${k(month(list, picked))}.</b> Last year it made ${k(month(then, picked))}.`;
+    else if (full) line.innerHTML = `<b>As far as it goes.</b> ${ahead.reduce((a, b) => month(list, b) > month(list, a) ? b : a).name} would need ${k(most)}, the most a month can bring.`;
+    else if (goal === low) line.innerHTML = `<b>This is what you have made so far.</b> The rest of last year brought ${k(before)} a month.`;
+    else if (goal === forecast) line.innerHTML = `<b>${change}% more than last year</b>, if sales keep going as they have so far.`;
+    else line.innerHTML = `<b>You would need ${k(need)} a month</b> from ${ahead[0].name} on. Last year it was ${k(before)}.`;
+    names.forEach((el, i) => { const m = months[i]; el.innerHTML = el.classList.contains('is-now') ? 'Today' : m.name.slice(0, 3) + (m.from < today ? '' : `<b>${k(month(list, m))}</b>`); el.classList.toggle('is-on', m === picked); el.tall = el.offsetHeight; });
+    for (const el of [...bars, ...tips]) el.classList.toggle('is-far', !!picked && (el.week < picked.from || el.week >= picked.from + picked.size));
+    back.textContent = goal === forecast ? 'Same as last year' : 'Back to the forecast'; back.classList.toggle('is-last', goal === forecast);
+    pull.setAttribute('aria-valuemin', low); pull.setAttribute('aria-valuemax', high); pull.setAttribute('aria-valuenow', goal);
+    pull.setAttribute('aria-valuetext', `${goal} thousand dollars. ${line.textContent}`);
+    total.show(k(goal), jump);
+  }
+  function aim(to) {
+    to = keep(Math.round(to), low, high);
+    if (to === goal && !picked) return;
+    goal = to; picked = null; if (!held) { end.go(goal); lag.go(goal); } write();
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { total: goal, months: months.map(m => ({ name: m.name, need: Math.round(month(weeks(goal), m) * 10) / 10 })) } }));
+  }
+  function read(m) { if (m !== picked) { picked = m; write(); } }
+
+  function draw() {
+    const move = (el, x, y, more = '') => { el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)${more}`; }, spot = i => first + i * pitch;
+    tall = run(weeks(end.x)).map((sold, i) => { const t = Math.max(0, (i - today) / (count - 1 - today)); return (sold + (lag.x - end.x) * 1.4 * t * (1 - t)) * unit; });
+    tall.forEach((top, i) => {
+      const x = spot(i) - wide / 2, y = height - top, mark = height - past[i] * unit;
+      move(bars[i], x, y); if (i >= today) move(tips[i - today], x, y); move(cuts[i], x, mark);
+      cuts[i].classList.toggle('is-over', mark < y); // last year was more: a dot above the stroke
+      cuts[i].style.visibility = (mark < y - 9 || mark > y + (i < today ? 5 : 19)) && i < count - 1 ? '' : 'hidden';
+    });
+    names.forEach((el, i) => { // a name rides on its month, today on its stroke and the last month on the handle
+      const m = months[i], final = m.from + m.size - 1, over = final === count - 1, today = el.classList.contains('is-now');
+      move(el, spot(over ? final : today ? final - 1 : (m.from + final) / 2), height - Math.max(tall[final], tall[m.from]) - (over ? 30 : 8) - el.tall, 'translateX(-50%)');
+    });
+    move(pull, spot(count - 1), height - tall[count - 1]);
+    total.draw();
+  }
+
+  // ── Pulling the end. The picture may be shown scaled, so screen pixels are turned back into its own.
+  const scale = () => plot.clientHeight / plot.getBoundingClientRect().height;
+  pull.addEventListener('pointerdown', e => { if (e.button > 0) return; held = { y: e.clientY, goal }; try { pull.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } });
+  pull.addEventListener('pointermove', e => {
+    if (!held) return;
+    const want = held.goal + (held.y - e.clientY) * scale() / unit, stop = keep(want, low, high), over = (want - stop) * unit, near = Math.round(want / 5) * 5;
+    aim(want > low && want < high && Math.abs(want - forecast) > 1.5 ? near : stop); // round numbers are easier to hit
+    end.set(stop + Math.sign(over) * 22 * (1 - Math.exp(-Math.abs(over) / 60)) / unit); lag.go(end.x); // past the limit it gives a little, and pulls back
+  });
+  for (const name of ['pointerup', 'pointercancel']) pull.addEventListener(name, () => { if (held) { held = null; end.go(goal); lag.go(goal); } });
+  pull.addEventListener('keydown', e => {
+    const by = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key], side = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (by) aim(goal + by); else if (e.key === 'Home') aim(low); else if (e.key === 'End') aim(high); else if (e.key === 'Escape') aim(forecast);
+    else if (side) read(months[keep((picked ? months.indexOf(picked) : months.length) + side, 0, months.length - 1)]); else return;
+    e.preventDefault();
+  });
+  pull.addEventListener('blur', () => read(null));
+  back.addEventListener('click', () => aim(goal === forecast ? old : forecast));
+
+  // ── Point at a month to read it.
+  const card = find('card');
+  card.addEventListener('pointermove', e => {
+    if (held) return;
+    const box = plot.getBoundingClientRect(), x = (e.clientX - box.left) * scale(), y = (e.clientY - box.top) * scale(), i = Math.round((x - first) / pitch);
+    read(i >= 0 && i < count - 1 && height - y < tall[i] + 54 && e.target !== back ? months.find(m => i < m.from + m.size) : null);
+  });
+  card.addEventListener('pointerleave', () => read(null));
+
+  function size() {
+    if (!plot.clientWidth) return;
+    const big = root.clientWidth > 660; height = plot.clientHeight;
+    first = big ? 34.5 : 22; pitch = (plot.clientWidth - first - (big ? 56 : 44)) / (count - 1); wide = Math.min(5, pitch * .55);
+    unit = (big ? 484 : 268) / high;
+    plot.style.setProperty('--wide', wide + 'px');
+    end.set(goal); lag.set(goal); write(true); draw();
+  }
+  new ResizeObserver(size).observe(plot);
+  size();
+});
+</script>

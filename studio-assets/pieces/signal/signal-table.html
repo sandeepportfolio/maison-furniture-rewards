@@ -1,0 +1,371 @@
+<!--
+{
+  "name": "Signal orders table",
+  "about": "A table of orders you can sort, filter and open. Every amount is also a run of strokes, ten dollars each, so the table is its own chart.",
+  "motion": "Rows step aside and pass in front of each other while their strokes duck. The open row turns its amount into the giant figure and its strokes regroup by what was bought.",
+  "notes": [
+    "The orders are the list at the top of the script. Amounts, counts and strokes are worked out from their items.",
+    "Press a heading to sort and again to turn it round. Press a row to open or close it. Up and Down open the next row.",
+    "It sends an open event with detail { order } and a change event with { order, state } when an order is marked."
+  ],
+  "tags": ["table", "data table", "sortable table", "orders", "data grid", "filter", "expandable rows", "invoice list", "dashboard"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 660],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Next step", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Open row", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".signal-table-head[data-key='name']", "then": 1700 },
+      { "press": ".signal-table-row[data-id='1052']", "then": 1700 },
+      { "press": ".signal-table-tab:nth-child(2)", "then": 1900 },
+      { "press": ".signal-table-tab:nth-child(1)", "then": 1100 },
+      { "press": ".signal-table-head[data-key='amount']", "then": 1700 },
+      { "press": ".signal-table-row[data-id='1050']", "then": 1800 }
+    ]
+  }
+}
+-->
+<style>
+.signal-table {
+  --c1: #ff4417;
+  --c2: #121014;
+  --surface: #fcfcfb;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 9%, var(--surface));
+  --idle: color-mix(in oklab, var(--ink) 16%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-table, .signal-table-tabs, .signal-table-chosen, .signal-table-over, .signal-table-go {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-table *, .signal-table *::before { box-sizing: border-box; margin: 0; }
+.signal-table-card { position: relative; height: 580px; border-radius: 32px; overflow: clip; background: var(--surface); }
+
+/* The tabs are written twice. The second copy sits on the pill and is cut to its shape, so letters turn as it passes. */
+.signal-table-tabs { --surface: var(--soft); position: absolute; left: 32px; top: 24px; display: flex; height: 44px; border-radius: 22px; background: var(--surface); }
+.signal-table-tab { height: 44px; padding: 0 17px; border: 0; border-radius: 22px; background: none; color: var(--quiet); font: inherit; font-size: 15px; font-weight: 560; line-height: 44px; letter-spacing: inherit; text-align: center; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.signal-table-tab:hover { color: var(--ink); }
+.signal-table-tab:disabled { color: var(--quiet); cursor: default; }
+.signal-table-chosen { --surface: var(--c2); position: absolute; inset: 0; display: flex; background: var(--surface); pointer-events: none; }
+.signal-table-chosen .signal-table-tab { color: var(--ink); }
+.signal-table-sum { position: absolute; right: 32px; top: 24px; line-height: 44px; white-space: nowrap; color: var(--quiet); }
+.signal-table-sum b { font-weight: 600; color: var(--ink); }
+
+.signal-table-heads { position: absolute; inset: 74px 0 auto; height: 44px; font-size: 15px; }
+.signal-table-heads > span { position: absolute; left: 0; top: 0; transition: transform calc(.3s / var(--speed)) ease-out; }
+.signal-table-head { height: 44px; padding: 0 10px; border: 0; border-radius: 14px; background: none; color: var(--quiet); font: inherit; font-weight: 560; line-height: 44px; letter-spacing: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.signal-table-head:hover, .signal-table-head.is-on { color: var(--ink); }
+/* What sorts the table now: four strokes that climb or fall. */
+.signal-table-mark { position: absolute; left: 0; top: 0; }
+.signal-table-mark i { position: absolute; left: 0; top: 14px; width: 3px; height: 16px; border-radius: 1.5px; background: var(--c1); }
+.signal-table-scale { position: absolute; right: 32px; line-height: 44px; color: var(--quiet); }
+
+/* The rows are written twice, on the panel and on the open block, and the top copy is cut to the block. A row is a solid
+   strip, so when two of them pass, one is in front and you never read two lines at once. */
+.signal-table-list, .signal-table-over { position: absolute; inset: 0; isolation: isolate; pointer-events: none; }
+.signal-table-over { --surface: var(--c2); --soft: color-mix(in oklab, var(--ink) 18%, var(--surface)); --ring: var(--ink); background: var(--surface); }
+.signal-table-list .signal-table-row { pointer-events: auto; }
+.signal-table-row { position: absolute; left: -20px; right: -20px; top: 0; height: 240px; background: var(--surface); outline: 0; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.signal-table-row > * { position: absolute; left: 20px; top: 0; }
+.signal-table-name { font-weight: 600; letter-spacing: -.02em; }
+.signal-table-date, .signal-table-state { color: var(--quiet); }
+.signal-table-row:hover .signal-table-date, .signal-table-row:hover .signal-table-state { color: var(--ink); }
+.signal-table-card.by-date .signal-table-date, .signal-table-card.by-state .signal-table-state { font-weight: 600; color: var(--ink); }
+.signal-table-total { font-size: 116px; font-weight: 540; font-stretch: 112%; line-height: 1; letter-spacing: -.055em; transform-origin: 0 0; }
+.signal-table-row i { width: 3px; height: 48px; border-radius: 1.5px; background: var(--ink); }
+.signal-table-item { font-size: 15px; line-height: 19px; color: var(--quiet); }
+.signal-table-item b { display: block; font-weight: 600; color: var(--ink); }
+.signal-table-rest { position: absolute; z-index: 2; left: 32px; bottom: 26px; line-height: 22px; color: var(--quiet); }
+.signal-table-ring { position: absolute; left: 0; top: 0; border-radius: 24px; opacity: 0; pointer-events: none; }
+.signal-table-list:has(:focus-visible) ~ .signal-table-ring { opacity: 1; box-shadow: 0 0 0 3px var(--ring); }
+
+.signal-table-go { --surface: var(--c1); position: absolute; z-index: 100; right: 22px; top: 0; width: 140px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: var(--surface); font: inherit; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+.signal-table-go.is-last { --surface: var(--soft); }
+.signal-table-go span { display: block; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); }
+.signal-table-go:active span { transform: scale(.93); transition-duration: calc(.08s / var(--speed)); }
+.signal-table-tab:focus-visible, .signal-table-head:focus-visible, .signal-table-go:focus-visible { outline: 3px solid var(--ring); outline-offset: 1px; }
+.signal-table-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@container (max-width: 620px) {
+  .signal-table-card { height: 660px; }
+  .signal-table-tabs { left: 20px; right: 20px; top: 18px; }
+  .signal-table-tab { flex: 1 1 auto; padding: 0 6px; }
+  .signal-table-sum, .signal-table-scale { display: none; }
+  .signal-table-heads { top: 64px; }
+  .signal-table-row > .signal-table-date, .signal-table-row > .signal-table-state { font-size: 15px; }
+  .signal-table-card:not(.by-state) .signal-table-state, .signal-table-card.by-state .signal-table-date { visibility: hidden; }
+  .signal-table-total { font-size: 92px; }
+  .signal-table-rest { left: 20px; bottom: 20px; }
+  .signal-table-go { right: 14px; width: 130px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-table * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-table">
+  <section class="signal-table-card" aria-label="Orders">
+    <div class="signal-table-tabs" role="radiogroup" aria-label="Show"></div>
+    <p class="signal-table-sum" aria-hidden="true"></p>
+    <div role="grid" aria-label="Orders">
+      <div class="signal-table-heads" role="row"></div>
+      <div class="signal-table-list" role="rowgroup"></div>
+      <div class="signal-table-over"><button class="signal-table-go" type="button"><span></span></button></div>
+      <div class="signal-table-ring"></div>
+    </div>
+    <p class="signal-table-live" role="status"></p>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-table').forEach(root => {
+  const states = ['New', 'Packed', 'Sent'], steps = ['Mark packed', 'Mark sent', 'Back to new'], stroke = 10; // dollars
+  const orders = [
+    { id: 1052, name: 'Ines Carvalho', date: '2026-12-21', state: 0, items: { Amaryllis: 118, Pots: 30, Delivery: 24 } },
+    { id: 1051, name: 'Priya Nair', date: '2026-12-21', state: 0, items: { Tulips: 72, Delivery: 24 } },
+    { id: 1050, name: 'Marcus Bell', date: '2026-12-20', state: 1, items: { Roses: 140, 'Glass vase': 74, Delivery: 24 } },
+    { id: 1049, name: 'Clara Jansen', date: '2026-12-20', state: 0, items: { 'Dried bunch': 45 } },
+    { id: 1048, name: 'Owen Fraser', date: '2026-12-19', state: 1, items: { Eucalyptus: 48, Delivery: 24 } },
+    { id: 1047, name: 'Ruth Adeyemi', date: '2026-12-18', state: 2, items: { Wreaths: 190, Candles: 72, Delivery: 24 } },
+    { id: 1046, name: 'Theo Lindqvist', date: '2026-12-17', state: 2, items: { Lilies: 110, Delivery: 24 } }
+  ];
+  let key = 'amount', way = -1, only = -1, open = 1050, shut = false; // only is the state shown, -1 for all
+
+  const find = name => root.querySelector('.signal-table-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-table-' + name; parent.append(el); return el; };
+  const money = n => '$' + Math.round(n).toLocaleString('en-US'), many = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n)), mix = (a, b, t) => a + (b - a) * t, sum = list => list.reduce((a, b) => a + b, 0);
+
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    draw();
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+
+  // ── The rows, each written twice.
+  const card = find('card'), list = find('list'), over = find('over'), ring = find('ring'), go = find('go'), sum1 = find('sum');
+  const rest = make('p', 'rest', list);
+  const rows = orders.map(order => {
+    const costs = Object.values(order.items), amount = sum(costs), count = Math.max(1, Math.round(amount / stroke));
+    // Hand the strokes out by price, largest remainders first.
+    const exact = costs.map(c => c / amount * count), share = exact.map(Math.floor);
+    exact.map((n, i) => [n % 1, i]).sort((a, b) => b[0] - a[0]).slice(0, count - sum(share)).forEach(([, i]) => share[i]++);
+    const day = new Date(order.date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const pair = [list, over].map(layer => {
+      const el = make('div', 'row', layer);
+      el.innerHTML = `<b class="signal-table-name" role="gridcell">${order.name}</b><span class="signal-table-date" role="gridcell">${day}</span><span class="signal-table-state" role="gridcell"></span><span class="signal-table-total" role="gridcell">${money(amount)}</span>`
+        + Object.entries(order.items).map(([name, cost]) => `<span class="signal-table-item">${name}<b>${money(cost)}</b></span>`).join('') + '<i></i>'.repeat(count);
+      const all = name => [...el.querySelectorAll(name)];
+      return { el, words: all('b.signal-table-name, .signal-table-date, .signal-table-state'), state: el.querySelector('.signal-table-state'), total: el.querySelector('.signal-table-total'), items: all('.signal-table-item'), strokes: all('i') };
+    });
+    const row = { order, amount, share, pair, el: pair[0].el, y: spring(0, .44, .1), wide: spring(0, .44, .1), seen: spring(1, .3, .04), ends: Array.from({ length: count }, () => spring(0, .44, .12)) };
+    pair[1].el.setAttribute('aria-hidden', 'true'); row.el.dataset.id = order.id; row.el.setAttribute('role', 'row');
+    row.el.addEventListener('click', () => { if (open === order.id) { shut = !shut; lay(); } else pick(order.id); });
+    row.el.addEventListener('keydown', e => {
+      const by = { ArrowDown: 1, ArrowUp: -1 }[e.key], next = shown[shown.indexOf(row) + by];
+      if (e.key === 'Enter' || e.key === ' ') row.el.click(); else if (!by) return;
+      e.preventDefault();
+      if (next) { pick(next.order.id); next.el.focus({ preventScroll: true }); }
+    });
+    return row;
+  });
+
+  // ── Headings, and the mark that says which of them sorts the table.
+  const by = { name: r => r.order.name, date: r => r.order.date, state: r => r.order.state, amount: r => r.amount }, first = { name: 1, date: -1, state: 1, amount: -1 };
+  const heads = Object.keys(by).map(name => {
+    const cell = document.createElement('span'), el = make('button', 'head', cell);
+    cell.setAttribute('role', 'columnheader'); find('heads').append(cell);
+    el.type = 'button'; el.dataset.key = name; el.textContent = name[0].toUpperCase() + name.slice(1);
+    el.addEventListener('click', () => { way = key === name ? -way : first[name]; key = name; lay(); });
+    return { name, cell, el };
+  });
+  const mark = make('div', 'mark', find('heads')), bars = Array.from({ length: 4 }, (_, i) => ({ el: make('i', 'bar', mark), tall: spring(0, .4, .16) })), markX = spring(0, .34, .12);
+  make('p', 'scale', find('heads')).textContent = `${money(stroke)} a stroke`;
+
+  // ── Tabs. The two sides of the pill are springs, and the side in front leaves first.
+  const tabs = find('tabs'), sides = [spring(0, .3, .14), spring(0, .3, .14)];
+  const buttons = ['All', ...states].map((name, i) => {
+    const b = make('button', 'tab', tabs); b.type = 'button'; b.setAttribute('role', 'radio');
+    b.addEventListener('click', () => { only = i - 1; lay(); });
+    b.addEventListener('keydown', e => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: 3, ArrowUp: 3 }[e.key]; if (!step) return;
+      let next = i; do next = (next + step) % 4; while (buttons[next].disabled);
+      e.preventDefault(); buttons[next].focus(); only = next - 1; lay();
+    });
+    return b;
+  });
+  const chosen = make('div', 'chosen', tabs), copies = buttons.map(() => make('span', 'tab', chosen));
+  chosen.setAttribute('aria-hidden', 'true');
+
+  const edge = [spring(0, .44, .1), spring(0, .44, .1)], ready = spring(1, .3, .1); // top and foot of the open block, and its button
+  let shown = [], at, narrow, room = 0, held;
+
+  /** Put everything where it belongs now. */
+  function lay(jump) {
+    const how = jump ? 'set' : 'go', fits = r => only < 0 || r.order.state === only;
+    if (!rows.some(fits)) only = -1;
+    const before = shown, value = by[key];
+    const sorted = [...rows].sort((a, b) => (value(a) > value(b) ? 1 : value(a) < value(b) ? -1 : 0) * way || b.amount - a.amount);
+    shown = sorted.filter(fits);
+    if (!shown.some(r => r.order.id === open)) open = shown[0].order.id;
+    let y = at.top;
+    const others = sorted.filter(r => !fits(r)), moves = new Map();
+    for (const r of shown) { moves.set(r, y); y += r.order.id === open && !shut ? at.open : at.row; }
+    others.forEach((r, i) => moves.set(r, at.foot - (others.length - i) * 13));
+    const far = Math.max(...rows.map(r => Math.abs(moves.get(r) - r.y.to)));
+    for (const r of rows) {
+      const to = moves.get(r), gap = Math.abs(to - r.y.to), on = r.order.id === open, seen = fits(r);
+      // Whoever travels up passes in front, and whoever travels far leaves first.
+      if (gap > 1) for (const p of r.pair) p.el.style.zIndex = seen ? on ? 99 : 40 + Math.round((r.y.to - to) / 20) : 1;
+      r.y[how](to, before.length === shown.length && !on ? (1 - gap / (far || 1)) * .07 : 0);
+      const wide = +(on && !shut);
+      if (wide !== r.wide.to || jump) { r.wide[how](wide); r.ends.forEach((s, i) => s[how](wide, i * .004)); }
+      r.seen[how](+seen);
+      r.pair.forEach(p => { p.state.textContent = states[r.order.state]; });
+      r.el.setAttribute('aria-selected', on); r.el.setAttribute('aria-expanded', !!wide); r.el.tabIndex = on ? 0 : -1;
+      r.el.inert = !seen;
+    }
+    const now = rows.find(r => r.order.id === open), from = moves.get(now), ends = [from, from + (shut ? at.row : at.open)], ahead = ends[0] > edge[0].to ? 1 : 0;
+    edge.forEach((s, i) => s[how](ends[i], i === ahead || held === open ? 0 : .04)); // it slides to another row, or travels with its own
+    held = open;
+    ready[how](shut ? 0 : 1);
+    go.inert = shut; go.firstChild.textContent = steps[now.order.state]; go.classList.toggle('is-last', now.order.state === 2);
+    go.setAttribute('aria-label', `${steps[now.order.state]}, ${now.order.name}`);
+    sum1.innerHTML = `<b>${money(sum(shown.map(r => r.amount)))}</b> in ${many(shown.length, 'order')}`;
+    if (others.length) rest.textContent = `${many(others.length, 'other')}, ${money(sum(others.map(r => r.amount)))}`;
+    rest.style.visibility = others.length ? '' : 'hidden';
+
+    card.classList.toggle('by-date', key === 'date'); card.classList.toggle('by-state', key === 'state');
+    heads.forEach(h => {
+      const on = h.name === key;
+      h.el.classList.toggle('is-on', on); h.cell.setAttribute('aria-sort', on ? way > 0 ? 'ascending' : 'descending' : 'none');
+      h.cell.style.transform = `translateX(${h.x + (narrow && h.name === 'amount' && !on ? 24 : 0)}px)`; // the mark needs room
+      if (on) markX[how](h.x + h.el.offsetWidth - 5);
+    });
+    bars.forEach((b, i) => b.tall[how](4 + (way > 0 ? i : 3 - i) * 4, i * .02));
+    buttons.forEach((b, i) => {
+      const count = i ? rows.filter(r => r.order.state === i - 1).length : rows.length;
+      b.textContent = copies[i].textContent = `${i ? states[i - 1] : 'All'} ${count}`;
+      b.disabled = !count; b.setAttribute('aria-checked', i - 1 === only); b.tabIndex = i - 1 === only ? 0 : -1;
+    });
+    buttons.forEach((b, i) => { copies[i].style.width = b.offsetWidth + 'px'; });
+    const tab = buttons[only + 1], spot = [tab.offsetLeft + 4, tabs.clientWidth - tab.offsetLeft - tab.offsetWidth + 4], lead = spot[0] > sides[0].to ? 1 : 0;
+    sides.forEach((s, i) => s[how](spot[i], i === lead ? 0 : .045));
+  }
+  function pick(id) {
+    open = id; shut = false; lay();
+    root.dispatchEvent(new CustomEvent('open', { bubbles: true, detail: { order: orders.find(o => o.id === id) } }));
+  }
+
+  /** Where the parts of a row stand, closed and open, at this width. */
+  function measure() {
+    room = card.clientWidth; narrow = room <= 620;
+    const pad = narrow ? 20 : 32, w = room - pad * 2, most = Math.max(...rows.map(r => r.ends.length));
+    at = narrow
+      ? { pad, side: 8, top: 108, row: 50, open: 240, foot: 642, line: 6, under: 27, drop: 4, date: pad, state: pad, right: room - pad, mid: 17, small: 17, figure: 56, base: 180, tall: 30, to: room - pad, gap: 5 }
+      : { pad, side: 14, top: 120, row: 46, open: 172, foot: 556, line: 12, under: 12, drop: 7, date: pad + w * .29, state: pad + w * .43, right: pad + w * .655, mid: 23, small: 17, figure: 54, base: 112, tall: 44, to: room - pad, gap: Math.min(7, w * .315 / most) };
+    const x = narrow ? [pad, pad + w * .27, pad + w * .5, 0] : [pad, at.date, at.state, 0];
+    heads.forEach((h, i) => { h.x = x[i] ? x[i] - 10 : at.right - h.el.offsetWidth + (narrow ? -14 : 10); });
+    for (const r of rows) {
+      const { total, items } = r.pair[0], size = total.offsetHeight, n = r.ends.length;
+      r.k = at.small / size; r.wideAt = total.offsetWidth;
+      const from = narrow ? pad : pad + r.wideAt + 24, spans = items.map(el => el.offsetWidth);
+      // Strokes as far apart as the room allows, and never closer than their words.
+      let step = 11, edges;
+      do { step -= .2; let e = from; edges = r.share.map((k, i) => { const start = e; e += Math.max(k * step, spans[i]) + 14; return start; }); edges.push(e - 14); } while (edges[edges.length - 1] > at.to && step > 3);
+      r.edges = edges;
+      r.spots = r.share.flatMap((k, i) => Array.from({ length: k }, (_, j) => edges[i] + j * step));
+      r.homes = r.spots.map((_, i) => narrow ? at.right - (n - i) * at.gap + 2 : at.right + 16 + i * at.gap);
+      for (const p of r.pair) p.el.style.height = at.open + 'px';
+    }
+  }
+
+  function draw() {
+    let lean = 0;
+    for (const r of rows) {
+      const o = r.wide.x, s = keep(r.seen.x, 0, 1), rush = Math.min(1, Math.abs(r.y.v) / 700), aside = keep(r.y.v * .02, -14, 14) * s; // up steps left, down steps right
+      if (r.order.id === open) lean = aside;
+      const cut = at.open - Math.max(12, mix(13, mix(at.row, at.open, o), s)), seen = keep(s * 2 - 1, 0, 1), k = mix(r.k, 1, o);
+      for (const p of r.pair) {
+        p.el.style.transform = `translate(${aside}px,${r.y.x}px)`; p.el.style.clipPath = `inset(0 0 ${Math.max(0, cut)}px)`;
+        p.words.forEach((el, i) => { el.style.transform = `translate(${[at.pad, at.date, at.state][i]}px,${(i ? at.under : at.line) + at.drop * o}px)`; el.style.opacity = seen; });
+        p.total.style.transform = `translate(${mix(at.right - r.wideAt * r.k, at.pad - .078 * at.small / r.k, o)}px,${mix(at.mid - at.small / 2 - 1, at.figure, o)}px) scale(${k})`; p.total.style.opacity = seen;
+        p.items.forEach((el, i) => { el.style.transform = `translate(${r.edges[i]}px,${at.base + 7}px)`; el.style.opacity = keep(o * 2 - 1, 0, 1); });
+        r.ends.forEach((e, i) => {
+          const rests = mix(3, narrow ? 10 : 14, s) * (1 - rush * .7), tall = keep(mix(rests, at.tall, e.x), 3, 48), mid = mix(6, narrow ? 38 : at.mid, s);
+          p.strokes[i].style.transform = `translate(${mix(r.homes[i], r.spots[i], e.x)}px,${mix(mid - rests / 2, at.base - at.tall, e.x)}px)`;
+          p.strokes[i].style.clipPath = `inset(0 0 ${48 - tall}px round 1.5px)`;
+        });
+      }
+    }
+    const [top, foot] = [edge[0].x, edge[1].x], high = card.clientHeight;
+    over.style.clipPath = `inset(${top}px ${at.side - lean}px ${high - foot}px ${at.side + lean}px round 20px)`;
+    ring.style.transform = `translate(${at.side - 4 + lean}px,${top - 4}px)`; ring.style.width = room - at.side * 2 + 8 + 'px'; ring.style.height = foot - top + 8 + 'px';
+    go.style.transform = `translate(${lean}px,${top + 8}px) scale(${keep(ready.x, 0, 1.1)})`;
+    mark.style.transform = `translateX(${markX.x}px)`;
+    bars.forEach((b, i) => { const tall = keep(b.tall.x, 3, 16); b.el.style.transform = `translate(${i * 5}px,${16 - tall}px)`; b.el.style.clipPath = `inset(0 0 ${16 - tall}px round 1.5px)`; });
+    chosen.style.clipPath = `inset(4px ${sides[1].x}px 4px ${sides[0].x}px round 18px)`;
+  }
+
+  go.addEventListener('click', () => {
+    const order = orders.find(o => o.id === open);
+    order.state = (order.state + 1) % 3;
+    find('live').textContent = `${order.name}: ${states[order.state].toLowerCase()}`;
+    lay();
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { order, state: states[order.state] } }));
+  });
+
+  function fit() { if (!card.clientWidth) return; measure(); lay(true); draw(); }
+  const watch = new ResizeObserver(fit); // the column changed, or the typeface arrived
+  watch.observe(card); watch.observe(heads[3].el);
+  fit();
+});
+</script>

@@ -1,0 +1,350 @@
+<!--
+{
+  "name": "Bright people and roles",
+  "about": "Share something with people and say what each may do: look, comment, change it or run it.",
+  "motion": "Each person is a bar you push to the right. The words it passes turn over at its edge, the sentence on top rolls to what that person can do now, and a bar pulled off the left end closes up behind it.",
+  "notes": [
+    "Your people are at the top of the script. `role` counts from 1, look, to 4, run it. `joined` is false for somebody who has not come in yet.",
+    "Drag a bar, press one of its words, or use the arrow keys. Delete, the cross, or a pull off the left end takes the person out, and Undo brings them back.",
+    "It sends `change` with { people } each time somebody is added, changed, taken out or brought back. Send the invitation when a new email appears in it."
+  ],
+  "tags": ["share", "permissions", "roles", "invite", "team", "access", "members"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Shortest", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Longest bar", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "What you share", "type": "text", "max": 22 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": "[data-name=Maya]", "by": [78, 0], "ms": 900, "then": 900 },
+      { "drag": "[data-name=Lena]", "by": [-78, 0], "ms": 800, "then": 900 },
+      { "type": ".bright-roles-field", "text": "rosa@mill.co", "then": 400 },
+      { "press": ".bright-roles-add", "then": 1100 },
+      { "drag": "[data-name=Rosa]", "by": [-110, 0], "ms": 900, "then": 1300 },
+      { "drag": "[data-name=Lena]", "by": [78, 0], "ms": 800, "then": 700 },
+      { "drag": "[data-name=Maya]", "by": [-78, 0], "ms": 900, "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.bright-roles {
+  --c1: #1a2bff;
+  --c2: #8a12e8;
+  --surface: #ffffff;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* Fills are the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --soft: oklab(from var(--surface) calc(l + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.bright-roles-card {
+  --at: 0; /* 0 is a bar that only looks, 1 is one that runs everything */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  position: relative;
+  height: 580px;
+  overflow: hidden;
+  border-radius: 44px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.bright-roles p { margin: 0; white-space: nowrap; }
+
+/* The sentence. Each line is a strip behind a window, and rolls to the words that are true now. */
+.bright-roles-label { position: absolute; left: 28px; right: 76px; top: 28px; height: 20px; overflow: hidden; color: var(--mute); }
+.bright-roles-label p { height: 20px; overflow: hidden; text-overflow: ellipsis; }
+.bright-roles-line { position: absolute; left: 27px; right: 20px; height: 48px; overflow: hidden; font-size: 44px; font-weight: 700; line-height: 46px; letter-spacing: -.04em; }
+.bright-roles-who { top: 58px; }
+.bright-roles-may { top: 104px; }
+.bright-roles-line p { position: absolute; left: 0; top: 0; }
+
+/* The people. Everything is written twice: the second set lies on the hot color, which is cut to one bar. */
+.bright-roles-list { position: absolute; left: 0; right: 0; top: 160px; height: 340px; overflow: hidden auto; scrollbar-width: none; }
+.bright-roles-room { position: relative; }
+.bright-roles-row { position: absolute; left: 16px; right: 16px; top: 0; border-radius: 28px; color: color(from var(--bar) var(--words)); cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.bright-roles-row:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.bright-roles-cut { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: var(--soft); }
+.bright-roles-bar { position: absolute; inset: 0; background: var(--bar); }
+.bright-roles-cut b { position: absolute; left: 22px; top: 0; font-size: 30px; font-weight: 700; line-height: 40px; letter-spacing: -.04em; white-space: nowrap; }
+.bright-roles-cut small { position: absolute; right: 20px; top: 0; height: 40px; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 40px; }
+.bright-roles-cut small span { display: block; }
+.bright-roles-cut p { position: absolute; left: 0; right: 0; top: 0; display: flex; font-size: 15px; font-weight: 700; }
+.bright-roles-cut p span { flex: 1 1 0; text-align: center; }
+.bright-roles-grip { position: absolute; left: -5px; top: 0; width: 5px; height: 26px; border-radius: 3px; background: currentColor; }
+.bright-roles-hot { position: absolute; inset: 0; background: var(--accent); color: color(from var(--accent) var(--words)); pointer-events: none; }
+.bright-roles-hot .bright-roles-row { color: inherit; }
+.bright-roles-hot .bright-roles-cut { background: none; }
+
+.bright-roles button { margin: 0; border: 0; padding: 0; font: inherit; font-weight: 700; letter-spacing: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: scale calc(.18s / var(--speed)); }
+.bright-roles button:active { scale: .92; }
+.bright-roles button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-roles svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; }
+.bright-roles .bright-roles-out { position: absolute; right: 16px; top: 16px; width: 44px; height: 44px; overflow: hidden; border-radius: 22px; background: var(--soft); color: color(from var(--soft) var(--words)); }
+.bright-roles-out span, .bright-roles-add, .bright-roles-add span { display: grid; place-items: center; height: 44px; }
+
+/* Add somebody. The button fills up once the words are an email address. */
+.bright-roles-form { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 56px; margin: 0; border-radius: 28px; background: var(--bar); color: color(from var(--bar) var(--words)); }
+.bright-roles-form:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-roles-field { box-sizing: border-box; width: 100%; height: 56px; margin: 0; padding: 0 62px 0 22px; border: 0; border-radius: 28px; background: none; color: inherit; font: 700 30px/56px "Schibsted Grotesk", system-ui, sans-serif; letter-spacing: -.04em; outline: 0; caret-color: currentColor; appearance: none; }
+.bright-roles-field::placeholder { color: color-mix(in oklab, currentColor 72%, var(--bar)); opacity: 1; }
+.bright-roles .bright-roles-add { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border-radius: 22px; background: none; color: inherit; }
+.bright-roles-add span { position: absolute; inset: 0; border-radius: 22px; background: var(--ink); color: var(--surface); }
+.bright-roles-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .bright-roles button { transition: none; } }
+</style>
+
+<section class="bright-roles" aria-label="Who can do what">
+  <div class="bright-roles-card">
+    <div class="bright-roles-label"><p data-edit="title">Spring menu</p><p class="bright-roles-wait"></p></div>
+    <div class="bright-roles-line bright-roles-who" aria-hidden="true"></div>
+    <div class="bright-roles-line bright-roles-may" aria-hidden="true"></div>
+    <button class="bright-roles-out" type="button"><span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3 3 17"/></svg></span><span>Undo</span></button>
+    <div class="bright-roles-list"><div class="bright-roles-room"><div class="bright-roles-hot" aria-hidden="true"><i class="bright-roles-grip"></i></div></div></div>
+    <form class="bright-roles-form" novalidate>
+      <input class="bright-roles-field" type="email" placeholder="Add by email" aria-label="Add somebody by email" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="bright-roles-add" type="submit" aria-label="Add"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M2 10h16"/></svg><span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v16M2 10h16"/></svg></span></button>
+    </form>
+    <output class="bright-roles-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-roles').forEach(root => {
+  // Your people. role is 1 to 4, a place in the list of words below.
+  const people = [
+    { name: 'Otis', email: 'otis@mill.co', role: 4, joined: true },
+    { name: 'Maya', email: 'maya@mill.co', role: 3, joined: true },
+    { name: 'Lena', email: 'lena@mill.co', role: 2, joined: true },
+    { name: 'Theo', email: 'theo@mill.co', role: 1, joined: false }
+  ];
+  const words = ['Look', 'Comment', 'Change', 'Run it'], may = ['no longer look', 'look', 'comment', 'change it', 'run it'];
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-roles-' + name), px = n => n.toFixed(2) + 'px';
+  const part = n => Math.min(1, Math.max(0, n)); // kept between 0 and 1
+  const card = $('card'), list = $('list'), room = $('room'), hot = $('hot'), grip = $('grip'), out = $('out'), form = $('form'), field = $('field');
+  // The hot bar: which row its two edges are on, and how far it reaches to the right.
+  const upper = spring(1), lower = spring(1), reach = spring(0);
+  const who = spring(1), verb = spring(3), late = spring(0), undo = spring(0), ready = spring(0), small = spring(64);
+  const rows = []; // rows keep their place, so somebody who left can come back to it
+  let chosen = null, gone = null, held = null, past = {}, W = 308; // held is a press under way, past is the one before a click
+
+  function makeRow(person) {
+    const row = { person, room: spring(1), open: spring(0), reach: spring(0) }, name = document.createElement('p');
+    row.els = [room, hot].map(layer => {
+      const el = document.createElement('div');
+      el.className = 'bright-roles-row';
+      el.innerHTML = `<div class="bright-roles-cut">${layer === room ? '<i class="bright-roles-bar"></i>' : ''}<b></b><small><span></span></small><p>${words.map(word => `<span>${word}</span>`).join('')}</p></div>`;
+      el.querySelector('b').textContent = person.name;
+      layer.append(el); return el;
+    });
+    const [el] = row.els, i = rows.push(row) - 1;
+    name.textContent = person.name + ' can'; $('who').append(name);
+    room.append(hot); // the hot color stays on top
+    el.dataset.name = person.name; el.tabIndex = 0; el.firstChild.setAttribute('aria-hidden', true);
+    for (const [key, value] of Object.entries({ role: 'slider', 'aria-label': person.name, 'aria-valuemin': 1, 'aria-valuemax': 4 })) el.setAttribute(key, value);
+
+    el.addEventListener('pointerdown', event => {
+      if (event.button) return;
+      held = past = { row, x: event.clientX, from: person.role * W / 4, was: chosen === row, moved: false };
+      try { el.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+    });
+    el.addEventListener('pointermove', event => {
+      if (held?.row !== row || !row.room.to) return;
+      const by = event.clientX - held.x;
+      if (!held.moved && Math.abs(by) < 5) return;
+      if (!held.moved) { held.moved = true; choose(row); }
+      const to = Math.min(W, Math.max(0, held.from + by));
+      if (held.was) put(reach, to); else go(reach, to, .12, 0); // the hot color may still be on its way here
+      put(row.reach, to); held.role = Math.round(to / W * 4); say(held.role); wake();
+    });
+    for (const type of ['pointerup', 'pointercancel']) el.addEventListener(type, () => {
+      if (held?.row !== row) return;
+      const { moved, role } = held; held = null;
+      if (!moved || !row.room.to) return;
+      if (type === 'pointercancel') set(row, person.role); else if (role) set(row, role); else remove(row);
+    });
+    el.addEventListener('click', event => {
+      if (event.detail && past.moved) return; // this press was the end of a drag
+      const box = el.getBoundingClientRect();
+      if (event.detail && past.was) set(row, Math.ceil(part((event.clientX - box.left) / box.width) * 4) || 1); else choose(row);
+    });
+    el.addEventListener('focus', () => { if (el.matches(':focus-visible')) choose(row); });
+    el.addEventListener('keydown', event => {
+      const now = person.role, to = { ArrowRight: now + 1, ArrowUp: now + 1, ArrowLeft: now - 1, ArrowDown: now - 1, Home: 1, End: 4, Delete: 0, Backspace: 0 }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      if (event.key === 'Delete' || event.key === 'Backspace') remove(row); else set(row, Math.min(4, Math.max(1, to)));
+    });
+    return row;
+  }
+
+  /** Write what is true about a row. */
+  function label({ person, els }) {
+    for (const el of els) el.querySelector('small span').textContent = person.joined ? words[person.role - 1] : 'Not joined yet';
+    els[0].setAttribute('aria-valuenow', person.role);
+    els[0].setAttribute('aria-valuetext', `can ${may[person.role]}${person.joined ? '' : ', has not joined yet'}`);
+  }
+  function say(role) { if (verb.to !== role) go(verb, role, .32, .1); }
+  function tell(sentence) {
+    $('heard').textContent = sentence;
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { people: rows.filter(row => row.room.to).map(row => ({ ...row.person })) } }));
+  }
+  /** The chosen row opens and the others give way. */
+  function arrange(move = go) {
+    const here = rows.filter(row => row.room.to), n = here.length;
+    small.tall = n > 4 ? 100 : 108;
+    const shut = chosen ? (332 - small.tall - 8 * n) / Math.max(1, n - 1) : (332 - 8 * n) / n;
+    move(small, Math.min(76, Math.max(48, shut)), .36, .06);
+    rows.forEach(row => move(row.open, row === chosen ? 1 : 0, .36, .1));
+    room.style.height = px(16 + small.tall + (n - 1) * (small.to + 8)); // more than six people scroll
+  }
+  function choose(row, move = go) {
+    if (chosen === row || !row.room.to) return;
+    const i = rows.indexOf(row), { person } = row, down = i > upper.to;
+    if (!chosen) { put(upper, i); put(lower, i); put(reach, 0); } // nothing was hot, so the color comes in from the left
+    chosen = row; gone = null;
+    move(upper, i, down ? .36 : .24, .06); move(lower, i, down ? .24 : .36, .06);
+    move(reach, person.role * W / 4, .32, .1); move(who, i, .36, .08); move(verb, person.role, .36, .08);
+    if (!person.joined) $('wait').textContent = `${person.email}, not joined yet`;
+    move(late, person.joined ? 0 : 1, .32, .06); move(undo, 0, .3, .06); out.setAttribute('aria-label', `Take ${person.name} out`);
+    arrange(move);
+  }
+  function set(row, role) {
+    if (!row.room.to) return;
+    choose(row);
+    const news = row.person.role !== role;
+    row.person.role = role; label(row); say(role);
+    go(row.reach, role * W / 4, .32, .16); go(reach, role * W / 4, .32, .16);
+    if (news) tell(`${row.person.name} can ${may[role]}`);
+  }
+  function remove(row) {
+    if (!row.room.to) return; // on its way out already
+    const here = root.matches(':focus-within');
+    choose(row); say(0); chosen = null; gone = row;
+    go(reach, 0, .24, 0); go(row.reach, 0, .24, 0); go(row.room, 0, .34, .04, .08); go(undo, 1, .34, .1); go(late, 0, .3, 0);
+    out.setAttribute('aria-label', `Undo, bring ${row.person.name} back`);
+    arrange(); if (here) out.focus({ preventScroll: true });
+    tell(`${row.person.name} can ${may[0]}`);
+  }
+  function restore(row) {
+    const { person } = row;
+    room.insertBefore(row.els[0], rows.slice(rows.indexOf(row) + 1).find(next => next.els[0].isConnected)?.els[0] || hot);
+    go(row.room, 1, .34, .06); go(row.reach, person.role * W / 4, .34, .1); choose(row);
+    tell(`${person.name} can ${may[person.role]} again`);
+  }
+  out.addEventListener('click', () => { if (chosen) remove(chosen); else if (gone) restore(gone); });
+
+  const valid = () => field.value.trim() !== '' && field.checkValidity();
+  field.addEventListener('change', event => event.stopPropagation()); // only our own leaves the piece
+  field.addEventListener('input', () => { const to = valid() ? 1 : 0; if (ready.to !== to) go(ready, to, .3, .2); });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const email = field.value.trim().toLowerCase();
+    if (!valid()) { $('heard').textContent = 'That is not an email address yet'; field.focus({ preventScroll: true }); return; }
+    const first = email.split(/[@.+_-]/)[0], known = rows.find(row => row.room.to && row.person.email === email);
+    field.value = ''; go(ready, 0, .26, 0);
+    if (known) { choose(known); return; }
+    const row = makeRow({ name: first[0].toUpperCase() + first.slice(1), email, role: 1, joined: false });
+    label(row); put(row.room, 0); go(row.room, 1, .34, .06); go(row.reach, W / 4, .4, .1, .06); choose(row);
+    list.scrollTo({ top: 9999, behavior: calm.matches ? 'auto' : 'smooth' });
+    tell(`${row.person.name} can look, once they join`);
+  });
+
+  function paint() {
+    let y = 8; const tops = [], ends = [];
+    for (const row of rows) {
+      const share = Math.max(0, row.room.x), open = row.open.x, shut = small.x, tall = Math.max(0, (shut + (small.tall - shut) * open) * Math.min(1, share));
+      tops.push(y); ends.push(y + tall);
+      row.els.forEach((el, twin) => {
+        const [cut] = el.children, name = cut.querySelector('b');
+        el.style.transform = `translateY(${px(y)})`; el.style.height = px(tall);
+        name.style.transform = `translateY(${px(shut / 2 - 20 + (36 - shut / 2) * open)})`;
+        cut.querySelector('small').style.transform = `translateY(${px(shut / 2 - 20)})`;
+        cut.querySelector('small span').style.transform = `translateY(${px(40 * part(open))})`;
+        cut.lastChild.style.transform = `translateY(${px(small.tall - 38 + 40 * (1 - part(open)))})`;
+        if (!twin) { cut.firstChild.style.clipPath = `inset(0 ${px(W - Math.max(0, row.reach.x))} 0 0 round 28px)`; if (!row.room.x && !row.room.to) el.remove(); }
+      });
+      y += tall + 8 * part(share);
+    }
+    /** The place of an edge that may be between two rows. */
+    const on = (places, at) => { const i = Math.max(0, Math.min(places.length - 1, Math.floor(at))), next = places[Math.min(places.length - 1, i + 1)]; return places[i] + (next - places[i]) * (at - i); };
+    const top = on(tops, upper.x), end = Math.max(top, on(ends, lower.x)), wide = Math.max(0, reach.x);
+    hot.style.clipPath = `inset(${px(top)} ${px(W + 16 - wide)} ${px(room.clientHeight - end)} 16px round 28px)`;
+    hot.style.visibility = wide > .5 && end - top > .5 ? '' : 'hidden';
+    // The grip needs room beside the name.
+    const name = rows[Math.round(upper.x)].els[1].querySelector('b');
+    grip.style.transform = `translate(${px(wide)}, ${px(top + 23)}) scaleY(${part((wide - name.offsetWidth - 42) / 20).toFixed(3)})`;
+    card.style.setProperty('--at', part((wide / W - .25) / .75).toFixed(3));
+    [...$('who').children].forEach((line, i) => { line.style.transform = `translateY(${px(60 * (i - who.x))})`; });
+    [...$('may').children].forEach((line, i) => { line.style.transform = `translateY(${px(60 * (i - verb.x))})`; });
+    for (const line of $('label').children) line.style.transform = `translateY(${px(-20 * late.x)})`;
+    for (const line of out.children) line.style.transform = `translateY(${px(-44 * undo.x)})`;
+    out.style.width = px(44 + 36 * undo.x);
+    $('add').lastChild.style.scale = Math.max(0, ready.x).toFixed(3);
+  }
+
+  $('may').innerHTML = may.map(words => `<p>${words}</p>`).join('');
+  people.forEach(person => label(makeRow(person)));
+  function measure() {
+    W = list.clientWidth - 32;
+    rows.forEach(row => put(row.reach, row.person.role * W / 4));
+    if (chosen) put(reach, chosen.person.role * W / 4);
+    paint();
+  }
+  W = list.clientWidth - 32; choose(rows[1], put); measure();
+  new ResizeObserver(measure).observe(list);
+});
+</script>

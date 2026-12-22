@@ -1,0 +1,289 @@
+<!--
+{
+  "name": "Signal time slots",
+  "about": "A day from 9 to 6 as one ladder of strokes. Your booking is the dark part of it, and its time stands beside it in giant figures.",
+  "motion": "The strokes of your booking leave one after another. Over a taken hour they jump out past the ladder and land on the next free time.",
+  "notes": [
+    "The day, the taken times and the first booking are at the top of the script, in minutes since midnight. One stroke is ten minutes.",
+    "It sends change with every new time and book when the button is pressed, both with detail { from, to, minutes }, times as HH:MM.",
+    "Drag the booking, press any free time, or drag its end to make it longer. Both pins take the arrow keys. A booking never covers a taken time."
+  ],
+  "tags": ["time slots", "time picker", "booking", "appointment", "schedule", "calendar day", "availability", "duration", "meeting"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Pins", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Your booking", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 1000 },
+      { "drag": ".signal-slots-pin.is-start", "by": [0, 150], "ms": 1700, "then": 1000 },
+      { "drag": ".signal-slots-pin.is-end", "by": [0, 30], "ms": 900, "then": 1200 },
+      { "press": ".signal-slots-go", "then": 2200 },
+      { "press": ".signal-slots-go", "then": 900 },
+      { "drag": ".signal-slots-pin.is-end", "by": [0, -30], "ms": 700, "then": 500 },
+      { "drag": ".signal-slots-pin.is-start", "by": [0, -156], "ms": 1500, "then": 1400 }
+    ]
+  }
+}
+-->
+<style>
+.signal-slots {
+  --c1: #ff4417;
+  --c2: #121014;
+  --surface: #d8ccff;
+  --speed: 1;
+  --idle: color-mix(in oklab, var(--ink) 26%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-slots, .signal-slots-go {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-slots *, .signal-slots *::before, .signal-slots *::after { box-sizing: border-box; margin: 0; }
+.signal-slots-card { position: relative; height: 580px; border-radius: 32px; overflow: clip; background: var(--surface); }
+
+/* The day hangs from the left edge. One stroke is ten minutes. */
+.signal-slots-day { position: absolute; inset: 0 auto 0 0; width: 118px; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.signal-slots-day i { position: absolute; right: 100%; top: -2px; width: 160px; height: 4px; border-radius: 2px; background: var(--idle); pointer-events: none; }
+.signal-slots-day .is-mine { top: -2.5px; height: 5px; border-radius: 2.5px; background: var(--c2); }
+.signal-slots-day span { position: absolute; left: 0; top: -10px; font-size: 15px; line-height: 20px; letter-spacing: -.02em; color: var(--quiet); pointer-events: none; transition: opacity calc(.16s / var(--speed)); }
+.signal-slots-day .is-under, .signal-slots .is-booked .signal-slots-taken { opacity: 0; }
+.signal-slots-day .signal-slots-taken { left: 22px; }
+/* A pin is as easy to take hold of as it is thin. */
+.signal-slots-pin { position: absolute; left: 0; top: -22px; width: 118px; height: 44px; cursor: ns-resize; touch-action: none; }
+.signal-slots-pin::before { content: ""; position: absolute; left: -80px; right: 8px; top: 19.5px; height: 5px; border-radius: 2.5px; background: var(--c1); }
+.signal-slots-pin::after { content: ""; position: absolute; right: 8px; top: 14px; width: 16px; height: 16px; border-radius: 50%; background: var(--c1); }
+.signal-slots-pin:focus-visible { outline: 0; }
+.signal-slots-pin:focus-visible::after { box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--ring); }
+
+.signal-slots-side { position: absolute; left: 130px; right: 20px; top: 28px; bottom: 22px; display: flex; flex-direction: column; }
+.signal-slots-title { font: inherit; line-height: 23px; color: var(--quiet); }
+.signal-slots-title b { display: block; font-weight: 600; color: var(--ink); }
+/* Hours over minutes. */
+.signal-slots-hour, .signal-slots-minute { position: relative; height: 1em; margin-left: -.035em; font-size: calc((100cqi - 150px) / 1.27); font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
+.signal-slots-hour { margin-top: 16px; }
+.signal-slots-minute { margin-top: -.165em; }
+.signal-slots-part, .signal-slots-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-slots-probe { visibility: hidden; }
+.signal-slots-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-slots-digit span { display: block; }
+.signal-slots-digit span span { height: 1em; }
+.signal-slots-line { margin-top: 10px; font-size: 19px; line-height: 25px; letter-spacing: -.02em; color: var(--quiet); }
+.signal-slots-line b { display: block; font-weight: 600; color: var(--ink); }
+.signal-slots-go { --surface: var(--c1); height: 56px; margin-top: auto; border: 0; border-radius: 28px; background: var(--surface); font: inherit; font-size: 19px; font-weight: 600; letter-spacing: -.02em; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.15s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-slots-go.is-done { --surface: var(--c2); }
+.signal-slots-go:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-slots-go:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .signal-slots * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-slots">
+  <section class="signal-slots-card" aria-label="Pick a time">
+    <div class="signal-slots-day">
+      <div class="signal-slots-pin is-end" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Ends"></div>
+      <div class="signal-slots-pin is-start" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Starts"></div>
+    </div>
+    <div class="signal-slots-side">
+      <h3 class="signal-slots-title"></h3>
+      <div class="signal-slots-hour" aria-hidden="true"></div>
+      <div class="signal-slots-minute" aria-hidden="true"></div>
+      <p class="signal-slots-line" aria-live="polite"></p>
+      <button class="signal-slots-go" type="button"></button>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-slots').forEach(root => {
+  // Times are minutes since midnight.
+  const name = 'Fitting with Nora', day = 'Tue, Dec 22', opens = 9 * 60, closes = 18 * 60, step = 10, shortest = 30, longest = 120;
+  const taken = [[9 * 60 + 30, 10 * 60 + 30], [12 * 60, 13 * 60 + 30], [15 * 60, 16 * 60 + 10]];
+  let from = 10 * 60 + 40, to = 11 * 60 + 40, booked = false;
+
+  const find = name => root.querySelector('.signal-slots-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-slots-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-slots-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      fit[jump ? 'set' : 'go'](Math.min(1, room() / (x * size)));
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+  const clock = t => `${Math.floor(t / 60 + 11) % 12 + 1}:${String(t % 60).padStart(2, '0')}`, half = t => t < 720 ? 'am' : 'pm', code = t => `${String(t / 60 | 0).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  const rail = find('day'), pins = [...root.querySelectorAll('.signal-slots-pin')].reverse(), go = find('go'), line = find('line');
+  const isTaken = t => taken.some(([a, b]) => t >= a && t < b), free = (a, b) => a >= opens && b <= closes && taken.every(([x, y]) => b <= x || a >= y);
+  const count = (closes - opens) / step, mostMine = longest / step;
+  const strokes = Array.from({ length: count }, (_, i) => { const t = opens + i * step; return { el: make('i', 'ten', rail), t, long: spring(0, .42, .14) }; });
+  const mine = Array.from({ length: mostMine }, () => ({ el: make('i', 'ten is-mine', rail), at: spring(0, .42, .1), long: spring(0, .3, .14) }));
+  const says = taken.map(([a, b]) => { const el = make('span', 'taken', rail); el.textContent = 'Taken'; return { el, mid: (a + b) / 2 }; });
+  const names = Array.from({ length: closes / 60 - opens / 60 + 1 }, (_, i) => { const el = make('span', 'name', rail); el.textContent = clock(opens + i * 60).split(':')[0]; return el; });
+  const ends = [spring(0, .36, .1), spring(0, .36, .1)], room = () => find('side').clientWidth;
+  const hour = counter(find('hour'), room), minute = counter(find('minute'), room);
+  let pitch = 9.6, top = 31;
+  for (const pin of pins) rail.append(pin);
+
+  function write(jump) {
+    const how = jump ? 'set' : 'go', down = from / step - opens / step >= ends[0].to, size = (to - from) / step, first = (from - opens) / step;
+    find('title').innerHTML = `<b>${name}</b>${booked ? 'Booked for ' : ''}${day}`;
+    find('card').classList.toggle('is-booked', booked);
+    line.innerHTML = `<b>to ${clock(to)} ${half(to)}</b>${to - from} minutes`;
+    go.textContent = booked ? 'Change' : 'Book'; go.classList.toggle('is-done', booked);
+    // The stroke in front leaves first, and the others follow it.
+    mine.forEach((m, i) => { const late = down ? Math.max(0, size - 1 - i) : i; m.at[how](first + Math.min(i, size - 1), late * .024); m.long[how](i < size ? 1 : 0); });
+    ends[0][how](first, down ? size * .024 : 0); ends[1][how](first + size - 1, down ? 0 : size * .024);
+    strokes.forEach((s, i) => s.long[how](isTaken(s.t) || booked ? 12 : i % 6 ? 50 : 62, booked ? Math.abs(i - first) * .005 : 0));
+    names.forEach((el, i) => { const t = opens + i * 60; el.classList.toggle('is-under', t >= from - step && t <= to); });
+    pins.forEach((pin, i) => { const t = i ? to : from; pin.setAttribute('aria-valuemin', opens); pin.setAttribute('aria-valuemax', closes); pin.setAttribute('aria-valuenow', t); pin.setAttribute('aria-valuetext', `${clock(t)} ${half(t)}, ${to - from} minutes`); });
+    hour.show(clock(from).split(':')[0], jump); minute.show(clock(from).split(':')[1], jump);
+  }
+  const tell = type => root.dispatchEvent(new CustomEvent(type, { bubbles: true, detail: { from: code(from), to: code(to), minutes: to - from } }));
+  function set(a, b) { if (a === from && b === to) return; from = a; to = b; booked = false; write(); tell('change'); }
+  /** Move the whole booking to the free place nearest to t. way keeps it from turning back on a key press. */
+  function place(t, way = 0) {
+    const size = to - from; let best = null;
+    for (let a = opens; a + size <= closes; a += step) if (free(a, a + size) && (way ? (a - from) * way > 0 : true) && (best === null || Math.abs(a - t) < Math.abs(best - t))) best = a;
+    if (best !== null) set(best, best + size);
+  }
+  /** Move the end alone. It stops at the next taken time. */
+  function stretch(t) {
+    t = keep(Math.round(t / step) * step, from + shortest, from + longest);
+    while (!free(from, t)) t -= step;
+    set(from, t);
+  }
+
+  /** How far a stroke is off the ladder: 0 over free time, up to 1 half way over a taken one. */
+  function leap(n) { const t = opens + (n + .5) * step, over = taken.find(([a, b]) => t > a && t < b); return over ? Math.sin(Math.PI * (t - over[0]) / (over[1] - over[0])) : 0; }
+  function draw() {
+    const y = n => top + n * pitch;
+    strokes.forEach((s, i) => { // the free strokes next to the booking swell toward it
+      const off = Math.max(0, ends[0].x - i, i - ends[1].x), near = s.long.x > 40 ? 24 * Math.exp(-((off / 2.4) ** 2)) : 0;
+      s.el.style.transform = `translate(${s.long.x + near}px,${y(i + .5)}px)`;
+    });
+    mine.forEach((m, i) => {
+      m.el.style.transform = `translate(${86 * m.long.x + 60 * leap(m.at.x)}px,${y(m.at.x + .5)}px)`;
+    });
+    pins.forEach((pin, i) => { pin.style.transform = `translate(${60 * leap(ends[i].x)}px,${y(ends[i].x + .5)}px)`; });
+    hour.draw(); minute.draw();
+  }
+
+  // ── Hands. The picture may be shown scaled, so screen pixels are turned back into its own.
+  const at = e => { const box = rail.getBoundingClientRect(); return opens + ((e.clientY - box.top) * rail.clientHeight / box.height - top) / pitch * step; };
+  let held = null;
+  rail.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    const t = at(e), last = to - step / 2, end = Math.abs(t - last) < step * 1.8 && Math.abs(t - last) < Math.abs(t - from - step / 2), on = end || t > from - step * 2 && t < to;
+    held = { end, off: end ? to - t : on ? from - t : (from - to) / 2 };
+    try { rail.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
+    if (!on) place(t + held.off);
+  });
+  rail.addEventListener('pointermove', e => { if (held) held.end ? stretch(at(e) + held.off) : place(at(e) + held.off); });
+  for (const type of ['pointerup', 'pointercancel']) rail.addEventListener(type, () => { held = null; });
+  pins.forEach((pin, i) => pin.addEventListener('keydown', e => {
+    const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, PageDown: 6, PageUp: -6 }[e.key];
+    if (by) i ? stretch(to + by * step) : place(from + by * step, by);
+    else if (e.key === 'Home') i ? stretch(0) : place(opens); else if (e.key === 'End') i ? stretch(closes) : place(closes); else return;
+    e.preventDefault();
+  }));
+  go.addEventListener('click', () => { booked = !booked; write(); if (booked) tell('book'); });
+
+  function size() {
+    if (!rail.clientHeight) return;
+    top = 35; pitch = (rail.clientHeight - top - 55) / count; // 9 stands level with the title, 6 with the button
+    names.forEach((el, i) => { el.style.transform = `translate(74px,${top + (i * 6 + .5) * pitch}px)`; });
+    says.forEach(({ el, mid }) => { el.style.transform = `translateY(${top + ((mid - opens) / step + .5) * pitch}px)`; });
+    write(true); draw();
+  }
+  new ResizeObserver(size).observe(rail);
+  size();
+});
+</script>

@@ -1,0 +1,369 @@
+<!--
+{
+  "name": "Slab sign-in code",
+  "about": "The six figure code from a text message, typed, pasted or filled in by the phone, with a new code after a short wait.",
+  "motion": "A wrong code breaks the row and the slabs fall out of line. With the right one the cuts close, six slabs become one, and it takes the room.",
+  "notes": [
+    "One real input lies over the slabs, so pasting, the code from a text message and screen readers all work. Pressing a slab changes that figure.",
+    "It sends code with the code and a reply function. Call preventDefault, ask your server, then reply(true) or reply(false). Without that the sample code in the data is the right one.",
+    "It sends newcode when another code is asked for, and signout at the end. The words and the wait are in the data object at the top of the script."
+  ],
+  "tags": ["sign in", "code", "verification", "one-time code", "otp", "2fa", "login", "form"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Next and right", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Wrong code", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "press": ".slab-code-new", "then": 1500 },
+    { "type": ".slab-code-input", "text": "481207", "ms": 1300, "then": 2700 },
+    { "type": ".slab-code-input", "text": "481920", "ms": 1300, "then": 3800 },
+    { "press": ".slab-code-new", "then": 1500 }
+  ] }
+}
+-->
+<style>
+.slab-code {
+  --c1: #D3FA5B;
+  --c2: #FFB4DF;
+  --surface: #0A4F3D;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-code * { box-sizing: border-box; margin: 0; }
+.slab-code-block { position: relative; height: 240px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-code-paint {
+  --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink));
+  transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed));
+}
+.slab-code-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+
+/* Three rows: the message, six slabs with one figure each, and the button. */
+.slab-code-base, .slab-code-loose { position: absolute; inset: 0; }
+.slab-code-text { display: grid; align-content: start; justify-items: start; height: 71px; padding: 15px 24px 0; border-radius: 6px; outline: 0; }
+.slab-code-title { font-size: 19px; }
+.slab-code-small { margin-top: 1px; }
+.slab-code-cell { position: absolute; top: 74px; height: 99px; }
+.slab-code-figure { position: absolute; left: 0; top: 0; font-size: 52px; font-weight: 720; font-stretch: 112%; line-height: 1; letter-spacing: -.04em; justify-items: center; transform-origin: 0 0; }
+.slab-code-words { display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-code-words span { grid-area: 1 / 1; white-space: nowrap; }
+.slab-code-figure { margin: 0; }
+
+/* The loose slab lies over all three rows as a window. It is on the next figure,
+   and when the code is right it opens over the row and the message. */
+.slab-code-loose { --fill: var(--c1); }
+.slab-code-loose .slab-code-text { background: none; color: inherit; }
+.slab-code-block.is-wrong :is(.slab-code-cell, .slab-code-loose) { --fill: var(--c2); }
+
+/* The input is over the row and cannot be seen. A bar in the loose slab shows that it listens. */
+.slab-code-input { position: absolute; z-index: 1; top: 74px; left: 0; width: 100%; height: 99px; padding: 0; border: 0; border-radius: 0; opacity: 0; font: inherit; cursor: text; touch-action: manipulation; }
+.slab-code-bar { position: absolute; left: -12px; top: 0; width: 24px; height: 4px; background: currentColor; visibility: hidden; }
+.slab-code-input:focus ~ .slab-code-loose .slab-code-bar { visibility: visible; animation: slab-code-bar 1.1s steps(1) infinite; }
+.slab-code-block:not(.is-typing) .slab-code-bar { display: none; }
+@keyframes slab-code-bar { 60% { opacity: 0; } }
+
+/* While a new code has to wait, its slab is missing and grows back from the left.
+   Corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-code-open { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.slab-code-new {
+  position: absolute; left: 0; bottom: 0; width: 100%; height: 64px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation; outline: 0;
+  transition: --slab-code-open calc(.4s / var(--speed)) var(--spring);
+}
+.slab-code-new:disabled { cursor: default; }
+@media (hover: hover) { .slab-code-new:enabled:hover { --slab-code-open: 16px; } }
+.slab-code-new:enabled:is(:active, :focus-visible) { --slab-code-open: 32px; }
+.slab-code-new > span { position: absolute; inset: 0; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+.slab-code-new .slab-code-words { justify-items: center; }
+.slab-code-late { opacity: .62; }
+.slab-code-done { border-radius: max(6px, var(--slab-code-open)); }
+.slab-code-new:focus-visible .slab-code-done { border-radius: 32px; outline: 3px solid; outline-offset: -7px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .slab-code * { transition-duration: 0s !important; }
+  .slab-code .slab-code-bar { animation: none !important; }
+}
+</style>
+
+<div class="slab-code">
+  <div class="slab-code-block">
+    <input class="slab-code-input" type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" spellcheck="false" aria-label="The six figures from the text message">
+    <div class="slab-code-base">
+      <div class="slab-code-text slab-code-paint" aria-live="polite" tabindex="-1"><p class="slab-code-title slab-code-words"></p><p class="slab-code-small slab-code-quiet slab-code-words"></p></div>
+    </div>
+    <div class="slab-code-loose slab-code-paint" aria-hidden="true">
+      <div class="slab-code-text"><p class="slab-code-title slab-code-words"></p><p class="slab-code-small slab-code-quiet slab-code-words"></p></div>
+      <i class="slab-code-bar"></i>
+    </div>
+    <button class="slab-code-new" type="button">
+      <span class="slab-code-late" aria-hidden="true"><span class="slab-code-words"></span></span>
+      <span class="slab-code-done slab-code-paint"><span class="slab-code-words"></span></span>
+    </button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-code').forEach(root => {
+  const data = {
+    code: '481920', // the right one in this sample. Yours is known to your server only
+    typed: '481', // what is there at first
+    wait: 15, // seconds before another code can be sent
+    left: 0, // and what is left of them at first
+    sent: 'Sent to +1 512 555 0143',
+    welcome: 'Hello!' // six letters, one for each slab
+  };
+
+  const SEAM = 3, OUTER = 32, INNER = 6, COUNT = 6;
+  const ROW = 74, END = 173; // where the row of six begins and ends
+  const FALL = [16, 0, 28, 8, 24, 4], SHORT = 28; // how far each slab falls, and how much shorter it gets
+  const $ = name => root.querySelector('.slab-code-' + name);
+  const all = name => [...root.querySelectorAll('.slab-code-' + name)];
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-code-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    aim();
+    if (now) { springs().forEach(s => jump(s)); draw(); }
+    if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    aim();
+    if (calm.matches) springs().forEach(s => jump(s));
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = (busy || left() > 0) && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  function words(el, text, delay = 0) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, delay: delay / speed, easing: 'cubic-bezier(.3, 1.2, .4, 1)', fill: 'backwards' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, delay: delay / speed, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+
+  const input = $('input'), block = $('block'), base = $('base'), loose = $('loose'), button = $('new');
+  // Every figure is drawn twice: in its own slab, and in the loose one that passes over it.
+  const cells = FALL.map((fall, i) => {
+    const el = add(base, 'span', 'cell paint');
+    el.setAttribute('aria-hidden', 'true');
+    return { el, own: add(el, 'span', 'figure words'), over: add(loose, 'span', 'figure words'), broken: spring(0, 330 + i * 53 % 190, .34) };
+  });
+  const from = spring(0, 430, .84), to = spring(0, 820, .84), open = spring(0, 260, .86), clock = spring(0, 300, 1);
+  const springs = () => [from, to, open, clock, ...cells.map(c => c.broken)];
+
+  let state = 'typing'; // or 'asking', 'wrong', 'in'
+  let at = 0; // the slab that is loose
+  let until = 0; // when another code can be sent
+  let W = 0, wide = 0, letters = []; // the width of a slab, and where the letters of the welcome stand
+  const left = () => Math.max(0, until - performance.now());
+  const edge = i => i * (wide + SEAM);
+
+  // ---- What moves by itself ----
+  function aim() {
+    const ms = left(), seconds = Math.ceil(ms / 1000);
+    clock.to = state === 'in' || !ms ? 100 : 100 - (calm.matches ? seconds * 1000 : ms) / data.wait / 10;
+    button.disabled = state !== 'in' && ms > 0;
+    for (const el of button.querySelectorAll('.slab-code-words')) {
+      const text = state === 'in' ? 'Sign out' : ms ? `New code in ${seconds} s` : 'Send a new code', now = el.lastElementChild;
+      if (now && ms && state !== 'in' && now.textContent.startsWith('New')) now.textContent = text;
+      else words(el, text);
+    }
+    // First the cuts in the row close, then the one slab takes the room.
+    if (state === 'in' && from.x < 8) open.to = 100;
+  }
+
+  // ---- Drawing ----
+  function draw() {
+    const g = open.x / 100, wrong = state === 'wrong';
+    const edges = cells.map(({ broken: { x } }, i) => [ROW + Math.max(0, FALL[i] * x / 100), END - Math.max(0, (SHORT - FALL[i]) * x / 100)]);
+    cells.forEach(({ el, own, over, broken }, i) => {
+      const [top, end] = edges[i], y = (top + end) / 2 + 2, x = edge(i) + wide / 2, { x: far, size } = letters[i];
+      el.style.clipPath = `inset(${top - ROW}px 0 ${END - end}px round ${INNER + (OUTER - INNER) * clamp(broken.x / 100, 0, 1)}px)`;
+      own.style.transform = `translate(${wide / 2}px, ${y - ROW}px) translate(-50%, -50%)`;
+      over.style.transform = `translate(${x + (far - x) * g}px, ${y + (118 - y) * g}px) scale(${1 + (size - 1) * g}) translate(-50%, -50%)`;
+    });
+    // The window of the loose slab, and the hole it cuts with a seam around it
+    const [a, b] = edges[at], t = Math.max(0, a * (1 - g)), l = Math.max(0, from.x), r = Math.min(W, to.x);
+    loose.style.clipPath = `inset(${t}px ${W - r}px ${240 - b}px ${l}px round ${OUTER}px)`;
+    base.style.clipPath = `path(evenodd, "M0 0H${W}V${END}H0ZM${l - SEAM} ${t - SEAM}H${r + SEAM}V${b + SEAM}H${l - SEAM}Z")`;
+    $('bar').style.transform = `translate(${(l + r) / 2}px, ${END - 19}px)`;
+    // The time is a cut through the last slab.
+    const cut = W * (1 - clamp(clock.x / 100, 0, 1));
+    $('done').style.clipPath = `inset(0 ${cut}px 0 0)`;
+    $('late').style.clipPath = `inset(0 0 0 ${W - cut}px)`;
+  }
+
+  // ---- Showing a state ----
+  function show(text, delay = 0) {
+    cells.forEach(({ own, over }, i) => { for (const el of [own, over]) words(el, text[i] || '', delay * (COUNT - 1 - i)); });
+  }
+  function turn(next, title, small = data.sent) {
+    state = next;
+    for (const el of all('title')) words(el, title);
+    for (const el of all('small')) words(el, small);
+    block.classList.toggle('is-typing', state === 'typing');
+    block.classList.toggle('is-wrong', state === 'wrong');
+    input.setAttribute('aria-invalid', state === 'wrong');
+    input.style.visibility = state === 'in' ? 'hidden' : '';
+    cells.forEach(c => { c.broken.to = state === 'wrong' ? 100 : 0; });
+    if (state !== 'in') open.to = 0;
+    from.to = state === 'in' ? 0 : edge(at);
+    to.to = state === 'in' ? W : edge(at) + wide;
+    wake();
+  }
+
+  // ---- The input ----
+  /** Puts the input on one figure, so the next key replaces it */
+  function pick(i) {
+    at = clamp(i, 0, Math.min(input.value.length, COUNT - 1));
+    turn('typing', 'Enter your code');
+    mark();
+  }
+  const mark = () => { if (state !== 'wrong') input.setSelectionRange(at, at + 1); };
+  function read(e) {
+    const before = input.value.slice(0, input.selectionStart ?? COUNT).replace(/\D/g, '').length;
+    const code = input.value.replace(/\D/g, '').slice(0, COUNT);
+    if (input.value !== code) input.value = code;
+    show(code);
+    asked++; // an answer to an earlier code no longer counts
+    at = Math.min(before, COUNT - 1);
+    if (code.length === COUNT) return ask(code);
+    if (e?.inputType?.startsWith('insert')) input.setSelectionRange(before, before + 1);
+    else input.setSelectionRange(before, before);
+    turn('typing', 'Enter your code');
+  }
+  let asked = 0;
+  function ask(code) {
+    const mine = asked, reply = right => {
+      if (mine !== asked || state !== 'asking') return;
+      if (right) welcome();
+      else {
+        turn('wrong', 'Wrong code', 'Check it, or send a new one');
+        if (document.activeElement === input) input.select(); // the next key starts again
+      }
+    };
+    at = COUNT - 1;
+    turn('asking', 'Checking');
+    const event = new CustomEvent('code', { bubbles: true, cancelable: true, detail: { code, reply } });
+    if (root.dispatchEvent(event)) setTimeout(() => reply(code === data.code), 500);
+  }
+  function welcome() {
+    const had = document.activeElement === input;
+    turn('in', 'You are signed in', 'Welcome back, Maya');
+    since = performance.now();
+    show(data.welcome, 36); // from the last figure to the first, as the slab runs over them
+    if (had) $('text').focus({ preventScroll: true });
+  }
+  function clear(typed, wait) {
+    input.value = typed;
+    until = performance.now() + wait * 1000;
+    asked++;
+    at = typed.length;
+    show(typed);
+  }
+
+  on(input, 'input', read);
+  on(input, 'paste', e => {
+    // A whole code replaces everything, wherever the input is.
+    const code = e.clipboardData?.getData('text').replace(/\D/g, '') || '';
+    if (code.length < COUNT) return;
+    e.preventDefault();
+    input.value = code;
+    read();
+  });
+  on(input, 'click', e => {
+    const { left, width } = input.getBoundingClientRect();
+    pick(Math.floor((e.clientX - left) / width * COUNT));
+    setTimeout(mark); // Safari moves it once more after the press
+  });
+  on(input, 'focus', () => setTimeout(mark)); // the Tab key would take all of it
+  on(input, 'keydown', e => {
+    const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: COUNT }[e.key];
+    if (next === undefined || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    pick(next);
+  });
+  let since = -999; // when the code was right
+  on(button, 'click', e => {
+    if (performance.now() - since < 500) return; // this press was for another button
+    const out = state === 'in', here = e.detail || document.activeElement === button; // a person, not a script
+    if (out) clear(data.typed, data.left);
+    else clear('', data.wait);
+    turn('typing', out ? 'Enter your code' : 'A new code is on its way');
+    if (here && !out) input.focus({ preventScroll: true });
+    root.dispatchEvent(new CustomEvent(out ? 'signout' : 'newcode', { bubbles: true }));
+  });
+
+  const lay = () => {
+    W = block.clientWidth;
+    wide = (W - SEAM * (COUNT - 1)) / COUNT;
+    cells.forEach(({ el }, i) => { el.style.left = edge(i) + 'px'; el.style.width = wide + 'px'; });
+    const ruler = add(loose, 'span', 'figure'), long = i => { ruler.textContent = data.welcome.slice(0, i); return ruler.offsetWidth; };
+    const size = Math.min(1.85, (W - 48) / long(COUNT));
+    letters = cells.map((c, i) => ({ x: 22 + (long(i) + long(i + 1)) / 2 * size, size }));
+    ruler.remove();
+    from.to = state === 'in' ? 0 : edge(at);
+    to.to = state === 'in' ? W : edge(at) + wide;
+    wake(true);
+  };
+  clear(data.typed, data.left);
+  lay();
+  turn('typing', 'Enter your code');
+  wake(true);
+  for (const el of [block, cells[0].own]) new ResizeObserver(lay).observe(el);
+});
+</script>

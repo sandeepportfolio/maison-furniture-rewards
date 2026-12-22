@@ -1,0 +1,421 @@
+<!--
+{
+  "name": "Bright guest crowd",
+  "about": "Two hundred guests, one dot each, sorted by home town, by room or by length of stay, with the count of each group in huge figures.",
+  "motion": "The hot disc reaches out for the group you press and pulls it in, everyone turns over at its edge and stands round the new count, and a dot you press grows into that guest.",
+  "notes": [
+    "Your guests are in `guests` at the top of the script, one object each. Add a question to `asks` with a function that returns the name of the group a guest belongs to. The rest is counted.",
+    "All the dots are one path, drawn twice, so a few hundred stay smooth. Up to six groups fit.",
+    "It sends `change` with { ask, group, count, guest }. `guest` is null until somebody is met."
+  ],
+  "tags": ["guests", "segments", "dot chart", "unit chart", "audience", "groups", "beeswarm"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 590],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "First group", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Last group", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-group=Chicago]", "then": 1700 },
+      { "press": "[data-ask=Nights] input", "then": 1900 },
+      { "drag": ".bright-crowd-disc", "by": [110, -40], "ms": 900, "then": 1500 },
+      { "press": "[data-ask=Room] input", "then": 1900 },
+      { "press": "[data-ask='Home town'] input", "then": 1700 },
+      { "press": ".bright-crowd-disc", "then": 700 },
+      { "press": "[data-group=Austin]", "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.bright-crowd {
+  --c1: #ff5a1f;
+  --c2: #ffd21f;
+  --surface: #0d0b14;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+  -webkit-tap-highlight-color: transparent;
+}
+.bright-crowd-card {
+  --at: 0; /* 0 is the first group, 1 the last */
+  /* --x, --y and --r are the middle and the size of the disc, from the script. */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  --on: color(from var(--accent) var(--words));
+  position: relative;
+  height: 580px;
+  overflow: hidden;
+  border-radius: 44px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.bright-crowd p { margin: 0; white-space: nowrap; }
+.bright-crowd-dots, .bright-crowd-hot, .bright-crowd-guest { position: absolute; inset: 0; pointer-events: none; }
+.bright-crowd-dots { width: 100%; height: 100%; fill: currentColor; }
+
+/* The other groups. Each button lies over a crowd and its count. */
+.bright-crowd-rows button {
+  position: absolute;
+  inset: 0 auto auto 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  border-radius: 28px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bright-crowd-rows button:focus-visible, .bright-crowd-asks:has(:focus-visible), .bright-crowd-disc:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-crowd .bright-crowd-rows button:focus-visible { outline-offset: -3px; }
+.bright-crowd-rows div { position: absolute; left: 124px; top: 50%; margin-top: -41px; transform-origin: 0 50%; transition: scale calc(.18s / var(--speed)); }
+.bright-crowd-rows button:active div { scale: .94; }
+.bright-crowd-rows b { display: block; margin-left: -2px; font-size: 60px; font-weight: 700; line-height: 60px; letter-spacing: -.045em; }
+.bright-crowd-rows span { display: block; color: var(--mute); }
+
+/* The hot color lies over the card, cut to the disc and to whatever it reaches for. */
+.bright-crowd-hot { background: var(--accent); color: var(--on); }
+.bright-crowd-total, .bright-crowd-name { position: absolute; left: 0; font-weight: 700; }
+.bright-crowd-total { top: 0; font-size: calc(var(--r) * .648); line-height: 1; letter-spacing: 0; }
+.bright-crowd-total i { position: absolute; left: 0; top: 0; width: 1em; height: 1em; font-style: normal; }
+.bright-crowd-total b { display: block; font-weight: inherit; }
+.bright-crowd-name { top: calc(var(--y) + var(--r) * .176); width: calc(var(--x) * 2); height: 36px; overflow: hidden; font-size: 30px; line-height: 36px; letter-spacing: -.04em; text-align: center; }
+.bright-crowd-name span { position: absolute; left: 0; width: 100%; }
+
+/* One guest: a dot that has grown over the count. */
+.bright-crowd-guest { background: var(--on); color: var(--accent); }
+.bright-crowd-guest div { position: absolute; left: 0; top: calc(var(--y) - 110px); width: calc(var(--x) * 2); height: 220px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.bright-crowd-guest b { display: block; margin-bottom: 10px; font-size: 34px; font-weight: 700; line-height: 34px; letter-spacing: -.045em; }
+.bright-crowd-disc { position: absolute; left: calc(var(--x) - var(--r)); top: calc(var(--y) - var(--r)); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+
+/* The question. The words are drawn twice and the second set is cut to the pill. */
+.bright-crowd-asks { position: absolute; left: 16px; bottom: 16px; display: flex; height: 56px; padding: 0 6px; border-radius: 28px; background: var(--bar); color: color(from var(--bar) var(--words)); font-weight: 700; }
+.bright-crowd-asks label, .bright-crowd-asks span { position: relative; flex: 1 0 auto; display: grid; place-items: center; padding: 0 18px; border-radius: 22px; }
+.bright-crowd-asks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bright-crowd-pill { position: absolute; inset: 0; display: flex; padding: inherit; background: var(--ink); color: var(--surface); pointer-events: none; }
+.bright-crowd .bright-crowd-sum { position: absolute; left: calc(100% - 128px); bottom: 34px; color: var(--mute); }
+.bright-crowd-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@container (max-width: 560px) {
+  .bright-crowd-card { height: 590px; border-radius: 40px; }
+  .bright-crowd-rows div { left: 0; top: auto; bottom: 0; width: 100%; transform-origin: 50% 50%; text-align: center; }
+  .bright-crowd-rows b { margin: 0; font-size: 34px; line-height: 36px; }
+  .bright-crowd-rows span { font-size: 15px; line-height: 18px; }
+  .bright-crowd-guest { font-size: 15px; line-height: 18px; }
+  .bright-crowd-guest b { margin-bottom: 6px; font-size: 28px; line-height: 28px; }
+  .bright-crowd-name { font-size: 24px; }
+  .bright-crowd-asks { right: 16px; }
+  .bright-crowd .bright-crowd-sum { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .bright-crowd-rows div { transition: none; } }
+</style>
+
+<section class="bright-crowd" aria-label="Guests">
+  <div class="bright-crowd-card">
+    <svg class="bright-crowd-dots" aria-hidden="true"><path/></svg>
+    <div class="bright-crowd-rows"></div>
+    <div class="bright-crowd-hot" aria-hidden="true">
+      <svg class="bright-crowd-dots"><path/></svg>
+      <div class="bright-crowd-total"></div>
+      <p class="bright-crowd-name"><span></span><span></span></p>
+      <div class="bright-crowd-guest"><div></div><div></div></div>
+    </div>
+    <div class="bright-crowd-disc" tabindex="0" role="slider" aria-valuemin="0"></div>
+    <div class="bright-crowd-asks" role="radiogroup" aria-label="Sort the guests by"></div>
+    <p class="bright-crowd-sum"></p>
+    <output class="bright-crowd-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
+  // Your guests. These are dealt out so that each group gets this size.
+  const first = 'Maya Tom Nadia Oscar Ines Leo Priya Hugo Clara Sam Rosa Theo Aiko Ben Lucia Omar Mei Felix Ruth'.split(' ');
+  const family = 'Lindqvist Okafor Reyes Marsh Tanaka Doyle Novak Patel Vance Castillo Whitlock Haddad Moreau Kim Fischer Silva Hale Petrov Quinn Costa'.split(' ');
+  const deal = (sizes, step) => { const all = Object.entries(sizes).flatMap(([name, n]) => Array(n).fill(name)); return i => all[i * step % all.length]; };
+  const town = deal({ Austin: 58, Denver: 44, Chicago: 39, Seattle: 33, Miami: 26 }, 77);
+  const room = deal({ Garden: 47, Suite: 30, Loft: 71, Cabin: 52 }, 43), nights = deal({ 1: 24, 2: 63, 3: 51, 4: 35, 5: 12, 7: 15 }, 91);
+  const guests = Array.from({ length: 200 }, (_, i) => ({ name: `${first[i % 19]} ${family[i % 20]}`, town: town(i), room: room(i), nights: +nights(i) }));
+  const stay = n => `${n} night${n > 1 ? 's' : ''}`;
+  // What can be asked. The groups are shown in this order.
+  const asks = {
+    'Home town': { of: guest => guest.town, groups: ['Austin', 'Denver', 'Chicago', 'Seattle', 'Miami'] },
+    Room: { of: guest => guest.room, groups: ['Garden', 'Suite', 'Loft', 'Cabin'] },
+    Nights: { of: guest => guest.nights < 5 ? stay(guest.nights) : '5 or more', groups: ['1 night', '2 nights', '3 nights', '4 nights', '5 or more'] }
+  };
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-crowd-' + name), px = n => n.toFixed(2) + 'px';
+  const card = $('card'), rowsBox = $('rows'), hot = $('hot'), total = $('total'), face = $('guest'), disc = $('disc'), range = $('asks');
+  const paths = root.querySelectorAll('.bright-crowd-dots path'), names = Object.keys(asks);
+  const ball = () => ({ x: spring(0), y: spring(0), r: spring(0) });
+  const send = (ball, [x, y, r], move = go, ...how) => { move(ball.x, x, ...how); move(ball.y, y, ...how); move(ball.r, r, ...how); };
+  const dots = guests.map(guest => ({ guest, ...ball(), home: [0, 0, 0] })), tip = ball(), hub = ball(), at = spring(0), pillLeft = spring(0), pillRight = spring(0);
+  let ask = names[0], groups = [], chosen = 0, met = null, back = null, reach = false; // met is the dot of the guest on show, back is the one before
+  let W = 0, small = false, R = 0, cx = 0, cy = 0, rows = [];
+
+  // A crowd that waits is packed like the seeds of a sunflower. The chosen one stands round its count.
+  function packed(n) {
+    const gap = small ? 4.4 : 6.2;
+    return Array.from({ length: n }, (_, i) => { const far = gap * Math.sqrt(i + .5), turn = i * 2.39996; return [far * Math.cos(turn), far * Math.sin(turn), gap * .7]; });
+  }
+  function circles(n) {
+    const wide = k => (R - 10) * k / (n / 2 / Math.PI + k * (k - 1) / 2 + .41 * k); // from dot to dot, when k rings are full
+    let k = 1; while (k < 5 && R - 10 - (k + .82) * wide(k + 1) > R * .5) k++;
+    const gap = wide(k), out = R - 10 - gap * .41, seats = [];
+    for (let j = k; j--;) { // the outer ring comes last and gets the rest
+      const far = out - j * gap, m = j ? Math.round(Math.PI * 2 * far / gap) : n - seats.length;
+      for (let i = 0; i < m; i++) { const turn = (i + j / 2) / m * Math.PI * 2 - Math.PI / 2; seats.push([far * Math.cos(turn), far * Math.sin(turn), gap * .41]); }
+    }
+    return { seats, hole: out - (k - 1) * gap - gap * .41 - (small ? 6 : 9) };
+  }
+  const spot = i => { // the middle of a waiting group
+    const at = i - (i > chosen), n = groups.length - 1, room = (small ? W - 32 : 476) / n;
+    return small ? [16 + room * (at + .5), 399] : [cx + R + 68, 16 + room * (at + .5)];
+  };
+  /** Send everyone to a seat, on the side they come from. */
+  function seat(move = go, time = .56, spread = .2, late = 0) {
+    groups.forEach((group, i) => {
+      const open = i === chosen, n = group.dots.length, [x, y] = open ? [cx, cy] : spot(i), { seats, hole } = open ? circles(n) : { seats: packed(n) };
+      const side = (a, b) => Math.atan2(b, a), order = [...group.dots].sort((a, b) => side(a.x.x - x, a.y.x - y) - side(b.x.x - x, b.y.x - y));
+      seats.sort((a, b) => side(a[0], a[1]) - side(b[0], b[1]));
+      order.forEach((dot, k) => {
+        const [sx, sy, r] = seats[k]; dot.home = [x + sx, y + sy, r];
+        if (dot !== met) send(dot, dot.home, move, time, .1, (open ? late : 0) + k / n * spread);
+      });
+      Object.assign(group, { order, hole, wide: small ? 40 : 20 + 6.2 * Math.sqrt(n) });
+    });
+    if (met) send(hub, [cx, cy, groups[chosen].hole], move, .4, 0);
+  }
+
+  // The count. Every digit is a strip of 0 to 9 behind a window.
+  const pen = document.createElement('canvas').getContext('2d'), em = [], cells = [2, 1, 0].map(place => {
+    const el = document.createElement('i'); el.innerHTML = '<b>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>0</b>'; total.append(el);
+    return { el, place, room: spring(0), turn: spring(0) };
+  });
+  function dial(n, move = go) {
+    const text = `${n}`;
+    for (const { place, room, turn } of cells) {
+      const char = text.at(-1 - place);
+      if (char) move(turn, turn.to + ((+char - turn.to) % 10 + 15) % 10 - 5, .44 + place * .05, .12);
+      move(room, char ? em[char] : 0, .34, .06);
+    }
+  }
+  // Words roll like wheels too, and can be changed half way through.
+  const wheel = el => ({ faces: el.children, turn: spring(1) });
+  function roll({ faces: [a, b], turn }, html, move = go) {
+    if (turn.x >= .5) { a.innerHTML = b.innerHTML; turn.x--; }
+    b.innerHTML = html; move(turn, 1, .4, .08);
+  }
+  const title = wheel($('name')), person = wheel(face);
+
+  // The other groups: rows, or side by side on a phone. A row that is taken closes its room.
+  function makeRow(group) {
+    const el = document.createElement('button');
+    el.type = 'button'; el.dataset.group = group.name; el.innerHTML = `<div><b>${group.dots.length}</b><span>${group.name}</span></div>`;
+    el.setAttribute('aria-label', `${group.dots.length} ${group.name}`);
+    el.addEventListener('click', () => take(groups.indexOf(group)));
+    rowsBox.append(el);
+    return { el, group, room: spring(0) };
+  }
+  function arrange(move = go) {
+    const full = (small ? W - 32 : 476) / (groups.length - 1);
+    for (const row of rows) {
+      const i = groups.indexOf(row.group), open = i >= 0 && i !== chosen;
+      row.el.inert = !open; row.full = full;
+      row.el.style.width = px(small ? full : W - cx - R - 28); row.el.style.height = px(small ? 142 : full);
+      move(row.room, open ? full : 0, .38, .04);
+    }
+  }
+
+  function tell() {
+    const group = groups[chosen], n = group.dots.length, guest = met?.guest;
+    const words = guest ? `${guest.name}, ${guest.town}, ${guest.room}, ${stay(guest.nights)}` : `${n} guests, ${group.name}`;
+    disc.setAttribute('aria-label', `Guests, ${group.name}`); disc.setAttribute('aria-valuemax', n);
+    disc.setAttribute('aria-valuenow', met ? group.order.indexOf(met) + 1 : 0); disc.setAttribute('aria-valuetext', words);
+    $('heard').textContent = words;
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { ask, group: group.name, count: n, guest: guest || null } }));
+  }
+  /** Bring this group into the disc. The disc goes to fetch it. */
+  function take(i) {
+    if (i < 0 || i === chosen) return;
+    const here = root.matches(':focus-within');
+    leave(true); send(tip, [...spot(i), groups[i].wide], go, .3, 0); chosen = i; reach = true;
+    seat(go, .54, .1, .16); arrange(); dial(groups[i].dots.length); roll(title, groups[i].name); go(at, i / (groups.length - 1), .5, 0); tell();
+    if (here) disc.focus({ preventScroll: true });
+  }
+  /** Ask another question. The guest on show stays, and their new group comes along. */
+  function sort(next, move = go) {
+    ask = next;
+    const { of, groups: list } = asks[ask], old = rows;
+    groups = list.map(name => ({ name, dots: dots.filter(dot => of(dot.guest) === name) })).filter(group => group.dots.length);
+    const sizes = groups.map(group => group.dots.length);
+    chosen = met ? groups.findIndex(group => group.dots.includes(met)) : sizes.indexOf(Math.max(...sizes));
+    reach = false; send(tip, [cx, cy, R / 2], move, .3, 0);
+    rows = [...old, ...groups.map(makeRow)];
+    seat(move); arrange(move); dial(groups[chosen].dots.length, move); roll(title, groups[chosen].name, move); move(at, chosen / (groups.length - 1), .5, 0);
+  }
+  /** Meet one guest. The dot grows over the count. */
+  function meet(dot) {
+    if (dot === met) return;
+    const { name, town, room, nights } = dot.guest, open = met || hub.r.x > 30;
+    if (met) { back = met; send(met, [cx, cy, met.home[2]], put); send(met, met.home, go, .42, .1); }
+    roll(person, `<b>${name.replace(' ', '<br>')}</b>${town}<br>${room}, ${stay(nights)}`, open ? go : put);
+    if (!open) send(hub, [dot.x.x, dot.y.x, dot.r.x], put);
+    met = dot; send(dot, [cx, cy, dot.home[2]], go, .36, 0); send(hub, [cx, cy, groups[chosen].hole], go, .4, .04); tell();
+  }
+  function leave(quiet) {
+    if (!met) return;
+    const dot = back = met; met = null; send(dot, dot.home, go, .4, 0); send(hub, dot.home, go, .4, 0);
+    if (!quiet) tell();
+  }
+
+  function paint() {
+    if (reach && Math.hypot(tip.x.to - tip.x.x, tip.y.to - tip.y.x) < 5) { reach = false; send(tip, [cx, cy, R / 2], go, .46, 0); }
+    pill.style.clipPath = `inset(6px ${px(range.clientWidth - pillRight.x)} 6px ${px(pillLeft.x)} round 22px)`;
+    card.style.setProperty('--at', Math.min(1, Math.max(0, at.x)).toFixed(3));
+    let d = ''; const hole = groups[chosen].hole;
+    for (const dot of dots) {
+      const q = Math.max(0, dot.r.x), dx = dot.x.x - cx, dy = dot.y.x - cy, far = Math.hypot(dx, dy) || 1, r = q.toFixed(2), w = (2 * q).toFixed(2);
+      const push = dot === met || dot === back ? 1 : Math.max(1, (hole + q) / far); // people walk round the count, never over it
+      d += `M${(cx + dx * push - q).toFixed(1)} ${(cy + dy * push).toFixed(1)}a${r} ${r} 0 1 0 ${w} 0a${r} ${r} 0 1 0 -${w} 0`;
+    }
+    for (const path of paths) path.setAttribute('d', d);
+    // The disc and the tip, with a tight skin round both.
+    const X = tip.x.x, Y = tip.y.x, t = Math.max(1, tip.r.x), far = Math.hypot(X - cx, Y - cy), a = Math.atan2(Y - cy, X - cx), b = Math.acos(Math.min(1, (R - t) / far));
+    const on = (x, y, r, a) => `${(x + r * Math.cos(a)).toFixed(2)} ${(y + r * Math.sin(a)).toFixed(2)}`;
+    hot.style.clipPath = far <= R - t + .5 ? `circle(${px(R)} at ${px(cx)} ${px(cy)})`
+      : `path("M${on(cx, cy, R, a + b)}A${R} ${R} 0 1 1 ${on(cx, cy, R, a - b)}L${on(X, Y, t, a - b)}A${t} ${t} 0 0 1 ${on(X, Y, t, a + b)}Z")`;
+    face.style.visibility = met || hub.r.x - hub.r.to > .5 ? '' : 'hidden';
+    face.style.clipPath = `circle(${px(Math.max(0, hub.r.x))} at ${px(hub.x.x)} ${px(hub.y.x)})`;
+    const size = R * .648, long = cells.reduce((sum, cell) => sum + cell.room.x, 0);
+    let x = -long / 2;
+    for (const { el, room, turn } of cells) {
+      const open = Math.max(0, room.x);
+      el.style.transform = `translateX(${x.toFixed(4)}em)`; el.style.clipPath = `inset(.08em ${(1 - open - Math.min(open, .036)).toFixed(3)}em .1em 0)`;
+      el.firstChild.style.transform = `translateY(${-((turn.x % 10 + 10) % 10).toFixed(4)}em)`;
+      x += room.x;
+    }
+    total.style.transform = `translate(${px(cx - size * .018)}, ${px(cy - size * .65)})`;
+    const room = Math.min(1, hole / 108); // a small disc holds smaller words
+    for (const [{ faces, turn }, high, size] of [[title, 36, 1], [person, 220, room]]) [...faces].forEach((el, i) => { el.style.transform = `translateY(${px((i - turn.x) * high)}) scale(${size})`; });
+    let along = 16;
+    for (const { el, room, full } of rows) {
+      const open = Math.max(0, room.x), cut = px(Math.max(0, full - open));
+      el.style.transform = small ? `translate(${px(along)}, 360px)` : `translate(${px(cx + R + 12)}, ${px(along)})`;
+      el.style.clipPath = open > full - .5 ? '' : small ? `inset(0 ${cut} 0 0)` : `inset(0 0 ${cut} 0)`;
+      along += open;
+    }
+    for (const row of rows) if (!row.room.x && !row.room.to && !groups.includes(row.group)) { row.el.remove(); springs.delete(row.room); rows = rows.filter(other => other !== row); }
+  }
+
+  // The disc: press or drag over the dots, or use the arrow keys.
+  let held = false, dragged = false, before = null;
+  const under = event => {
+    const box = card.getBoundingClientRect(), k = box.width / W, x = (event.clientX - box.left) / k, y = (event.clientY - box.top) / k, far = dot => Math.hypot(dot.home[0] - x, dot.home[1] - y);
+    return Math.hypot(x - cx, y - cy) < groups[chosen].hole ? null : groups[chosen].order.reduce((a, b) => far(b) < far(a) ? b : a);
+  };
+  disc.addEventListener('pointerdown', event => {
+    const dot = event.pointerType === 'mouse' && under(event); held = true; dragged = false; before = met; // a finger may be about to scroll
+    if (dot) meet(dot);
+    try { disc.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+  });
+  disc.addEventListener('pointermove', event => { const dot = held && under(event); if (dot && dot !== met) { dragged = true; meet(dot); } });
+  for (const type of ['pointerup', 'pointercancel']) disc.addEventListener(type, () => { held = false; });
+  disc.addEventListener('click', event => {
+    const dot = event.detail && under(event);
+    if (dot && (dragged || dot !== before)) meet(dot); else if (!dragged) leave(); // the same one again, or the middle
+    dragged = false;
+  });
+  disc.addEventListener('keydown', event => {
+    const { order } = groups[chosen], now = order.indexOf(met), { key } = event, step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[key];
+    if (step) meet(order[met ? (now + step + order.length) % order.length : 0]);
+    else if (key === 'Home') meet(order[0]); else if (key === 'End') meet(order.at(-1));
+    else if (key === 'Enter' || key === ' ') { if (met) leave(); else meet(order[0]); }
+    else if (key === 'Escape' && met) leave(); else return;
+    event.preventDefault();
+  });
+
+  // The question.
+  range.innerHTML = names.map(name => `<label data-ask="${name}"><input type="radio" name="bright-crowd-${copy}" value="${name}"${name === ask ? ' checked' : ''}>${name}</label>`).join('') +
+    `<div class="bright-crowd-pill" aria-hidden="true">${names.map(name => `<span>${name}</span>`).join('')}</div>`;
+  const pill = $('pill');
+  // The front edge is quicker than the back one.
+  function slide(now) {
+    const label = range.children[names.indexOf(ask)], left = label.offsetLeft, right = left + label.offsetWidth, on = left > pillLeft.to;
+    if (now) { put(pillLeft, left); put(pillRight, right); return; }
+    go(pillLeft, left, on ? .34 : .22, on ? .14 : .06); go(pillRight, right, on ? .22 : .34, on ? .06 : .14);
+  }
+  range.addEventListener('change', event => { event.stopPropagation(); sort(event.target.value); slide(); tell(); });
+
+  // Start, and measure again when the width or the font changes.
+  function measure() {
+    W = card.clientWidth; small = W <= 560;
+    R = small ? 163 : Math.min(210, (W - 280) / 2); cx = small ? W / 2 : 16 + R; cy = small ? 16 + R : 254;
+    pen.font = '700 200px ' + getComputedStyle(total).fontFamily;
+    for (let i = 0; i < 10; i++) em[i] = pen.measureText(i).width / 200 - .036;
+    for (const [name, n] of [['x', cx], ['y', cy], ['r', R]]) card.style.setProperty('--' + name, px(n));
+    reach = false; send(tip, [cx, cy, R / 2], put); seat(put); if (met) send(met, [cx, cy, met.home[2]], put);
+    arrange(put); dial(groups[chosen].dots.length, put); slide(true); paint();
+  }
+  $('sum').textContent = `${guests.length} guests`;
+  sort(ask, put); measure(); tell();
+  new ResizeObserver(measure).observe(card);
+  new ResizeObserver(measure).observe(range.firstChild); // its width follows the typeface
+});
+</script>

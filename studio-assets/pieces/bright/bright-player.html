@@ -1,0 +1,305 @@
+<!--
+{
+  "name": "Bright music player",
+  "about": "A music player with a few songs, play, next and the time in huge figures. Drag anywhere on the upper half to move through the song.",
+  "motion": "The song is a flood that fills the card from the left as it plays, and everything it reaches turns over at its edge. Next lets it run out on the right while the cover, the name and the time roll on.",
+  "notes": [
+    "Your songs are at the top of the script: name, artist, length in seconds and a cover drawn on a 176 by 176 square with the classes a, b and c for its colors.",
+    "Time runs without sound. For real sound make an `Audio` element, change the five lines of `clock` to use its currentTime, play() and pause(), set its src in `choose`, and call `tick` on its events.",
+    "It sends `change` with { song, playing, time } when somebody plays, pauses, moves or changes the song."
+  ],
+  "tags": ["music player", "audio player", "playlist", "scrubber", "play button", "podcast", "now playing"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Start", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "End of the song", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".bright-player-play", "then": 2600 },
+      { "drag": ".bright-player-seek", "by": [90, 0], "ms": 1300, "then": 1300 },
+      { "press": ".bright-player-next", "then": 2600 },
+      { "press": "[data-song='Low Tide']", "then": 2200 },
+      { "press": "[data-song='Slow Ferry']", "then": 1500 },
+      { "press": ".bright-player-play", "then": 600 },
+      { "drag": ".bright-player-seek", "by": [-57, 0], "ms": 700, "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.bright-player {
+  --c1: #1c0a4a;
+  --c2: #6a12c9;
+  --surface: #ff5a36;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden; /* parts that wait outside the card add nothing to the page */
+  max-width: 358px;
+  font: 700 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.bright-player-card {
+  --at: 0; /* 0 is the start of the song, 1 is the end */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  --on: color(from var(--accent) var(--words));
+  /* A fill on the hot color steps away from its words: darker under white, lighter under black. */
+  --dim: calc(1.4 - .8 * var(--lit));
+  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim)) calc(y * var(--dim)) calc(z * var(--dim)));
+  position: relative;
+  height: 580px;
+  border-radius: 44px;
+  clip-path: inset(0 round 44px);
+  background: var(--surface);
+}
+
+/* The player is drawn twice, once on the card and once on the flood, which is cut to the time that has passed. */
+.bright-player-face { --loud: var(--ink); --on-loud: var(--surface); --quiet: var(--bar); --a: var(--c2); --b: var(--bar); --c: var(--ink); position: absolute; inset: 0; color: var(--loud); }
+.bright-player-flood { --loud: var(--on); --on-loud: var(--accent); --quiet: var(--well); --a: var(--surface); --b: var(--well); --c: var(--on); background: var(--accent); }
+.bright-player-face > * { position: absolute; margin: 0; overflow: hidden; }
+.bright-player-cover { left: 16px; top: 16px; width: 176px; height: 176px; clip-path: inset(0 round 28px); background: var(--a); }
+.bright-player-cover svg { position: absolute; inset: 0; width: 176px; height: 176px; }
+.bright-player-cover .a { fill: var(--a); }
+.bright-player-cover .b { fill: var(--b); }
+.bright-player-cover .c { fill: var(--c); }
+.bright-player-big { left: 200px; right: 16px; top: 16px; height: 112px; display: grid; place-items: center; background: var(--loud); color: var(--on-loud); }
+.bright-player-big svg { width: 48px; height: 48px; fill: currentColor; stroke: currentColor; stroke-width: 5; stroke-linejoin: round; }
+.bright-player-small { left: 200px; right: 16px; top: 136px; height: 56px; border-radius: 28px; background: var(--quiet); color: color(from var(--quiet) var(--words)); font-size: 19px; line-height: 55px; letter-spacing: -.03em; text-align: center; }
+.bright-player-big, .bright-player-small { transition: scale calc(.18s / var(--speed)); }
+.bright-player-card:has(.bright-player-play:active) .bright-player-big, .bright-player-card:has(.bright-player-next:active) .bright-player-small { scale: .94; }
+.bright-player-by { left: 28px; right: 28px; top: 200px; height: 20px; font-weight: 600; white-space: nowrap; }
+.bright-player-by span { display: block; }
+.bright-player-face .bright-player-time { left: 24px; top: 214px; width: 0; height: 136px; overflow: visible; font-size: 136px; line-height: 1; letter-spacing: 0; }
+.bright-player-time i { position: absolute; left: 0; top: 0; width: 1em; height: 1em; font-style: normal; }
+.bright-player-time b { display: block; font-weight: inherit; }
+.bright-player-songs { left: 0; right: 0; top: 356px; height: 208px; }
+.bright-player-pill { position: absolute; inset: 0; background: var(--loud); color: var(--on-loud); }
+.bright-player-songs p { position: absolute; left: 38px; right: 38px; margin: 0; display: flex; justify-content: space-between; height: 52px; line-height: 51px; white-space: nowrap; }
+.bright-player-songs p b { font-size: 30px; font-weight: 700; letter-spacing: -.04em; }
+.bright-player-ring { border-radius: 28px; outline: 3px solid currentColor; outline-offset: 2px; overflow: visible; }
+
+/* What you press lies on top, without a drawing of its own. The ring that shows the focus is drawn on both faces. */
+.bright-player button { position: absolute; margin: 0; border: 0; padding: 0; background: none; border-radius: 28px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.bright-player button:focus-visible, .bright-player-seek:focus-visible { outline: 0; }
+.bright-player-seek { position: absolute; left: 0; right: 0; top: 0; height: 352px; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.bright-player-play { left: 200px; right: 16px; top: 16px; height: 112px; }
+.bright-player-next { left: 200px; right: 16px; top: 136px; height: 56px; }
+.bright-player-list button { left: 16px; right: 16px; height: 52px; }
+.bright-player-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .bright-player-big, .bright-player-small { transition: none; } }
+</style>
+
+<section class="bright-player" aria-label="Music player">
+  <div class="bright-player-card">
+    <div class="bright-player-face" aria-hidden="true"></div>
+    <div class="bright-player-face bright-player-flood" aria-hidden="true"></div>
+    <div class="bright-player-seek" tabindex="0" role="slider" aria-label="Time" aria-valuemin="0"></div>
+    <button class="bright-player-play" type="button" aria-label="Play"></button>
+    <button class="bright-player-next" type="button" aria-label="Next song"></button>
+    <div class="bright-player-list" role="group" aria-label="Songs"></div>
+    <output class="bright-player-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-player').forEach(root => {
+  // Your songs. The length is in seconds.
+  const songs = [
+    { name: 'Slow Ferry', by: 'Nora Vale', length: 204, cover: '<circle class="b" cx="116" cy="72" r="42"/><path class="c" d="M50 78h34v24h22V88h16v14h22l-18 36H38l-12-36h24z"/><path class="b" d="M0 136a14.7 14.7 0 0 0 29.3 0 14.7 14.7 0 0 0 29.3 0 14.7 14.7 0 0 0 29.4 0 14.7 14.7 0 0 0 29.3 0 14.7 14.7 0 0 0 29.3 0 14.7 14.7 0 0 0 29.4 0v40H0z"/>' },
+    { name: 'Glass Hours', by: 'Marrow Lane', length: 248, cover: '<path class="b" d="M28 20h120a60 60 0 0 1-120 0z"/><path class="c" d="M28 156a60 60 0 0 1 120 0z"/><circle class="b" cx="88" cy="88" r="8"/>' },
+    { name: 'Second Street', by: 'June Attic', length: 171, cover: '<path class="b" d="M0 84h52v92H0zM124 60h52v116h-52z"/><path class="c" d="M44 32h88v144H44z"/><path class="a" d="M60 50h22v22H60zM94 50h22v22H94zM60 88h22v22H60zM94 88h22v22H94zM76 136a12 12 0 0 1 24 0v40H76z"/>' },
+    { name: 'Low Tide', by: 'Nora Vale', length: 217, cover: '<path class="b" d="M176 24v152H24A152 152 0 0 1 176 24z"/><path class="a" d="M176 62v114H62A114 114 0 0 1 176 62z"/><path class="c" d="M176 100v76h-76a76 76 0 0 1 76-76z"/><circle class="c" cx="42" cy="42" r="20"/>' }
+  ];
+  // The clock. An audio element can take its place.
+  let playing = false, passed = 92, since = 0;
+  const clock = {
+    get time() { return playing ? passed + (performance.now() - since) / 1000 : passed; },
+    set time(seconds) { passed = seconds; since = performance.now(); },
+    run(on) { passed = clock.time; since = performance.now(); playing = on; }
+  };
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = playing;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    follow(); paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-player-' + name), px = n => n.toFixed(2) + 'px';
+  const part = n => Math.min(1, Math.max(0, n)); // kept between 0 and 1
+  const say = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+  const card = $('card'), seek = $('seek'), play = $('play'), flood = $('flood');
+  const ROW = 52, at = spring(0), beat = spring(0), turn = spring(0), upper = spring(0), lower = spring(ROW);
+  const edge = spring(0), rest = spring(400); // how far the song has come, and what is left of the one before
+  let song = 0, over = false, shown = '', W = 340, held = false; // over: the last song still runs to its end
+
+  // Draw everything on both faces and lay the buttons over it.
+  const lines = songs.map(({ name, length }, i) => `<p style="top: ${i * ROW}px"><b>${name}</b><span>${say(length)}</span></p>`).join('');
+  const faces = [...root.querySelectorAll('.bright-player-face')].map(face => {
+    face.innerHTML = `<div class="bright-player-cover">${songs.map(({ cover }) => `<svg viewBox="0 0 176 176">${cover}</svg>`).join('')}</div>
+      <div class="bright-player-big"><svg viewBox="0 0 40 40"><path/></svg></div><div class="bright-player-small">Next</div>
+      <p class="bright-player-by">${songs.map(({ by }) => `<span>${by}</span>`).join('')}</p><div class="bright-player-time"></div>
+      <div class="bright-player-songs">${lines}<div class="bright-player-pill">${lines}</div></div><div class="bright-player-ring" hidden></div>`;
+    const find = name => face.querySelector('.bright-player-' + name);
+    return { covers: [...find('cover').children], big: find('big'), sign: find('big').querySelector('path'), names: [...find('by').children], time: find('time'), pill: find('pill'), ring: find('ring') };
+  });
+  songs.forEach(({ name, by, length }, i) => {
+    $('list').insertAdjacentHTML('beforeend', `<button type="button" data-song="${name}" aria-label="${name}, ${by}, ${say(length)}" style="top: ${356 + i * ROW}px"></button>`);
+    $('list').lastChild.addEventListener('click', () => { if (i === song) sound(!playing); else choose(i); });
+  });
+
+  // The time. Every digit is a strip of 0 to 9 behind a window one line high, and turns the short way round.
+  const em = {}, pen = document.createElement('canvas').getContext('2d');
+  const cells = [0, 1, 2, 3].map(place => {
+    const cell = { digit: place !== 1, room: spring(0), turn: spring(0) };
+    cell.els = faces.map(({ time }) => {
+      const el = document.createElement('i');
+      el.innerHTML = cell.digit ? '<b>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>0</b>' : ':';
+      time.append(el); return el;
+    });
+    return cell;
+  });
+  function dial(text, move = go) {
+    if (text === shown && move === go) return;
+    shown = text;
+    cells.forEach((cell, i) => {
+      const char = text[i];
+      if (cell.digit) move(cell.turn, cell.turn.to + ((+char - cell.turn.to) % 10 + 15) % 10 - 5, .34, .1);
+      move(cell.room, em[char], .3, .06);
+    });
+  }
+
+  /** Bring the flood and the figure to the time it is now. */
+  function follow(move, time = .4) {
+    const { length } = songs[song]; let now = clock.time;
+    if (now >= length) { choose((song + 1) % songs.length, true); now = 0; }
+    const goal = now / length * W;
+    if (!over) { if (move) move(edge, goal, time, 0); else if (edge.x === edge.to && !edge.v) put(edge, goal); else edge.to = goal; }
+    else if (edge.x >= Math.min(W, rest.x)) { over = false; put(rest, 0); go(rest, W, .5, 0); put(edge, goal); } // it is full, so now it runs out
+    if (move) move(at, now / length, .5, 0); else if (at.x === at.to && !at.v) put(at, now / length);
+    dial(say(now), move === put ? put : go);
+  }
+  function tell() {
+    const { name, by, length } = songs[song], time = clock.time;
+    play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    [...$('list').children].forEach((button, i) => button.setAttribute('aria-current', i === song));
+    seek.setAttribute('aria-valuemax', length); seek.setAttribute('aria-valuenow', Math.floor(time)); seek.setAttribute('aria-valuetext', `${say(time)} of ${say(length)}`);
+    $('heard').textContent = `${playing ? 'Playing' : 'Paused'}, ${name} by ${by}`;
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { song: name, playing, time } }));
+  }
+  function sound(on) { clock.run(on); go(beat, on ? 1 : 0, .3, .1); tell(); }
+  /** Another song. Going on, the flood runs to the end. Going back, it drains back to the start. */
+  function choose(i, on = i > song) {
+    const down = i > song;
+    over = on; if (on) { put(rest, rest.x); go(edge, W * 1.02, .42, 0); }
+    song = i; clock.time = 0;
+    go(turn, i, .46, .08); go(upper, i * ROW, down ? .34 : .22, down ? .1 : .04); go(lower, (i + 1) * ROW, down ? .22 : .34, down ? .04 : .1);
+    if (!over) follow(go); else dial('0:00');
+    if (!playing) sound(true); else tell();
+  }
+  /** Go to a time in this song. */
+  function jump(second, time) { clock.time = Math.min(songs[song].length - .5, Math.max(0, second)); over = false; follow(go, time); wake(); }
+
+  play.addEventListener('click', () => sound(!playing));
+  $('next').addEventListener('click', () => choose((song + 1) % songs.length, true));
+
+  // The upper half is the scrubber. The edge goes where the pointer is.
+  const to = event => { const box = seek.getBoundingClientRect(); return (event.clientX - box.left) / box.width * songs[song].length; };
+  seek.addEventListener('pointerdown', event => {
+    if (event.button) return;
+    held = { x: event.clientX, moved: false };
+    try { seek.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+  });
+  seek.addEventListener('pointermove', event => {
+    if (!held || !held.moved && Math.abs(event.clientX - held.x) < 4) return;
+    jump(to(event), .12); held.moved = true;
+  });
+  seek.addEventListener('pointerup', event => { if (held) { if (!held.moved) jump(to(event)); held = false; tell(); } });
+  seek.addEventListener('pointercancel', () => { held = false; });
+  seek.addEventListener('keydown', event => {
+    const { length } = songs[song], now = clock.time;
+    const next = { ArrowLeft: now - 5, ArrowDown: now - 5, ArrowRight: now + 5, ArrowUp: now + 5, PageDown: now - 30, PageUp: now + 30, Home: 0, End: length }[event.key];
+    if (next === undefined) return;
+    event.preventDefault(); jump(next); tell();
+  });
+
+  // The focus ring is drawn on both faces, so it turns over at the edge like everything else.
+  const ring = target => faces.forEach(({ ring }) => {
+    ring.hidden = !target; if (!target) return;
+    const time = target === seek; // the time stands for the whole upper half
+    ring.style.cssText = `left: ${time ? 16 : target.offsetLeft}px; top: ${time ? 200 : target.offsetTop}px; width: ${time ? W - 32 : target.offsetWidth}px; height: ${time ? 148 : target.offsetHeight}px`;
+  });
+  card.addEventListener('focusin', event => ring(event.target.matches(':focus-visible') ? event.target : null));
+  card.addEventListener('focusout', () => ring(null));
+
+  function paint() {
+    const e = Math.min(W, Math.max(0, edge.x)), r = Math.min(W, rest.x), b = beat.x;
+    card.style.setProperty('--at', part(at.x).toFixed(3));
+    flood.style.clipPath = `path("M0 0H${e}V580H0zM${r} 0H${W}V580H${r}z")`;
+    // Play is one arrow cut in two. The halves become the two bars of pause.
+    const mix = (from, to) => (from + (to - from) * b).toFixed(2);
+    const sign = `M${mix(9, 8)} ${mix(5, 6)}L${mix(21, 15)} ${mix(12.5, 6)}V${mix(27.5, 34)}L${mix(9, 8)} ${mix(35, 34)}zM${mix(21, 25)} ${mix(12.5, 6)}L${mix(33.5, 32)} ${mix(20, 6)}V${mix(20, 34)}L${mix(21, 25)} ${mix(27.5, 34)}z`;
+    for (const face of faces) {
+      face.covers.forEach((cover, i) => { cover.style.transform = `translateY(${px((i - turn.x) * 176)})`; });
+      for (const name of face.names) name.style.transform = `translateY(${px(-20 * turn.x)})`;
+      face.sign.setAttribute('d', sign); face.big.style.borderRadius = px(28 + 28 * b);
+      face.pill.style.clipPath = `inset(${px(upper.x)} 16px ${px(ROW * songs.length - lower.x)} 16px round 26px)`;
+    }
+    let x = 0;
+    for (const { els, digit, room, turn } of cells) {
+      for (const el of els) {
+        el.style.transform = `translateX(${x.toFixed(4)}em)`;
+        if (digit) { el.style.clipPath = 'inset(.06em 0 .05em -.05em)'; el.firstChild.style.transform = `translateY(${-((turn.x % 10 + 10) % 10).toFixed(4)}em)`; }
+      }
+      x += room.x;
+    }
+  }
+
+  // Start, and measure again when the width or the typeface changes.
+  function measure() {
+    pen.font = '700 200px ' + getComputedStyle(root).fontFamily;
+    for (const char of '0123456789:') em[char] = pen.measureText(char).width / 200 - .036;
+    const full = rest.x >= W; W = card.clientWidth; if (full) put(rest, W);
+    follow(put); paint();
+  }
+  tell(); measure();
+  new ResizeObserver(measure).observe(card);
+  new ResizeObserver(measure).observe($('songs').querySelector('b')); // its width follows the typeface
+});
+</script>

@@ -1,0 +1,362 @@
+<!--
+{
+  "name": "Bright team chat",
+  "about": "A team chat where the newest message is always the biggest, with replies to a single message.",
+  "motion": "The hot color slides down onto each new message and the old one steps back, a pill grows longer while somebody writes, and a strip peels off the message you answer and sits on the box.",
+  "notes": [
+    "The conversation is in `messages` at the top of the script, oldest first. A message without `from` is yours.",
+    "It sends `change` with { text, reply } when you send. `reply` is the message it answers, or null.",
+    "When your server hears from somebody, call `writes(name)` as they begin and `says(text)` when it is there. `pretend` does both here, so take it out."
+  ],
+  "tags": ["chat", "messages", "conversation", "inbox", "reply", "typing indicator", "comments"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Newest", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Sent message", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "max": 12 }
+  ],
+  "demo": {
+    "play": [
+      { "type": ".bright-chat-field", "text": "I can, and so can Ana", "ms": 1300, "then": 300 },
+      { "press": ".bright-chat-send", "then": 4600 },
+      { "drag": ".is-theirs:last-child button", "by": [130, 0], "ms": 800, "then": 1100 },
+      { "type": ".bright-chat-field", "text": "Leo is up at four", "ms": 1200, "then": 300 },
+      { "press": ".bright-chat-send", "then": 5200 }
+    ]
+  }
+}
+-->
+<style>
+.bright-chat {
+  --c1: #ff4a1c;
+  --c2: #ff3390;
+  --surface: #f6efdf;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+  -webkit-tap-highlight-color: transparent;
+}
+.bright-chat-card {
+  --at: 0; /* 0 is a message from somebody else, 1 is yours */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  position: relative;
+  height: 580px;
+  overflow: clip;
+  border-radius: 44px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.bright-chat p, .bright-chat h2 { margin: 0; }
+.bright-chat-head { position: absolute; left: 27px; right: 28px; top: 20px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; white-space: nowrap; }
+.bright-chat-head h2 { font-size: 44px; font-weight: 700; line-height: 44px; letter-spacing: -.045em; }
+.bright-chat-head p { overflow: hidden; color: var(--mute); text-overflow: ellipsis; }
+
+/* The thread scrolls, and the box stays on its lower edge. */
+.bright-chat-thread { position: absolute; inset: 80px 0 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+.bright-chat-flow { position: relative; overflow-x: clip; }
+
+/* A message is as wide as the card and is cut to its own shape. Its words are drawn again on the hot color. */
+.bright-chat-one, .bright-chat-hot { position: absolute; left: 0; bottom: 0; width: 100%; }
+.bright-chat-one { height: 320px; background: var(--ink); color: var(--surface); }
+.bright-chat-one.is-theirs { background: var(--bar); color: color(from var(--bar) var(--words)); }
+.bright-chat-one b, .bright-chat-one p, .bright-chat-one svg, .bright-chat-peel > * { position: absolute; left: 0; top: 0; }
+.bright-chat i { font-style: normal; }
+.bright-chat b { font-weight: 600; white-space: pre; transform-origin: 0 0; }
+.bright-chat-one b { color: color-mix(in oklab, currentColor 80%, var(--bar)); }
+.bright-chat p.bright-chat-text { width: calc(100% - 72px); font-size: 30px; font-weight: 700; line-height: 34px; letter-spacing: -.04em; text-wrap: balance; overflow-wrap: anywhere; transform-origin: 0 0; }
+.bright-chat-one svg { color: color-mix(in oklab, currentColor 65%, var(--bar)); }
+.bright-chat svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.bright-chat-hot { height: 100%; background: var(--accent); color: color(from var(--accent) var(--words)); pointer-events: none; }
+.bright-chat .bright-chat-hot > div, .bright-chat-hot b, .bright-chat-hot .bright-chat-one svg { background: none; color: inherit; }
+.bright-chat button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.bright-chat-one button { position: absolute; bottom: 0; border-radius: 28px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+
+/* The strip: one line of the message that is being answered. */
+.bright-chat-strip, .bright-chat-peel { position: absolute; background: var(--ink); color: var(--surface); }
+.bright-chat-strip { left: 0; bottom: 0; width: 100%; height: 44px; }
+.bright-chat p.bright-chat-line { width: max-content; max-width: calc((100cqw - 112px) / .567); overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+.bright-chat-box .bright-chat-strip { left: 16px; right: 16px; top: -36px; width: auto; border-radius: 22px; overflow: hidden; visibility: hidden; }
+.bright-chat-peel { left: 0; top: 0; width: 100%; height: 320px; pointer-events: none; }
+
+.bright-chat-box { position: sticky; bottom: 0; height: 84px; background: var(--surface); }
+.bright-chat-field { position: absolute; left: 16px; top: 12px; box-sizing: border-box; width: calc(100% - 96px); height: 56px; margin: 0; border: 0; border-radius: 28px; padding: 0 22px; background: var(--bar); color: color(from var(--bar) var(--words)); font: inherit; font-size: 19px; font-weight: 700; letter-spacing: -.04em; outline: 0; appearance: none; }
+.bright-chat-field::placeholder { color: color-mix(in oklab, currentColor 72%, var(--bar)); opacity: 1; }
+.bright-chat .bright-chat-send { position: absolute; right: 16px; top: 12px; width: 56px; height: 56px; border-radius: 28px; background: var(--ink); color: var(--surface); transition: scale calc(.18s / var(--speed)); }
+.bright-chat .bright-chat-send svg { width: 24px; height: 24px; margin: 16px; }
+.bright-chat-send:active { scale: .92; }
+.bright-chat .bright-chat-drop { position: absolute; right: 16px; top: -36px; width: 44px; height: 44px; color: var(--surface); border-radius: 22px; }
+.bright-chat-drop svg { margin: 12px; }
+.bright-chat button:focus-visible, .bright-chat-field:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-chat .bright-chat-one button:focus-visible, .bright-chat-field:focus-visible { outline-offset: -3px; }
+.bright-chat-list:has(> :last-child button:focus-visible) + .bright-chat-hot > :last-child svg { border-radius: 50%; outline: 3px solid; outline-offset: 5px; }
+.bright-chat .bright-chat-drop:focus-visible { outline-color: var(--surface); outline-offset: -6px; }
+@media (prefers-reduced-motion: reduce) { .bright-chat .bright-chat-send { transition: none; } }
+</style>
+
+<section class="bright-chat" aria-label="Team chat">
+  <div class="bright-chat-card">
+    <div class="bright-chat-head"><h2 data-edit="title">Kitchen</h2><p></p></div>
+    <div class="bright-chat-thread">
+      <div class="bright-chat-flow">
+        <div class="bright-chat-list" role="log"></div>
+        <div class="bright-chat-hot" aria-hidden="true"></div>
+      </div>
+      <form class="bright-chat-box">
+        <input class="bright-chat-field" type="text" maxlength="90" placeholder="Write to them" aria-label="Your message" autocomplete="off" enterkeyhint="send">
+        <button class="bright-chat-send" type="button" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4.5M5 11.5l7-7 7 7"/></svg></button>
+        <div class="bright-chat-strip"></div>
+        <button class="bright-chat-drop" type="button" aria-label="Do not reply to this message"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg></button>
+      </form>
+    </div>
+    <div class="bright-chat-peel" aria-hidden="true"></div>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-chat').forEach(root => {
+  // Your conversation, oldest first. Without `from`, a message is yours.
+  const messages = [
+    { from: 'Tom', text: 'The new pans are here. Where do they go?' },
+    { text: 'Top shelf, on the left' },
+    { from: 'Tom', text: 'Done' },
+    { from: 'Nadia', text: 'Forty for breakfast tomorrow. Who can start at six?' }
+  ];
+  // Somebody who answers. Replace this with your own server.
+  const answers = [['Nadia', 'Perfect. And who can start on Sunday?'], ['Tom', 'Then who can fetch the bread at five?']];
+  const soon = ms => new Promise(next => setTimeout(next, ms / speed));
+  async function pretend() {
+    const mine = ++turn, [name, text] = answers[turn % answers.length];
+    await soon(800); if (mine !== turn) return;
+    writes(name); await soon(1700); if (mine === turn) says(text);
+  }
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-chat-' + name), px = n => n.toFixed(2) + 'px';
+  const card = $('card'), thread = $('thread'), flow = $('flow'), list = $('list'), hot = $('hot'), field = $('field'), strip = $('strip'), peel = $('peel'), drop = $('drop');
+  const TALL = 320, OLD = .6, LINE = 44; // the height of a message before it is cut, the size of an old one, the height of the strip
+  const make = (...names) => Object.fromEntries(names.map(name => [name, spring(0)]));
+  const send = (set, to, move = go, ...how) => { for (const name in to) move(set[name], to[name], ...how); };
+  const edge = make('left', 'right', 'top', 'bottom'), sheet = make('x', 'y', 'w', 'h', 'tx', 'ty', 's'), lift = spring(0), at = spring(0);
+  let all = [], W = 0, turn = 0, high = 0, fresh = null, reply = null, peeled = '';
+
+  const arrow = '<svg viewBox="0 0 20 20"><path d="M8 3.5 3 8.5l5 5M3.5 8.5H12a5 5 0 0 1 5 5V17"/></svg>';
+  /** One message, drawn twice: on its own fill, and on the hot color. Everything is measured from the lower left. */
+  function add({ from, text = '', quote }) {
+    const one = { from, text, quote, els: [], ...make('x', 'w', 'up', 'h', 's', 'tx', 'ty', 'ny', 'open') };
+    for (const layer of [list, hot]) {
+      const el = document.createElement('div');
+      el.className = 'bright-chat-one' + (from ? ' is-theirs' : '');
+      el.innerHTML = `<b>${from || ''}<span> is writing</span></b>${from ? arrow : ''}<p class="bright-chat-text"><i></i></p>`;
+      layer.append(el); one.els.push(el);
+    }
+    const [el] = one.els;
+    if (from) {
+      el.insertAdjacentHTML('beforeend', `<button type="button" aria-label="Reply to ${from}"></button>`);
+      el.querySelector('svg').setAttribute('aria-hidden', 'true'); pull(el.lastChild, one);
+    }
+    if (quote) {
+      const tab = document.createElement('div'); tab.className = 'bright-chat-strip'; tab.innerHTML = quote.html;
+      list.insertBefore(tab, el); Object.assign(one, { tab }, make('qx', 'qw'));
+    }
+    write(one); all.push(one);
+    if (all.length > 24) { const old = all.shift(); old.els.concat(old.tab || []).forEach(each => each.remove()); for (const key in old) springs.delete(old[key]); }
+    return one;
+  }
+  /** Put the words in and measure them, at their full size. */
+  function write(one) {
+    for (const el of one.els) { el.querySelector('i').textContent = one.text; el.querySelector('span').textContent = one.text ? '' : ' is writing'; }
+    const p = one.els[0].querySelector('p'); // each line of <i> has its own rectangle
+    p.style.transform = '';
+    const k = p.getBoundingClientRect().width / p.offsetWidth || 1;
+    one.wide = Math.max(...[...p.firstChild.getClientRects()].map(rect => rect.width / k), 0); one.tall = p.offsetHeight;
+    one.name = one.els[0].firstChild.offsetWidth;
+  }
+
+  /** Where everything goes, from the newest up. The newest is big and the ones before it step back. */
+  function lay(move = go, wait = 0) {
+    let up = lift.to; const newest = all.at(-1), view = thread.clientHeight - 84;
+    [...all].reverse().forEach((one, i) => {
+      if (up < view + 2 && up > view - 24) up = view + 2; // no slivers at the top
+      const big = !i || i === 1 && !newest.text, s = big ? 1 : OLD, pad = big ? 20 : 16, top = big ? 16 : 11, head = one.from ? big ? 23 : 19 : 0;
+      const w = one.text ? Math.max(one.wide * s, one.from ? one.name + 40 : 0) + 2 * pad : one.name + 44, h = one.text ? top + head + one.tall * s + (big ? 18 : 13) - (one.from ? 0 : 2) : 56;
+      const x = one.from ? 16 : W - 16 - w, to = { x, w, up, h, s, tx: x + pad, ty: top + head - (one.from ? 0 : 2), ny: one.text ? top : 18, open: one.text ? 1 : 0 };
+      if (one.text || move === put) send(one, to, move, .42, .06, wait);
+      else { const { w, ...rest } = to; send(one, rest, move, .42, .06, wait); }
+      if (one.from) Object.assign(one.els[0].lastChild.style, { left: px(x), width: px(w), height: px(h) });
+      if (one.tab) { const wide = Math.min(W - 32, one.quote.wide * .567 + 36); send(one, { qx: W - 16 - wide, qw: wide }, move, .42, .06, wait); }
+      if (!i) { // the hot color goes to the newest. Its front edge is quicker than its back one.
+        const down = up <= edge.bottom.to || one !== lay.newest;
+        move(edge.bottom, up, down ? .3 : .42, .04, wait); move(edge.top, up + h, .42, .06, wait);
+        move(edge.left, x, .36, .06, wait); move(edge.right, x + w, .36, .06, wait); lay.newest = one;
+      }
+      up += h + (one.tab ? LINE + 4 : 0) + 8;
+    });
+    high = Math.max(up + 8, view); flow.style.height = px(high);
+    move(at, newest.from ? 0 : 1, .5, 0, wait);
+  }
+  const low = () => { thread.scrollTop = 1e6; };
+  const near = () => thread.scrollTop > thread.scrollHeight - thread.clientHeight - 60;
+
+  /** Somebody begins to write. A pill grows as long as they are at it. */
+  function writes(from) {
+    const stay = near(), one = add({ from });
+    send(one, { x: 16, w: one.name + 44, up: lift.to, h: 56, s: 1, tx: 36, ty: 40, ny: 18 }, put);
+    lay(); if (stay) low();
+    soon(350).then(() => { if (!one.text && one === all.at(-1)) { go(one.w, W - 32, 2.6, 0); go(edge.right, W - 16, 2.6, 0); } });
+  }
+  function says(text) {
+    const one = all.at(-1), stay = near(); if (one.text) return;
+    one.text = text; write(one); lay(); if (stay) low();
+  }
+  /** Send. The button runs over the words, and then the whole box goes up as the message. */
+  function post() {
+    const text = field.value.trim(); if (!text) { field.focus(); return; }
+    if (fresh) land();
+    if (reply && peeled) settle();
+    if (!all.at(-1).text) { const one = all.pop(); one.els.forEach(el => el.remove()); lay.newest = null; } // whoever was writing starts again
+    const quote = reply && { html: strip.innerHTML, wide: strip.firstChild.offsetWidth }, one = add({ text, quote });
+    low(); fresh = one; flow.style.zIndex = 1;
+    send(one, { x: W - 72, w: 56, up: -68, h: 56, s: 19 / 30, tx: 38, ty: 17, open: 0 }, put);
+    one.els.forEach(el => el.querySelector('p').classList.add('bright-chat-line')); // one line, as in the box
+    if (quote) { send(one, { qx: 16, qw: W - 32 }, put); strip.style.visibility = 'hidden'; }
+    go(one.x, 16, .2, 0); go(one.w, W - 32, .2, 0);
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { text, reply: reply ? reply.text : null } }));
+    reply = null; put(lift, 0); drop.inert = true; pretend();
+  }
+  function land() { // the words are covered, so the box can be empty and the message can leave it
+    if (field.value.trim().startsWith(fresh.text)) field.value = field.value.trimStart().slice(fresh.text.length);
+    fresh.els.forEach(el => el.querySelector('p').classList.remove('bright-chat-line'));
+    fresh = null; lay(); low();
+  }
+
+  // Reply. A dark sheet runs over the message, comes off, and is cut down to one line on the box.
+  function cover(one) {
+    const y = 80 - thread.scrollTop + high - one.up.x - one.h.x;
+    peel.innerHTML = '<p class="bright-chat-text bright-chat-line"></p>'; peel.firstChild.textContent = one.text;
+    peel.append(...['b', 'p'].map(tag => one.els[1].querySelector(tag).cloneNode(true))); reply = null; peeled = one;
+    send(sheet, { x: 16, y, h: one.h.x, tx: one.tx.x, ty: one.ty.x, s: one.s.x }, put);
+  }
+  function answer(one) {
+    if (peeled !== one) { cover(one); put(sheet.w, 0); }
+    reply = one; go(sheet.w, one.w.x, .2, 0); field.focus({ preventScroll: true });
+  }
+  function settle() { // it lies on the box now, so it becomes the strip
+    peel.firstChild.style.clipPath = ''; peel.firstChild.style.transform = 'translate(18px, 12px) scale(.567)'; strip.replaceChildren(peel.firstChild);
+    strip.style.visibility = 'visible'; put(sheet.w, 0); peeled = '';
+  }
+  function pull(button, one) {
+    let start = null, far = 0;
+    button.addEventListener('pointerdown', event => { start = { x: event.clientX, k: card.getBoundingClientRect().width / W }; far = 0; });
+    button.addEventListener('pointermove', event => {
+      if (!start) return;
+      const to = (event.clientX - start.x) / start.k;
+      if (!far && to < 6) return;
+      if (!far) { cover(one); try { button.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } }
+      far = Math.max(1, Math.min(one.w.x, to * 1.8)); put(sheet.w, far); wake();
+    });
+    for (const type of ['pointerup', 'pointercancel']) button.addEventListener(type, () => {
+      if (far > one.w.x * .4) answer(one); else if (far) { go(sheet.w, 0, .24, 0); peeled = ''; }
+      start = null; setTimeout(() => { far = 0; });
+    });
+    button.addEventListener('click', event => { if (!far || !event.detail) answer(one); });
+  }
+
+  function paint() {
+    card.style.setProperty('--at', Math.min(1, Math.max(0, at.x)).toFixed(3));
+    if (fresh && fresh.x.x < 20) land();
+    for (const { els, tab, tall, x, w, up, h, s, tx, ty, ny, open, qx, qw } of all) {
+      const top = TALL - h.x, small = .7 + .3 * s.x, round = h.x < 58 ? 28 : 16 + 12 * s.x;
+      els.forEach((el, i) => {
+        el.style.transform = `translateY(${px(-up.x)})`;
+        if (!i) el.style.clipPath = `inset(${px(top)} ${px(W - x.x - w.x)} 0 ${px(x.x)} round ${px(Math.min(round, h.x / 2))})`;
+        const [name, icon] = el.children, words = el.querySelector('p');
+        words.style.transform = `translate(${px(tx.x)}, ${px(top + ty.x)}) scale(${s.x.toFixed(4)})`;
+        words.style.clipPath = open.x < .99 ? `inset(0 0 ${px((1 - open.x) * (tall - 34))})` : ''; // the first line, then the rest
+        name.style.transform = `translate(${px(tx.x)}, ${px(top + ny.x)}) scale(${small})`;
+        if (icon !== words) icon.style.transform = `translate(${px(x.x + w.x - 38)}, ${px(top + ny.x)}) scale(${Math.max(0, open.x) * small})`;
+      });
+      if (tab) { tab.style.transform = `translateY(${px(-up.x - h.x - 4)})`; tab.style.clipPath = `inset(0 ${px(W - qx.x - qw.x)} 0 ${px(qx.x)} round 22px)`; tab.firstChild.style.marginLeft = px(qx.x); }
+    }
+    hot.style.clipPath = `inset(${px(high - edge.top.x - .5)} ${px(W - edge.right.x - .5)} ${px(edge.bottom.x - .5)} ${px(edge.left.x - .5)} round 28px)`;
+    if (!fresh && flow.style.zIndex && all.at(-1).up.x > -3) flow.style.zIndex = '';
+    // The sheet.
+    if (peeled && reply === peeled && sheet.w.x > peeled.w.x - 2 && sheet.y.to !== 580 - 128) {
+      send(sheet, { x: 16, y: 580 - 128, w: W - 32, h: LINE, tx: 34, ty: 12, s: .567 }, go, .4, .06); go(lift, LINE + 4, .4, .06); lay(); low(); drop.inert = false;
+    }
+    if (peeled && reply === peeled && sheet.y.to === 580 - 128 && Math.abs(sheet.y.x - sheet.y.to) + Math.abs(sheet.h.x - LINE) < .4 && Math.abs(sheet.y.v) < 6) settle();
+    peel.style.visibility = sheet.w.x > .5 ? '' : 'hidden'; drop.style.visibility = reply && !peeled ? '' : 'hidden';
+    peel.style.transform = `translateY(${px(sheet.y.x)})`;
+    peel.style.clipPath = `inset(0 ${px(W - sheet.x.x - sheet.w.x)} ${px(TALL - sheet.h.x)} ${px(sheet.x.x)} round 22px)`;
+    if (peeled) {
+      const [line, name, words] = peel.children, more = (sheet.h.x - LINE) / (peeled.h.x - LINE);
+      name.style.transform = `translate(${px(sheet.tx.x)}, ${px(sheet.ty.x - peeled.ty.x + peeled.ny.x - 14 * (1 - more))}) scale(${.7 + .3 * peeled.s.x})`;
+      line.style.transform = words.style.transform = `translate(${px(sheet.tx.x)}, ${px(sheet.ty.x)}) scale(${sheet.s.x.toFixed(4)})`;
+      line.style.clipPath = `inset(0 ${Math.max(0, more) * 100}% 0 0)`; // the lines go and the first one runs on
+      words.style.clipPath = `inset(0 0 ${px(Math.min(1, 1 - more) * (peeled.tall - 34))})`;
+    }
+  }
+  drop.addEventListener('click', () => { if (peeled) settle(); reply = null; drop.inert = true; strip.style.visibility = ''; go(lift, 0); lay(); field.focus({ preventScroll: true }); });
+  root.addEventListener('keydown', event => { if (event.key === 'Escape' && reply) drop.click(); });
+  $('send').addEventListener('click', post);
+  $('box').addEventListener('submit', event => { event.preventDefault(); post(); });
+
+  // Start, and measure again when the width or the typeface changes.
+  function measure() { if (fresh) land(); W = card.clientWidth; all.forEach(write); lay(put); low(); paint(); }
+  $('head').lastChild.textContent = [...new Set(messages.map(one => one.from).filter(Boolean))].join(', ');
+  W = card.clientWidth; messages.forEach(add); measure();
+  new ResizeObserver(measure).observe(card);
+  new ResizeObserver(measure).observe(root.querySelector('h2'));
+});
+</script>

@@ -1,0 +1,259 @@
+<!--
+{
+  "name": "Bright rating",
+  "about": "Ask how it was, from one to five, in one huge word. Then one short question that depends on the answer, and thanks.",
+  "motion": "A disc grows out of the corner as far as you pull it, the word rolls and turns over along its edge, then the disc floods the card for the second question and drains into a tick.",
+  "notes": [
+    "The five words and the second questions are in `marks` at the top of the script. Each answer carries the end of the sentence it makes.",
+    "Pull anywhere, press, or use the arrow keys and Enter.",
+    "It sends `change` with { mark, word, answer } when the mark is given and again with the answer. `answer` is null the first time."
+  ],
+  "tags": ["rating", "feedback", "review", "survey", "score", "satisfaction", "slider"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Low mark", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Top mark", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "question", "label": "Question", "type": "text", "max": 28 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": ".bright-rating-dial", "by": [30, -60], "ms": 900, "then": 1000 },
+      { "press": ".bright-rating-next", "then": 1500 },
+      { "press": ".bright-rating-pick:nth-of-type(4)", "then": 2300 },
+      { "press": ".bright-rating-again", "then": 1200 },
+      { "key": "ArrowLeft", "on": ".bright-rating-dial", "times": 2, "then": 1000 }
+    ]
+  }
+}
+-->
+<style>
+.bright-rating {
+  --c1: #1a2bff;
+  --c2: #8a12e8;
+  --surface: #ffb5d6;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+  -webkit-tap-highlight-color: transparent;
+}
+.bright-rating-card {
+  --at: .5; /* 0 is one, 1 is five */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  position: relative;
+  height: 240px;
+  overflow: clip;
+  border-radius: 44px;
+}
+
+/* The whole card is there twice: once on its own color, and once on the disc, which is cut out of the hot one. */
+.bright-rating-side { --back: var(--surface); position: absolute; inset: 0; background: var(--back); color: color(from var(--back) var(--words)); }
+.bright-rating-side.is-hot { --back: var(--accent); pointer-events: none; }
+.bright-rating p { position: absolute; left: 24px; top: 20px; margin: 0; line-height: 24px; white-space: nowrap; }
+.bright-rating p.is-asked { font-size: 19px; font-weight: 700; letter-spacing: -.03em; }
+.bright-rating button { position: absolute; margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.bright-rating svg { display: block; width: 24px; height: 24px; margin: 16px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* A big word is 100px and is scaled to the width of the card. */
+.bright-rating b { position: absolute; left: 0; top: 0; font-size: 100px; font-weight: 700; line-height: 1; letter-spacing: -.05em; white-space: nowrap; transform-origin: 0 0; }
+.bright-rating-words { position: absolute; inset: 46px 0 78px; overflow: clip; }
+.bright-rating-dial { position: absolute; inset: 0; border-radius: 44px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.bright-rating-dial:active { cursor: grabbing; }
+
+.bright-rating .bright-rating-round { right: 16px; border-radius: 50%; background: color(from var(--back) var(--words)); color: var(--back); }
+.bright-rating-next { bottom: 16px; width: 56px; height: 56px; }
+.bright-rating .bright-rating-back { top: 12px; width: 44px; height: 44px; font-size: 24px; font-weight: 700; line-height: 44px; text-align: center; }
+.bright-rating .bright-rating-pick { left: 12px; width: calc(100% - 24px); height: 52px; border-radius: 26px; padding: 0 12px; font-size: 44px; font-weight: 700; line-height: 50px; letter-spacing: -.05em; }
+.bright-rating .bright-rating-again { left: 16px; bottom: 16px; height: 56px; border-radius: 28px; padding: 0 24px; background: var(--bar); font-size: 19px; font-weight: 700; letter-spacing: -.03em; }
+.bright-rating-tick { position: absolute; right: 16px; bottom: 16px; visibility: hidden; }
+.bright-rating .is-hot .bright-rating-tick { visibility: visible; }
+.bright-rating button:active { scale: .94; }
+.bright-rating button:focus-visible, .bright-rating button.is-seen { outline: 3px solid; outline-offset: -3px; }
+.bright-rating .bright-rating-round:focus-visible, .bright-rating .bright-rating-round.is-seen { outline: 3px solid color(from var(--back) var(--words)); outline-offset: 3px; }
+.bright-rating-dial:focus-visible, .bright-rating-dial.is-seen { outline: 3px solid; outline-offset: -8px; }
+.bright-rating-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (hover: hover) { .bright-rating-pick:hover { background: color-mix(in oklab, var(--back), currentColor 12%); } }
+@media (prefers-reduced-motion: reduce) { .bright-rating-card { transition: none; } }
+</style>
+
+<section class="bright-rating" aria-label="Rate your stay">
+  <div class="bright-rating-card">
+    <div class="bright-rating-side">
+      <p class="is-asked" data-page="0" data-edit="question">How was your stay?</p>
+      <div class="bright-rating-words" data-page="0" aria-hidden="true"></div>
+      <div class="bright-rating-digits" data-page="0" aria-hidden="true"></div>
+      <div class="bright-rating-dial" data-page="0" role="slider" tabindex="0" aria-label="Your mark" aria-valuemin="1" aria-valuemax="5"></div>
+      <button class="bright-rating-next bright-rating-round" data-page="0" type="button" aria-label="Give this mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15.5M12.5 5l7 7-7 7"/></svg></button>
+
+      <p class="is-asked" data-page="1"></p>
+      <button class="bright-rating-back bright-rating-round" data-page="1" type="button" aria-label="Change your mark"></button>
+      <button class="bright-rating-pick" data-page="1" type="button" style="top: 60px"></button>
+      <button class="bright-rating-pick" data-page="1" type="button" style="top: 114px"></button>
+      <button class="bright-rating-pick" data-page="1" type="button" style="top: 168px"></button>
+
+      <p data-page="2"></p>
+      <div data-page="2"><b>Thanks</b></div>
+      <button class="bright-rating-again" data-page="2" type="button">Change</button>
+      <div class="bright-rating-tick" data-page="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5.5 5.5L20 7"/></svg></div>
+    </div>
+    <output class="bright-rating-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-rating').forEach(root => {
+  // The five marks. Each answer to the second question ends the sentence that the word begins.
+  const wrong = { ask: 'What went wrong?', answers: [['The noise', 'because of the noise'], ['The room', 'because of the room'], ['The food', 'because of the food']] };
+  const best = { ask: 'What was best?', answers: [['The room', 'above all the room'], ['The food', 'above all the food'], ['The people', 'above all the people']] };
+  const marks = [
+    { word: 'Bad', ...wrong },
+    { word: 'Poor', ...wrong },
+    { word: 'Fine', ask: 'What was missing?', answers: [['Quiet', 'but not quiet enough'], ['Warmth', 'but not warm enough'], ['Space', 'but not enough space']] },
+    { word: 'Good', ...best },
+    { word: 'Great', ...best }
+  ];
+  const start = 3;
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const card = root.querySelector('.bright-rating-card'), base = card.firstElementChild, heard = root.querySelector('.bright-rating-heard'), px = n => n.toFixed(2) + 'px';
+  base.querySelector('.bright-rating-words').innerHTML = marks.map(({ word }) => `<b>${word}</b>`).join('');
+  base.querySelector('.bright-rating-digits').innerHTML = marks.map((mark, i) => `<b>${i + 1}</b>`).join('');
+  const hot = base.cloneNode(true);
+  hot.classList.add('is-hot'); hot.ariaHidden = 'true'; hot.inert = true; base.after(hot);
+
+  const all = selector => [base, hot].map(side => [...side.querySelectorAll('.bright-rating-' + selector)]);
+  const dial = base.querySelector('.bright-rating-dial'), words = all('words b'), digits = all('digits b'), picks = all('pick'), rows = [base, hot].map(side => [...side.children]);
+  const H = 240, FOOT = 158, WHEEL = 122; // the foot of the words, and how far the wheel turns from one to the next
+  const cx = spring(0), cy = spring(H), size = spring(0), wheel = spring(start - 1), at = spring((start - 1) / 4), turn = rows[0].map(() => spring(0));
+  let W = 0, gap = 0, mark = start, page = 0, answer = null, seen = '';
+  const reach = n => 26 + gap * n; // how big the disc is for a mark
+
+  /** Everything follows from the mark, the page and the answer. */
+  function show(move = go) {
+    const { word, ask, answers } = marks[mark - 1], said = answer === null ? '' : `${word}, ${answers[answer][1]}`;
+    [base, hot].forEach((side, i) => {
+      const [, asked, line] = side.querySelectorAll('p');
+      if (page === 1) { asked.textContent = ask; picks[i].forEach((pick, n) => { pick.textContent = answers[n][0]; }); side.querySelector('.bright-rating-back').textContent = mark; }
+      if (said) line.textContent = said;
+    });
+    rows[0].forEach(el => { el.inert = Number(el.dataset.page) !== page; if (!el.inert) el.style.visibility = ''; }); // so that it can take the focus now
+    dial.ariaValueNow = mark; dial.ariaValueText = `${word}, ${mark} of 5`;
+    let n = 0; rows[0].forEach((el, i) => move(turn[i], page, .44, .05, Number(el.dataset.page) === page && turn[i].to !== page ? .06 + n++ * .025 : 0));
+    move(cx, page === 2 ? W - 44 : 0, page === 2 ? .3 : .44, 0); move(cy, page === 2 ? H - 44 : H, page === 2 ? .3 : .44, 0);
+    move(size, page === 2 ? 28 : page ? Math.hypot(W, H) + 8 : reach(mark), page ? .56 : .4, page ? 0 : .22);
+    move(wheel, mark - 1, .4, .1); move(at, (mark - 1) / 4, .4, 0);
+  }
+  function turnTo(next) {
+    const held = base.contains(document.activeElement); page = next; show();
+    if (held) [dial, picks[0][0], base.querySelector('.bright-rating-again')][next].focus({ preventScroll: true });
+  }
+  function tell() {
+    const { word, ask, answers } = marks[mark - 1];
+    heard.textContent = answer === null ? ask : `${word}, ${answers[answer][1]}. Thanks`;
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { mark, word, answer: answer === null ? null : answers[answer][0] } }));
+  }
+  const give = () => { if (page) return; answer = null; turnTo(1); tell(); };
+  const set = next => { mark = Math.min(5, Math.max(1, next)); show(); };
+
+  // Pull the disc. It is as big as the pointer is far from the corner.
+  let pull = null;
+  const far = event => { const box = card.getBoundingClientRect(), k = W / box.width; return Math.hypot((event.clientX - box.left) * k, (box.bottom - event.clientY) * k); };
+  const near = r => Math.min(5, Math.max(1, Math.ceil((r - 26) / gap - .1)));
+  dial.addEventListener('pointerdown', event => { if (!event.button) pull = { x: event.clientX, y: event.clientY, on: false }; });
+  dial.addEventListener('pointermove', event => {
+    if (!pull) return;
+    if (!pull.on) {
+      if (Math.hypot(event.clientX - pull.x, event.clientY - pull.y) < 5) return;
+      pull.on = true; try { dial.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+    }
+    const r = far(event), low = reach(1) - 14, high = reach(5) + 14, next = near(r);
+    go(size, Math.min(high, Math.max(low, r)), .12, 0);
+    if (next !== mark) { mark = next; dial.ariaValueNow = mark; dial.ariaValueText = `${marks[mark - 1].word}, ${mark} of 5`; go(wheel, mark - 1, .36, .1); go(at, (mark - 1) / 4, .4, 0); }
+  });
+  dial.addEventListener('pointerup', event => { if (pull) set(near(far(event))); pull = null; });
+  dial.addEventListener('pointercancel', () => { if (pull) set(mark); pull = null; });
+  dial.addEventListener('keydown', event => {
+    const next = { ArrowRight: mark + 1, ArrowUp: mark + 1, ArrowLeft: mark - 1, ArrowDown: mark - 1, Home: 1, End: 5 }[event.key] || (event.key >= '1' && event.key <= '5' ? Number(event.key) : 0);
+    if (next || event.key === 'ArrowLeft' || event.key === 'ArrowDown') { event.preventDefault(); set(next); }
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); give(); }
+  });
+  base.querySelector('.bright-rating-next').addEventListener('click', give);
+  base.querySelector('.bright-rating-back').addEventListener('click', () => turnTo(0));
+  base.querySelector('.bright-rating-again').addEventListener('click', () => turnTo(0));
+  picks[0].forEach((pick, i) => pick.addEventListener('click', () => { if (page !== 1) return; answer = i; turnTo(2); tell(); }));
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && page) turnTo(0);
+    const way = { ArrowDown: 1, ArrowUp: -1 }[event.key], now = picks[0].indexOf(event.target);
+    if (way && now >= 0) { event.preventDefault(); picks[0][(now + way + 3) % 3].focus(); }
+  });
+  // The disc covers the outline of what has the focus, so its own copy shows it too.
+  for (const type of ['focusin', 'focusout', 'keydown']) root.addEventListener(type, () => rows[0].forEach((el, i) => rows[1][i].classList.toggle('is-seen', el.matches(':focus-visible'))));
+
+  function paint() {
+    card.style.setProperty('--at', Math.min(1, Math.max(0, at.x)).toFixed(3));
+    const r = Math.max(0, size.x), value = (r - 26) / gap;
+    hot.style.clipPath = `circle(${px(r)} at ${px(cx.x)} ${px(cy.x)})`;
+    rows.forEach(side => side.forEach((el, i) => { const y = (Number(el.dataset.page) - turn[i].x) * H; el.style.transform = `translateY(${px(y)})`; el.style.visibility = Math.abs(y) >= H && Number(el.dataset.page) !== page ? 'hidden' : ''; }));
+    words.forEach(side => side.forEach((el, i) => { const k = known[i]; el.style.transform = `translate(${px(24 - k * 4)}, ${px(FOOT - 46 - k * 86 + (i - wheel.x) * WHEEL)}) scale(${k})`; }));
+    digits.forEach(side => side.forEach((el, i) => {
+      const k = .26 + .2 * Math.max(0, 1 - Math.abs(Math.min(5, Math.max(1, value)) - i - 1));
+      el.style.transform = `translate(${px(24 + gap * (i + .5) - k * 32 - 6)}, ${px(H - 26 - k * 86)}) scale(${k.toFixed(4)})`;
+    }));
+  }
+
+  // Start, and measure again when the width or the typeface changes.
+  let known = [];
+  function measure() {
+    W = card.clientWidth; gap = (W - 102) / 5;
+    const now = [W, words[0][0].offsetWidth].join(); if (now === seen) return;
+    seen = now; known = words[0].map(el => Math.min(1.42, (W - 46) / el.offsetWidth));
+    rows.forEach(side => side.forEach(el => { const thanks = el.firstElementChild; if (el.dataset.page === '2' && thanks && thanks.localName === 'b') { const k = (W - 46) / thanks.offsetWidth; thanks.style.transform = `translate(${px(24 - k * 4)}, ${px(146 - k * 86)}) scale(${k})`; } }));
+    show(put); paint();
+  }
+  measure();
+  new ResizeObserver(measure).observe(card);
+  new ResizeObserver(measure).observe(words[0][0]);
+});
+</script>

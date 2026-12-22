@@ -1,0 +1,452 @@
+<!--
+{
+  "name": "Slab task board",
+  "about": "A task board in three columns where a column gets wider the more it holds, with a limit you can set.",
+  "motion": "The card in your hand cuts its way through the others and takes the shape of the place it would drop into, while the columns share the width again.",
+  "notes": [
+    "The columns, cards and limits are in the data object at the top of the script. Give any column a limit.",
+    "It sends a change event with every column, its limit and its cards in order, and the card that moved.",
+    "Drag a card, on touch after a short hold. Or press it, then use the arrow keys or press the name of a column. Escape puts it back."
+  ],
+  "tags": ["kanban", "task board", "project board", "drag and drop", "to do", "wip limit", "columns"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 640],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Card in hand", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Extra card", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "drag": ".slab-board-card[data-task='Search across projects']", "onto": ".slab-board-card[data-task='Dark colors']", "ms": 1500, "then": 1300 },
+    { "press": ".slab-board-less", "then": 1300 },
+    { "press": ".slab-board-more", "then": 900 },
+    { "drag": ".slab-board-card[data-task='Price the team plan']", "onto": ".slab-board-card[data-task='Invoices in euros']", "ms": 1400, "then": 1500 },
+    { "press": ".slab-board-head[data-column='To do']", "then": 1200 },
+    { "drag": ".slab-board-card[data-task='Search across projects']", "onto": ".slab-board-card[data-task='Sign in with a code']", "ms": 1500, "then": 700 },
+    { "key": "ArrowDown", "on": ".slab-board-card.is-loose", "then": 1800 }
+  ] }
+}
+-->
+<style>
+.slab-board {
+  --c1: #0C2A4A;
+  --c2: #FFF04D;
+  --surface: #9FD3FF;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-board * { box-sizing: border-box; margin: 0; }
+.slab-board-block { position: relative; height: 580px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-board-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-board-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+.slab-board .is-extra { --fill: var(--c2); }
+.slab-board .is-loose { --fill: var(--c1); z-index: 1; }
+
+/* Every slab is a button. The script gives it its place, its size and --round.
+   Corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-board-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-board-slab {
+  position: absolute; left: 0; top: 0; padding: 0; border: 0; border-radius: max(var(--round), var(--slab-board-open)); overflow: clip;
+  font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+  transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)), --slab-board-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-board-slab:not(:disabled):hover { --slab-board-open: 16px; } }
+.slab-board-slab:not(:disabled):is(:active, :focus-visible) { --slab-board-open: 32px; }
+.slab-board-slab:focus-visible { outline: 3px solid; outline-offset: -7px; }
+
+/* The name of a column, how many cards it holds and how many it should */
+.slab-board-head:disabled { cursor: default; }
+.slab-board-head b, .slab-board-head > span { position: absolute; left: 20px; top: 17px; font-weight: inherit; white-space: nowrap; }
+.slab-board-head > span { top: auto; bottom: 14px; display: flex; align-items: baseline; gap: 7px; }
+.slab-board-head small { font-size: 17px; }
+.slab-board-words { position: relative; display: inline-grid; overflow: visible clip; font-size: 52px; font-weight: 720; font-stretch: 112%; line-height: 1; letter-spacing: -.04em; }
+.slab-board-words i { grid-area: 1 / 1; font-style: normal; }
+.slab-board-limit { display: grid; place-items: center; }
+.slab-board-limit:disabled { background: none; color: inherit; opacity: .62; cursor: default; }
+.slab-board svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.7; }
+
+.slab-board-card { cursor: grab; }
+.slab-board-card.is-held { cursor: grabbing; }
+.slab-board-card span, .slab-board-card small { position: absolute; left: 20px; top: 17px; }
+.slab-board-card span { font-size: 19px; letter-spacing: -.025em; }
+.slab-board-card i { display: inline-block; font-style: normal; }
+.slab-board-card small { top: auto; bottom: 17px; }
+.slab-board-card.is-low small { left: auto; right: 20px; }
+.slab-board-none { position: absolute; padding: 17px 20px; opacity: .62; }
+.slab-board-none[hidden] { display: none; }
+.slab-board-news { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@container (max-width: 560px) {
+  .slab-board-block { height: 640px; }
+  .slab-board-head b, .slab-board-head > span { left: 16px; }
+  .slab-board-head b { top: 14px; }
+  .slab-board-head > span { bottom: 10px; gap: 5px; }
+  .slab-board-head small { font-size: 14px; }
+  .slab-board-card span, .slab-board-card small { left: 18px; }
+  .slab-board-card span { top: 14px; font-size: 17px; }
+  .slab-board-card small { bottom: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slab-board * { transition-duration: 0s !important; }
+}
+</style>
+
+<div class="slab-board">
+  <div class="slab-board-block" role="group" aria-label="Task board. Press a card, then move it with the arrow keys."></div>
+  <p class="slab-board-news" aria-live="polite"></p>
+</div>
+
+<script>
+document.querySelectorAll('.slab-board').forEach(root => {
+  // The columns, each with its cards and who does them.
+  const data = {
+    columns: [
+      { name: 'To do', cards: [['Write the release notes', 'Ines'], ['Record a short tour', 'Theo'], ['Price the team plan', 'Maya']] },
+      { name: 'Doing', limit: 3, cards: [['Sign in with a code', 'Jonas'], ['Search across projects', 'Omar'], ['Invoices in euros', 'Ruth'], ['Faster first load', 'Lena']] },
+      { name: 'Done', cards: [['Dark colors', 'Ines'], ['Import a spreadsheet', 'Theo']] }
+    ],
+    loose: 'Search across projects' // the card that is chosen at first
+  };
+
+  const SEAM = 3, OUTER = 32, INNER = 6;
+  const block = root.firstElementChild, news = root.lastElementChild;
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-board-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen, options) => el.addEventListener(type, listen, options);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  // ---- A slab has a place, a size and round corners. All slabs share one stiffness, so the seams between them stay 3 px. ----
+  const slabs = [];
+  function slab(name, html = '') {
+    const el = add(block, 'button', 'slab paint ' + name);
+    el.type = 'button';
+    el.innerHTML = html;
+    const s = { el, box: [0, 0, 0, 0].map(() => spring(0, 330, .86)), round: spring(INNER, 420, 1) };
+    slabs.push(s);
+    return s;
+  }
+  const springs = () => slabs.flatMap(s => [...s.box, s.round]);
+  const icon = d => `<svg width="24" height="24" aria-hidden="true"><path d="${d}"/></svg>`;
+
+  const columns = data.columns.map(({ name, limit, cards }) => {
+    const c = { name, limit, head: slab('head', `<b>${name}</b><span><span class="slab-board-words"></span><small></small></span>`) };
+    c.head.el.dataset.column = name;
+    on(c.head.el, 'click', () => {
+      const had = document.activeElement === c.head.el;
+      move(columns.indexOf(c), c.cards.length);
+      if (had) loose.el.focus({ preventScroll: true });
+    });
+    c.steps = limit ? [['more', 1, 'M12 4v16M4 12h16'], ['less', -1, 'M4 12h16']].map(([way, by, d]) => {
+      const s = slab('limit ' + way, icon(d));
+      s.el.setAttribute('aria-label', `One ${way} in ${name}`);
+      on(s.el, 'click', () => { c.limit += by; update(); send(); });
+      return s;
+    }) : [];
+    c.none = add(block, 'p', 'none', 'Nothing');
+    c.cards = cards.map(([task, who]) => {
+      const card = Object.assign(slab('card'), { task, who }), title = add(card.el, 'span');
+      card.words = task.split(' ').flatMap((word, i) => { if (i) title.append(' '); return add(title, 'i', '', word); });
+      add(card.el, 'small', 'quiet', who);
+      card.el.dataset.task = task;
+      return card;
+    });
+    return c;
+  });
+  const all = () => columns.flatMap(c => c.cards);
+  const find = card => { const at = columns.findIndex(c => c.cards.includes(card)); return [at, columns[at].cards.indexOf(card)]; };
+
+  let loose = all().find(card => card.task === data.loose); // the chosen card
+  let held = null; // the same card while it is in your hand: where you hold it, and where your hand is
+  let home = loose && find(loose); // where Escape puts it back
+  let W = 0, H = 0, narrow = false;
+
+  // ---- Who gets how much room ----
+  /** Shares `free` by count, but nobody gets less than their least. */
+  function share(free, counts, least) {
+    const sizes = [];
+    let open = counts.map((_, i) => i);
+    for (;;) {
+      const sum = open.reduce((a, i) => a + counts[i], 0), small = open.find(i => counts[i] / sum * free < least[i]);
+      if (small === undefined) break;
+      free -= sizes[small] = least[small];
+      open = open.filter(i => i !== small);
+      if (!open.length) return sizes;
+    }
+    const sum = open.reduce((a, i) => a + counts[i], 0);
+    for (const i of open) sizes[i] = counts[i] / sum * free;
+    return sizes;
+  }
+  function plan() {
+    const least = columns.map(c => narrow ? c.limit ? 146 : 92 : c.limit ? 200 : 148);
+    const sizes = share((narrow ? H : W) - SEAM * (columns.length - 1), columns.map(c => c.cards.length), least);
+    let from = 0;
+    columns.forEach((c, i) => {
+      const a = Math.round(from), b = Math.round(from + sizes[i]);
+      from += sizes[i] + SEAM;
+      // On a phone the board lies on its side: a column becomes a band, with its name on the left.
+      c.area = narrow ? [100, a, W - 100, b - a] : [a, 114, b - a, H - 114];
+      place(c.head, ...narrow ? [0, a, 97, b - a - (c.limit ? 47 : 0)] : [a, 0, b - a - (c.limit ? 57 : 0), 111]);
+      c.steps.forEach((s, i) => place(s, ...narrow ? [i ? 0 : 50, b - 44, 47, 44] : [b - 54, i * 57, 54, 54]));
+      const [x, y, w, h] = c.area, n = c.cards.length, edge = i => Math.round(y + i * (h + SEAM) / n);
+      c.cards.forEach((card, i) => place(card, x, edge(i), w, edge(i + 1) - SEAM - edge(i)));
+      c.none.hidden = n > 0;
+      c.none.style.cssText = `left: ${x}px; top: ${y}px`;
+    });
+  }
+  function place(s, ...box) {
+    const width = s.box[2].to;
+    s.box.forEach((spring, i) => { spring.to = box[i]; });
+    if (!s.words) return;
+    s.el.classList.toggle('is-low', box[3] < 64);
+    if (width !== box[2]) flow(s, box[2]);
+  }
+  /** The title gets its new width at once, and every word walks from its old line to its new one. */
+  function flow({ el, words }, width) {
+    const title = el.firstElementChild, k = root.getBoundingClientRect().width / root.offsetWidth || 1;
+    const spots = () => { const o = title.getBoundingClientRect(); return words.map(w => { const b = w.getBoundingClientRect(); return [(b.left - o.left) / k, (b.top - o.top) / k]; }); };
+    const old = spots();
+    words.forEach(w => w.getAnimations().forEach(a => a.cancel()));
+    title.style.width = width - (narrow ? 32 : 36) + 'px';
+    if (calm.matches || !W) return;
+    spots().forEach(([x, y], i) => {
+      const dx = old[i][0] - x, dy = old[i][1] - y;
+      if (dx || dy) words[i].animate({ transform: [`translate(${dx}px, ${dy}px)`, 'none'] }, { duration: 380 / speed, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    });
+  }
+
+  // ---- Drawing ----
+  /** A rectangle with round corners, as a path */
+  const rect = (x, y, w, h, r) => `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
+  function draw() {
+    if (held) {
+      // The card in your hand keeps the spot you took it by, and never leaves the block.
+      const [x, y, w, h] = loose.box;
+      jump(x, clamp(held.x - held.fx * w.x, 0, W - w.x));
+      jump(y, clamp(held.y - held.fy * h.x, 0, H - h.x));
+    }
+    const [X, Y, w2, h2] = (loose || { box: [] }).box.map(s => s.x);
+    for (const s of slabs) {
+      const [x, y, w, h] = s.box.map(s => s.x), css = s.el.style;
+      css.transform = `translate(${x}px, ${y}px)`;
+      css.width = Math.max(0, w) + 'px';
+      css.height = Math.max(0, h) + 'px';
+      css.setProperty('--round', s.round.x + 'px');
+      // The loose card cuts its own seam through whatever it passes.
+      const [l, t, r, b] = [X - SEAM - x, Y - SEAM - y, X + w2 + SEAM - x, Y + h2 + SEAM - y];
+      const over = loose && s !== loose && r > 1 && b > 1 && l < w - 1 && t < h - 1;
+      css.clipPath = over ? `path(evenodd, "M0 0H${w}V${h}H0Z${rect(l, t, r - l, b - t, Math.min(OUTER + SEAM, (r - l) / 2, (b - t) / 2))}")` : 'none';
+    }
+  }
+  function count(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'i', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+
+  // ---- Show the state ----
+  function update(now) {
+    for (const c of columns) {
+      const n = c.cards.length, over = c.limit ? n - c.limit : 0, of = c.limit ? `of ${c.limit}` : '', el = c.head.el;
+      count(el.querySelector('.slab-board-words'), String(n));
+      el.querySelector('small').textContent = of;
+      el.classList.toggle('is-extra', over > 0);
+      el.disabled = !loose || c.cards.includes(loose);
+      el.setAttribute('aria-label', `${c.name}, ${n}${of && ' ' + of}${el.disabled ? '' : `. Move ${loose.task} here`}`);
+      c.steps.forEach((s, i) => { s.el.disabled = c.limit === (i ? 1 : 9); });
+      c.cards.forEach((card, i) => {
+        const chosen = card === loose, list = card.el.classList;
+        list.toggle('is-loose', chosen);
+        list.toggle('is-held', chosen && !!held);
+        list.toggle('is-extra', !chosen && over > 0 && i >= c.limit);
+        card.round.to = chosen ? OUTER : INNER;
+        card.el.setAttribute('aria-pressed', chosen);
+        card.el.setAttribute('aria-label', `${card.task}, ${card.who}, in ${c.name}`);
+      });
+    }
+    plan();
+    wake(now);
+  }
+  function send(moved = null) {
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { moved, columns: columns.map(c => ({ name: c.name, limit: c.limit, cards: c.cards.map(card => card.task) })) } }));
+  }
+
+  // ---- Choose, move, put down ----
+  function choose(card) {
+    loose = card;
+    home = card && find(card);
+  }
+  function put(card, at, i) {
+    const [from, old] = find(card);
+    if (from === at && old === i) return false;
+    columns[from].cards.splice(old, 1);
+    columns[at].cards.splice(i, 0, card);
+    return true;
+  }
+  /** Moves the chosen card, says so, and keeps the order for the Tab key. */
+  function move(at, i) {
+    const [from] = find(loose);
+    if (put(loose, at, clamp(i, 0, columns[at].cards.length - (from === at)))) settle();
+    update();
+  }
+  function settle() {
+    const [at, i] = find(loose), c = columns[at], over = c.limit ? c.cards.length - c.limit : 0;
+    news.textContent = `${loose.task}: ${c.name}, ${i + 1} of ${c.cards.length}.${over > 0 ? ` ${c.name} has ${over} too many.` : ''}`;
+    const order = columns.flatMap(c => [c.head, ...c.steps, ...c.cards]).map(s => s.el), me = order.indexOf(loose.el);
+    order.forEach((el, i) => { if (i < me) block.insertBefore(el, loose.el); else if (i > me) block.append(el); });
+    send(loose.task);
+  }
+
+  // ---- Mouse and touch ----
+  let press = null, dropped = false; // a card that is pressed and may be dragged, and whether one was dropped just now
+  const spot = e => { const b = block.getBoundingClientRect(), k = b.width / W || 1; return [(e.clientX - b.left) / k, (e.clientY - b.top) / k]; };
+  const under = e => all().find(card => card.el.contains(e.target));
+  function lift() {
+    const { card, id, x, y } = press, [l, t, w, h] = card.box.map(s => s.x);
+    choose(card);
+    held = { x, y, fx: (x - l) / w, fy: (y - t) / h };
+    try { card.el.setPointerCapture(id); } catch { /* not a real pointer */ }
+    update();
+  }
+  on(block, 'pointerdown', e => {
+    const card = under(e);
+    dropped = false;
+    if (!card || e.button || held) return;
+    const [x, y] = spot(e);
+    press = { card, id: e.pointerId, x, y, touch: e.pointerType === 'touch' };
+    if (press.touch) press.timer = setTimeout(lift, 220); // a finger that moves at once scrolls the page
+  });
+  on(block, 'pointermove', e => {
+    if (!press) return;
+    const [x, y] = spot(e);
+    if (!held) {
+      if (Math.hypot(x - press.x, y - press.y) < 5) return;
+      if (press.touch) return release();
+      lift();
+    }
+    [held.x, held.y] = [x, y];
+    // Where would it drop? The hole counts as a card, so the columns do not flicker back and forth.
+    const at = columns.findLastIndex(c => narrow ? y >= c.area[1] : x >= c.area[0]), c = columns[Math.max(0, at)];
+    const n = c.cards.length + !c.cards.includes(loose), i = clamp(Math.floor((y - c.area[1]) / c.area[3] * n), 0, n - 1);
+    if (put(loose, Math.max(0, at), i)) update();
+    else wake();
+  });
+  function release() {
+    clearTimeout(press?.timer);
+    press = null;
+  }
+  on(block, 'pointerup', () => {
+    const was = held;
+    release();
+    if (!was) return;
+    held = null;
+    dropped = true; // the click that follows is not a press
+    if (String(find(loose)) !== String(home)) settle();
+    home = find(loose);
+    update();
+  });
+  on(block, 'pointercancel', () => { release(); if (held) back(); });
+  on(block, 'touchmove', e => { if (held) e.preventDefault(); }, { passive: false });
+  on(block, 'contextmenu', e => { if (held) e.preventDefault(); });
+  on(block, 'mouseup', e => under(e)?.el.focus({ preventScroll: true, focusVisible: false })); // Safari does not do this by itself
+  on(block, 'click', e => {
+    const card = under(e);
+    if (!card || dropped && e.detail) return;
+    choose(card === loose ? null : card);
+    update();
+  });
+
+  // ---- Keyboard ----
+  function back() {
+    held = null;
+    if (put(loose, ...home)) settle();
+    choose(null);
+    update();
+  }
+  on(block, 'keydown', e => {
+    if (e.key === 'Escape' && loose) return back();
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], card = under(e);
+    if (!way || !card) return;
+    e.preventDefault();
+    let [at, i] = find(card), next = at + way[0];
+    i += way[1];
+    if (narrow && way[1] && !columns[at].cards[i]) { next = at + way[1]; i = way[1] > 0 ? 0 : 99; } // the bands stand one above the other
+    if (!columns[next]) return;
+    if (card === loose) return move(next, i);
+    while (columns[next] && !columns[next].cards.length) next += way[0] || way[1];
+    const cards = columns[next]?.cards;
+    if (cards) cards[clamp(i, 0, cards.length - 1)].el.focus();
+  });
+
+  const lay = () => {
+    const width = block.clientWidth;
+    if (width === W) return;
+    [W, H] = [width, block.clientHeight];
+    narrow = W <= 560;
+    update(true);
+  };
+  lay();
+  new ResizeObserver(lay).observe(block);
+});
+</script>

@@ -1,0 +1,240 @@
+<!--
+{
+  "name": "Bright honest switch",
+  "about": "One important switch that never lies. It waits while the change is saved, turns on only when it really is on, and when it is refused it says why and lets you try again.",
+  "motion": "A press stretches the knob toward the other side, where it creeps and waits. The answer sends the color over the whole card, turning every word at its edge, or throws the knob back as a square.",
+  "notes": [
+    "The name and the lines for each state are at the top of the script.",
+    "Put your own request in `save`. The switch turns when it returns; when it throws, the message is shown and the next press tries again. The sample refuses every third turn, the first time on the way to off.",
+    "Press again while it waits and it goes back as soon as the first change is through.",
+    "It sends `change` with { on, refused } after every answer. `on` is always what is saved, never what is hoped for."
+  ],
+  "tags": ["switch", "toggle", "on off", "setting", "loading state", "error state", "retry"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Knob", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Card when on", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card when off", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".bright-switch-button", "then": 3300 },
+      { "press": ".bright-switch-button", "then": 3500 },
+      { "press": ".bright-switch-button", "then": 3300 }
+    ]
+  }
+}
+-->
+<style>
+.bright-switch {
+  --c1: #ff4a1c;
+  --c2: #e5007d;
+  --surface: #f6efdf;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden;
+  max-width: 358px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.bright-switch-card {
+  position: relative;
+  height: 240px;
+  border-radius: 44px;
+  clip-path: inset(0 round 44px);
+}
+.bright-switch p { margin: 0; }
+
+/* There are two whole cards, off and on. The one that is on lies on top and is cut at a line that sweeps across. */
+.bright-switch-side {
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at, 0) * 100%)); /* 0 is off, 1 is on */
+  --on: color(from var(--accent) var(--words));
+  --dim: calc(1.4 - .8 * var(--lit));
+  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim)) calc(y * var(--dim)) calc(z * var(--dim)));
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+.bright-switch-side.is-on { --accent: var(--c2); background: var(--accent); color: var(--on); }
+.bright-switch-side > p { position: absolute; left: 28px; right: 24px; top: 26px; height: 20px; overflow: hidden; white-space: nowrap; }
+.bright-switch-side > p + p { left: 27px; top: 47px; height: 40px; font-size: 32px; font-weight: 700; line-height: 40px; letter-spacing: -.04em; }
+.bright-switch-side > p span { display: block; }
+.bright-switch-side:not(.is-on) > p:first-child { color: var(--mute); }
+
+/* The track, and in it the knob: a second copy of the track, cut to the knob's shape. */
+.bright-switch-track { --fill: var(--bar); position: absolute; left: 16px; right: 16px; bottom: 16px; height: 112px; border-radius: 56px; overflow: hidden; background: var(--fill); color: color(from var(--fill) var(--words)); transition: scale calc(.18s / var(--speed)); }
+.bright-switch-side.is-on .bright-switch-track { --fill: var(--well); }
+.bright-switch-track b { position: absolute; right: 8px; top: 0; width: calc(100% - 118px); font-size: 80px; font-weight: 700; line-height: 108px; letter-spacing: -.036em; text-align: center; }
+.bright-switch-side.is-on .bright-switch-track b { left: 8px; }
+.bright-switch-knob { position: absolute; inset: 0; background: var(--accent); color: var(--on); }
+.bright-switch-side.is-on .bright-switch-knob { background: var(--on); color: var(--accent); }
+.bright-switch-knob svg { position: absolute; left: 0; top: 0; width: 48px; height: 48px; fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The whole track is the button. It lies over both cards. */
+.bright-switch-button { position: absolute; z-index: 1; left: 16px; right: 16px; bottom: 16px; width: calc(100% - 32px); height: 112px; margin: 0; padding: 0; border: 0; border-radius: 56px; background: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.bright-switch-button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-switch-button[aria-checked="true"]:focus-visible { outline-color: color(from var(--c2) var(--words)); }
+.bright-switch-button:active ~ .bright-switch-side .bright-switch-track { scale: .97; }
+.bright-switch-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@container (max-width: 330px) { .bright-switch-side > p + p { font-size: 28px; } }
+@media (prefers-reduced-motion: reduce) { .bright-switch-track { transition: none; } }
+</style>
+
+<section class="bright-switch">
+  <div class="bright-switch-card">
+    <button class="bright-switch-button" type="button" role="switch" aria-checked="false"></button>
+    <div class="bright-switch-side" aria-hidden="true"></div>
+    <div class="bright-switch-side is-on" aria-hidden="true"></div>
+    <output class="bright-switch-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-switch').forEach(root => {
+  // What it switches, and the line for each state. While it waits, the line says what is still true.
+  const name = 'Online orders';
+  const lines = {
+    off: { rest: 'Nobody can order', wait: 'Still closed', refused: 'Press to try again' },
+    on: { rest: 'Open until nine', wait: 'Still open', refused: 'Press to try again' }
+  };
+
+  // Put your own request here. Return when the change is saved, throw when it is refused.
+  let turn = 0;
+  async function save(on) {
+    await new Promise(done => setTimeout(done, 1500));
+    if (++turn % 3 === 2) throw new Error('The till did not answer');
+  }
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-switch-' + name), px = n => n.toFixed(2) + 'px';
+  const card = $('card'), button = $('button'), heard = $('heard');
+  const EDGE = 8, KNOB = 96, states = ['rest', 'wait', 'refused'];
+
+  // Draw both cards.
+  const [off, on] = [...root.querySelectorAll('.bright-switch-side')].map((el, i) => {
+    const word = i ? 'On' : 'Off', say = i ? lines.on : lines.off;
+    el.innerHTML = `<p><span></span><span></span></p><p>${states.map(state => `<span>${say[state]}</span>`).join('')}</p>
+      <div class="bright-switch-track"><b>${word}</b><div class="bright-switch-knob"><b>${word}</b>
+        <svg viewBox="0 0 48 48"><path d="M40 26a16 16 0 1 1-5-13.5l6 5.5M41 6v12H29"/></svg></div></div>`;
+    const [top, line] = el.querySelectorAll('p');
+    top.firstChild.textContent = name;
+    return { el, top, line, reason: top.lastChild, knob: el.querySelector('.bright-switch-knob'), icon: el.querySelector('svg'), roll: spring(0), why: spring(0) };
+  });
+  button.setAttribute('aria-label', name);
+
+  // is: what is saved. wish: what was asked for. They differ only while it waits.
+  let is = false, wish = false, busy = false, refused = false, W = 0;
+  const left = spring(0), right = spring(0), corner = spring(KNOB / 2), again = spring(0), sweep = spring(-.04), creep = spring(0);
+
+  function show(move = go) {
+    const room = W - 32 - EDGE * 2 - KNOB, waits = busy && wish !== is, reach = waits ? room * .5 : 0;
+    const shy = refused ? 8 : 0; // a square sits a little further in, where the round end is wide enough
+    const from = EDGE + (is ? room - reach - shy : shy), to = EDGE + KNOB + (is ? room - shy : reach + shy);
+    // The front edge is quicker than the back one, and a refusal throws it back.
+    const back = refused ? [.46, .36] : [.42, .1], lead = [.3, .06], goes = sweep.to !== (is ? 1.04 : -.04);
+    move(left, from, ...(goes || !waits ? is && goes ? [.5, .1] : back : lead));
+    move(right, to, ...(goes || !waits ? !is && goes ? [.5, .1] : back : lead));
+    move(creep, waits ? room * .32 : 0, waits ? 5 : .3, 0, waits ? .16 : 0);
+    move(corner, refused ? 28 : KNOB / 2, .34, .1);
+    move(again, refused ? 1 : 0, refused ? .5 : .24, refused ? .2 : 0, refused ? .06 : 0);
+    if (goes || move === put) move(sweep, is ? 1.04 : -.04, .62, 0);
+
+    // The lines roll on the card you see. The other one keeps its line until it is swept away.
+    const side = is ? on : off, roll = goes ? put : move;
+    roll(side.roll, refused ? 2 : busy ? 1 : 0, .36, .1);
+    roll(side.why, refused ? 1 : 0, .36, .1);
+    button.setAttribute('aria-checked', is);
+    button.setAttribute('aria-busy', busy);
+  }
+
+  async function press() {
+    wish = !wish; refused = false;
+    if (busy) return show();
+    busy = true;
+    while (wish !== is) {
+      const next = wish;
+      heard.textContent = `Saving. ${is ? lines.on.wait : lines.off.wait}`;
+      show();
+      let reason = '';
+      try { await save(next); is = next; }
+      catch (error) { reason = error.message; if (wish === next) { refused = true; wish = is; } }
+      if (!root.isConnected) return;
+      if (reason) off.reason.textContent = on.reason.textContent = reason;
+      busy = wish !== is;
+      show();
+      heard.textContent = refused ? `${reason}. ${is ? lines.on.wait : lines.off.wait}. Press to try again` : is ? lines.on.rest : lines.off.rest;
+      root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { on: is, refused } }));
+    }
+    busy = false;
+  }
+  button.addEventListener('click', press);
+
+  function paint() {
+    const line = sweep.x * W, a = left.x - (is ? creep.x : 0), b = right.x + (is ? 0 : creep.x);
+    off.el.style.setProperty('--at', Math.min(1, Math.max(0, sweep.x)).toFixed(3));
+    on.el.style.visibility = line <= 0 ? 'hidden' : ''; off.el.style.visibility = line >= W ? 'hidden' : '';
+    on.el.style.clipPath = line >= W ? '' : `inset(0 ${px(W - line)} 0 0)`;
+    for (const side of [off, on]) {
+      side.knob.style.clipPath = `inset(${EDGE}px ${px(W - 32 - b)} ${EDGE}px ${px(a)} round ${px(corner.x)})`;
+      side.icon.style.transform = `translate(${px((a + b) / 2 - 24)}, 32px) rotate(${(again.x * 360 - 360).toFixed(1)}deg) scale(${Math.max(0, again.x).toFixed(3)})`;
+      for (const span of side.line.children) span.style.transform = `translateY(${px(-40 * side.roll.x)})`;
+      for (const span of side.top.children) span.style.transform = `translateY(${px(-20 * side.why.x)})`;
+    }
+  }
+
+  // Start, and measure again when the width changes.
+  new ResizeObserver(() => { if (W !== card.clientWidth) { W = card.clientWidth; show(put); paint(); } }).observe(card);
+  W = card.clientWidth; show(put); paint();
+});
+</script>

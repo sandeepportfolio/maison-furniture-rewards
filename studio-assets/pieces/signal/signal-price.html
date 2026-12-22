@@ -1,0 +1,330 @@
+<!--
+{
+  "name": "Signal price filter",
+  "about": "A price filter for places to stay. Every home is one stroke standing at its price, and the homes that still fit are counted in giant figures.",
+  "motion": "Homes that no longer fit drop through the floor and hang under it as dots, and the ones above them close up. Let them back in and they climb up again.",
+  "notes": [
+    "The homes are the list at the top of the script, each written as [price, bedrooms, pool]. The scale below it says where prices start and end and what one column is worth.",
+    "Drag a pin, drag the strokes between the pins to move both, or press anywhere on the scale. The pins are sliders and take arrow keys, Page Up, Page Down, Home and End.",
+    "It sends change whenever the choice changes and apply when the button is pressed, both with detail { from, to, bedrooms, pool, homes }. homes holds the places in the list that fit."
+  ],
+  "tags": ["price filter", "price range", "range slider", "filter", "histogram slider", "dual slider", "search filter", "booking", "travel"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Pins", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Homes that fit", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 900 },
+      { "drag": ".signal-price-pin.is-high", "by": [72, 0], "ms": 1100, "then": 1000 },
+      { "press": ".signal-price-pool", "then": 1700 },
+      { "press": ".signal-price-go", "then": 2000 },
+      { "press": ".signal-price-go", "then": 900 },
+      { "press": ".signal-price-pool", "then": 1300 },
+      { "drag": ".signal-price-pin.is-high", "by": [-72, 0], "ms": 1000, "then": 1200 }
+    ]
+  }
+}
+-->
+<style>
+.signal-price {
+  --c1: #ff4417;
+  --c2: #2442d6;
+  --surface: #efe6d6;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 10%, var(--surface));
+  --idle: color-mix(in oklab, var(--ink) 30%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-price, .signal-price-tabs, .signal-price-chosen, .signal-price-pin, .signal-price-pool, .signal-price-go {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-price *, .signal-price *::before { box-sizing: border-box; margin: 0; }
+.signal-price button { padding: 0; border: 0; font: inherit; letter-spacing: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.signal-price-card { position: relative; height: 580px; border-radius: 32px; overflow: clip; background: var(--surface); -webkit-user-select: none; user-select: none; }
+.signal-price-title { position: absolute; left: 24px; top: 19px; font: inherit; line-height: 22px; color: var(--quiet); }
+.signal-price-title b { font-weight: 600; color: var(--ink); }
+.signal-price-total { position: absolute; left: 24px; top: 35px; height: 1em; margin-left: -.035em; font-size: 172px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
+.signal-price-part, .signal-price-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-price-probe { visibility: hidden; }
+.signal-price-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-price-digit span { display: block; }
+.signal-price-digit span span { height: 1em; }
+.signal-price-side { position: absolute; left: 0; top: 140px; font-size: 17px; line-height: 22px; white-space: nowrap; color: var(--quiet); }
+.signal-price-side b { display: block; font-weight: 600; color: var(--ink); }
+
+/* The floor is at 320px. Homes that fit stand on it, the others hang under it. */
+.signal-price-field { position: absolute; inset: 190px 0 auto; height: 200px; cursor: ew-resize; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.signal-price-field i { position: absolute; left: -2.5px; top: 0; width: 5px; height: 13px; background: var(--idle); pointer-events: none; }
+.signal-price-field .is-up { background: var(--c2); }
+.signal-price-pin { --surface: var(--c1); position: absolute; left: -32px; top: 388px; width: 64px; height: 44px; border-radius: 22px; background: var(--surface); font-weight: 600; line-height: 44px; text-align: center; cursor: ew-resize; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.signal-price-needle { position: absolute; left: -2.5px; top: 200px; width: 5px; height: 210px; border-radius: 2.5px; background: var(--c1); pointer-events: none; }
+.signal-price-unit { position: absolute; right: 24px; top: 399px; line-height: 22px; color: var(--quiet); pointer-events: none; transition: opacity calc(.16s / var(--speed)); }
+.signal-price-unit.is-under { opacity: 0; }
+
+/* The tabs are written twice. The second copy sits on the pill and is cut to its shape, so letters turn as it passes. */
+.signal-price-row { position: absolute; left: 20px; right: 20px; top: 446px; display: flex; gap: 8px; }
+.signal-price-tabs { --surface: var(--soft); position: relative; display: flex; flex: 1; height: 44px; border-radius: 22px; background: var(--surface); }
+.signal-price .signal-price-tab { flex: 1 1 auto; min-width: 44px; height: 44px; padding: 0 11px; border-radius: 22px; background: none; color: var(--quiet); font-size: 15px; font-weight: 560; line-height: 44px; text-align: center; white-space: nowrap; }
+.signal-price .signal-price-tab:hover { color: var(--ink); }
+.signal-price-chosen { --surface: var(--c2); position: absolute; inset: 0; display: flex; background: var(--surface); pointer-events: none; }
+.signal-price .signal-price-chosen .signal-price-tab { color: var(--ink); }
+.signal-price .signal-price-pool { --surface: var(--soft); height: 44px; padding: 0 15px; border-radius: 22px; background: var(--surface); font-size: 15px; font-weight: 560; line-height: 44px; white-space: nowrap; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.15s / var(--speed)); }
+.signal-price-pool span { color: var(--quiet); }
+.signal-price .signal-price-pool[aria-pressed=true] { --surface: var(--c2); }
+.signal-price .signal-price-go { --surface: var(--c1); position: absolute; left: 20px; right: 20px; bottom: 20px; height: 56px; border-radius: 28px; background: var(--surface); font-size: 19px; font-weight: 600; letter-spacing: -.02em; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.15s / var(--speed)); }
+.signal-price .signal-price-go.is-done { --surface: var(--c2); }
+.signal-price .signal-price-go:disabled { --surface: var(--soft); cursor: default; }
+.signal-price .signal-price-go:active, .signal-price .signal-price-pool:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-price :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.signal-price-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@container (max-width: 319px) {
+  .signal-price-pool span { display: none; }
+  .signal-price .signal-price-tab { padding: 0 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-price * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-price">
+  <section class="signal-price-card" aria-label="Filter homes by price">
+    <h3 class="signal-price-title"></h3>
+    <div class="signal-price-total" aria-hidden="true"></div>
+    <p class="signal-price-side" aria-hidden="true"></p>
+    <div class="signal-price-field"></div>
+    <i class="signal-price-needle"></i><i class="signal-price-needle"></i>
+    <span class="signal-price-unit">a night</span>
+    <div class="signal-price-pin is-low" role="slider" tabindex="0" aria-label="Lowest price a night"></div>
+    <div class="signal-price-pin is-high" role="slider" tabindex="0" aria-label="Highest price a night"></div>
+    <div class="signal-price-row">
+      <div class="signal-price-tabs" role="radiogroup" aria-label="Bedrooms"></div>
+      <button class="signal-price-pool" type="button"></button>
+    </div>
+    <button class="signal-price-go" type="button"></button>
+    <p class="signal-price-live" role="status"></p>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-price').forEach(root => {
+  // Every home: what a night costs, how many bedrooms, and 1 if it has a pool.
+  const homes = [[40,1,0],[50,2,0],[54,1,0],[62,2,0],[62,2,0],[65,2,1],[74,1,0],[75,2,0],[77,1,1],[78,1,1],[80,3,0],[82,1,0],[84,1,0],[86,2,0],[89,3,0],[90,2,0],[90,2,0],[95,1,0],[95,1,0],[95,2,0],[98,1,1],[98,1,0],[105,1,0],[108,2,1],[109,2,0],[112,1,0],[113,2,0],[115,2,1],[119,2,0],[120,1,0],[122,2,0],[123,2,1],[128,1,0],[129,3,1],[134,2,1],[134,2,0],[136,2,1],[145,1,0],[145,1,1],[145,1,1],[148,2,1],[148,2,0],[148,1,0],[148,2,1],[151,1,0],[155,3,1],[158,3,1],[159,2,1],[160,3,0],[160,3,0],[164,1,1],[173,3,1],[175,3,0],[179,2,0],[181,1,0],[187,1,0],[188,2,0],[195,3,0],[195,1,0],[195,1,1],[196,2,0],[198,3,0],[199,3,1],[203,2,1],[207,1,1],[208,3,1],[211,3,0],[211,1,1],[214,3,0],[221,3,1],[225,3,0],[231,3,0],[235,1,1],[239,3,0],[244,2,0],[245,2,0],[245,3,0],[248,3,1],[248,2,1],[257,2,1],[259,2,1],[264,2,0],[268,3,1],[273,2,1],[280,2,1],[286,3,1],[295,3,1],[297,2,1],[297,3,1],[299,3,0],[302,3,1],[312,2,1]];
+  const where = 'Lisbon', when = 'Jan 8 to 11', scale = { from: 40, to: 320, step: 10 }, sizes = ['Any', '1 bed', '2', '3']; // sizes are bedrooms
+  let price = [90, 200], beds = 0, pool = false, done = false;
+
+  const find = name => root.querySelector('.signal-price-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-price-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-price-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      const small = Math.min(1, room() / (x * size));
+      fit[jump ? 'set' : 'go'](small);
+      return x * size * small; // how wide it is now
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+
+  // ── What fits. Prices are counted in columns of the scale, and a pin stands on the edge between two of them.
+  const cols = (scale.to - scale.from) / scale.step, column = money => keep(Math.floor((money - scale.from) / scale.step), 0, cols - 1), money = n => '$' + (scale.from + n * scale.step);
+  const ends = price.map(n => (n - scale.from) / scale.step);
+  const fits = (h, swim = pool) => column(h[0]) >= ends[0] && column(h[0]) < ends[1] && (!beds || h[1] === beds) && (!swim || !!h[2]);
+  const card = find('card'), field = find('field'), side = find('side'), unit = find('unit'), swim = find('pool'), go = find('go'), needles = root.querySelectorAll('.signal-price-needle');
+  const strokes = homes.map(h => ({ el: make('i', 'home', field), col: column(h[0]), up: false, y: spring(0, .46, .16), long: spring(1, .3, .06) }));
+  const pins = [...root.querySelectorAll('.signal-price-pin')].map(el => ({ el, x: spring(0, .2, .06) })), rest = spring(1, .3, .06), wave = spring(1, 1.1, .02), beside = spring(0, .4, .06);
+  const total = counter(find('total'), () => card.clientWidth - 116);
+  const floor = 130, rise = 16, drop = 8; // a home that fits takes 16px of a column, one that does not takes 8
+  let pitch = 8, words = '';
+
+  /** Put every home over or under the floor. from is the column where the change began. */
+  function write(jump, from = -1) {
+    const how = jump ? 'set' : 'go', over = Array(cols).fill(0), under = Array(cols).fill(0);
+    let count = 0;
+    homes.forEach((h, i) => {
+      const s = strokes[i], up = fits(h), wait = from < 0 ? 0 : Math.abs(s.col - from) * .008 + over[s.col] * .012;
+      s.y[how](up ? floor - over[s.col]++ * rise : floor + 11 + under[s.col]++ * drop, wait);
+      s.long[how](up ? 1 : 0, wait); count += up;
+    });
+    pins.forEach((p, i) => {
+      const n = ends[i];
+      p.x[how](n); p.el.textContent = money(n);
+      p.el.setAttribute('aria-valuemin', scale.from); p.el.setAttribute('aria-valuemax', scale.to); p.el.setAttribute('aria-valuenow', scale.from + n * scale.step); p.el.setAttribute('aria-valuetext', `${money(n)}, ${count} homes`);
+    });
+    beside[how](30 + total.show(String(count), jump));
+    side.innerHTML = `<b>${count === 1 ? 'home' : 'homes'}</b>${done ? 'shown' : 'of ' + homes.length}`;
+    swim.innerHTML = `Pool <span>${homes.filter(h => fits(h, true)).length}</span>`; swim.setAttribute('aria-pressed', pool);
+    go.textContent = done ? 'Change' : count ? `Show ${count} home${count === 1 ? '' : 's'}` : 'No homes fit'; go.disabled = !count; go.classList.toggle('is-done', done);
+    rest[how](done ? 0 : 1);
+    words = `${count} homes from ${money(ends[0])} to ${money(ends[1])} a night`;
+  }
+  const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { from: scale.from + ends[0] * scale.step, to: scale.from + ends[1] * scale.step, bedrooms: beds || null, pool, homes: homes.flatMap((h, i) => fits(h) ? i : []) } }));
+  function change(from) { done = false; write(false, from); find('live').textContent = words; tell('change'); }
+  function pull(i, n) { // the pins never cross and always leave one column between them
+    n = i ? keep(n, ends[0] + 1, cols) : keep(n, 0, ends[1] - 1);
+    if (n !== ends[i]) { ends[i] = n; change(); }
+  }
+
+  // ── Bedrooms. The two sides of the pill are springs, and the side in front leaves first.
+  const tabs = find('tabs'), sides = [spring(0, .3, .14), spring(0, .3, .14)];
+  const buttons = sizes.map((name, i) => { const b = make('button', 'tab', tabs); b.type = 'button'; b.textContent = name; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', i ? `${i} bedroom${i > 1 ? 's' : ''}` : 'Any size'); return b; });
+  const chosen = make('div', 'chosen', tabs);
+  chosen.setAttribute('aria-hidden', 'true');
+  for (const name of sizes) make('span', 'tab', chosen).textContent = name;
+  function slide(jump) {
+    const b = buttons[beds], spots = [b.offsetLeft + 4, tabs.clientWidth - b.offsetLeft - b.offsetWidth + 4], ahead = spots[0] > sides[0].to ? 1 : 0;
+    sides.forEach((s, i) => jump ? s.set(spots[i]) : s.go(spots[i], i === ahead ? 0 : .045));
+    buttons.forEach((el, i) => { el.setAttribute('aria-checked', i === beds); el.tabIndex = i === beds ? 0 : -1; });
+  }
+  function choose(i) { if (i !== beds) { beds = i; slide(); change(ends[0]); } }
+  buttons.forEach((b, i) => {
+    b.addEventListener('click', () => choose(i));
+    b.addEventListener('keydown', e => {
+      const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!by) return;
+      e.preventDefault(); const next = (i + by + sizes.length) % sizes.length; buttons[next].focus(); choose(next);
+    });
+  });
+  swim.addEventListener('click', () => { pool = !pool; change(ends[0]); });
+  go.addEventListener('click', () => { done = !done; write(); if (done) { wave.set(0); wave.go(1); tell('apply'); } });
+
+  function draw() {
+    const wide = card.clientWidth, at = pins.map(p => 24 + p.x.x * pitch), crest = ends[0] - 4 + wave.x * (ends[1] - ends[0] + 8);
+    strokes.forEach(s => {
+      const x = 24 + (s.col + .5) * pitch, long = keep(s.long.x, 0, 1), up = s.y.x < floor + 5;
+      let aside = 0; for (const n of at) aside += 2 * Math.sign(x - n) * Math.exp(-(((x - n) / 9) ** 2)); // strokes make room for a needle
+      const hop = up ? 9 * Math.exp(-(((s.col - crest) / 1.7) ** 2)) : (1 - rest.x) * -26;
+      if (up !== s.up) { s.up = up; s.el.classList.toggle('is-up', up); }
+      s.el.style.transform = `translate(${x + aside}px,${s.y.x - 13 - hop}px)`; s.el.style.clipPath = `inset(${8 - 8 * long}px 0 0 round 2.5px)`; s.el.style.opacity = up ? 1 : rest.x;
+    });
+    // The prices stay side by side when their needles come close.
+    let mid = (at[0] + at[1]) / 2, apart = Math.max(at[1] - at[0], 69) / 2, shift = Math.max(0, 44 - mid + apart) - Math.max(0, mid + apart - wide + 44);
+    if (at[1] - at[0] >= 69) shift = 0;
+    pins.forEach((p, i) => {
+      p.spot = keep(mid + (i ? apart : -apart) + shift, 44, wide - 44);
+      p.el.style.transform = `translateX(${p.spot}px)`; needles[i].style.transform = `translateX(${at[i]}px)`;
+    });
+    unit.classList.toggle('is-under', pins[1].spot > wide - 122);
+    side.style.transform = `translateX(${beside.x}px)`;
+    chosen.style.clipPath = `inset(4px ${sides[1].x}px 4px ${sides[0].x}px round 18px)`;
+    total.draw();
+  }
+
+  // ── Hands. The picture may be shown scaled, so screen pixels are turned back into its own.
+  let held = null;
+  const spot = e => { const box = card.getBoundingClientRect(); return ((e.clientX - box.left) * card.clientWidth / box.width - 24) / pitch; };
+  function grab(e, el, i) { held = { i, off: i < 2 ? ends[i] - spot(e) : 0, at: spot(e), ends: [...ends] }; try { el.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } }
+  pins.forEach((p, i) => {
+    p.el.addEventListener('pointerdown', e => { if (e.button > 0) return; grab(e, p.el, i); });
+    p.el.addEventListener('keydown', e => {
+      const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -99, End: 99 }[e.key];
+      if (by) { e.preventDefault(); pull(i, ends[i] + by); }
+    });
+  });
+  field.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    const n = spot(e);
+    if (n > ends[0] && n < ends[1]) return grab(e, field, 2); // between the pins, so it moves both
+    const i = n < ends[0] ? 0 : 1; pull(i, Math.round(n)); grab(e, field, i);
+  });
+  card.addEventListener('pointermove', e => {
+    if (!held) return;
+    if (held.i < 2) return pull(held.i, Math.round(spot(e) + held.off));
+    const by = keep(Math.round(spot(e) - held.at), -held.ends[0], cols - held.ends[1]);
+    if (held.ends[0] + by !== ends[0]) { ends[0] = held.ends[0] + by; ends[1] = held.ends[1] + by; change(); }
+  });
+  for (const name of ['pointerup', 'pointercancel']) card.addEventListener(name, () => { held = null; });
+
+  find('title').innerHTML = `<b>${where}</b> ${when}`;
+  function size() { if (!card.clientWidth) return; pitch = (card.clientWidth - 48) / cols; slide(true); write(true); draw(); }
+  new ResizeObserver(size).observe(tabs);
+  size();
+});
+</script>

@@ -1,0 +1,354 @@
+<!--
+{
+  "name": "Slab upload",
+  "about": "A box to drop files into or choose them, with each file's progress and ways to stop, try again or remove it.",
+  "motion": "The block opens a gap for the file you hold, and once it lands a cut runs through it until the whole slab has changed color.",
+  "notes": [
+    "It sends upload for each file, with file, progress(0 to 1), done() and fail(reason). Call event.preventDefault() and report back with those.",
+    "Without that it plays a sample upload. It also sends stop and remove, with file.",
+    "A real press opens the file dialog. A press made by a script adds the sample files, because a page cannot open the dialog by itself."
+  ],
+  "tags": ["file upload", "dropzone", "drag and drop", "attach files", "progress", "uploader"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Plus and upload", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Finished file", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "press": ".slab-upload-choose", "then": 1500 },
+    { "press": ".slab-upload-choose", "then": 2700 },
+    { "press": ".slab-upload-file.is-lost .slab-upload-again", "then": 2200 },
+    { "press": "[data-remove='Kitchen.jpg']", "then": 900 },
+    { "press": "[data-remove='Guests 2026.csv']", "then": 1500 }
+  ] }
+}
+-->
+<style>
+.slab-upload {
+  --c1: #130D11;
+  --c2: #FFFFFF;
+  --surface: #D8FF3E;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-upload *, .slab-upload *::before { box-sizing: border-box; margin: 0; }
+.slab-upload-block { position: relative; height: 240px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-upload-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-upload-quiet { font-size: 14px; font-weight: 540; letter-spacing: -.012em; }
+.slab-upload-paint .slab-upload-quiet { color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift))); }
+.slab-upload-paint { border-radius: 6px; }
+.slab-upload-plus, .slab-upload-going, .slab-upload .slab-upload-again, .slab-upload .slab-upload-remove { --fill: var(--c1); }
+.slab-upload-came, .slab-upload .is-done .slab-upload-remove { --fill: var(--c2); }
+
+/* Every button is a slab. Its corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-upload-open { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.slab-upload button {
+  padding: 0; border: 0; border-radius: max(6px, var(--slab-upload-open)); font: inherit; letter-spacing: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation;
+  transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)), --slab-upload-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-upload button:hover { --slab-upload-open: 16px; } }
+.slab-upload button:is(:active, :focus-visible) { --slab-upload-open: 32px; }
+.slab-upload-file button:focus-visible, .slab-upload-choose:focus-visible .slab-upload-drop { outline: 3px solid; outline-offset: -7px; }
+.slab-upload .slab-upload-choose:focus-visible { outline: 0; }
+.slab-upload svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.7; }
+
+/* Two slabs, one button. The script makes it lower as files come in. */
+.slab-upload .slab-upload-choose { position: absolute; left: 0; top: 0; width: 100%; display: grid; grid: minmax(0, 1fr) / minmax(0, 1fr) 78px; gap: 3px; background: none; color: inherit; }
+.slab-upload-drop, .slab-upload-plus { position: relative; border-radius: max(6px, var(--slab-upload-open)); overflow: clip; }
+.slab-upload-plus { display: grid; place-items: center; }
+.slab-upload-title { position: absolute; left: 24px; top: var(--pad); font-size: 34px; line-height: 40px; letter-spacing: -.035em; }
+.slab-upload-hint { position: absolute; left: 24px; bottom: 21px; }
+.slab-upload-words { display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-upload-words span { grid-area: 1 / 1; white-space: nowrap; }
+
+/* The files. Each is drawn three times: on the page, as the slab that is on its way, and as the slab that came. */
+.slab-upload-list { position: absolute; left: 0; bottom: 0; width: 100%; overflow: hidden auto; clip-path: inset(3px 0 0 round 6px 6px 0 0); scrollbar-width: none; }
+.slab-upload-file, .slab-upload-gap { position: absolute; left: 0; width: 100%; height: 55px; }
+.slab-upload-gap { padding: 0 24px; line-height: 55px; }
+.slab-upload-slab { position: absolute; inset: 0 calc(55px + var(--cut) + min(3px, var(--cut))) 0 0; overflow: clip; }
+.slab-upload-slab > div { position: absolute; inset: 0 auto 0 0; width: calc(100cqw - 55px); padding: 9px 24px 0; line-height: 20px; }
+.slab-upload-name { max-width: 178px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slab-upload-far { position: absolute; right: 18px; top: 18px; }
+.slab-upload-file button { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 52px; height: 55px; overflow: clip; }
+.slab-upload .slab-upload-again { right: 55px; width: var(--cut); }
+.slab-upload-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) {
+  .slab-upload *, .slab-upload *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-upload">
+  <div class="slab-upload-block">
+    <button class="slab-upload-choose" type="button" aria-label="Choose files">
+      <span class="slab-upload-drop slab-upload-paint"><b class="slab-upload-title slab-upload-words"></b><small class="slab-upload-hint slab-upload-quiet"></small></span>
+      <span class="slab-upload-plus slab-upload-paint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></span>
+    </button>
+    <input class="slab-upload-pick" type="file" aria-label="Files" multiple hidden>
+    <div class="slab-upload-list"><p class="slab-upload-gap"></p></div>
+    <p class="slab-upload-said" aria-live="polite"></p>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-upload').forEach(root => {
+  const data = {
+    accept: ['pdf', 'jpg', 'csv'], most: 20, // megabytes
+    there: [{ name: 'Lease 2027.pdf', size: 1.2e6 }], // uploaded before
+    // What a press made by a script adds, one by one. The second loses its connection once, at 64 percent.
+    samples: [{ name: 'Kitchen.jpg', size: 4.1e6 }, { name: 'Guests 2026.csv', size: 2.6e6, lost: .64 }, { name: 'Floor plan.pdf', size: 3.3e6 }]
+  };
+
+  const SEAM = 3, INNER = 6, ROW = 58, MOST = ROW * 3; // a file and its seam, and how high the list gets before it scrolls
+  const $ = name => root.querySelector('.slab-upload-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-upload-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+  const sum = list => list.reduce((a, b) => a + b, 0);
+  const mega = n => (n / 1e6).toFixed(1);
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    if (!frame && !now) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const going = tick(dt), busy = springs().filter(s => calm.matches ? jump(s) : step(s, dt)).length;
+    draw();
+    frame = (busy || going) && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+
+  // ---- The files, the newest first ----
+  let files = [], held = 0, over = 0, next = 0; // how many files are held over the box
+  const gap = spring(0, 360, .8);
+  const springs = () => [gap, ...files.flatMap(f => [f.high, f.cut, f.full, f.again])];
+  const block = root.firstElementChild, choose = $('choose'), list = $('list'), pick = $('pick');
+  let W = 0, H = 0;
+
+  const icon = { again: 'M19.5 12.5A7.5 7.5 0 1 1 17 6.4L20 9M20 3v6h-6', remove: 'm6 6 12 12M18 6 6 18' };
+  function button(parent, name, press) {
+    const el = add(parent, 'button', `${name} paint`);
+    el.type = 'button';
+    el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon[name]}"/></svg>`;
+    on(el, 'click', press);
+    return el;
+  }
+  function make(file) {
+    const f = { file, state: '', p: 0, high: spring(), cut: spring(0, 300, 1), full: spring(0, 260, 1), again: spring(0, 300, .86) };
+    f.el = add(list, 'div', 'file');
+    f.el.setAttribute('role', 'group');
+    f.el.setAttribute('aria-label', file.name);
+    f.slab = add(f.el, 'div', 'slab');
+    f.layers = ['', 'going paint', 'came paint'].map((name, i) => {
+      const el = add(f.slab, 'div', name);
+      el.ariaHidden = i ? 'true' : null;
+      add(el, 'p', 'name', file.name);
+      return { el, note: add(el, 'p', 'quiet'), far: add(el, 'p', 'far') };
+    });
+    f.retry = button(f.el, 'again', () => { if (document.activeElement === f.retry) f.remove.focus({ preventScroll: true }); start(f); });
+    f.remove = button(f.el, 'remove', () => f.state === 'going' ? halt(f, 'stopped') : take(f));
+    f.retry.setAttribute('aria-label', `Try ${file.name} again`);
+    f.remove.dataset.remove = file.name;
+    return f;
+  }
+  function bring(list_) {
+    for (const file of list_) {
+      const f = make(file), kind = file.name.split('.').pop().toLowerCase().replace('jpeg', 'jpg');
+      files.unshift(f);
+      $('gap').after(f.el); // so the Tab key goes down the list too
+      jump(f.high, gap.x); // it takes the gap that is already open
+      jump(gap, 0);
+      f.high.to = ROW;
+      if (!data.accept.includes(kind)) halt(f, 'refused', `Not a ${say(data.accept)}`);
+      else if (file.size > data.most * 1e6) halt(f, 'refused', `Larger than ${data.most} MB`);
+      else start(f);
+    }
+    held = over = 0;
+    list.scrollTop = 0;
+    update();
+  }
+  const say = kinds => kinds.map(k => k.toUpperCase()).join(', ').replace(/, (?=\w+$)/, ' or ');
+  const send = (name, f, more) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, cancelable: true, detail: { file: f.file, ...more } }));
+
+  const reach = (f, p) => { f.p = p; f.cut.to = p * 100; };
+  function start(f) {
+    const turn = f.turn = {}, mine = act => value => { if (f.turn === turn && f.state === 'going') act(value); };
+    f.state = 'going';
+    reach(f, 0);
+    f.why = '';
+    f.own = !send('upload', f, { progress: mine(x => { reach(f, clamp(x, 0, 1)); wake(); }), done: mine(() => finish(f)), fail: mine(why => halt(f, 'lost', why)) });
+    update();
+  }
+  function halt(f, state, why = '') {
+    [f.state, f.why] = [state, why];
+    if (state === 'stopped') send('stop', f);
+    update();
+  }
+  function finish(f) {
+    f.state = 'done';
+    reach(f, 1);
+    update();
+  }
+  function take(f) {
+    const at = files.filter(f => f.state !== 'gone').indexOf(f), had = document.activeElement === f.remove;
+    f.state = 'gone';
+    send('remove', f);
+    update();
+    const left = files.filter(f => f.state !== 'gone');
+    if (had) (left[Math.min(at, left.length - 1)]?.remove || choose).focus({ preventScroll: true });
+  }
+  /** The sample upload: one more moment of it. Says whether anything is on its way. */
+  function tick(dt) {
+    let going = false;
+    for (const f of files) if (f.state === 'going' && !f.own && f.full.x > 60) {
+      going = true;
+      const before = f.p;
+      reach(f, Math.min(1, before + dt * 2.1e6 / f.file.size * (1.25 + Math.sin(before * 16)))); // now faster, now slower
+      if (f.p >= f.file.lost && !f.tried) { f.tried = true; reach(f, f.file.lost); halt(f, 'lost'); }
+      else if (f.p === 1) finish(f);
+    }
+    return going || files.some(f => f.state === 'going' && !f.own);
+  }
+
+  // ---- Drawing ----
+  const clip = (el, value) => { el.style.clipPath = value; };
+  function draw() {
+    for (const f of files) if (f.state === 'gone' && f.high.x < .5) f.el.remove();
+    files = files.filter(f => f.el.isConnected || f.state !== 'gone');
+
+    // The list is as high as its files, and the box above it takes the rest.
+    const sizes = files.map(f => Math.max(0, f.high.x)), all = Math.max(0, gap.x) + sum(sizes), past = Math.max(0, all - MOST);
+    const shown = Math.min(all, MOST - Math.min(26, past * .45)), top = H - shown; // the last one is cut off when there are more
+    choose.style.height = top + 'px';
+    choose.style.setProperty('--pad', Math.min(22, (top - 40) / 2) + 'px');
+    $('hint').style.visibility = top > 104 ? '' : 'hidden';
+    list.style.height = shown + 'px';
+    list.style.overflowY = all > shown + 1 ? 'auto' : 'clip';
+    $('gap').style.top = gap.x - ROW + SEAM + 'px';
+    $('gap').style.visibility = gap.x > 20 ? '' : 'hidden';
+
+    let y = Math.max(0, gap.x);
+    files.forEach((f, i) => {
+      const w = W - 55, seam = Math.min(SEAM, sizes[i]), x = f.cut.x / 100 * w, end = x + (w - x) * (f.full.x < 2 ? 0 : f.full.x / 100);
+      f.el.style.top = y + seam + 'px';
+      clip(f.el, `inset(0 0 ${ROW - Math.max(seam, sizes[i])}px)`);
+      y += sizes[i];
+      f.el.style.setProperty('--cut', Math.max(0, f.again.x) + 'px');
+      // What came lies left of the cut. What is on its way lies right of it, and is gone when it has stopped.
+      const [page, going, came] = f.layers;
+      clip(page.el, `inset(0 0 0 ${end}px)`);
+      clip(going.el, `inset(0 ${w - end}px 0 ${x}px round ${INNER}px)`);
+      clip(came.el, `inset(0 ${w - x}px 0 0 round ${x > w - 9 ? INNER : 0}px)`);
+      if (f.state === 'gone') return;
+
+      const percent = Math.round(f.cut.x), size = mega(f.file.size);
+      const note = f.why || { going: `${mega(f.file.size * f.cut.x / 100)} of ${size} MB`, stopped: `Stopped at ${percent}%`, lost: `Connection lost at ${percent}%` }[f.state] || `${size} MB`;
+      for (const { note: a, far: b } of f.layers) [a.textContent, b.textContent] = [note, f.state === 'going' ? `${percent}%` : ''];
+    });
+  }
+
+  // ---- Show the state ----
+  function update(now) {
+    gap.to = held ? ROW : 0;
+    if (held) $('gap').textContent = held > 1 ? `${held} files` : '1 file';
+    words($('title'), held ? 'Let go' : 'Drop files');
+    for (const f of files) {
+      const { state, file: { name } } = f, halted = state === 'stopped' || state === 'lost';
+      f.el.inert = state === 'gone';
+      f.high.to = f.el.inert ? 0 : ROW;
+      if (f.el.inert) continue; // it leaves as it was
+      f.full.to = halted || state === 'refused' ? 0 : 100;
+      f.again.to = halted ? 52 : 0;
+      f.retry.inert = !halted;
+      f.el.classList.toggle('is-lost', state === 'lost');
+      f.el.classList.toggle('is-done', state === 'done');
+      f.remove.setAttribute('aria-label', `${state === 'going' ? 'Stop' : 'Remove'} ${name}`);
+      if (f.said !== state && !now) $('said').textContent = { done: `${name} is uploaded`, lost: `${name} lost its connection`, stopped: `${name} has stopped`, refused: `${name}: ${f.why}` }[state] || '';
+      f.said = state;
+    }
+    wake(now);
+  }
+
+  // ---- Mouse, touch and keyboard ----
+  let hand = false; // whether a person pressed, or a script
+  for (const type of ['pointerdown', 'mousedown', 'keydown']) on(choose, type, e => { hand = !e.key || 'Enter '.includes(e.key); });
+  on(choose, 'click', () => {
+    if (hand) pick.click();
+    else bring([data.samples[next++ % data.samples.length]]);
+    hand = false;
+  });
+  on(pick, 'change', () => { bring([...pick.files]); pick.value = ''; });
+
+  const hold = n => { if (held !== n) { held = n; update(); } };
+  const isFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  on(block, 'dragenter', e => { if (isFiles(e)) { over++; hold(e.dataTransfer.items?.length || 1); } });
+  on(block, 'dragover', e => { if (isFiles(e)) e.preventDefault(); });
+  on(block, 'dragleave', e => { if (isFiles(e) && --over < 1) { over = 0; hold(0); } });
+  on(block, 'drop', e => { if (isFiles(e)) { e.preventDefault(); bring([...e.dataTransfer.files]); } });
+
+  const lay = () => {
+    [W, H] = [block.clientWidth, block.clientHeight];
+    update(true);
+  };
+  pick.accept = data.accept.map(k => '.' + k).join();
+  $('hint').textContent = `${say(data.accept)}, up to ${data.most} MB`;
+  files = data.there.map(make);
+  for (const f of files) { f.state = 'done'; reach(f, 1); }
+  lay();
+  new ResizeObserver(lay).observe(block);
+});
+</script>

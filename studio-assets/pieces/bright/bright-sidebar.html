@@ -1,0 +1,282 @@
+<!--
+{
+  "name": "Bright sidebar",
+  "about": "An app sidebar with sections, counts and a person at the foot, and the page it opens. Drag its edge or press the arrow to close it to icons.",
+  "motion": "The page is one sheet of hot color that reaches into the sidebar as the chosen row. Its edge comes in like a wall, eats the words from the right, pushes the counts onto their icons, and the page grows into the room it wins.",
+  "notes": [
+    "Your sections and pages are at the top of the script. A page with `count` carries its number in the sidebar as well.",
+    "Drag the edge or the arrow, press the arrow, or use the left and right arrow keys on it.",
+    "It sends `change` with { page, open } when somebody goes to another page or opens or closes the sidebar. Replace the page on the right with your own and place it from `--wall`."
+  ],
+  "tags": ["sidebar", "side navigation", "app shell", "menu", "collapse", "drawer", "nav rail"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "First page", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Last page", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Sidebar", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Name", "type": "text", "max": 9 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": ".bright-sidebar-knob", "by": [-152, 0], "ms": 1300, "then": 1200 },
+      { "press": "[data-page=Stock]", "then": 1300 },
+      { "press": "[data-page=Mail]", "then": 1300 },
+      { "press": ".bright-sidebar-knob", "then": 1300 },
+      { "press": "[data-page=Ana]", "then": 1300 },
+      { "press": "[data-page=Orders]", "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.bright-sidebar {
+  --c1: #ff7ad1;
+  --c2: #ffb84a;
+  --surface: #2a0f3d;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden; /* parts that wait outside the card add nothing to the page */
+  max-width: 358px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.bright-sidebar-card {
+  --at: 0; /* 0 is the first page, 1 is the last */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  --on: color(from var(--accent) var(--words));
+  /* A fill on the hot color steps away from its words: darker under white, lighter under black. */
+  --dim: calc(1.4 - .8 * var(--lit));
+  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim)) calc(y * var(--dim)) calc(z * var(--dim)));
+  --wall: 224px; /* where the sidebar ends and the page begins */
+  position: relative;
+  height: 580px;
+  border-radius: 44px;
+  clip-path: inset(0 round 44px);
+  background: var(--surface);
+  color: var(--ink);
+}
+.bright-sidebar p { margin: 0; white-space: nowrap; }
+
+/* The sidebar is drawn twice. The second set lies on the hot color, which is cut to the page and the chosen row. */
+.bright-sidebar-draw { position: absolute; inset: 0; pointer-events: none; }
+.bright-sidebar-draw > * { position: absolute; left: 0; }
+.bright-sidebar-draw b { position: absolute; left: 72px; top: 0; font-size: 30px; font-weight: 700; line-height: 54px; letter-spacing: -.04em; white-space: nowrap; }
+.bright-sidebar-draw svg { position: absolute; left: 23px; top: 15px; width: 26px; height: 26px; fill: currentColor; }
+.bright-sidebar-draw .bright-sidebar-face { left: 16px; top: 8px; width: 40px; height: 40px; border-radius: 20px; background: currentColor; }
+.bright-sidebar-face path { fill: var(--surface); }
+.bright-sidebar-draw h3 { left: 23px; margin: 0; color: var(--mute); font-size: 15px; font-weight: 600; line-height: 20px; }
+.bright-sidebar-count { position: absolute; left: 0; top: 16px; min-width: 24px; height: 24px; box-sizing: border-box; padding: 0 5px; border-radius: 12px; background: var(--bar); box-shadow: 0 0 0 3px var(--surface); color: color(from var(--bar) var(--words)); font-size: 13px; font-weight: 700; line-height: 24px; text-align: center; }
+
+.bright-sidebar-hot { position: absolute; inset: 0; background: var(--accent); color: var(--on); }
+.bright-sidebar-hot .bright-sidebar-face path { fill: var(--accent); }
+.bright-sidebar-hot .bright-sidebar-count { background: var(--well); box-shadow: 0 0 0 3px var(--accent); color: color(from var(--well) var(--words)); }
+
+/* The page. All pages lie one below the other on a few wheels that turn together. */
+.bright-sidebar-sum { position: absolute; left: 0; bottom: 280px; width: 100%; height: 126px; transform-origin: 0 100%; }
+.bright-sidebar-sum div { position: absolute; left: 0; overflow: hidden; }
+.bright-sidebar-sum div:first-child { left: -2px; top: 0; width: 110px; height: 80px; font-size: 80px; font-weight: 700; line-height: 80px; letter-spacing: -.045em; }
+.bright-sidebar-sum div:last-child { top: 84px; width: 140px; height: 42px; font-weight: 700; line-height: 21px; }
+.bright-sidebar-list div { position: absolute; left: 84px; right: 16px; height: 56px; overflow: hidden; background: var(--well); color: color(from var(--well) var(--words)); }
+.bright-sidebar-list p { display: flex; justify-content: space-between; height: 56px; padding: 0 22px; line-height: 56px; }
+.bright-sidebar-list b { font-weight: 700; }
+
+/* What you press lies on top, without a drawing of its own. */
+.bright-sidebar button { position: absolute; margin: 0; border: 0; padding: 0; background: none; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.bright-sidebar-go { left: 12px; width: calc(var(--wall) - 18px); height: 56px; border-radius: 28px; }
+.bright-sidebar .bright-sidebar-go[aria-current] { color: var(--on); }
+.bright-sidebar button:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
+.bright-sidebar-edge { position: absolute; left: calc(var(--wall) - 10px); top: 0; width: 20px; height: 100%; cursor: ew-resize; touch-action: none; }
+.bright-sidebar .bright-sidebar-knob { left: calc(var(--wall) - 12px); top: 16px; width: 56px; height: 56px; border-radius: 28px; cursor: ew-resize; touch-action: none; }
+.bright-sidebar-knob svg { display: block; width: 24px; height: 24px; margin: 0 auto; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.bright-sidebar-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .bright-sidebar-knob { transition: none; } }
+</style>
+
+<section class="bright-sidebar" aria-label="Bakery">
+  <div class="bright-sidebar-card">
+    <div class="bright-sidebar-draw" aria-hidden="true">
+      <p class="bright-sidebar-name" style="top: 16px">
+        <svg viewBox="0 0 24 24"><path d="M12 12V1a5.5 5.5 0 0 1 0 11zM12 12h11a5.5 5.5 0 0 1-11 0zM12 12v11a5.5 5.5 0 0 1 0-11zM12 12H1a5.5 5.5 0 0 1 11 0z"/></svg>
+        <b data-edit="title">Mill Lane</b>
+      </p>
+    </div>
+    <div class="bright-sidebar-hot">
+      <div class="bright-sidebar-draw" aria-hidden="true"></div>
+      <div class="bright-sidebar-sum" aria-hidden="true"><div></div><div></div></div>
+      <div class="bright-sidebar-list" aria-hidden="true"></div>
+    </div>
+    <nav aria-label="Pages"></nav>
+    <div class="bright-sidebar-edge"></div>
+    <button class="bright-sidebar-knob" type="button" aria-label="Sidebar" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <output class="bright-sidebar-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-sidebar').forEach(root => {
+  // Your sections and pages. `number` and `says` are the large words on the page, `rows` the lines under them.
+  const sections = {
+    Shop: [
+      { name: 'Orders', count: 12, number: 12, says: ['orders', 'to pack'], rows: [['Ines Ortiz', '9:40'], ['Paul Marten', '10:15'], ['Hotel Linde', '10:30'], ['Dora Klein', '11:00']], icon: '<path d="M4 3h16a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3.5 11h17v7.5a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5zM9.8 13.2a1.3 1.3 0 0 0 0 2.6h4.4a1.3 1.3 0 0 0 0-2.6z" fill-rule="evenodd"/>' },
+      { name: 'Stock', count: 4, number: 4, says: ['things', 'run low'], rows: [['Rye flour', '6 kg'], ['Butter', '2 kg'], ['Yeast', '9'], ['Cake boxes', '40']], icon: '<rect x="7.5" y="2" width="9" height="9" rx="2"/><rect x="2" y="13" width="9" height="9" rx="2"/><rect x="13" y="13" width="9" height="9" rx="2"/>' },
+      { name: 'Sales', number: 86, says: ['sold', 'today'], rows: [['Rye loaf', '31'], ['Croissant', '28'], ['Baguette', '16'], ['Seed cake', '11']], icon: '<rect x="2" y="13" width="5.6" height="9" rx="1.8"/><rect x="9.2" y="8" width="5.6" height="14" rx="1.8"/><rect x="16.4" y="2" width="5.6" height="20" rx="1.8"/>' }
+    ],
+    Team: [
+      { name: 'Staff', number: 4, says: ['people', 'on shift'], rows: [['Ana', '6:00'], ['Ben', '6:00'], ['Mira', '8:30'], ['Oskar', '11:00']], icon: '<circle cx="8.5" cy="7" r="4.6"/><path d="M1 21.5a7.5 7.5 0 0 1 15 0z"/><circle cx="17.8" cy="9" r="3.4"/><path d="M18 21.5h5a5.6 5.6 0 0 0-7.3-6.8 9.5 9.5 0 0 1 2.3 6.8z"/>' },
+      { name: 'Mail', count: 7, number: 7, says: ['letters', 'unread'], rows: [['Rosa Lind', '9:12'], ['Flour mill', '8:50'], ['City market', '8:05'], ['Leo Brandt', '7:41']], icon: '<path d="M4.6 3.5h14.8a2.6 2.6 0 0 1 2.4 1.7L12 12 2.2 5.2a2.6 2.6 0 0 1 2.4-1.7zM2 8.2l10 6.9 10-6.9v9.3a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z"/>' }
+    ],
+    '': [ // the person at the foot
+      { name: 'Ana', number: 29, says: ['hours', 'this week'], rows: [['Monday', '8 h'], ['Tuesday', '7 h'], ['Wednesday', '8 h'], ['Thursday', '6 h']] }
+    ]
+  };
+  const pages = Object.values(sections).flat();
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-sidebar-' + name), px = n => n.toFixed(2) + 'px';
+  const part = n => Math.min(1, Math.max(0, n)); // kept between 0 and 1
+  const card = $('card'), hot = $('hot'), sum = $('sum'), list = $('list'), knob = $('knob'), edge = $('edge'), nav = root.querySelector('nav');
+  const OPEN = 224, SHUT = 72, H = 580;
+  let page = 0, open = true, W = 340, held = null, moved = false;
+
+  // Draw the sidebar on both layers, and lay the buttons over it.
+  const layers = root.querySelectorAll('.bright-sidebar-draw'), buttons = [], rows = [];
+  let y = 100;
+  layers[1].append($('name').cloneNode(true));
+  for (const [title, group] of Object.entries(sections)) {
+    if (title) { layers[0].insertAdjacentHTML('beforeend', `<h3 style="top: ${y}px">${title}</h3>`); y += 26; } else y = 508;
+    for (const { name, icon, count } of group) {
+      const drawing = `<p style="top: ${y}px">${icon ? `<svg viewBox="0 0 24 24">${icon}</svg>` : '<svg class="bright-sidebar-face" viewBox="0 0 40 40"><path d="M20 8a7.5 7.5 0 1 1 0 15 7.5 7.5 0 0 1 0-15zM5 42a15 15 0 0 1 30 0z"/></svg>'}<b>${name}</b>${count ? `<span class="bright-sidebar-count">${count}</span>` : ''}</p>`;
+      layers.forEach(layer => layer.insertAdjacentHTML('beforeend', drawing));
+      nav.insertAdjacentHTML('beforeend', `<button class="bright-sidebar-go" type="button" data-page="${name}" aria-label="${name}${count ? ', ' + count : ''}" style="top: ${y}px"></button>`);
+      buttons.push(nav.lastChild); rows.push(y);
+      const i = rows.length - 1; nav.lastChild.addEventListener('click', () => visit(i));
+      y += 56;
+    }
+    y += 28;
+  }
+  const marks = [...root.querySelectorAll('.bright-sidebar-count')], names = [...root.querySelectorAll('.bright-sidebar-draw b')];
+  sum.firstChild.innerHTML = pages.map(({ number }) => `<p>${number}</p>`).join('');
+  sum.lastChild.innerHTML = pages.map(({ says }) => `<p>${says.join('<br>')}</p>`).join('');
+  list.innerHTML = [0, 1, 2, 3].map(i => `<div style="top: ${316 + i * 64}px">${pages.map(({ rows }) => `<p><b>${rows[i][0]}</b><span>${rows[i][1]}</span></p>`).join('')}</div>`).join('');
+
+  const wall = spring(OPEN), top = spring(rows[0]), bottom = spring(rows[0] + 56), at = spring(0);
+  const wheels = [sum.firstChild, sum.lastChild, ...list.children].map(el => ({ el, turn: spring(0), pitch: el === sum.firstChild ? 80 : el === sum.lastChild ? 42 : 56 }));
+
+  function tell() {
+    $('heard').textContent = `${pages[page].name}, ${pages[page].number} ${pages[page].says.join(' ')}`;
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { page: pages[page].name, open } }));
+  }
+  function visit(i) {
+    if (i === page) return;
+    const down = i > page, y = rows[i];
+    page = i;
+    // The front edge is quicker than the back one, so the row stretches toward its goal.
+    go(top, y, down ? .36 : .24, down ? .1 : .04); go(bottom, y + 56, down ? .24 : .36, down ? .04 : .1); go(at, i / (pages.length - 1), .4, 0);
+    wheels.forEach(({ turn }, n) => go(turn, i, .42, .06, n * .025));
+    mark(); tell();
+  }
+  function mark() { buttons.forEach((button, i) => { if (i === page) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); }); }
+  function fold(next) {
+    const news = open !== next;
+    open = next; knob.setAttribute('aria-expanded', open); go(wall, open ? OPEN : SHUT, .4, .1);
+    if (news) tell();
+  }
+
+  function paint() {
+    const w = wall.x, shut = part((OPEN - w) / (OPEN - SHUT)), t = top.x, b = Math.max(bottom.x, t + 48);
+    card.style.setProperty('--wall', px(w)); card.style.setProperty('--at', part(at.x).toFixed(3));
+    // One shape: the page, less the arrow that reaches into it, and the chosen row that reaches out of it.
+    const r = 28, f = 16;
+    hot.style.clipPath = `path("M${w} 0A${f} ${f} 0 0 0 ${w + f} ${f}h${44 - f - r}a${r} ${r} 0 0 1 0 ${2 * r}h${r - 44 + f}a${f} ${f} 0 0 0 ${-f} ${f}V${t - f}a${f} ${f} 0 0 1 ${-f} ${f}H${12 + r}a${r} ${(b - t) / 2} 0 0 0 0 ${b - t}H${w - f}a${f} ${f} 0 0 1 ${f} ${f}V${H}H${W}V0z")`;
+    layers[1].style.clipPath = `inset(0 ${px(W - w)} 0 0)`;
+    // The wall pushes the counts along, and at the end they ride on their icons.
+    for (const el of marks) el.style.transform = `translate(${px(w - 14 + 9 * shut - el.offsetWidth)}, ${px(-15 * part((shut - .7) / .3))})`;
+    for (const el of names) { const mark = el.nextElementSibling; el.style.clipPath = `inset(0 ${px(el.offsetWidth + 72 - w + (mark ? mark.offsetWidth + 20 : 0))} 0 0)`; }
+    const near = (W - OPEN - 28) / 88; // the page starts at the size that fits and grows with its room
+    sum.style.transform = `translateX(${px(w + 16)}) scale(${(near + (1.75 - near) * shut).toFixed(4)})`;
+    for (const { el, turn, pitch } of wheels) for (const line of el.children) line.style.transform = `translateY(${px(-turn.x * pitch)})`;
+    for (const el of list.children) el.style.clipPath = `inset(0 0 0 ${px(w - SHUT)} round 28px)`;
+    knob.firstChild.style.rotate = `${180 * shut}deg`;
+  }
+
+  // The edge follows the pointer and locks open or shut when it is let go.
+  for (const el of [knob, edge]) {
+    el.addEventListener('pointerdown', event => {
+      if (event.button) return;
+      held = { x: event.clientX, from: wall.x, way: 0 }; moved = false;
+      try { el.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+    });
+    el.addEventListener('pointermove', event => {
+      if (!held) return;
+      const by = event.clientX - held.x; if (!moved && Math.abs(by) < 4) return;
+      const goal = held.from + by, past = goal > OPEN ? goal - OPEN : Math.min(0, goal - SHUT); // it gives a little beyond both ends
+      moved = true; held.way = held.way * .6 + (goal - (held.at ?? goal)) * .4; held.at = goal;
+      put(wall, Math.min(OPEN, Math.max(SHUT, goal)) + 14 * past / (40 + Math.abs(past))); wake();
+    });
+    for (const type of ['pointerup', 'pointercancel']) el.addEventListener(type, () => {
+      if (held && moved) fold(Math.abs(held.way) > 2 ? held.way > 0 : wall.x > (OPEN + SHUT) / 2);
+      held = null;
+    });
+  }
+  knob.addEventListener('click', event => { if (!event.detail || !moved) fold(!open); });
+  knob.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault(); fold(event.key === 'ArrowRight');
+  });
+
+  // Start, and measure again when the width or the typeface changes.
+  function measure() { W = card.clientWidth; paint(); }
+  mark(); measure();
+  new ResizeObserver(measure).observe(card);
+  new ResizeObserver(measure).observe(names[0]);
+});
+</script>

@@ -1,0 +1,240 @@
+<!--
+{
+  "name": "Bright add to basket",
+  "about": "A product you add to the basket, up to twelve. The button is the pack: whatever you add drops into it and takes its place in the row.",
+  "motion": "The can drops into the button, a new one lands, and the row in the pack moves up to make room. Take one out and it climbs back. The price rolls.",
+  "notes": [
+    "The price of one and the most you can add are at the top of the script. Set `count` there to what is in the basket already.",
+    "The can is one drawing of 84 by 146 made from the three colors. Put your own product in its place, and let it be no wider than the button.",
+    "Press and hold to add or take out quickly. It sends `change` with { count, total }."
+  ],
+  "tags": ["add to basket", "add to cart", "quantity", "stepper", "product card", "shop", "price"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "First can", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Can and button", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Product", "type": "text", "max": 18 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".bright-add-more", "then": 900 },
+      { "press": ".bright-add-more", "then": 900 },
+      { "hold": ".bright-add-more", "ms": 2000, "then": 1200 },
+      { "hold": ".bright-add-less", "ms": 2600, "then": 1200 },
+      { "press": ".bright-add-more", "then": 900 },
+      { "press": ".bright-add-more", "then": 700 },
+      { "press": ".bright-add-more", "then": 1200 }
+    ]
+  }
+}
+-->
+<style>
+.bright-add {
+  --c1: #0d0b14;
+  --c2: #1a2bff;
+  --surface: #c9f53a;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden; /* parts that wait outside the card add nothing to the page */
+  max-width: 358px;
+  font: 700 30px/36px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.04em;
+}
+.bright-add-card { position: relative; height: 240px; border-radius: 44px; clip-path: inset(0 round 44px); background: var(--surface); color: var(--ink); }
+
+/* The words. Every digit and the line under the price are strips behind a window. */
+.bright-add-title { position: absolute; left: 28px; top: 22px; margin: 0; font-size: 17px; font-weight: 600; line-height: 20px; letter-spacing: -.02em; white-space: nowrap; }
+.bright-add-price { position: absolute; left: 25px; top: 38px; font-size: 94px; line-height: 1; letter-spacing: 0; }
+.bright-add-price i { position: absolute; left: 0; top: 0; width: 1em; height: 1em; font-style: normal; }
+.bright-add-price b { display: block; font-weight: inherit; }
+.bright-add-line { position: absolute; left: 28px; top: 126px; width: 140px; height: 36px; overflow: hidden; white-space: nowrap; }
+.bright-add-line span { position: absolute; left: 0; top: 0; line-height: 34px; }
+
+/* The can stands behind the button, so it can drop into it. This window ends halfway down the button. */
+.bright-add-shelf { position: absolute; right: 16px; top: 0; width: 84px; height: 196px; overflow: hidden; }
+.bright-add-shelf svg { position: absolute; left: 0; top: 28px; width: 84px; height: 146px; fill: var(--c2); }
+.bright-add-shelf .rim { fill: var(--ink); }
+.bright-add-shelf .edge { fill: color-mix(in oklab, var(--c2) 72%, var(--ink)); }
+.bright-add-shelf .light { fill: color-mix(in oklab, var(--c2) 72%, #fff); }
+.bright-add-shelf .fruit { fill: var(--surface); }
+.bright-add-shelf .cut { fill: none; stroke: var(--c2); stroke-width: 3.5; }
+
+/* The pack. */
+.bright-add-pack i { position: absolute; left: 80px; top: 168px; height: 56px; background: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at, 0) * 100%)); }
+.bright-add button { position: absolute; top: 168px; height: 56px; margin: 0; border: 0; padding: 0; border-radius: 28px; font: inherit; font-size: 19px; line-height: 55px; letter-spacing: -.03em; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; transition: scale calc(.18s / var(--speed)); }
+.bright-add button:active { scale: .94; }
+.bright-add button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-add button svg { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px; fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; }
+.bright-add-less { left: 16px; width: 56px; background: var(--bar); color: color(from var(--bar) var(--words)); }
+.bright-add-more { right: 16px; width: 84px; overflow: hidden; background: var(--c2); color: color(from var(--c2) var(--words)); }
+.bright-add-more span { position: absolute; inset: 0; }
+.bright-add-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .bright-add button { transition: none; } }
+</style>
+
+<section class="bright-add" aria-label="Add to basket">
+  <div class="bright-add-card">
+    <p class="bright-add-title" data-edit="title">Lime soda</p>
+    <div class="bright-add-price" aria-hidden="true"></div>
+    <div class="bright-add-line" aria-hidden="true"></div>
+    <div class="bright-add-shelf" aria-hidden="true">
+      <svg viewBox="0 0 84 146">
+        <path class="edge" d="M17 6h50q3 10 12 16 3 2 3 6H2q0-4 3-6 9-6 12-16zM2 122h80q0 4-3 7l-8 11H13l-8-11q-3-3-3-7z"/>
+        <path d="M2 27h80v96H2z"/>
+        <svg x="2" y="27" width="80" height="96">
+          <circle class="fruit" cx="56" cy="50" r="40"/>
+          <circle class="cut" cx="56" cy="50" r="33"/>
+          <path class="cut" d="M56 17v66M23 50h66M32.7 26.7l46.6 46.6M79.3 26.7L32.7 73.3"/>
+        </svg>
+        <rect class="light" x="8" y="33" width="6" height="84" rx="3"/>
+        <rect class="rim" x="14" y="0" width="56" height="8" rx="4"/>
+        <rect class="rim" x="11" y="138" width="62" height="8" rx="4"/>
+      </svg>
+    </div>
+    <div class="bright-add-pack" aria-hidden="true"></div>
+    <button class="bright-add-less" type="button" aria-label="Take one out"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
+    <button class="bright-add-more" type="button"><span>Add</span><span><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></span><span>Full</span></button>
+    <output class="bright-add-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-add').forEach(root => {
+  // The price of one, the most you can add, and how many are in the pack.
+  const each = 4, most = 12;
+  let count = 3;
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-add-' + name), px = n => n.toFixed(2) + 'px';
+  const part = n => Math.min(1, Math.max(0, n)); // kept between 0 and 1
+  const card = $('card'), less = $('less'), more = $('more');
+  const GAP = 3, DROP = 184; // between two in the pack, and from one can to the next
+  const drop = spring(count), sign = spring(0), wide = spring(84);
+
+  // The two cans are one endless strip.
+  const cans = [$('shelf').firstElementChild]; cans.push(cans[0].cloneNode(true)); $('shelf').append(cans[1]);
+  const pack = Array.from({ length: most }, () => { $('pack').insertAdjacentHTML('beforeend', '<i></i>'); return { el: $('pack').lastChild, room: spring(0) }; });
+  $('line').innerHTML = Array.from({ length: most + 1 }, (_, n) => `<span>${n ? n + (n > 1 ? ' cans' : ' can') : 'a can'}</span>`).join('');
+  const lines = [...$('line').children], signs = [...more.querySelectorAll('span')], turn = spring(count);
+
+  // The price: a dollar sign, then hundreds, tens and units. Every digit turns the short way round.
+  const em = {}, pen = document.createElement('canvas').getContext('2d');
+  $('price').innerHTML = '<i>$</i>' + '<i><b>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>0</b></i>'.repeat(3);
+  const cells = [...$('price').children].slice(1).map(el => ({ el, room: spring(0), turn: spring(0) }));
+
+  /** Bring everything to the count. */
+  function arrange(move) {
+    const text = String(Math.max(1, count) * each).padStart(3, ' '), space = card.clientWidth - 32 - 56 - 84 - 16;
+    move(drop, count, .5, .16); move(turn, count, .36, .1);
+    move(sign, count ? count === most ? 2 : 1 : 0, .36, .1);
+    move(wide, count ? 84 : card.clientWidth - 32, .42, .08);
+    pack.forEach(({ room }, i) => move(room, i < count ? (space - GAP * (count - 1)) / count : 0, .4, .12, move === go && i < count ? .05 : 0));
+    cells.forEach(({ room, turn }, i) => {
+      const used = text[i] !== ' ', digit = used ? +text[i] : 0;
+      move(turn, turn.to + ((digit - turn.to) % 10 + 15) % 10 - 5, .4 + (2 - i) * .03, .12);
+      move(room, used ? em[digit] : 0, .34, .06);
+    });
+  }
+  function say() {
+    less.disabled = !count; more.setAttribute('aria-disabled', count === most);
+    more.setAttribute('aria-label', count ? count === most ? 'The pack is full' : 'One more' : 'Add');
+    $('heard').textContent = count ? `${count} in the basket, $${count * each}` : 'Nothing in the basket';
+  }
+  function change(by) {
+    const next = Math.min(most, Math.max(0, count + by));
+    if (next === count) return false;
+    count = next; if (!count && less.matches(':focus')) more.focus();
+    say(); arrange(go);
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { count, total: count * each } }));
+    return true;
+  }
+
+  // One press is one can. Hold, and they follow each other.
+  for (const [button, by] of [[less, -1], [more, 1]]) {
+    let timer = 0, held = false;
+    const again = () => { if (!root.isConnected) return; held = true; if (change(by)) timer = setTimeout(again, 150); };
+    const stop = () => clearTimeout(timer);
+    button.addEventListener('pointerdown', event => { if (event.button) return; stop(); held = false; timer = setTimeout(again, 420); });
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(type, stop);
+    button.addEventListener('contextmenu', event => event.preventDefault());
+    button.addEventListener('click', event => { stop(); if (!held || !event.detail) change(by); held = false; });
+  }
+
+  function paint() {
+    const fall = drop.x - Math.floor(drop.x);
+    cans.forEach((can, i) => { can.style.transform = `translateY(${px((fall - i) * DROP)})`; });
+    lines.forEach((el, i) => { el.style.transform = `translateY(${px((i - turn.x) * 50)})`; });
+    signs.forEach((el, i) => { el.style.transform = `translateY(${px((i - sign.x) * 56)})`; });
+    more.style.width = px(wide.x); less.style.visibility = count || wide.x < card.clientWidth - 90 ? '' : 'hidden';
+    const space = card.clientWidth - 32 - 56 - 84 - 16;
+    let x = 0;
+    for (const { el, room } of pack) {
+      const w = Math.max(0, room.x);
+      el.style.display = w < .5 ? 'none' : '';
+      el.style.transform = `translateX(${px(x)})`; el.style.width = px(w); el.style.borderRadius = px(Math.min(28, w / 2));
+      el.style.setProperty('--at', part((x + w / 2) / space).toFixed(3));
+      x += w + GAP * part(w / 6);
+    }
+    x = em.$;
+    for (const { el, room, turn } of cells) {
+      const open = Math.max(0, room.x);
+      el.style.transform = `translateX(${x.toFixed(4)}em)`;
+      el.style.clipPath = `inset(.08em ${(1 - open - .05).toFixed(3)}em .06em -.02em)`; el.style.visibility = open < .02 ? 'hidden' : '';
+      el.firstChild.style.transform = `translateY(${-((turn.x % 10 + 10) % 10).toFixed(4)}em)`;
+      x += open;
+    }
+  }
+
+  // Start, and measure again when the width or the typeface changes.
+  function measure() {
+    pen.font = '700 200px ' + getComputedStyle(root).fontFamily;
+    for (const char of '0123456789$') em[char] = pen.measureText(char).width / 200 - .036;
+    arrange(put); paint();
+  }
+  say(); measure();
+  new ResizeObserver(measure).observe(card);
+  new ResizeObserver(measure).observe(lines[1]); // its width follows the typeface
+});
+</script>

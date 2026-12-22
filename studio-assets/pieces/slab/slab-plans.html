@@ -1,0 +1,454 @@
+<!--
+{
+  "name": "Slab plan builder",
+  "about": "A price you put together yourself: homes, people and extras, paid by the month or by the year.",
+  "motion": "Every choice is a slab as tall as what it costs, so the wall and the total beside it rise and drop together, and Start grows over the whole block.",
+  "notes": [
+    "Prices, counts and extras are in the data object at the top of the script. Everything shown is worked out from them.",
+    "It sends change with every choice and start when the plan is started, with homes, people, extras, yearly, month and today, the sum to charge.",
+    "A slab is never lower than a finger needs, and only very small and very large plans are drawn to another scale."
+  ],
+  "tags": ["pricing", "plan builder", "pricing calculator", "subscription", "add-ons", "checkout", "monthly yearly"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 660],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Start", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Price", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "press": "[data-add='reports']", "then": 1100 },
+    { "press": ".slab-plans-term:nth-child(1)", "then": 1200 },
+    { "press": ".slab-plans-term:nth-child(2)", "then": 1300 },
+    { "press": ".slab-plans-start", "then": 2600 },
+    { "press": ".slab-plans-back", "then": 1000 },
+    { "press": "[data-drop='reports']", "then": 1500 }
+  ] }
+}
+-->
+<style>
+.slab-plans {
+  --c1: #FFE14A;
+  --c2: #FFFFFF;
+  --surface: #1746FF;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-plans *, .slab-plans *::before { box-sizing: border-box; margin: 0; }
+.slab-plans-block { position: relative; height: 580px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.slab-plans-view, .slab-plans-page { position: absolute; inset: 0; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-plans-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-plans-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+.slab-plans-paint { border-radius: 6px; }
+.slab-plans .slab-plans-start, .slab-plans-chosen, .slab-plans-done { --fill: var(--c1); }
+.slab-plans-total, .slab-plans-brick .slab-plans-paint { --fill: var(--c2); }
+
+/* Every button is a slab. Its corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-plans-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-plans button {
+  padding: 0; border: 0; border-radius: max(6px, var(--slab-plans-open)); font: inherit; letter-spacing: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation;
+  transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)), --slab-plans-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-plans button:hover { --slab-plans-open: 16px; } }
+.slab-plans button:is(:active, :focus-visible) { --slab-plans-open: 32px; }
+.slab-plans button:focus-visible, .slab-plans-terms:has(:focus-visible) .is-on { outline: 3px solid; outline-offset: -7px; }
+.slab-plans svg { display: block; flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.7; }
+
+/* The script gives these a top and a height. --pad keeps the words in the middle of a low slab and at the top of a high one. */
+.slab-plans-terms, .slab-plans-total, .slab-plans-offer, .slab-plans-brick { position: absolute; overflow: clip; }
+.slab-plans-terms, .slab-plans-total { left: 0; width: calc((100% - 3px) * .5165); }
+.slab-plans-offer, .slab-plans-brick { right: 0; width: calc((100% - 3px) * .4835); }
+
+/* By the month or by the year: drawn twice, and a clip decides which drawing shows. */
+.slab-plans-terms > div { position: absolute; inset: 0; display: grid; grid: minmax(0, 1fr) / 1fr 1fr; gap: 3px; }
+.slab-plans-chosen { pointer-events: none; }
+.slab-plans-term { position: relative; display: block; border-radius: 32px; }
+.slab-plans-term b, .slab-plans-term small { position: absolute; left: 28px; white-space: nowrap; }
+.slab-plans-term b { top: var(--pad); font-size: 34px; font-weight: 640; line-height: 36px; letter-spacing: -.035em; }
+.slab-plans-term small { bottom: 24px; }
+
+/* What it costs in all */
+.slab-plans-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-plans-words span { grid-area: 1 / 1; white-space: nowrap; }
+.slab-plans-each { position: absolute; left: 28px; top: var(--pad); }
+.slab-plans-figure { position: absolute; left: 28px; right: 28px; bottom: 11px; height: 1.1em; margin-left: -.035em; font-size: 118px; font-weight: 720; font-stretch: 112%; line-height: 1.1; letter-spacing: 0; transform-origin: 0 90%; }
+.slab-plans-slot { position: absolute; left: 0; top: 0; height: 1.1em; font-style: normal; transition: transform calc(.44s / var(--speed)) var(--spring), opacity calc(.2s / var(--speed)); }
+.slab-plans-slot.is-digit { clip-path: inset(0 -.1em); }
+.slab-plans-slot.is-digit::before { content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; display: block; white-space: pre; transform: translateY(calc(var(--digit, 0) * -1.1em)); transition: transform calc(.56s / var(--speed)) var(--spring); }
+.slab-plans-probe { position: absolute; width: max-content; visibility: hidden; font-size: 200px; }
+.slab-plans-probe i { display: inline-block; font-style: normal; }
+
+/* What you could add, and the wall of what you did */
+.slab-plans .slab-plans-row { display: flex; gap: 12px; padding: var(--pad) 20px 0; overflow: clip; font-size: 19px; line-height: 24px; white-space: nowrap; }
+.slab-plans-row > :nth-child(2) { margin-left: auto; }
+.slab-plans-row .slab-plans-about { position: absolute; left: 20px; top: calc(var(--pad) + 27px); line-height: 17px; }
+.slab-plans-brick > * { position: relative; }
+.slab-plans-brick { display: grid; grid: minmax(0, 1fr) / minmax(0, 1fr) 52px 52px; gap: 3px; }
+.slab-plans-brick .slab-plans-row:has(+ :last-child) { grid-column: span 2; }
+.slab-plans-brick button { display: grid; place-items: center; overflow: clip; }
+/* What cannot be had is a missing slab. */
+.slab-plans-brick button:disabled { background: none; color: inherit; opacity: .62; }
+
+.slab-plans .slab-plans-start { position: absolute; left: 0; bottom: 0; width: 100%; height: 64px; text-align: center; }
+.slab-plans .slab-plans-start[inert] { background: none; color: transparent; }
+
+/* The plan lies ready behind Start, which opens over the block like a window. */
+.slab-plans-page { display: grid; grid: 64px minmax(0, 1fr) / 360fr 337fr; gap: 3px; }
+.slab-plans-since { padding: 0 28px; line-height: 64px; }
+.slab-plans .slab-plans-back { text-align: center; }
+.slab-plans-done { grid-column: span 2; display: flex; flex-direction: column; justify-content: space-between; padding: 27px 28px 26px; }
+.slab-plans-done li { display: block; font-size: 52px; font-weight: 720; font-stretch: 112%; line-height: 1.1; letter-spacing: -.045em; }
+.slab-plans-list { padding: 0; }
+.slab-plans-bill { font-size: 25px; line-height: 1.2; letter-spacing: -.035em; text-wrap: balance; }
+
+@container (max-width: 640px) {
+  .slab-plans-block { height: 660px; }
+  .slab-plans-terms, .slab-plans-total, .slab-plans-offer, .slab-plans-brick { left: 0; width: 100%; }
+  .slab-plans-term { display: grid; place-items: center; }
+  .slab-plans-term b { position: static; font-size: 17px; letter-spacing: -.02em; }
+  .slab-plans-term small { display: none; }
+  .slab-plans-each { left: 20px; }
+  .slab-plans-figure { left: 20px; bottom: 6px; font-size: 90px; }
+  .slab-plans .slab-plans-start { height: 60px; }
+  .slab-plans-page { grid: 60px minmax(0, 1fr) / minmax(0, 1fr) 132px; }
+  .slab-plans-since { padding: 0 20px; line-height: 60px; }
+  .slab-plans-done { padding: 20px 20px 22px; }
+  .slab-plans-done li { font-size: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slab-plans *, .slab-plans *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-plans">
+  <div class="slab-plans-block">
+    <div class="slab-plans-view">
+      <div class="slab-plans-terms"><div role="radiogroup" aria-label="Pay"></div><div class="slab-plans-chosen slab-plans-paint" aria-hidden="true"></div></div>
+      <div class="slab-plans-total slab-plans-paint">
+        <p class="slab-plans-each slab-plans-quiet slab-plans-words"></p>
+        <p class="slab-plans-figure" role="img" aria-live="polite"><span class="slab-plans-probe"></span></p>
+      </div>
+      <div class="slab-plans-offers"></div>
+      <div class="slab-plans-wall"></div>
+    </div>
+    <div class="slab-plans-page">
+      <p class="slab-plans-since slab-plans-paint">Your plan has started</p>
+      <button class="slab-plans-back slab-plans-paint" type="button">Change it</button>
+      <div class="slab-plans-done slab-plans-paint" aria-live="polite"><ul class="slab-plans-list"></ul><p class="slab-plans-bill"></p></div>
+    </div>
+    <button class="slab-plans-start slab-plans-paint" type="button">Start this plan</button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-plans').forEach(root => {
+  // Prices are for one month. Paid by the year, `free` months of the twelve cost nothing.
+  const data = {
+    today: '2026-12-21', yearly: true, free: 2,
+    counts: [
+      { id: 'homes', one: 'home', many: 'homes', price: 30, n: 3, most: 20 },
+      { id: 'people', one: 'person', many: 'people', price: 24, n: 2, most: 12 }
+    ],
+    extras: [
+      { id: 'site', name: 'Booking site', about: 'Your own page, with no commission', price: 48 },
+      { id: 'reports', name: 'Owner reports', about: 'Sent to every owner on the 1st', price: 42 },
+      { id: 'texts', name: 'Guest texts', about: 'Door codes and reminders by text', price: 36, on: true }
+    ]
+  };
+
+  const SEAM = 3, OUTER = 32, INNER = 6, SCALE = 1.7, LOW = 44; // pixels for a dollar, and the lowest slab
+  const $ = name => root.querySelector('.slab-plans-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-plans-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+  const sum = list => list.reduce((a, b) => a + b, 0);
+  const money = n => '$' + Math.round(n).toLocaleString('en-US');
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  // ---- Words that roll up one line, and a figure whose digits turn ----
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+  const figure = $('figure'), probe = $('probe'), widths = {}, slots = new Map(), wide = spring(1); // how large the figure can be
+  for (const c of '0123456789$,') add(probe, 'i', '', c);
+  function count(text) {
+    for (const i of probe.children) widths[i.textContent] = i.offsetWidth / 200 - .028;
+    let x = 0;
+    const place = new Map([...text].map((c, i) => [i ? text.length - i : '$', c])); // counted from the right, so thousands stay thousands
+    for (const [key, slot] of slots) if (!place.has(key)) {
+      slots.delete(key);
+      slot.style.opacity = 0;
+      setTimeout(() => slot.remove(), 300 / speed);
+    }
+    for (const [key, c] of place) {
+      const digit = c >= '0', at = `transform: translateX(${x}em)`;
+      if (!slots.has(key)) {
+        const slot = add(figure, 'i', 'slot', digit ? '' : c);
+        slot.classList.toggle('is-digit', digit);
+        slot.style.cssText = `${at}; opacity: 0`;
+        slot.offsetWidth; // draw it here once, so that it moves from here
+        slots.set(key, slot);
+      }
+      slots.get(key).style.cssText = `${at}; --digit: ${c}`;
+      x += widths[c];
+    }
+    figure.setAttribute('aria-label', text);
+    wide.to = 100 * Math.min(1, figure.clientWidth / x / parseFloat(getComputedStyle(figure).fontSize));
+  }
+
+  // ---- The plan ----
+  const icon = { less: 'M4 12h16', more: 'M12 4v16M4 12h16', drop: 'm6 6 12 12M18 6 6 18' };
+  const draws = (el, name) => { el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon[name]}"/></svg>`; };
+  const button = (parent, name, label, press) => {
+    const el = add(parent, 'button', name);
+    el.type = 'button';
+    el.setAttribute('aria-label', label);
+    on(el, 'click', press);
+    return el;
+  };
+  let yearly = data.yearly, started = false;
+  const { counts, extras } = data, items = [...counts, ...extras];
+  const wall = [...counts, ...extras.filter(e => e.on)]; // from the ground up: the newest is on top
+  const each = item => item.price * (yearly ? 12 - data.free : 12) / 12;
+  const cost = item => each(item) * (counts.includes(item) ? item.n : 1);
+
+  for (const item of items) {
+    const { id, name } = item, brick = add($('wall'), 'div', 'brick'), row = add(brick, 'div', 'row paint');
+    [item.brick, item.high] = [brick, spring()];
+    [item.name, item.sum, item.each] = ['words', 'words', 'about quiet'].map(part => add(row, 'span', part));
+    const tool = (icon, label, press) => { const el = button(brick, 'paint', label, press); draws(el, icon); return el; };
+    if (counts.includes(item)) {
+      item.less = tool('less', `One ${item.one} less`, () => set(item, -1));
+      item.more = tool('more', `One ${item.one} more`, () => set(item, 1));
+      item.less.dataset.less = item.more.dataset.more = id;
+      continue;
+    }
+    item.name.textContent = '';
+    add(item.name, 'span', '', name);
+    item.drop = tool('drop', `Take out ${name}`, () => { item.on = false; wall.splice(wall.indexOf(item), 1); changed(item.drop, item.offer); });
+    item.drop.dataset.drop = id;
+    item.offer = button($('offers'), 'offer row paint', '', () => { item.on = true; wall.push(item); changed(item.offer, item.drop); });
+    item.offer.dataset.add = id;
+    item.share = spring(item.on ? 0 : 100);
+    add(item.offer, 'span', '', name);
+    item.price$ = add(item.offer, 'span', 'words');
+    draws(add(item.offer, 'span'), 'more');
+    add(item.offer, 'small', 'about quiet', item.about);
+  }
+  const rest = { offer: add($('offers'), 'p', 'offer row paint', 'Every extra is in'), share: spring() }; // when there is nothing left to add
+  const offers = [...extras, rest];
+
+  const start = spring(0, 430, .84), end = spring(0, 820, .84); // the two edges of the term that is chosen
+  const grow = spring(0, 300, .9); // how far Start has grown
+  const springs = () => [start, end, wide, grow, ...items.map(i => i.high), ...offers.map(o => o.share)];
+
+  const block = root.firstElementChild, [terms, chosen] = $('terms').children;
+  let W = 0, H = 0, FOOT = 64, narrow = false;
+  [['Monthly', 'Stop any time'], ['Yearly', `${data.free} months free`]].forEach(([name, note], i) => {
+    const el = button(terms, 'term paint', `${name}, ${note}`, () => { yearly = !!i; changed(); });
+    el.setAttribute('role', 'radio');
+    for (const parent of [el, add(chosen, 'span', 'term')]) { add(parent, 'b', '', name); add(parent, 'small', 'about quiet', note); }
+  });
+
+  // ---- Drawing ----
+  const clip = (el, value) => { el.style.clipPath = value; };
+  function put(el, top, height, text = 24) {
+    el.style.top = top + 'px';
+    el.style.height = Math.max(0, height) + 'px';
+    el.style.visibility = height > .5 || !el.inert ? '' : 'hidden';
+    el.style.setProperty('--pad', Math.min(20, (height - text) / 2) + 'px');
+    for (const about of el.querySelectorAll('.slab-plans-about')) about.style.visibility = height > 72 ? '' : 'hidden'; // room for two lines
+  }
+  function draw() {
+    // The wall, from the ground up. Its top is the seam that runs through the whole block.
+    const ground = H - FOOT - SEAM;
+    let y = ground;
+    for (const item of [...items.filter(i => !wall.includes(i)), ...wall].sort((a, b) => a.level - b.level)) {
+      const h = Math.max(0, item.high.x);
+      put(item.brick, y - h, h);
+      y -= h + Math.min(SEAM, h);
+    }
+    const top = y + SEAM, total = narrow ? 126 : ground - top, over = narrow ? y - total : top;
+    put($('total'), over, total, narrow ? 92 : 60);
+    figure.style.transform = `scale(${Math.min(wide.x / 100, narrow ? 1 : (total - 64) / 105)})`;
+
+    // What you could still add shares the room above it.
+    let at = narrow ? 63 : 0;
+    const share = (over - at) / sum(offers.map(o => Math.max(0, o.share.x)));
+    for (const { offer, share: { x } } of offers) {
+      put(offer, at, Math.max(0, x) * share - SEAM);
+      at += Math.max(0, x) * share;
+    }
+
+    const h = narrow ? 60 : top - SEAM, w = terms.clientWidth, [l, r] = [start.x, end.x].map(x => x / 100 * (w + SEAM));
+    put($('terms'), 0, h, 36);
+    clip(chosen, `inset(0 ${w + SEAM - r}px 0 ${l}px round ${OUTER}px)`);
+    clip(terms, `path("M0 0H${Math.max(0, l - SEAM)}V${h}H0ZM${r} 0H${w}V${h}H${r}Z")`);
+
+    // The window opens from Start to the whole block, with a seam above it.
+    const g = grow.x / 100, edge = (H - FOOT) * (1 - g), round = INNER + (OUTER - INNER) * clamp(g * 4, 0, 1);
+    $('page').style.visibility = g > 0 || started ? '' : 'hidden'; // hidden, it could not keep the focus
+    clip($('page'), `inset(${edge}px 0 0 0 round ${round}px ${round}px 0 0)`);
+    clip($('view'), g > 0 ? `inset(0 0 ${H - edge + SEAM}px 0)` : 'none');
+  }
+
+  // ---- Show the state ----
+  function update(now) {
+    const costs = wall.map(cost), month = sum(costs), left = extras.filter(e => !e.on).length;
+    // As tall as what it costs. Only a very small plan and a very large one are drawn to another scale.
+    const above = Math.max(LOW, left * (LOW + SEAM) - SEAM), room = H - FOOT - 2 * SEAM - (narrow ? 63 + above + SEAM + 126 : Math.max(60, above)) - SEAM * (wall.length - 1);
+    let scale = SCALE;
+    const high = () => costs.map(c => Math.max(LOW, c * scale));
+    while (sum(high()) < 150) scale += .01;
+    while (sum(high()) > room && scale > .02) scale -= .01;
+    items.forEach(i => { i.high.to = 0; });
+    high().forEach((h, i) => { wall[i].high.to = h; wall[i].level = i; });
+
+    for (const item of items) {
+      const inside = wall.includes(item);
+      item.brick.inert = !inside;
+      words(item.sum, money(cost(item)));
+      if (item.offer) {
+        item.offer.inert = inside;
+        item.share.to = inside ? 0 : 100;
+        words(item.price$, money(cost(item)));
+        item.offer.setAttribute('aria-label', `Add ${item.name.textContent}, ${money(cost(item))} a month`);
+        continue;
+      }
+      words(item.name, `${item.n} ${item.n > 1 ? item.many : item.one}`);
+      item.each.textContent = `${money(each(item))} each`;
+      item.less.disabled = item.n < 2;
+      item.more.disabled = item.n === item.most;
+    }
+    rest.share.to = left ? 0 : 100;
+    rest.offer.inert = !!left;
+    words($('each'), yearly ? `A month, billed ${money(month * 12)} a year` : 'A month');
+    count(money(month));
+
+    [...terms.children].forEach((el, i) => {
+      el.setAttribute('aria-checked', !!i === yearly);
+      el.tabIndex = !!i === yearly ? 0 : -1;
+      chosen.children[i].classList.toggle('is-on', !!i === yearly);
+    });
+    [start.k, end.k] = yearly ? [430, 820] : [820, 430]; // the edge in front is the quick one
+    [start.to, end.to] = yearly ? [50, 100] : [0, 50];
+    grow.to = started ? 100 : 0;
+    $('view').inert = $('start').inert = started;
+    $('page').inert = !started;
+    wake(now);
+  }
+  function send(name) {
+    const month = sum(wall.map(cost)), [homes, people] = counts.map(c => c.n);
+    root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { homes, people, extras: extras.filter(e => e.on).map(e => e.id), yearly, month, today: yearly ? month * 12 : month } }));
+  }
+  /** Shows the new plan. What was pressed may be gone now, so the focus moves along. */
+  function changed(old, next) {
+    const had = old && document.activeElement === old;
+    update();
+    if (had) { (next.parentElement.style.visibility = next.style.visibility = ''); next.focus({ preventScroll: true }); }
+    send('change');
+  }
+  function set(item, by) {
+    item.n = clamp(item.n + by, 1, item.most);
+    changed();
+  }
+  function turn(open) {
+    const [old, next] = open ? ['start', 'back'] : ['back', 'start'], had = document.activeElement === $(old);
+    started = open;
+    if (open) {
+      const month = sum(wall.map(cost)), again = new Date(data.today);
+      if (yearly) again.setUTCFullYear(again.getUTCFullYear() + 1); else again.setUTCMonth(again.getUTCMonth() + 1);
+      $('list').textContent = '';
+      for (const item of wall) add($('list'), 'li', '', item.name.lastElementChild.textContent);
+      $('bill').textContent = `${money(yearly ? month * 12 : month)} is paid today, and again on ${again.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' })}.`;
+    }
+    update();
+    $('page').style.visibility = '';
+    if (had) $(next).focus({ preventScroll: true });
+  }
+
+  // ---- Mouse, touch and keyboard ----
+  on($('start'), 'click', () => { turn(true); send('start'); });
+  on($('back'), 'click', () => turn(false));
+  on(terms, 'keydown', e => {
+    if (!/^Arrow/.test(e.key)) return;
+    e.preventDefault();
+    yearly = !yearly;
+    changed();
+    terms.children[+yearly].focus({ preventScroll: true });
+  });
+
+  const lay = () => {
+    [W, H, FOOT] = [block.clientWidth, block.clientHeight, $('start').offsetHeight];
+    narrow = W <= 640;
+    update(true);
+  };
+  items.forEach((item, i) => { item.level = i; });
+  lay();
+  new ResizeObserver(lay).observe(block);
+});
+</script>

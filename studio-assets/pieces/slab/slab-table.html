@@ -1,0 +1,394 @@
+<!--
+{
+  "name": "Slab table booking",
+  "about": "Book a table: choose how many you are and a time, and see from above the table you will sit at.",
+  "motion": "The table gets longer as people are added and each chair slides out from under it, a second table joins past ten, and Book grows into the confirmation.",
+  "notes": [
+    "The day, the times and the largest party for each time are in the data object at the top of the script.",
+    "A time that is too full for your party is a missing slab, and Book waits until a time fits.",
+    "Drag sideways over the table, press plus and minus, or use the arrow keys.",
+    "It sends book with people, tables, time and day."
+  ],
+  "tags": ["book a table", "restaurant reservation", "party size", "stepper", "time picker", "number of guests"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 600],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Table", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Chairs", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "press": ".slab-table-more", "then": 900 },
+    { "drag": ".slab-table-room", "by": [120, 0], "ms": 1900, "then": 1300 },
+    { "press": ".slab-table-times > :first-child > :nth-child(6)", "then": 1000 },
+    { "press": ".slab-table-book", "then": 2800 },
+    { "press": ".slab-table-change", "then": 900 },
+    { "drag": ".slab-table-room", "by": [-140, 0], "ms": 1500, "then": 700 },
+    { "press": ".slab-table-times > :first-child > :nth-child(4)", "then": 1300 }
+  ] }
+}
+-->
+<style>
+.slab-table {
+  --c1: #130D0B;
+  --c2: #FFFFFF;
+  --surface: #FF4C1F;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-table *, .slab-table *::before { box-sizing: border-box; margin: 0; }
+.slab-table-block { display: grid; grid: minmax(0, 1fr) 198px / minmax(0, 1fr); gap: 3px; position: relative; height: 580px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-table-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-table-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+.slab-table-paint { border-radius: 6px; }
+
+/* Every button is a slab. Its corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-table-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-table button {
+  padding: 0; border: 0; border-radius: max(6px, var(--slab-table-open)); font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation;
+  transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)), --slab-table-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-table button:hover { --slab-table-open: 16px; } }
+.slab-table button:is(:active, :focus-visible) { --slab-table-open: 32px; }
+.slab-table button:focus-visible, .slab-table-times:has(:focus-visible) .is-on, .slab-table-room:focus-visible .slab-table-top:first-of-type { outline: 3px solid; outline-offset: -7px; }
+.slab-table button svg { display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.7; }
+
+/* What cannot be had is a missing slab. */
+.slab-table button:disabled { background: none; color: inherit; opacity: .62; cursor: default; }
+
+/* The room from above. The floor has holes for the table and the chairs, 3px larger than they are.
+   A chair that is not needed is under the table. */
+.slab-table-room { --fill: var(--surface); position: relative; cursor: ew-resize; touch-action: pan-y; outline: 0; }
+.slab-table-floor { position: absolute; inset: 0; width: 100%; height: 100%; }
+.slab-table-floor > rect { fill: var(--surface); }
+.slab-table-floor > g { fill: var(--c2); }
+.slab-table-floor mask g { stroke: #000; stroke-width: 6; stroke-linejoin: round; }
+.slab-table-head { position: absolute; left: 24px; top: 24px; background: none; }
+.slab-table-title { margin-top: 3px; font-size: 34px; line-height: 1.15; letter-spacing: -.035em; }
+.slab-table-top { --fill: var(--c1); position: absolute; left: 0; top: 0; display: grid; place-items: center; overflow: clip; font-size: 104px; font-weight: 720; font-stretch: 112%; line-height: 1; letter-spacing: -.04em; }
+.slab-table-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-table-words span { grid-area: 1 / 1; white-space: nowrap; }
+
+/* The choices */
+.slab-table-choose { position: absolute; left: 0; right: 0; bottom: 0; height: 198px; display: grid; grid: 64px 64px 64px / 1fr 1fr; gap: 3px; }
+.slab-table-times { grid-column: 1 / 3; position: relative; }
+.slab-table-times > div { position: absolute; inset: 0; display: grid; grid: minmax(0, 1fr) / repeat(6, minmax(0, 1fr)); gap: 3px; }
+.slab-table-times .slab-table-chosen { --fill: var(--c2); pointer-events: none; }
+.slab-table-chosen span { display: grid; place-items: center; border-radius: 32px; }
+.slab-table .slab-table-book { --fill: var(--c1); position: absolute; left: 0; bottom: 0; width: 100%; height: 64px; }
+.slab-table .slab-table-book[inert] { background: none; color: transparent; opacity: 1; }
+
+/* The confirmation lies ready behind Book, which opens over the choices like a window. */
+.slab-table-page { position: absolute; left: 0; right: 0; bottom: 0; height: 198px; display: grid; grid: minmax(0, 1fr) 64px / minmax(0, 1fr); gap: 3px; }
+.slab-table-page > * { --fill: var(--c1); }
+.slab-table-booked { position: relative; padding: 17px 24px 0; line-height: 1.25; }
+.slab-table-booked b { display: block; margin-left: -2px; font-size: 52px; font-weight: 720; font-stretch: 112%; line-height: 1; letter-spacing: -.045em; }
+.slab-table-booked p { margin-top: 7px; }
+.slab-table-booked svg { position: absolute; right: 22px; top: 17px; fill: none; stroke: currentColor; stroke-width: 2.7; }
+
+@container (max-width: 480px) and (min-width: 350px) {
+  .slab-table-block { height: 600px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slab-table *, .slab-table *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-table">
+  <div class="slab-table-block">
+    <div class="slab-table-room" role="slider" tabindex="0" aria-label="How many of you" aria-valuemin="1" aria-valuemax="12">
+      <svg class="slab-table-floor" aria-hidden="true">
+        <mask maskUnits="userSpaceOnUse" x="0" y="0" width="999" height="999"><rect width="999" height="999" fill="#fff"/><g></g></mask>
+        <mask maskUnits="userSpaceOnUse" x="0" y="0" width="999" height="999"><rect width="999" height="999" fill="#fff"/><g></g></mask>
+        <rect width="100%" height="100%" rx="6"/>
+        <g></g>
+      </svg>
+      <div class="slab-table-tops" aria-hidden="true"></div>
+      <div class="slab-table-head slab-table-paint">
+        <p class="slab-table-day slab-table-quiet"></p>
+        <p class="slab-table-title"><span class="slab-table-words"></span></p>
+      </div>
+    </div>
+    <div class="slab-table-choose">
+      <button class="slab-table-less slab-table-paint" type="button" aria-label="One fewer"><svg width="24" height="24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
+      <button class="slab-table-more slab-table-paint" type="button" aria-label="One more"><svg width="24" height="24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+      <div class="slab-table-times"><div role="radiogroup" aria-label="Time"></div><div class="slab-table-chosen slab-table-paint" aria-hidden="true"></div></div>
+    </div>
+    <div class="slab-table-page">
+      <div class="slab-table-booked slab-table-paint" aria-live="polite"><b>Booked</b><p></p><svg width="48" height="48" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 13 6 6L21 6"/></svg></div>
+      <button class="slab-table-change slab-table-paint" type="button">Change it</button>
+    </div>
+    <button class="slab-table-book slab-table-paint" type="button"><span class="slab-table-words"></span></button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-table').forEach(root => {
+  const data = {
+    day: 'Monday 21 December',
+    when: 'Tonight',
+    people: 4,
+    time: '7:30',
+    hold: 15, // the minutes a table is kept
+    times: { '6:00': 12, '6:30': 8, '7:00': 2, '7:30': 6, '8:00': 10, '8:30': 12 } // the largest party that still fits
+  };
+
+  const SEAM = 3, OUTER = 32, INNER = 6, MOST = 12, DEEP = 41; // DEEP is how deep a chair is
+  const $ = name => root.querySelector('.slab-table-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-table-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+
+  let people = data.people, time = data.time, booked = false; // time is what was pressed last, whether or not it fits
+  const fits = () => people <= data.times[time], two = () => people > 10;
+
+  // ---- The room. A chair has a place, an angle and a width. A table has a middle, a width and a height. ----
+  const [holes, under, , chairs] = $('floor').children, key = 'slab-table-' + Math.random().toString(36).slice(2, 8);
+  holes.id = key + '-holes';
+  under.id = key + '-under';
+  holes.nextElementSibling.nextElementSibling.setAttribute('mask', `url(#${holes.id})`);
+  chairs.setAttribute('mask', `url(#${under.id})`);
+  const shapes = n => [holes.lastElementChild, n].map(g => g.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'path')));
+  const seats = Array.from({ length: MOST }, () => ({ paths: shapes(chairs), x: spring(0, 300, .74), y: spring(0, 300, .74), turn: spring(0, 300, .8), wide: spring() }));
+  const tables = [0, 1].map(() => ({ paths: shapes(under.lastElementChild), el: add($('tops'), 'div', 'top paint'), x: spring(0, 300, .8), wide: spring(0, 300, .8), high: spring(0, 300, .8), joint: spring(OUTER) }));
+  for (const t of tables) t.count = add(t.el, 'span', 'words');
+
+  const start = spring(0, 430, .84), end = spring(0, 820, .84), grow = spring(0, 300, .9);
+  const springs = () => [start, end, grow, ...seats.flatMap(s => [s.x, s.y, s.turn, s.wide]), ...tables.flatMap(t => [t.x, t.wide, t.high, t.joint])];
+  let W = 0, H = 0, Y = 0; // the room, and the middle of the table
+
+  /** Who sits where. Chairs keep their number, so the ones already there only move up. */
+  function seat() {
+    const [a, b] = tables, wide = [108, 108, 124, 124, 142, 142, 186, 186, 228, 228][people - 1] || (W - 35) / 2;
+    a.x.to = two() ? 16 + wide / 2 : W / 2;
+    b.x.to = two() ? W - 16 - wide / 2 : W + 40 + wide / 2; // or it waits outside
+    for (const t of tables) {
+      t.wide.to = wide;
+      t.high.to = people < 3 ? 108 : 124;
+      t.joint.to = two() ? INNER : OUTER;
+    }
+    const high = a.high.to, place = (i, x, y, turn, w = 46) => { [seats[i].x.to, seats[i].y.to, seats[i].turn.to, seats[i].wide.to] = [x, y, turn, w]; };
+    /** Seats along the top (-1) or the bottom (1) of a table, at even distances. The others are under it. */
+    const along = (t, side, list) => {
+      const here = list.filter(i => i < people), pitch = wide / here.length, out = high / 2 + SEAM + DEEP / 2;
+      here.forEach((i, n) => place(i, t.x.to + (n + .5) * pitch - wide / 2, Y + side * out, side < 0 ? two() * 360 * (i === 3) : 180, Math.min(46, pitch - SEAM)));
+      for (const i of list) if (i >= people) place(i, t.x.to + wide / 2 - 36, Y + side * (high / 2 - 30), side < 0 ? 0 : 180);
+    };
+    if (two()) {
+      along(a, -1, [3, 1, 4]);
+      along(a, 1, [0, 5, 7]);
+      along(b, -1, [6, 8, 11]);
+      along(b, 1, [9, 2, 10]);
+    } else {
+      along(a, -1, [1, 4, 6, 8]);
+      along(a, 1, [0, 5, 7, 9]);
+      along(b, -1, [11]);
+      along(b, 1, [10]);
+      const out = people > 2 ? wide / 2 + SEAM + DEEP / 2 : 20;
+      place(2, a.x.to + out, Y, 90);
+      place(3, a.x.to - (people > 3 ? out : 20), Y, 270);
+    }
+  }
+  /** A rectangle around its middle with four corners, as a path */
+  function rect(x, y, w, h, corners) {
+    const [a, b, c, d] = corners.map(r => Math.min(r, w / 2, h / 2)), arc = (r, dx, dy) => `a${r} ${r} 0 0 1 ${dx} ${dy}`;
+    return `M${x - w / 2 + a} ${y - h / 2}h${w - a - b}${arc(b, b, b)}v${h - b - c}${arc(c, -c, c)}h${c + d - w}${arc(d, -d, -d)}v${a + d - h}${arc(a, a, -a)}z`;
+  }
+
+  // ---- Drawing ----
+  const clip = (el, value) => { el.style.clipPath = value; };
+
+  function draw() {
+    for (const { paths, x, y, turn, wide } of seats) for (const path of paths) {
+      path.setAttribute('d', rect(0, 0, wide.x, DEEP, [20, 20, INNER, INNER]));
+      path.setAttribute('transform', `translate(${x.x} ${y.x}) rotate(${turn.x})`);
+    }
+    tables.forEach(({ paths, el, x, wide, high, joint }, i) => {
+      const j = joint.x, corners = i ? [j, OUTER, OUTER, j] : [OUTER, j, j, OUTER];
+      for (const path of paths) path.setAttribute('d', rect(x.x, Y, wide.x, high.x, corners));
+      Object.assign(el.style, { width: wide.x + 'px', height: high.x + 'px', transform: `translate(${x.x - wide.x / 2}px, ${Y - high.x / 2}px)`, borderRadius: corners.join('px ') + 'px' });
+    });
+
+    const [times, chosen] = $('times').children, [l, r] = [start.x, end.x].map(x => x / 100 * (W + SEAM));
+    clip(chosen, `inset(0 ${W + SEAM - r}px 0 ${l}px round ${OUTER}px)`);
+    clip(times, `path("M0 0H${Math.max(0, l - Math.min(SEAM, r - l))}V64H0ZM${r} 0H${W}V64H${r}Z")`);
+
+    // The window opens from Book over the choices.
+    const g = grow.x / 100, y = 134 * (1 - g), round = INNER + (OUTER - INNER) * clamp(g * 4, 0, 1);
+    $('page').style.visibility = g > 0 ? '' : 'hidden';
+    clip($('page'), `inset(${y}px 0 0 round ${round}px ${round}px 0 0)`);
+    clip($('choose'), g > 0 ? `inset(0 0 ${198 - y + SEAM}px)` : 'none');
+  }
+
+  // ---- Show the state ----
+  const [slots, second] = $('times').children;
+  Object.keys(data.times).forEach(t => {
+    const el = add(slots, 'button', 'time paint', t);
+    el.type = 'button';
+    el.setAttribute('role', 'radio');
+    on(el, 'click', () => { time = t; show(); });
+    add(second, 'span', '', t);
+  });
+  $('day').textContent = data.day;
+
+  function show(now) {
+    const room = $('room'), all = Object.keys(data.times), at = all.indexOf(time), ok = fits();
+    room.setAttribute('aria-valuenow', people);
+    room.setAttribute('aria-valuetext', `${people} ${people > 1 ? 'people' : 'person'}, ${two() ? 'two tables' : 'one table'}`);
+    room.setAttribute('aria-disabled', booked);
+    words(tables[0].count, `${two() ? 6 : people}`);
+    words(tables[1].count, `${Math.max(5, people - 6)}`);
+    words($('title').firstElementChild, `${booked ? 'Your' : 'Book'} ${two() ? 'two tables' : booked ? 'table' : 'a table'}`);
+    $('less').disabled = people === 1;
+    $('more').disabled = people === MOST;
+    all.forEach((t, i) => {
+      const el = slots.children[i], full = people > data.times[t];
+      el.disabled = full;
+      el.setAttribute('aria-label', full ? `${t}, too full for ${people}` : t);
+      el.setAttribute('aria-checked', ok && i === at);
+      el.tabIndex = i === (ok ? at : all.findIndex(t => people <= data.times[t])) ? 0 : -1;
+      second.children[i].classList.toggle('is-on', ok && i === at);
+    });
+    // The front edge is the quick one. A time that no longer fits closes up in its middle.
+    [start.k, end.k] = at * 100 / 6 > start.x ? [430, 820] : [820, 430];
+    [start.to, end.to] = (ok ? [at, at + 1] : [at + .5, at + .5]).map(x => x * 100 / 6);
+
+    $('book').disabled = !ok;
+    words($('book').firstElementChild, ok ? `Book ${people} at ${time}` : `Choose a time for ${people}`);
+    $('book').inert = $('choose').inert = booked;
+    $('page').inert = !booked;
+    grow.to = booked ? 100 : 0;
+    seat();
+    wake(now);
+  }
+  function set(n) {
+    n = clamp(n, 1, MOST);
+    if (booked || n === people) return;
+    people = n;
+    show();
+  }
+  function book() {
+    if (!fits() || booked) return;
+    const [h, m] = time.split(':'), until = h * 60 + +m + data.hold, had = $('book') === document.activeElement;
+    $('booked').children[1].innerHTML = '';
+    $('booked').children[1].append(`${data.when} at ${time}, ${two() ? 'two tables' : 'a table'} for ${people}.`, document.createElement('br'), `We hold ${two() ? 'them' : 'it'} until ${Math.floor(until / 60)}:${`${until % 60}`.padStart(2, 0)}.`);
+    booked = true;
+    // The chairs jump once and settle.
+    if (!calm.matches) seats.forEach(s => { if (s.y.to < Y) s.y.v -= 170; else if (s.y.to > Y) s.y.v += 170; else s.x.v += s.x.to > W / 2 ? 170 : -170; });
+    show();
+    $('page').style.visibility = '';
+    if (had) $('change').focus({ preventScroll: true });
+    root.dispatchEvent(new CustomEvent('book', { bubbles: true, detail: { people, tables: two() ? 2 : 1, time, day: data.day } }));
+  }
+
+  // ---- Mouse, touch and keyboard ----
+  for (const [name, other, by] of [['less', 'more', -1], ['more', 'less', 1]]) on($(name), 'click', () => {
+    const had = $(name) === document.activeElement;
+    set(people + by);
+    if (had && $(name).disabled) $(other).focus({ preventScroll: true });
+  });
+  on($('book'), 'click', book);
+  on($('change'), 'click', () => {
+    const had = $('change') === document.activeElement;
+    booked = false;
+    show();
+    if (had) $('book').focus({ preventScroll: true });
+  });
+  let from = null; // where a drag began: 20 pixels are one person
+  on($('room'), 'pointerdown', e => {
+    from = [e.clientX, people];
+    try { $('room').setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
+  });
+  on($('room'), 'pointermove', e => { if (from && e.buttons) set(from[1] + Math.round((e.clientX - from[0]) / 20)); });
+  for (const type of ['pointerup', 'pointercancel']) on($('room'), type, () => { from = null; });
+  on($('room'), 'keydown', e => {
+    const to = { ArrowLeft: people - 1, ArrowDown: people - 1, ArrowRight: people + 1, ArrowUp: people + 1, Home: 1, End: MOST }[e.key];
+    if (to !== undefined) { e.preventDefault(); set(to); }
+  });
+  on(slots, 'keydown', e => {
+    const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key], free = [...slots.children].filter(el => !el.disabled);
+    if (!by) return;
+    e.preventDefault();
+    const next = free.at((free.indexOf(e.target) + by) % free.length);
+    next.click();
+    next.focus({ preventScroll: true });
+  });
+
+  const lay = () => {
+    [W, H] = [$('room').clientWidth, $('room').clientHeight];
+    Y = Math.round(H / 2 + 40);
+    show(true);
+  };
+  lay();
+  new ResizeObserver(lay).observe($('room'));
+});
+</script>

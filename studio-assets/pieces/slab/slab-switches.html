@@ -1,0 +1,209 @@
+<!--
+{
+  "name": "Slab switches",
+  "about": "Three settings to turn on and off, each in plain words that say what happens while it is on.",
+  "motion": "The slab that says Off turns blue and grows through its row, the words change color exactly at the cut, and the row gets higher to say what is on.",
+  "notes": [
+    "The settings are in the array at the top of the script: a name, what happens while it is on, and whether it is on.",
+    "It sends change with name, on and settings, which holds the state of all of them.",
+    "Call event.preventDefault() in your listener to refuse a change. The switch then goes back."
+  ],
+  "tags": ["switch", "toggle", "settings", "preferences", "notifications", "on off"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "What is on", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Off button", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "press": ".slab-switches-row:nth-child(2)", "then": 1500 },
+    { "press": ".slab-switches-row:nth-child(1)", "then": 1100 },
+    { "press": ".slab-switches-row:nth-child(3)", "then": 1500 },
+    { "press": ".slab-switches-row:nth-child(1)", "then": 1100 },
+    { "press": ".slab-switches-row:nth-child(2)", "then": 900 },
+    { "press": ".slab-switches-row:nth-child(3)", "then": 1700 }
+  ] }
+}
+-->
+<style>
+.slab-switches {
+  --c1: #1F36FF;
+  --c2: #C3D1FF;
+  --surface: #FFFFFF;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-switches *, .slab-switches *::before { box-sizing: border-box; margin: 0; }
+.slab-switches-block { position: relative; height: 240px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-switches-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-switches-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+
+/* A row is one button of two slabs: the setting, and the switch that grows over it. The corners of both
+   open under the pointer, and all the way when pressed or on. */
+@property --slab-switches-open { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.slab-switches-row {
+  position: absolute; left: 0; width: 100%; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; touch-action: manipulation; outline: 0;
+  transition: --slab-switches-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-switches-row:hover { --slab-switches-open: 16px; } }
+.slab-switches-row:is(:active, :focus-visible, [aria-checked=true]) { --slab-switches-open: 32px; }
+.slab-switches-off, .slab-switches-on { position: absolute; top: 0; bottom: 0; left: 0; border-radius: max(6px, var(--slab-switches-open)); overflow: clip; }
+.slab-switches-on { --fill: var(--c2); left: auto; right: 0; transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)); }
+.slab-switches-row[aria-checked=true] .slab-switches-on { --fill: var(--c1); }
+.slab-switches-row:focus-visible .slab-switches-on { outline: 3px solid; outline-offset: -7px; }
+
+/* The words are drawn twice at the same place, once on each slab. --up runs from 0, off, to 1, on. */
+.slab-switches-sheet { position: absolute; top: 0; bottom: 0; left: 0; width: 100cqw; }
+.slab-switches-on .slab-switches-sheet { left: auto; right: 0; }
+.slab-switches-name, .slab-switches-means { position: absolute; left: 24px; top: 50%; white-space: nowrap; }
+.slab-switches-name { font-size: 25px; line-height: 30px; letter-spacing: -.035em; transform: translateY(calc(-15px - 12px * var(--up))) scale(calc(.76 + .24 * var(--up))); transform-origin: 0 50%; }
+.slab-switches-means { transform: translateY(7px); }
+.slab-switches-state { position: absolute; right: 0; top: calc(50% - 10px); width: 76px; display: grid; justify-content: center; }
+.slab-switches-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-switches-words span { grid-area: 1 / 1; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .slab-switches *, .slab-switches *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-switches">
+  <div class="slab-switches-block" role="group" aria-label="Settings"></div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-switches').forEach(root => {
+  // A setting: its name, what happens while it is on, and whether it is on.
+  const settings = [
+    { name: 'Daily summary', means: 'One email a day, at 8 am', on: true },
+    { name: 'Quiet hours', means: 'No alerts from 10 pm to 7 am', on: false },
+    { name: 'Sign in by code', means: 'We text you a code each time', on: true }
+  ];
+
+  const SEAM = 3, SWITCH = 76; // the switch while it is off
+  const $ = name => root.querySelector('.slab-switches-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-switches-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+
+  // ---- Every row has a height and a switch. The heights are shares, so the block is always full. ----
+  const block = root.firstElementChild, OFF = 100, ON = 164;
+  const rows = settings.map(setting => {
+    const el = add(block, 'button', 'row');
+    el.type = 'button';
+    el.setAttribute('role', 'switch');
+    el.setAttribute('aria-label', `${setting.name}. ${setting.means}`);
+    const [off, sheet] = ['off paint', 'on paint'].map(name => {
+      const slab = add(el, 'span', name), sheet = add(slab, 'span', 'sheet');
+      slab.setAttribute('aria-hidden', true);
+      add(sheet, 'span', 'name', setting.name);
+      return name === 'off paint' ? slab : sheet;
+    });
+    add(sheet, 'small', 'means quiet', setting.means);
+    const state = add(add(sheet, 'span', 'state'), 'span', 'words');
+    on(el, 'click', () => turn(setting));
+    return { el, off, over: sheet.parentElement, state, setting, high: spring(0, 300, .82), wide: spring(0, 300, .9) };
+  });
+  const springs = () => rows.flatMap(r => [r.high, r.wide]);
+
+  function draw() {
+    const W = block.clientWidth, H = block.clientHeight - SEAM * (rows.length - 1), all = rows.reduce((sum, r) => sum + r.high.x, 0);
+    let y = 0;
+    for (const { el, off, over, high, wide } of rows) {
+      const h = H * high.x / all, w = SWITCH + (W - SWITCH) * wide.x / 100;
+      el.style.top = y + 'px';
+      el.style.height = h + 'px';
+      el.style.setProperty('--up', clamp((high.x - OFF) / (ON - OFF), 0, 1.2));
+      over.style.width = w + 'px';
+      off.style.width = Math.max(0, W - w - SEAM) + 'px';
+      y += h + SEAM;
+    }
+  }
+  function show(now) {
+    for (const { el, state, setting, high, wide } of rows) {
+      el.setAttribute('aria-checked', setting.on);
+      words(state, setting.on ? 'On' : 'Off');
+      high.to = setting.on ? ON : OFF;
+      wide.to = setting.on ? 100 : 0;
+    }
+    wake(now);
+  }
+  function turn(setting) {
+    setting.on = !setting.on;
+    const detail = { name: setting.name, on: setting.on, settings: Object.fromEntries(settings.map(s => [s.name, s.on])) };
+    if (!root.dispatchEvent(new CustomEvent('change', { bubbles: true, cancelable: true, detail }))) setting.on = !setting.on;
+    show();
+  }
+  show(true);
+  new ResizeObserver(() => wake(true)).observe(block);
+});
+</script>

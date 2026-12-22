@@ -1,0 +1,387 @@
+<!--
+{
+  "name": "Slab survey",
+  "about": "A form asked one question at a time, with big answers, everything you said in view, and a clear summary at the end.",
+  "motion": "The answer you press comes loose, rises over the question and settles as a thin slab, and the next question is there under it.",
+  "notes": [
+    "The questions, the answers and the words of the summary are in the data object at the top of the script.",
+    "It sends an order event with all the answers, the summary and the price when the last button is pressed.",
+    "Press a thin slab to change that answer. Two questions are answered at first: empty said to begin with the first one."
+  ],
+  "tags": ["survey", "multi step form", "quiz", "questionnaire", "onboarding", "wizard", "product finder"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Question", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Given answers", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "press": ".slab-survey-page.is-open .slab-survey-answer:nth-child(3)", "then": 1500 },
+    { "press": ".slab-survey-page.is-open .slab-survey-answer:nth-child(3)", "then": 2400 },
+    { "press": ".slab-survey-said:nth-of-type(2)", "then": 1500 },
+    { "press": ".slab-survey-page.is-open .slab-survey-answer:nth-child(4)", "then": 2200 },
+    { "press": ".slab-survey-send", "then": 2600 },
+    { "press": ".slab-survey-again", "then": 1700 }
+  ] }
+}
+-->
+<style>
+.slab-survey {
+  --c1: #5B1FD6;
+  --c2: #FF8A5C;
+  --surface: #FFE07A;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-survey * { box-sizing: border-box; margin: 0; }
+.slab-survey-block { position: relative; height: 580px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.slab-survey-view, .slab-survey-end { position: absolute; inset: 0; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-survey-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-survey-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+.slab-survey-paint { border-radius: 6px; }
+.slab-survey-ask, .slab-survey .slab-survey-send, .slab-survey-ordered { --fill: var(--c1); }
+.slab-survey-said { --fill: var(--c2); }
+
+/* Every button is a slab. Its corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-survey-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-survey button {
+  padding: 0; border: 0; border-radius: max(6px, var(--slab-survey-open)); font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; touch-action: manipulation;
+  transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)), --slab-survey-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-survey button:hover { --slab-survey-open: 16px; } }
+.slab-survey button:is(:active, :focus-visible) { --slab-survey-open: 32px; }
+.slab-survey button:focus-visible { outline: 3px solid; outline-offset: -7px; }
+
+/* A page lies finished at its place. The script only cuts its window. */
+.slab-survey-page { position: absolute; left: 0; right: 0; display: grid; gap: 3px; }
+.slab-survey-ask { display: flex; flex-direction: column; justify-content: space-between; padding: 21px 24px 20px 26px; font-size: 34px; line-height: 1.12; letter-spacing: -.035em; text-wrap: balance; }
+.slab-survey-answer { position: relative; }
+
+/* An answer: its name on the left, a few words on the right */
+.slab-survey-name { position: absolute; left: 26px; top: 50%; translate: 0 -50%; font-size: 25px; letter-spacing: -.03em; white-space: nowrap; transform-origin: 0 50%; }
+.slab-survey-more { position: absolute; right: 24px; top: 50%; translate: 0 -50%; }
+.slab-survey-words { display: inline-grid; justify-items: end; padding: .14em 0; overflow: visible clip; }
+.slab-survey-words span { grid-area: 1 / 1; white-space: nowrap; }
+
+/* A given answer is one and the same slab, loose between the other answers or thin on the pile. */
+.slab-survey .slab-survey-said { position: absolute; left: 0; right: 0; top: 0; border-radius: max(var(--round), var(--slab-survey-open)); overflow: clip; }
+.slab-survey-said[hidden] { display: none; }
+
+/* The summary, and what is said when it has been sent */
+.slab-survey-sum { grid-template-rows: minmax(0, 1fr) 64px; }
+.slab-survey-text { display: flex; flex-direction: column; justify-content: space-between; padding: 21px 24px 14px 26px; font-size: 34px; line-height: 1.12; letter-spacing: -.035em; text-wrap: balance; }
+.slab-survey-price { display: flex; align-items: baseline; gap: 9px; font-size: 17px; line-height: 1.2; letter-spacing: -.02em; }
+.slab-survey-price b { font-size: 52px; font-weight: 720; font-stretch: 112%; letter-spacing: -.04em; }
+.slab-survey .slab-survey-send, .slab-survey .slab-survey-again { text-align: center; }
+.slab-survey-end { display: grid; grid: 64px minmax(0, 1fr) / minmax(0, 1fr); gap: 3px; }
+.slab-survey-ordered { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 24px 26px; font-size: 25px; line-height: 1.15; letter-spacing: -.035em; text-wrap: balance; }
+.slab-survey-ordered svg { margin: 0 auto auto -6px; fill: none; stroke: currentColor; stroke-width: 2.7; }
+.slab-survey-ordered b { font-size: 52px; font-weight: 720; font-stretch: 112%; letter-spacing: -.04em; }
+@media (prefers-reduced-motion: reduce) {
+  .slab-survey * { transition-duration: 0s !important; }
+}
+</style>
+
+<div class="slab-survey">
+  <div class="slab-survey-block">
+    <div class="slab-survey-view"></div>
+    <div class="slab-survey-end">
+      <button class="slab-survey-again slab-survey-paint" type="button">Another order</button>
+      <div class="slab-survey-ordered slab-survey-paint" aria-live="polite">
+        <svg width="152" height="152" viewBox="1 3 22 22" aria-hidden="true"><path d="m3 13 6 6L21 6"/></svg>
+        <b>Ordered</b><p></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-survey').forEach(root => {
+  const data = {
+    // The name on the thin slab, the question, and the answers with a few words each
+    questions: [
+      { name: 'Brew', ask: 'How do you make coffee?', answers: [['Espresso', 'Short, strong'], ['Filter', 'Clean, light'], ['French press', 'Full, heavy']] },
+      { name: 'Taste', ask: 'How should it taste?', answers: [['Bright', 'Citrus, berries'], ['Round', 'Cocoa, nuts'], ['Dark', 'Smoke, caramel']] },
+      { name: 'A day', ask: 'How many cups a day?', answers: [['One', '250 g'], ['Two or three', '500 g'], ['Four or more', '1 kg']] },
+      { name: 'Beans', ask: 'Whole or ground?', answers: [['Whole', 'You grind them'], ['Ground', 'Ready to brew']] }
+    ],
+    said: [1, 1], // what is answered at first, by number
+    prices: [12, 21, 38], // for 250 g, 500 g and 1 kg
+    every: 'every two weeks',
+    /** The summary, from the names and the few words of the answers */
+    sum: ([brew, taste, cups, beans]) => `${cups[1]} of ${taste[0].toLowerCase()} coffee, ${beans[0] === 'Whole' ? 'whole beans' : 'ground'} for ${brew[0] === 'French press' ? brew[0] : brew[0].toLowerCase()}`,
+    sent: 'Your first bag leaves on Monday 28 December.'
+  };
+
+  const SEAM = 3, OUTER = 32, INNER = 6, THIN = 47;
+  const $ = name => root.querySelector('.slab-survey-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-survey-' + n).join(' ');
+    if (tag === 'button') el.type = 'button';
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 300, z = .9) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+
+  // ---- The pages: one for each question, and the summary as the last one ----
+  const view = $('view'), end = $('end'), count = data.questions.length;
+  const label = (el, [name, more]) => {
+    add(el, 'span', 'name', name);
+    add(add(el, 'span', 'more quiet'), 'span', 'words');
+    words(el.lastElementChild.firstElementChild, more);
+  };
+  const pages = data.questions.map(({ ask, answers }, i) => {
+    const el = add(view, 'div', 'page');
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', ask);
+    add(el, 'p', 'ask paint', ask);
+    add(el.firstElementChild, 'span', 'quiet', `${i + 1} of ${count}`);
+    const buttons = answers.map((a, k) => {
+      const b = add(el, 'button', 'answer paint');
+      label(b, a);
+      on(b, 'click', () => answer(i, k));
+      return b;
+    });
+    return { el, buttons };
+  });
+  const sum = add(view, 'div', 'page sum'), text = add(sum, 'div', 'text paint'), send = add(sum, 'button', 'send paint', 'Order it');
+  sum.setAttribute('role', 'group');
+  pages.push({ el: sum, buttons: [send] });
+  // Every given answer is one slab, with a top and a bottom edge. --big is 1 between the other answers and 0 on the pile.
+  const slabs = data.questions.map((q, i) => {
+    const el = add(view, 'button', 'said paint');
+    label(el, ['', '']);
+    on(el, 'click', () => open === i ? answer(i, said[i]) : change(i));
+    return { el, top: spring(), bottom: spring(), big: spring(), round: spring(INNER, 420, 1) };
+  });
+
+  let said = [...data.said], open = said.length; // the answers by number, and the page that is open
+  let old = null; // the page that is giving way
+  const top = spring(), bottom = spring(), cover = spring(); // the window onto the open page, and the top edge of the last word
+  const springs = () => [top, bottom, cover, ...slabs.flatMap(s => [s.top, s.bottom, s.big, s.round])];
+  let H = 0;
+
+  // ---- Where everything goes ----
+  /** Given answers before the open page lie at the top, those after it at the bottom, and the page takes the room between. */
+  function layout() {
+    const given = said.length, after = Math.max(0, given - open - 1);
+    [top.to, bottom.to] = [open * (THIN + SEAM), H - after * (THIN + SEAM)];
+    const { el, buttons } = pages[open], n = buttons.length;
+    const row = open === count ? 64 : Math.min(84, Math.floor((bottom.to - top.to - 150) / n) - SEAM);
+    el.style.top = top.to + 'px';
+    el.style.height = bottom.to - top.to + 'px';
+    if (open < count) el.style.gridTemplateRows = `minmax(0, 1fr) repeat(${n}, ${row}px)`;
+    slabs.forEach((s, i) => {
+      s.el.hidden = i >= given;
+      if (i >= given) return;
+      const here = i === open;
+      s.top.to = here ? bottom.to + SEAM - (n - said[i]) * (row + SEAM) : i < open ? i * (THIN + SEAM) : H + SEAM - (given - i) * (THIN + SEAM);
+      s.bottom.to = s.top.to + (here ? row : THIN);
+      s.big.to = here ? 100 : 0;
+      s.round.to = here ? OUTER : INNER;
+      const { name, ask, answers } = data.questions[i], [chosen, more] = answers[said[i]];
+      s.el.firstElementChild.textContent = chosen;
+      words(s.el.lastElementChild.firstElementChild, here ? more : name);
+      s.el.setAttribute('aria-label', here ? `${chosen}, chosen` : `${chosen}. Change: ${ask}`);
+    });
+  }
+  function show(now) {
+    layout();
+    pages.forEach(({ el, buttons }, i) => {
+      el.classList.toggle('is-open', i === open);
+      el.inert = i !== open;
+      buttons.forEach((b, k) => { b.inert = i < count && said[i] === k; }); // its slab lies over it
+    });
+    if (open === count) {
+      const line = data.sum(data.questions.map((q, i) => q.answers[said[i]])), price = data.prices[said[2]];
+      text.textContent = '';
+      add(text, 'p', '', line);
+      const p = add(text, 'p', 'price');
+      add(p, 'b', '', '$' + price);
+      p.append(data.every);
+      sum.setAttribute('aria-label', `${line}, $${price} ${data.every}`);
+    }
+    view.inert = cover.to < H;
+    end.inert = !view.inert;
+    wake(now);
+  }
+
+  // ---- Drawing ----
+  /** Cuts an element down to the strips of it that show. */
+  function strips(el, list, from) {
+    el.style.visibility = list.length ? '' : 'hidden';
+    if (list.length) el.style.clipPath = `path("${list.map(([a, b]) => `M0 ${a - from}H9999V${b - from}H0Z`).join('')}")`;
+  }
+  /** What is left of a strip when others lie over it, each with a seam around it */
+  const left = (strip, over) => over.reduce((list, [a, b]) => list.flatMap(([p, q]) => [[p, Math.min(q, a - SEAM)], [Math.max(p, b + SEAM), q]].filter(([x, y]) => y - x > .1)), [strip]);
+  function draw() {
+    const given = slabs.filter(s => !s.el.hidden), lie = given.map(s => [s.top.x, s.bottom.x]);
+    for (const { el, top, bottom, big, round } of given) {
+      const k = Math.max(0, big.x) / 100;
+      el.style.transform = `translateY(${top.x}px)`;
+      el.style.height = Math.max(0, bottom.x - top.x) + 'px';
+      el.style.setProperty('--round', round.x + 'px');
+      el.firstElementChild.style.transform = `scale(${.68 + .32 * k})`;
+    }
+    pages.forEach((p, i) => {
+      const window = [top.x, bottom.x], from = parseFloat(p.el.style.top);
+      strips(p.el, i === open ? left(window, lie) : p === old ? left([0, H], [...lie, window]) : [], from);
+    });
+    // The last button opens over the whole block, and later leaves downward.
+    const y = cover.x, round = INNER + (OUTER - INNER) * Math.max(0, Math.min(1, (H - 64 - y) / 100));
+    end.style.visibility = y < H ? '' : 'hidden';
+    end.style.clipPath = `inset(${Math.max(0, y)}px 0 0 round ${round}px ${round}px 0 0)`;
+    view.style.clipPath = y < H ? `inset(0 0 ${H - y + SEAM}px)` : 'none';
+  }
+
+  // ---- Answer, change, order ----
+  let since = -999; // when the open page was opened
+  function go(next) {
+    old = pages[open];
+    open = next;
+    since = performance.now();
+  }
+  /** Takes the keyboard along to the open page */
+  function enter() {
+    const { el, buttons } = pages[open];
+    el.style.visibility = ''; // what is hidden cannot take the focus
+    buttons[0].focus({ preventScroll: true });
+  }
+  function answer(i, k) {
+    if (performance.now() - since < 300 / speed) return; // the second half of a double press is no answer
+    const s = slabs[i], b = pages[i].buttons[k], had = root.contains(document.activeElement);
+    if (said[i] !== k) {
+      // The pressed answer comes loose exactly where it was.
+      const y = pages[i].el.offsetTop + b.offsetTop;
+      jump(s.top, y);
+      jump(s.bottom, y + b.offsetHeight);
+      jump(s.big, 100);
+      jump(s.round, OUTER);
+      s.el.hidden = false;
+      s.el.lastElementChild.firstElementChild.textContent = '';
+      words(s.el.lastElementChild.firstElementChild, data.questions[i].answers[k][1]);
+      s.el.style.setProperty('--fill', 'var(--surface)');
+      s.el.offsetWidth; // start in the color of the answer, so that it can turn
+      s.el.style.removeProperty('--fill');
+    }
+    said[i] = k;
+    go(said.length);
+    // The next page opens under the last given answer.
+    const under = slabs[said.length - 1].bottom.x;
+    jump(top, under + SEAM);
+    jump(bottom, under);
+    show();
+    if (had) enter();
+  }
+  function change(i) {
+    go(i);
+    jump(top, slabs[i].top.x);
+    jump(bottom, slabs[i].bottom.x);
+    show();
+  }
+  on(send, 'click', () => {
+    const focused = document.activeElement === send, line = text.firstElementChild.textContent;
+    end.querySelector('p').textContent = data.sent;
+    jump(cover, H - 64);
+    cover.to = 0;
+    show();
+    end.style.visibility = '';
+    if (focused) $('again').focus({ preventScroll: true });
+    root.dispatchEvent(new CustomEvent('order', { bubbles: true, detail: { answers: Object.fromEntries(data.questions.map((q, i) => [q.name, q.answers[said[i]][0]])), summary: line, price: data.prices[said[2]] } }));
+  });
+  on($('again'), 'click', () => {
+    const focused = document.activeElement === $('again');
+    said = [...data.said];
+    open = said.length;
+    old = null;
+    cover.to = H + SEAM;
+    show();
+    for (const s of springs()) if (s !== cover) jump(s);
+    draw();
+    if (focused) enter();
+  });
+
+  // ---- The arrow keys walk through the answers. ----
+  on(root, 'keydown', e => {
+    const by = { ArrowDown: 1, ArrowUp: -1 }[e.key], list = pages[open].buttons.map((b, k) => open < count && said[open] === k ? slabs[open].el : b), at = list.indexOf(e.target);
+    if (!by || at < 0) return;
+    e.preventDefault();
+    list.at((at + by) % list.length).focus();
+  });
+
+  const lay = () => {
+    const sent = cover.to < H && H;
+    H = view.clientHeight;
+    cover.to = sent ? 0 : H + SEAM;
+    show(true);
+  };
+  lay();
+  new ResizeObserver(lay).observe(view);
+});
+</script>

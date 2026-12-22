@@ -1,0 +1,259 @@
+<!--
+{
+  "name": "Slab funnel",
+  "about": "A funnel from first visit to payment that shows how many people left between two steps, and why.",
+  "motion": "The people who left are slabs cut out above the steps. The one you point at comes loose and grows to the edge of the block, while its number and reason roll in.",
+  "notes": [
+    "The steps are in the array at the top of the script. Everyone lost is worked out from them, and so is the worst step.",
+    "Pointing at a step shows what was lost on the way to it. Pressing keeps it, by mouse, touch or keyboard.",
+    "It sends change with from, to, left and why when a gap is pressed."
+  ],
+  "tags": ["funnel", "funnel chart", "conversion", "analytics", "drop off", "dashboard", "checkout"],
+  "size": "w",
+  "frame": [700, 240],
+  "phone": [358, 450],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "People lost", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Chosen gap", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "max": 24 }
+  ],
+  "demo": { "play": [
+    { "press": ".slab-funnel-gap:nth-child(1)", "then": 2000 },
+    { "press": ".slab-funnel-gap:nth-child(3)", "then": 2000 },
+    { "press": ".slab-funnel-gap:nth-child(2)", "then": 2600 }
+  ] }
+}
+-->
+<style>
+.slab-funnel {
+  --c1: #FF9BD2;
+  --c2: #D8FF3E;
+  --surface: #100F14;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-funnel *, .slab-funnel *::before { box-sizing: border-box; margin: 0; }
+.slab-funnel-block { position: relative; height: 240px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-funnel-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-funnel-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+.slab-funnel-field { position: absolute; inset: 0; }
+.slab-funnel-slab { position: absolute; border-radius: 6px; overflow: clip; }
+
+/* A step: how many people came this far */
+.slab-funnel-step { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 24px 12px; }
+.slab-funnel-title { margin-bottom: auto; padding-top: 21px; font-size: 25px; line-height: 1.12; letter-spacing: -.035em; }
+.slab-funnel-count { font-size: 25px; line-height: 28px; letter-spacing: -.035em; }
+
+/* The people lost on the way to the next step */
+.slab-funnel-lost { --fill: var(--c1); transition: border-radius calc(.4s / var(--speed)) var(--spring); display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0 5px; padding: 0 24px; }
+.slab-funnel-lost span { line-height: 20px; white-space: nowrap; }
+
+/* The chosen gap lies on top. Its sheet stands still and has all three gaps ready, in place: only the window moves. */
+.slab-funnel-loose { --fill: var(--c2); position: absolute; border-radius: 32px; overflow: clip; pointer-events: none; }
+.slab-funnel-sheet { position: absolute; left: 0; top: 0; }
+.slab-funnel-say { position: absolute; display: flex; align-items: center; gap: 18px; padding: 0 24px; }
+.slab-funnel-say:not(.is-on) { visibility: hidden; }
+.slab-funnel-say p { overflow: clip; }
+.slab-funnel-say span { display: block; }
+.slab-funnel-worst { position: absolute; right: 28px; top: 24px; }
+.slab-funnel-number { font-size: 52px; font-weight: 720; font-stretch: 112%; line-height: 1.12; letter-spacing: -.04em; }
+.slab-funnel-say.is-tall { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 0; padding: 14px 24px 18px; }
+.slab-funnel-say.is-large { padding: 13px 24px 20px; }
+.slab-funnel-say.is-large .slab-funnel-number { margin-left: -3px; font-size: 72px; line-height: .9; }
+
+/* What you press lies over it all: one for each step after the first. */
+.slab-funnel-gap { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; outline: 0; }
+.slab-funnel-gaps:has(:focus-visible) ~ .slab-funnel-loose { outline: 3px solid; outline-offset: -7px; }
+
+@container (max-width: 560px) {
+  .slab-funnel-block { height: 450px; }
+  .slab-funnel-step { padding: 0 0 13px 22px; }
+  .slab-funnel-title { display: none; }
+  .slab-funnel-lost { flex-direction: column; flex-wrap: nowrap; align-items: center; padding: 15px 0 0; }
+  .slab-funnel-lost.is-on { --fill: var(--c2); border-radius: 32px; }
+  .slab-funnel-lost i { display: none; }
+  .slab-funnel-say.is-large { padding: 16px 24px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slab-funnel *, .slab-funnel *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-funnel">
+  <div class="slab-funnel-block">
+    <div class="slab-funnel-field"><h3 class="slab-funnel-title" data-edit="title">Where people leave</h3></div>
+    <div class="slab-funnel-gaps" role="group" aria-label="Where people left"></div>
+    <div class="slab-funnel-loose slab-funnel-paint" aria-live="polite"><div class="slab-funnel-sheet"></div></div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-funnel').forEach(root => {
+  // Each step and how many people reached it. From the second on: what was lost on the way, and the main reason.
+  const data = [
+    { step: 'Visited', people: 1284 },
+    { step: 'Chose dates', people: 937, left: 'left without choosing dates.', why: '158 found no free nights.' },
+    { step: 'Filled in the form', people: 520, left: 'left before the form was done.', why: '193 stopped at the full price.' },
+    { step: 'Paid', people: 352, left: 'left before paying.', why: '74 had a card refused.' }
+  ];
+
+  const SEAM = 3;
+  const $ = name => root.querySelector('.slab-funnel-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-funnel-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  // ---- The slabs ----
+  const block = root.firstElementChild, field = $('field'), loose = $('loose'), sheet = $('sheet');
+  const all = data[0].people, number = n => n.toLocaleString('en-US');
+  const steps = data.map(({ step, people }, i) => {
+    const el = add(field, 'div', 'slab step paint');
+    if (!i) el.append($('title'));
+    add(el, 'span', 'quiet', step);
+    add(el, 'span', 'count', number(people));
+    return el;
+  });
+  const gaps = data.slice(1).map((to, i) => {
+    const from = data[i], lost = from.people - to.people;
+    return { from, to, lost, band: add(field, 'div', 'slab lost paint'), button: add($('gaps'), 'button', 'gap'), say: add(sheet, 'div', 'say') };
+  });
+  // The worst step is the one that loses the largest share of the people who reach it.
+  const worst = gaps.reduce((a, b) => b.lost / b.from.people > a.lost / a.from.people ? b : a);
+  for (const g of gaps) {
+    const { band, button, say, from, to, lost } = g;
+    add(band, 'span', '', number(lost));
+    add(add(band, 'span', 'quiet', 'left'), 'i', '', g === worst ? ', the most' : '').style.fontStyle = 'normal';
+    add(add(say, 'p', 'number'), 'span', '', number(lost));
+    const words = add(say, 'div');
+    for (const line of [to.left, to.why]) add(add(words, 'p'), 'span', '', line);
+    if (g === worst) add(add(say, 'p', 'worst quiet'), 'span', '', 'The worst step');
+    button.type = 'button';
+    button.setAttribute('aria-label', `From ${from.step} to ${to.step}: ${number(lost)} left`);
+    on(button, 'click', () => {
+      kept = g;
+      show(g);
+      root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { from: from.step, to: to.step, left: lost, why: to.why } }));
+    });
+    on(button, 'pointerenter', e => { if (e.pointerType === 'mouse') show(g); });
+    on(button, 'focus', () => { if (button.matches(':focus-visible')) show(g); });
+  }
+  on(block, 'pointerleave', () => show(kept));
+  let chosen, kept = worst; // what shows now, and what it goes back to
+
+  // ---- Where everything lies. On a phone the steps are rows, and the chosen gap has a slab of its own. ----
+  const edges = [0, 0, 0, 0].map(() => spring()), springs = () => edges; // left, top, right and bottom of the loose slab
+  let W = 0, H = 0, narrow = false;
+  const place = (el, [l, t, r, b]) => Object.assign(el.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: b - t + 'px' });
+
+  function layout() {
+    [W, H] = [block.clientWidth, block.clientHeight];
+    narrow = W <= 560;
+    const top = narrow ? 153 : 0, n = data.length, size = ((narrow ? H - top : W) + SEAM) / n;
+    const start = i => Math.round(top + i * size), end = i => start(i + 1) - SEAM;
+    const share = i => Math.round((narrow ? W : H) * data[i].people / all);
+    steps.forEach((el, i) => place(el, narrow ? [0, start(i), share(i), end(i)] : [start(i), H - share(i), end(i), H]));
+    gaps.forEach((g, i) => {
+      const [was, is] = [share(i), share(i + 1) + SEAM];
+      place(g.band, narrow ? [is, start(i + 1), was, H] : [start(i + 1), H - was, W, H - is]);
+      place(g.button, narrow ? [0, start(i + 1), W, end(i + 1)] : [start(i + 1), 0, end(i + 1), H]);
+      g.box = narrow ? [0, 0, W, 150] : [start(i + 1), 0, W, H - is];
+      place(g.say, g.box);
+      const [l, t, r, b] = g.box;
+      g.say.classList.toggle('is-tall', b - t > 100);
+      g.say.classList.toggle('is-large', b - t > 100 && r - l > 250);
+    });
+    place(sheet, [0, 0, W, H]);
+    show(chosen || worst, true);
+  }
+
+  function draw() {
+    const [l, t, r, b] = edges.map(s => s.x);
+    place(loose, [l, t, r, b]);
+    sheet.style.transform = `translate(${-l}px, ${-t}px)`;
+    field.style.clipPath = `path(evenodd, "M0 0H${W}V${H}H0ZM${l - SEAM} -9H${r + 9}V${b + SEAM}H${l - SEAM}Z")`;
+  }
+
+  // ---- Choose a gap. The edges that open are quicker than the ones that close. ----
+  function show(g, now) {
+    if (g !== chosen) {
+      for (const other of gaps) {
+        const on = other === g;
+        for (const el of [other.say, other.band]) el.classList.toggle('is-on', on);
+        other.say.setAttribute('aria-hidden', !on);
+        other.button.setAttribute('aria-pressed', on);
+        if (!on || !chosen || calm.matches) continue;
+        for (const line of g.say.querySelectorAll('span')) line.animate({ transform: ['translateY(115%)', 'none'] }, { duration: 440 / speed, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+      }
+      chosen = g;
+    }
+    edges.forEach((s, i) => {
+      s.to = g.box[i];
+      s.z = .84;
+      s.k = (i < 2 ? s.to < s.x : s.to > s.x) ? 820 : 430;
+    });
+    wake(now);
+  }
+
+  layout();
+  new ResizeObserver(layout).observe(block);
+});
+</script>

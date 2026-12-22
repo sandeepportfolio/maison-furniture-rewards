@@ -1,0 +1,268 @@
+<!--
+{
+  "name": "Slab tabs",
+  "about": "Four tabs over one panel, here a guide to a house: where to park, when to arrive, the Wi-Fi and when to leave.",
+  "motion": "The open tab and its page are one slab: its two edges slide under the names, and one cut runs across to uncover the next page.",
+  "notes": [
+    "The tabs are in the data object at the top of the script: a name, one large word or time, a sentence, and what the button copies.",
+    "It sends change with index and name when another tab opens, and copy with name and text.",
+    "Arrow keys, Home and End move between the tabs."
+  ],
+  "tags": ["tabs", "tab bar", "segmented control", "panel", "navigation", "house guide"],
+  "size": "w",
+  "frame": [700, 240],
+  "phone": [358, 350],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Open tab", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Copy button", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "press": ".slab-tabs-tab:nth-child(3)", "then": 1700 },
+    { "press": ".slab-tabs-copy", "then": 1300 },
+    { "press": ".slab-tabs-tab:nth-child(4)", "then": 1900 },
+    { "press": ".slab-tabs-tab:nth-child(1)", "then": 1900 },
+    { "press": ".slab-tabs-tab:nth-child(2)", "then": 2000 }
+  ] }
+}
+-->
+<style>
+.slab-tabs {
+  --c1: #10231C;
+  --c2: #FF6B4A;
+  --surface: #8DE8B8;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-tabs *, .slab-tabs *::before { box-sizing: border-box; margin: 0; }
+.slab-tabs-block { --row: 64px; position: relative; height: 240px; border-radius: 32px; overflow: clip; -webkit-tap-highlight-color: transparent; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-tabs-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-tabs-front { --fill: var(--c1); }
+.slab-tabs .slab-tabs-copy { --fill: var(--c2); }
+
+/* Every button is a slab. Its corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-tabs-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-tabs button {
+  padding: 0; border: 0; border-radius: max(6px, var(--slab-tabs-open)); font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  transition: --slab-tabs-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-tabs button:hover { --slab-tabs-open: 16px; } }
+.slab-tabs button:is(:active, :focus-visible) { --slab-tabs-open: 32px; }
+.slab-tabs-copy:focus-visible, .slab-tabs-row:has(:focus-visible) + .slab-tabs-front .is-on { outline: 3px solid; outline-offset: -7px; }
+
+/* The names are drawn twice: on the slabs, and on the one slab that is the open tab and its page.
+   The script cuts both to shape, so a name changes color exactly at the edge. */
+.slab-tabs-row, .slab-tabs-names { position: absolute; inset: 0 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.slab-tabs-row { height: calc(var(--row) - 3px); }
+.slab-tabs-names { height: var(--row); padding-bottom: 3px; }
+.slab-tabs-tab { outline: 0; }
+.slab-tabs-front { position: absolute; inset: 0; }
+.slab-tabs-names span { display: grid; place-items: center; border-radius: 32px; cursor: pointer; }
+
+/* The pages lie on top of each other, finished. */
+.slab-tabs-page { position: absolute; inset: var(--row) 0 0; }
+.slab-tabs-big { position: absolute; left: 30px; bottom: 28px; width: max-content; margin-left: -.05em; font-size: 118px; font-weight: 720; font-stretch: 112%; line-height: .8; letter-spacing: -.05em; transform-origin: 0 100%; }
+.slab-tabs-text { position: absolute; left: 392px; right: 28px; top: 21px; font-size: 19px; line-height: 1.28; text-wrap: pretty; }
+.slab-tabs .slab-tabs-copy { position: absolute; right: 0; bottom: 0; width: calc((100% - 9px) / 4); height: 64px; }
+.slab-tabs-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-tabs-words span { grid-area: 1 / 1; white-space: nowrap; }
+
+@container (max-width: 640px) {
+  .slab-tabs-block { --row: 60px; height: 350px; }
+  .slab-tabs-big { left: 22px; bottom: auto; top: 24px; font-size: 104px; transform-origin: 0 50%; }
+  .slab-tabs-text { left: 22px; right: 20px; top: 136px; }
+  .slab-tabs .slab-tabs-copy { width: 100%; height: 60px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slab-tabs *, .slab-tabs *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-tabs">
+  <div class="slab-tabs-block">
+    <div class="slab-tabs-row" role="tablist" aria-label="House guide"></div>
+    <div class="slab-tabs-front slab-tabs-paint"><div class="slab-tabs-names" aria-hidden="true"></div></div>
+    <button class="slab-tabs-copy slab-tabs-paint" type="button"><span class="slab-tabs-words"></span></button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-tabs').forEach(root => {
+  const data = {
+    open: 1,
+    tabs: [
+      { name: 'Park', big: 'B12', text: 'One floor down, by the stairs. The gate opens by itself when you drive up.', copy: 'Copy address', what: '40 Alder Lane, level B, space 12' },
+      { name: 'Arrive', big: '3 pm', text: 'Any time after that, day or night. The code for the front door is 4471.', copy: 'Copy code', what: '4471' },
+      { name: 'Wi-Fi', big: 'cedar21', text: 'That is the password. The network is Cedar House, and it reaches the garden.', copy: 'Copy password', what: 'cedar21' },
+      { name: 'Leave', big: '11 am', text: 'Keys on the table, windows shut. If you need another hour, call Lena.', copy: 'Copy number', what: '+1 512 555 0148' }
+    ]
+  };
+
+  const SEAM = 3, INNER = 6;
+  const $ = name => root.querySelector('.slab-tabs-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-tabs-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+
+  // ---- The tabs and their pages ----
+  let open = data.open, copied = 0;
+  const block = root.firstElementChild, row = $('row'), front = $('front'), names = $('names'), copy = $('copy');
+  const pages = data.tabs.map(({ name, big, text }, i) => {
+    const tab = add(row, 'button', 'tab paint', name), page = add(front, 'div', 'page');
+    tab.type = 'button';
+    tab.setAttribute('role', 'tab');
+    page.setAttribute('role', 'tabpanel');
+    page.setAttribute('aria-label', name);
+    add(page, 'p', 'big', big);
+    add(page, 'p', 'text', text);
+    add(names, 'span', '', name);
+    return page;
+  });
+
+  // The open tab has two edges, and the one in front is quicker. All three count in hundredths of a tab.
+  const start = spring(0, 430, .84), end = spring(0, 820, .84), turn = spring(0, 260, 1);
+  const springs = () => [start, end, turn];
+  let W = 0, H = 0, ROW = 0, narrow = false;
+
+  // ---- Drawing ----
+  const clip = (el, value) => { el.style.clipPath = value; };
+  function draw() {
+    const [l, r] = [start.x / 100 * (W + SEAM) / 4, end.x / 100 * (W + SEAM) / 4 - SEAM], c = ROW / 2, i = c - SEAM, top = ROW - SEAM;
+    // The slabs beside the open tab follow its curve, a seam away.
+    clip(row, `path("M0 0H${Math.max(0, l - SEAM)}V${c}a${i} ${i} 0 0 1 ${-i} ${i}H0ZM${W} 0H${Math.min(W, r + SEAM)}V${c}a${i} ${i} 0 0 0 ${i} ${i}H${W}Z")`);
+
+    // One outline: the page, the tab that rises out of it, and the corner that is left for the button.
+    const near = l > c + INNER ? INNER : 0, far = r < W - c - INNER ? INNER : 0;
+    const wide = narrow ? W + SEAM : copy.offsetWidth + SEAM, high = copy.offsetHeight + SEAM, n = narrow ? 0 : INNER + SEAM, w = narrow ? 0 : W - wide;
+    let shape = `M0 ${H}V${ROW + near}a${near} ${near} 0 0 1 ${near} ${-near}H${l - c}a${c} ${c} 0 0 0 ${c} ${-c}a${c} ${c} 0 0 1 ${c} ${-c}H${r - c}a${c} ${c} 0 0 1 ${c} ${c}a${c} ${c} 0 0 0 ${c} ${c}H${W - far}a${far} ${far} 0 0 1 ${far} ${far}V${H - high - INNER}a${INNER} ${INNER} 0 0 1 ${-INNER} ${INNER}`;
+    shape += narrow ? `H${INNER}a${INNER} ${INNER} 0 0 1 ${-INNER} ${-INNER}Z` : `H${w + n}a${n} ${n} 0 0 0 ${-n} ${n}V${H - INNER}a${INNER} ${INNER} 0 0 1 ${-INNER} ${INNER}Z`;
+
+    // The cut between two pages goes the way the tab goes. What it has passed is the next page.
+    pages.forEach((page, at) => {
+      const x = (turn.x / 100 - at) * (W + SEAM);
+      clip(page, `inset(0 ${-x}px 0 ${x}px)`);
+      page.style.visibility = Math.abs(x) < W ? '' : 'hidden';
+      if (x > 0 && x < W) shape += `M${x - SEAM} ${ROW}h${SEAM}V${H}h${-SEAM}Z`;
+    });
+    clip(front, `path(evenodd, "${shape}")`);
+  }
+
+  // ---- Show the state ----
+  function update(now) {
+    const back = open * 100 < start.x;
+    [start.k, end.k] = back ? [820, 430] : [430, 820];
+    [start.to, end.to, turn.to] = [open * 100, open * 100 + 100, open * 100];
+    [...row.children].forEach((tab, i) => {
+      tab.setAttribute('aria-selected', i === open);
+      tab.tabIndex = i === open ? 0 : -1;
+      names.children[i].classList.toggle('is-on', i === open);
+      pages[i].inert = i !== open;
+    });
+    words(copy.firstElementChild, copied ? 'Copied' : data.tabs[open].copy);
+    wake(now);
+  }
+  function show(i) {
+    if (i === open) return;
+    clearTimeout(copied);
+    [open, copied] = [i, 0];
+    update();
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { index: i, name: data.tabs[i].name } }));
+  }
+
+  // ---- Mouse, touch and keyboard ----
+  on(row, 'keydown', e => {
+    const n = data.tabs.length, to = { ArrowLeft: open + n - 1, ArrowRight: open + 1, Home: 0, End: n - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    show(to % n);
+    row.children[open].focus({ preventScroll: true });
+  });
+  on(block, 'click', e => {
+    const at = [...row.children].indexOf(e.target), b = block.getBoundingClientRect();
+    if (at >= 0) show(at);
+    else if (!copy.contains(e.target) && e.clientY - b.top < ROW) show(Math.min(data.tabs.length - 1, Math.floor((e.clientX - b.left) / b.width * data.tabs.length))); // the open tab may be passing by just then
+  });
+  let hand = false; // a press made by a script leaves the clipboard alone
+  for (const type of ['pointerdown', 'mousedown', 'keydown']) on(copy, type, () => { hand = true; });
+  on(copy, 'click', () => {
+    const { name, what } = data.tabs[open];
+    if (hand) navigator.clipboard?.writeText(what).catch(() => {});
+    hand = false;
+    clearTimeout(copied);
+    copied = setTimeout(() => { copied = 0; update(); }, 1600);
+    update();
+    root.dispatchEvent(new CustomEvent('copy', { bubbles: true, detail: { name, text: what } }));
+  });
+
+  const lay = () => {
+    [W, H, ROW] = [block.clientWidth, block.clientHeight, names.offsetHeight];
+    narrow = W <= 640;
+    for (const page of pages) { // a long word gets smaller until it fits beside the text
+      const [big, text] = page.children;
+      big.style.transform = `scale(${Math.min(1, (narrow ? W - 44 : text.offsetLeft - 72) / big.offsetWidth)})`;
+    }
+    update(true);
+  };
+  lay();
+  new ResizeObserver(lay).observe(block);
+});
+</script>

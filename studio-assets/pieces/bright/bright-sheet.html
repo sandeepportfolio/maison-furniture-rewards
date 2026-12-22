@@ -1,0 +1,266 @@
+<!--
+{
+  "name": "Bright pull up sheet",
+  "about": "A sheet at the foot of a card with three heights: the total, then what it is made of, then every detail and what is left to pay.",
+  "motion": "The sheet follows your finger and pushes the huge title up in front of it, then runs over it, so the words turn over exactly at its edge, while the lines open up and the grip bends the way you pull.",
+  "notes": [
+    "Your trip is at the top of the script. The total, the days to go and the part still to pay are worked out from it.",
+    "Drag or flick the sheet, press the grip for the next height, or use the arrow keys, Home, End and Escape on the grip.",
+    "It sends `change` with { height } when it settles on another height: `peek`, `half` or `full`."
+  ],
+  "tags": ["bottom sheet", "drawer", "sheet", "trip summary", "order summary", "pull up", "snap points"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 620],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Sheet", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Open sheet", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": ".bright-sheet-head", "by": [0, -200], "ms": 800, "then": 1500 },
+      { "drag": ".bright-sheet-head", "by": [0, -250], "ms": 900, "then": 2400 },
+      { "press": ".bright-sheet-grip", "then": 1700 },
+      { "press": ".bright-sheet-grip", "then": 1500 },
+      { "drag": ".bright-sheet-head", "by": [0, 170], "ms": 600, "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.bright-sheet {
+  --c1: #ffe03a;
+  --c2: #ff8fd0;
+  --surface: #1b34ff;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden; /* parts that wait outside the card add nothing to the page */
+  max-width: 358px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.bright-sheet-card { position: relative; height: 580px; border-radius: 44px; clip-path: inset(0 round 44px); background: var(--surface); color: color(from var(--surface) var(--words)); }
+.bright-sheet p { margin: 0; white-space: nowrap; }
+
+/* The title is drawn twice in the same place, on the card and on the sheet. */
+.bright-sheet-when { position: absolute; left: 28px; top: 28px; }
+.bright-sheet-title { position: absolute; left: 26px; top: 0; transform-origin: 0 0; }
+.bright-sheet-title b { display: block; width: max-content; font-weight: 700; line-height: .84; letter-spacing: -.045em; }
+
+/* The sheet lies over the whole card and is cut to its height. */
+.bright-sheet-flood {
+  --at: 0; /* 0 is the peek, 1 is full */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  --on: color(from var(--accent) var(--words));
+  /* A fill on the hot color steps away from its words: darker under white, lighter under black. */
+  --dim: calc(1.4 - .8 * var(--lit));
+  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim)) calc(y * var(--dim)) calc(z * var(--dim)));
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  color: var(--on);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bright-sheet-head { position: absolute; left: 0; right: 0; top: 0; height: 144px; cursor: grab; touch-action: none; }
+.bright-sheet-head:active { cursor: grabbing; }
+.bright-sheet-head p { position: absolute; left: 28px; top: 33px; }
+.bright-sheet-head strong { position: absolute; left: 25px; top: 52px; font-size: 80px; font-weight: 700; line-height: 1; letter-spacing: -.04em; }
+.bright-sheet-grip { position: absolute; left: 50%; top: 0; width: 96px; height: 44px; margin: 0 0 0 -48px; padding: 0; border: 0; border-radius: 22px; background: none; color: inherit; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.bright-sheet-grip:focus-visible { outline: 3px solid currentColor; outline-offset: -7px; }
+.bright-sheet-grip i { position: absolute; top: 13px; width: 24px; height: 6px; border-radius: 3px; background: currentColor; }
+.bright-sheet-grip i:first-child { left: 27px; transform-origin: 21px 50%; }
+.bright-sheet-grip i:last-child { right: 27px; transform-origin: 3px 50%; }
+
+.bright-sheet-list { margin: 0; padding: 0; list-style: none; }
+.bright-sheet-list li { position: absolute; left: 28px; right: 28px; top: 0; height: 44px; overflow: hidden; font-size: 19px; font-weight: 700; line-height: 24px; letter-spacing: -.03em; }
+.bright-sheet-list b { position: absolute; right: 0; top: 0; font-weight: inherit; }
+.bright-sheet-list small { display: block; font-size: 15px; font-weight: 600; line-height: 20px; letter-spacing: -.02em; }
+
+/* How much is paid. The words turn over where the paid part ends. */
+.bright-sheet-paid { position: absolute; left: 16px; right: 16px; top: 0; height: 56px; clip-path: inset(0 round 28px); font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
+.bright-sheet-paid > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; background: var(--well); color: color(from var(--well) var(--words)); }
+.bright-sheet-paid > span + span { background: var(--on); color: var(--accent); }
+.bright-sheet-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@container (min-width: 341px) { .bright-sheet-card { height: 620px; } }
+@media (prefers-reduced-motion: reduce) { .bright-sheet-head { cursor: pointer; } }
+</style>
+
+<section class="bright-sheet" aria-label="Your trip">
+  <div class="bright-sheet-card">
+    <p class="bright-sheet-when"></p>
+    <p class="bright-sheet-title"><b></b><b></b></p>
+    <div class="bright-sheet-flood">
+      <div class="bright-sheet-head">
+        <p></p>
+        <strong></strong>
+        <button class="bright-sheet-grip" type="button"><i></i><i></i></button>
+      </div>
+      <ul class="bright-sheet-list"></ul>
+      <p class="bright-sheet-paid"></p>
+    </div>
+    <output class="bright-sheet-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-sheet').forEach(root => {
+  // Your trip. Put `new Date()` for today.
+  const trip = {
+    place: 'Oslo', today: new Date(2026, 11, 21), from: new Date(2027, 0, 8), to: new Date(2027, 0, 11), people: 'for two',
+    lines: [
+      { name: 'Flights', price: 486, more: 'Leaves at 7:15, back at 18:40' },
+      { name: 'Hotel, 3 nights', price: 612, more: 'By the harbor, with breakfast' },
+      { name: 'Airport train', price: 68, more: 'Both ways, every ten minutes' },
+      { name: 'Fjord cruise', price: 118, more: 'Saturday at 11, from pier 3' }
+    ],
+    paid: 900, due: '2 January'
+  };
+  const total = trip.lines.reduce((sum, line) => sum + line.price, 0), days = Math.round((trip.from - trip.today) / 864e5);
+  const money = n => '$' + n.toLocaleString('en-US'), px = n => n.toFixed(2) + 'px';
+  const part = n => Math.min(1, Math.max(0, n)); // kept between 0 and 1
+  const between = (a, b, n) => a + (b - a) * n;
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-sheet-' + name);
+  const card = $('card'), flood = $('flood'), head = $('head'), list = $('list'), paid = $('paid'), grip = $('grip');
+  const [when, title] = [$('when'), $('title')], day = date => date.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + date.getDate();
+  when.textContent = `${day(trip.from)} to ${day(trip.to)} ${trip.to.toLocaleDateString('en-US', { month: 'long' })}`;
+  title.firstChild.textContent = trip.place; title.lastChild.textContent = `in ${days} days`;
+  const twins = [when, title].map(el => { const twin = el.cloneNode(true); twin.setAttribute('aria-hidden', 'true'); twin.style.pointerEvents = 'none'; flood.append(twin); return twin; });
+  const titles = [title, twins[1]], [note, sum] = head.children;
+  note.textContent = `${trip.lines.length} things booked ${trip.people}`; sum.textContent = money(total);
+  list.innerHTML = trip.lines.map(line => `<li>${line.name}<b>${money(line.price)}</b><small>${line.more}</small></li>`).join('');
+  const split = `<span>Paid ${money(trip.paid)}</span><span>${money(total - trip.paid)} due ${trip.due}</span>`;
+  paid.innerHTML = `<span>${split}</span><span aria-hidden="true">${split}</span>`;
+
+  // Where the upper edge of the sheet is, in pixels from the top of the card, and where it can rest.
+  const edge = spring(0), bend = spring(16), PEEK = 144, ROW = 44;
+  const names = ['peek', 'half', 'full'], next = ['Show what it is made of', 'Show everything', 'Show only the total'], told = ['Only the total', 'The total and what it is made of', 'Everything'];
+  let state = 0, stops = [0, 0, 0], W = 0, H = 0, high = 0, held = null, dragged = false;
+
+  function settle(to, push = 0) {
+    const changed = to !== state;
+    state = to; go(edge, stops[to], .46, .14); if (!calm.matches) edge.v = push;
+    go(bend, to === 2 ? -16 : 16, .4, .3); // it points where the next press goes
+    write();
+    if (!changed) return;
+    $('heard').textContent = told[to];
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { height: names[to] } }));
+  }
+  function write() {
+    grip.setAttribute('aria-label', next[state]); grip.setAttribute('aria-expanded', state > 0);
+    list.setAttribute('aria-hidden', !state); paid.setAttribute('aria-hidden', state < 2);
+  }
+
+  flood.addEventListener('pointerdown', event => {
+    if (event.button > 0) return;
+    dragged = false; held = { y: event.clientY, from: edge.x, trail: [[performance.now(), event.clientY]] };
+  });
+  flood.addEventListener('pointermove', event => {
+    if (!held) return;
+    const zoom = card.getBoundingClientRect().height / H || 1, now = performance.now(), by = (event.clientY - held.y) / zoom;
+    if (!dragged && Math.abs(by) < 4) return;
+    if (!dragged) { dragged = true; try { flood.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } }
+    const y = held.from + by;
+    put(edge, y < 0 ? y * .2 : y > stops[0] ? stops[0] + (y - stops[0]) * .3 : y); // it gives a little past its ends
+    held.trail = [...held.trail.filter(([t]) => now - t < 90), [now, event.clientY]];
+    const [t, first] = held.trail[0]; held.speed = (event.clientY - first) / zoom / Math.max(16, now - t) * 1000;
+    held.last = now;
+    go(bend, Math.max(-24, Math.min(24, held.speed * -.05)), .2, 0);
+  });
+  for (const type of ['pointerup', 'pointercancel']) flood.addEventListener(type, () => {
+    if (held && dragged) { // a flick goes on to where it would have come to rest
+      const push = performance.now() - held.last < 90 ? held.speed : 0, goal = edge.x + push * .16;
+      settle(stops.reduce((best, y, i) => Math.abs(y - goal) < Math.abs(stops[best] - goal) ? i : best, 0), push);
+    }
+    held = null;
+  });
+  flood.addEventListener('click', event => {
+    if (dragged && event.detail) { dragged = false; return; } // a drag ends in a click too
+    if (!state || event.target.closest('.bright-sheet-grip')) settle((state + 1) % 3);
+  });
+  grip.addEventListener('keydown', event => {
+    const to = { ArrowUp: Math.min(2, state + 1), ArrowDown: Math.max(0, state - 1), Home: 0, End: 2, Escape: 0 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault(); if (to !== state) settle(to);
+  });
+
+  /** Everything follows from where the edge is. */
+  function paint() {
+    const y = edge.x, open = part(1 - y / stops[1]); // open: 0 at half, 1 when full
+    flood.style.clipPath = `inset(${px(Math.max(0, y))} 0 0 0 round 44px 44px 0 0)`;
+    card.style.background = y > 0 ? '' : 'transparent'; // fully covered, so none of its color shows around the corners
+    flood.style.setProperty('--at', part(1 - y / stops[0]).toFixed(3));
+    // The sheet pushes the title up until there is no more room. Then it runs over it, and the title gives way.
+    const scale = between(1, .44, open) - Math.min(0, y) * .003, place = Math.max(54, y - 18 - high * scale);
+    titles.forEach(el => { el.style.transform = `translateY(${px(place)}) scale(${scale.toFixed(4)})`; });
+    const upper = Math.max(0, y), under = place + high * scale, push = Math.max(0, under + 4 - upper);
+    head.style.transform = `translateY(${px(upper)})`; head.style.height = px(PEEK + push);
+    grip.style.scale = part(Math.max((upper - under) / 16 + 1, 1 - upper / 9)).toFixed(3); // it steps aside while the title is there
+    note.style.transform = sum.style.transform = `translateY(${px(push)})`;
+    grip.children[0].style.transform = `rotate(${(-bend.x).toFixed(2)}deg)`; grip.children[1].style.transform = `rotate(${bend.x.toFixed(2)}deg)`;
+    const first = upper + push + PEEK, end = H - 72, full = Math.min(72, (end - 12 - 54 - high * .44 - 4 - PEEK) / trip.lines.length), row = between(ROW, full, open);
+    [...list.children].forEach((el, i) => {
+      el.style.transform = `translateY(${px(first + i * row)})`;
+      el.style.clipPath = `inset(0 0 ${px(20 - 20 * part(open * 2.4 - .5 - i * .2))} 0)`; // the detail comes out from under its line
+    });
+    paid.style.transform = `translateY(${px(between(H + 12, end, open))})`;
+    paid.lastChild.style.clipPath = `inset(0 ${(100 - trip.paid / total * 100 * part(open * 2 - 1)).toFixed(2)}% 0 0)`;
+  }
+
+  // Start, and measure again when the width or the typeface changes.
+  function measure() {
+    W = card.clientWidth; H = card.clientHeight;
+    high = 0;
+    for (const i of [0, 1]) { // both lines of the title become as wide as the card
+      titles.forEach(el => { el.children[i].style.fontSize = '100px'; });
+      const size = Math.min(150, (W - 52) / title.children[i].offsetWidth * 100);
+      titles.forEach(el => { el.children[i].style.fontSize = px(size); });
+      high += size * .84;
+    }
+    stops = [H - PEEK, H - PEEK - trip.lines.length * ROW - 12, 0];
+    if (!held) put(edge, stops[state]);
+    paint();
+  }
+  write(); measure();
+  new ResizeObserver(measure).observe(card);
+  new ResizeObserver(measure).observe(sum); // its width follows the typeface
+});
+</script>

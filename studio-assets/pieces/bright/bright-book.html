@@ -1,0 +1,297 @@
+<!--
+{
+  "name": "Bright table booking",
+  "about": "Guests, day and time asked one after another in a single bar. With the last answer the bar is the booking.",
+  "motion": "The figure you press flies to the left and packs in as a hot block, the next question rolls into the room that is left, and with the last answer the seams close and the figures swell to fill the bar.",
+  "notes": [
+    "Your days and the tables left at each time are in `days` at the top of the script. A time that is gone on another day is asked again.",
+    "`start` holds the answers that are in from the beginning. Leave it empty to ask for everything.",
+    "It sends `change` with { guests, day, time, booked } after every answer. `booked` is true when all three are in."
+  ],
+  "tags": ["booking", "reservation", "restaurant", "table", "date and time", "form", "steps"],
+  "size": "w",
+  "frame": [700, 240],
+  "phone": [358, 400],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Answers", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Booked bar", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-pick='26']", "then": 1400 },
+      { "press": "[data-pick='7:30']", "then": 2100 },
+      { "press": ".bright-book-block:nth-of-type(2)", "then": 1300 },
+      { "press": "[data-pick='29']", "then": 1900 },
+      { "press": ".bright-book-no", "then": 1300 }
+    ]
+  }
+}
+-->
+<style>
+.bright-book {
+  --c1: #c9f53a;
+  --c2: #ff6b3d;
+  --surface: #0e3d30;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+  -webkit-tap-highlight-color: transparent;
+}
+.bright-book-card {
+  --at: 0; /* 0 is the first answer, 1 is the booking */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  --on: color(from var(--accent) var(--words));
+  position: relative;
+  height: 240px;
+  overflow: clip;
+  border-radius: 44px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.bright-book button { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.bright-book-card b { position: absolute; left: 0; top: 0; font-size: 100px; font-weight: 700; line-height: 1; letter-spacing: -.05em; white-space: nowrap; transform-origin: 0 0; pointer-events: none; }
+
+/* The question that is open, and its answers. They roll through the room. */
+.bright-book-asks, .bright-book-ask, .bright-book-block { position: absolute; inset: 0; }
+.bright-book-asks { overflow: clip; }
+.bright-book-asks p { position: absolute; margin: 0; overflow: clip; font-size: 19px; font-weight: 700; line-height: 24px; letter-spacing: -.03em; white-space: nowrap; }
+.bright-book-asks p span { display: block; }
+.bright-book-picks { position: absolute; inset: 52px 0 0; overflow: clip; }
+.bright-book-ask button { position: absolute; border-radius: 28px; }
+.bright-book-ask button[aria-pressed=true] { background: var(--bar); }
+.bright-book-picks span { position: absolute; color: var(--mute); }
+.bright-book-ask [aria-pressed=true] b { visibility: hidden; }
+
+/* An answer: a block that is cut out of the hot color. The whole of it is a button. */
+.bright-book .bright-book-block { width: 100%; background: var(--accent); color: var(--on); font-weight: 600; }
+.bright-book-block span { position: absolute; left: 0; top: 0; height: 20px; overflow: clip; }
+.bright-book-block i { display: block; font-style: normal; }
+.bright-book-block::after { content: ""; position: absolute; inset: 10px calc(var(--end) + 10px) 10px calc(var(--from) + 10px); border-radius: 34px; }
+.bright-book .bright-book-no { position: absolute; right: 16px; top: 16px; width: 44px; height: 44px; border-radius: 22px; background: var(--on); color: var(--accent); }
+.bright-book-no svg { display: block; width: 20px; margin: 12px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; }
+.bright-book-ask button:active, .bright-book-no:active { scale: .94; }
+.bright-book-no:focus-visible { outline: 3px solid var(--on); outline-offset: 3px; }
+.bright-book-ask button:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.bright-book .bright-book-block:focus-visible { outline: 0; }
+.bright-book-block:focus-visible::after { outline: 3px solid var(--on); }
+.bright-book-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (hover: hover) { .bright-book-ask button:hover { background: var(--bar); } }
+@container (max-width: 639px) { .bright-book-card { height: 400px; border-radius: 40px; } .bright-book-picks { top: 0; } .bright-book-block::after { inset: calc(var(--from) + 10px) 10px calc(var(--end) + 10px); } }
+@media (prefers-reduced-motion: reduce) { .bright-book button { transition: none; } }
+</style>
+
+<section class="bright-book" aria-label="Book a table">
+  <div class="bright-book-card">
+    <div class="bright-book-asks"></div>
+    <div class="bright-book-figures" aria-hidden="true"><b></b><b></b><b></b></div>
+    <button class="bright-book-block" type="button"><span></span><b></b></button>
+    <button class="bright-book-block" type="button"><span></span><b></b></button>
+    <button class="bright-book-block" type="button"><span></span><b></b></button>
+    <button class="bright-book-no" type="button" aria-label="Cancel the booking"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg></button>
+    <output class="bright-book-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-book').forEach(root => {
+  // Your days, with the tables that are left at each time.
+  const days = [
+    { day: 'Saturday', date: 26, tables: { '5:30': 4, '7:30': 1, '9:30': 3 } },
+    { day: 'Sunday', date: 27, tables: { '5:30': 2, '8:00': 5 } },
+    { day: 'Monday', date: 28, tables: { '6:00': 6, '7:30': 4, '9:00': 8 } },
+    { day: 'Tuesday', date: 29, tables: { '6:00': 3, '7:30': 2, '9:00': 5 } },
+    { day: 'Wednesday', date: 30, tables: { '5:30': 1, '9:30': 2 } }
+  ];
+  const start = ['2']; // the answers that are in from the beginning
+  // What is asked. `figure` is the big one, `over` the small words by it, `said` the words in its block, `booked` those once all is in.
+  const asks = [
+    { name: 'guests', ask: 'How many of you?', list: () => [1, 2, 3, 4, 5, 6].map(n => ({ figure: String(n), said: 'Table for', booked: 'Booked for' })) },
+    { name: 'day', ask: 'Which day?', list: () => days.map(({ day, date }) => ({ figure: String(date), over: day.slice(0, 3), said: 'on ' + day })) },
+    { name: 'time', ask: 'What time?', list: ([, day]) => Object.entries(days.find(({ date }) => String(date) === day.figure).tables).map(([time, left]) => ({ figure: time, over: left > 1 ? left + ' tables' : 'Last table', said: 'at' })) }
+  ];
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-book-' + name), px = n => n.toFixed(2) + 'px', sum = list => list.reduce((a, b) => a + b, 0);
+  const card = $('card'), room = $('asks'), no = $('no'), heard = $('heard'), at = spring(0), done = spring(0);
+  const PAD = 28, BASE = .86; // where the foot of a figure is, in its own height
+  const steps = asks.map((ask, i) => ({
+    ...ask, block: root.querySelectorAll('.bright-book-block')[i], plain: $('figures').children[i], answer: null,
+    a: spring(0), b: spring(0), x: spring(0), y: spring(0), size: spring(50) // from a to b along the bar, and its figure
+  }));
+  let W = 0, H = 0, tall = false, open = -1, group = null, leaving = [];
+
+  // How wide a figure is, as a part of its size.
+  const known = new Map();
+  function wide(text) {
+    if (!known.has(text)) { const ruler = document.createElement('b'); ruler.textContent = text; ruler.style.visibility = 'hidden'; card.append(ruler); known.set(text, ruler.offsetWidth / 100); ruler.remove(); }
+    return known.get(text);
+  }
+
+  /** Where everything goes. The answers pack to the left, those after the open question to the right. */
+  function lay(move = go) {
+    const packed = steps.filter((one, i) => one.answer && i !== open), full = open < 0, gap = full ? 0 : 6;
+    const ems = sum(packed.map(one => wide(one.answer.figure))), long = tall ? H : W;
+    const foot = 24 + Math.max(0, ...packed.map(one => one.block.firstChild.offsetWidth)) + 14; // on a phone the figures stand beside the words
+    const size = tall ? full ? Math.min(104, (W - 24 - foot) / Math.max(...packed.map(one => wide(one.answer.figure)))) : 50 : full ? Math.min(150, (W - 6 * PAD) / ems) : Math.min(96, (W * .38 - packed.length * 2 * PAD) / ems);
+    const need = one => tall ? 66 : Math.max(one.block.firstChild.offsetWidth, wide(one.answer.figure) * size) + 2 * PAD;
+    const more = full ? (long - sum(packed.map(need))) / 3 : 0;
+    let from = 0, to = long;
+    const pack = (one, a, b) => {
+      move(one.a, a, .4, .06); move(one.b, b, .4, .06); move(one.size, size, .42, .06);
+      move(one.x, tall ? foot : a + PAD - size * .03, .42, .06); move(one.y, tall ? a + (full ? H / 6 : 33) + size * .35 : H - 32, .42, .06);
+    };
+    steps.forEach((one, i) => { if (packed.includes(one) && (full || i < open)) { const end = from + need(one) + more; pack(one, from, full && one === steps[2] ? long + 8 : end); from = end + gap; } });
+    [...steps].reverse().forEach(one => { if (packed.includes(one) && !full && steps.indexOf(one) > open) { const a = to - need(one); pack(one, a, to); to = a - gap; } });
+    for (const one of steps) if (!packed.includes(one)) { if (one.b.x - one.a.x < 2) { put(one.a, from); put(one.b, from); } move(one.a, from); move(one.b, from); }
+    move(at, Math.max(0, (packed.length - 1) / 2), .5, 0); move(done, full ? 1 : 0, .32, .2, full ? .25 : 0);
+    if (group) seat(from, to, move);
+  }
+
+  /** The open question takes the room between two answers. */
+  function seat(from, to, move) {
+    const { items: [title, ...items] } = group, em = Math.max(...items.map(({ figure }) => wide(figure)));
+    const rows = tall ? em > 1.5 ? items.length : 2 : 1, columns = tall && em > 1.5 ? 1 : Math.ceil(items.length / rows);
+    const left = tall ? 12 : from + 16, top = tall ? from + 50 : 60, w = ((tall ? W : to) - 16 + (tall ? 4 : 0) - left) / columns, h = ((tall ? to : H) - 12 - top) / rows;
+    const over = items[0].over && rows < 3, size = Math.min(96, (w - 20) / em, (h - (over ? 44 : 12)) / .72);
+    Object.assign(title.el.style, { left: px(left + 12), top: px(tall ? from + 20 : 21) });
+    items.forEach(({ el, figure }, i) => {
+      const x = left + i % columns * w, y = top + Math.floor(i / columns) * h, foot = tall ? (h + size * .7 + (over ? 26 : 0)) / 2 : h - 20;
+      const [words, big] = el.children;
+      Object.assign(el.style, { left: px(x), top: px(tall ? y : y - 52), width: px(w), height: px(h) });
+      big.style.transform = `translate(${px(12 - size * .03)}, ${px(foot - BASE * size)}) scale(${size / 100})`;
+      Object.assign(words.style, over || !tall ? { left: '12px', right: '', top: px(foot - size * .7 - 30) } : { left: '', right: '12px', top: px(foot - 16) });
+      const one = steps[open]; // the answer it had stands among the others
+      if (one.answer && one.answer.figure === figure) { move(one.x, x + 12 - size * .03, .42, .06); move(one.y, y + foot, .42, .06); move(one.size, size, .42, .06); }
+      items[i].spot = [x + 12 - size * .03, y + foot, size];
+    });
+  }
+
+  function say({ block, plain, answer: { said, booked = said, figure } }) {
+    if (block.textContent !== said + booked + figure) block.firstChild.innerHTML = `<i>${said}</i><i>${booked}</i>`;
+    block.lastChild.textContent = plain.textContent = figure; block.ariaLabel = `${said} ${figure}, change`;
+  }
+
+  /** Roll the old question out and the next one in. */
+  function ask(next, move = go) {
+    const held = root.contains(document.activeElement);
+    if (group) { const old = group; group = null; old.el.inert = true; old.items.forEach(({ turn }, i) => move(turn, -1, .3, 0, i * .015)); leaving.push(old); }
+    open = next;
+    steps.forEach((one, i) => { one.block.disabled = !one.answer || i === open; one.plain.style.visibility = one.answer ? '' : 'hidden'; if (one.answer) say(one); });
+    if (open >= 0) {
+      const el = document.createElement('div'), list = steps[open].list(steps.map(one => one.answer)), chosen = steps[open].answer;
+      el.className = 'bright-book-ask'; el.role = 'group'; el.ariaLabel = steps[open].ask;
+      el.innerHTML = `<p><span>${steps[open].ask}</span></p><div class="bright-book-picks">${list.map(({ figure, over = '' }) => `<button type="button" data-pick="${figure}" aria-pressed="${!!chosen && chosen.figure === figure}"><span>${over}</span> <b>${figure}</b></button>`).join('')}</div>`;
+      room.prepend(el);
+      group = { el, items: [el.firstChild, ...el.lastChild.children].map((el, i) => ({ el, turn: spring(1), ...list[i - 1] })) };
+      group.items.forEach(({ turn }, i) => { put(turn, 1); move(turn, 0, .42, .06, .08 + i * .025); });
+    }
+    lay(move); no.disabled = open >= 0;
+    if (held && move === go) (group ? group.items[1].el : steps[2].block).focus({ preventScroll: true });
+  }
+  const missing = () => steps.findIndex(one => !one.answer);
+  function choose(figure) {
+    const one = steps[open], item = group.items.find(item => item.figure === figure);
+    ['x', 'y', 'size'].forEach((key, i) => { if (!one.answer || one.answer.figure !== figure) put(one[key], item.spot[i]); });
+    one.answer = item; item.el.ariaPressed = 'true';
+    group.items.forEach(other => { if (other !== item) other.el.ariaPressed = 'false'; });
+    // An answer that does not go with this one any more is asked again.
+    steps.forEach((later, i) => { if (i > open && later.answer) later.answer = later.list(steps.map(one => one.answer)).find(({ figure }) => figure === later.answer.figure) || null; });
+    ask(missing()); tell();
+  }
+  function tell() {
+    const [guests, day, time] = steps.map(one => one.answer && one.answer.figure), booked = open < 0;
+    heard.textContent = booked ? steps.map(({ answer: { said, booked = said, figure } }) => booked + ' ' + figure).join(' ') : steps[open].ask;
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { guests, day, time, booked } }));
+  }
+
+  function paint() {
+    card.style.setProperty('--at', Math.min(1, Math.max(0, at.x)).toFixed(3));
+    for (const { block, plain, a, b, x, y, size } of steps) {
+      const from = Math.max(0, a.x), end = Math.max(0, (tall ? H : W) - b.x), [words, big] = block.children;
+      block.style.visibility = b.x - a.x < 1 ? 'hidden' : '';
+      block.style.setProperty('--from', px(from)); block.style.setProperty('--end', px(end));
+      block.style.clipPath = tall ? `inset(${px(from - .6)} 0 ${px(end)})` : `inset(0 ${px(end)} 0 ${px(from - .6)})`;
+      big.style.transform = plain.style.transform = `translate(${px(x.x)}, ${px(y.x - BASE * size.x)}) scale(${(size.x / 100).toFixed(4)})`;
+      words.style.transform = `translate(${px(tall ? 24 : a.x + PAD)}, ${px(tall ? y.x - 16 : 24)})`;
+    }
+    for (const line of steps[0].block.firstChild.children) line.style.transform = `translateY(${-20 * Math.min(1, Math.max(0, done.x))}px)`;
+    no.style.transform = `scale(${Math.max(0, done.x).toFixed(3)})`;
+    for (const { items } of [...leaving, ...group ? [group] : []]) items.forEach(({ el, turn }, i) => {
+      (i ? el : el.firstChild).style.transform = i && tall ? `translateX(${px(turn.x * W)})` : `translateY(${px(turn.x * (i ? H : 26))})`;
+    });
+    leaving = leaving.filter(({ el, items }) => { const on = items.some(({ turn }) => turn.x > -1); if (!on) { el.remove(); items.forEach(({ turn }) => springs.delete(turn)); } return on; });
+  }
+
+  steps.forEach((one, i) => one.block.addEventListener('click', () => ask(i)));
+  room.addEventListener('click', event => { const pick = event.target.closest('button'); if (pick) choose(pick.dataset.pick); });
+  no.addEventListener('click', () => { begin(go); tell(); });
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && open >= 0 && steps[open].answer) ask(missing());
+    const way = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key], picks = group ? group.items.slice(1).map(({ el }) => el) : [], now = picks.indexOf(event.target);
+    if (way && now >= 0) { event.preventDefault(); picks[(now + way + picks.length) % picks.length].focus(); }
+  });
+
+  function begin(move) { steps.forEach((one, i) => { one.answer = i < start.length ? one.list(steps.map(one => one.answer)).find(({ figure }) => figure === start[i]) : null; }); ask(missing(), move); }
+  // Start, and measure again when the width or the typeface changes.
+  let seen = '';
+  function measure() {
+    known.clear(); W = card.clientWidth; H = card.clientHeight; tall = W < 640;
+    const now = [W, H, wide('0')].join(); if (now === seen) return;
+    if (seen) lay(put); else begin(put);
+    seen = now; paint();
+  }
+  measure();
+  new ResizeObserver(measure).observe(card);
+  new ResizeObserver(measure).observe(steps[0].block.firstChild);
+});
+</script>

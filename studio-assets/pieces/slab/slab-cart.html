@@ -1,0 +1,391 @@
+<!--
+{
+  "name": "Slab basket",
+  "about": "A basket with counts to change, the way to free delivery, and one large slab to pay.",
+  "motion": "What is missing for free delivery is a real gap in the block that closes as you add things, and Pay grows until it is the receipt.",
+  "notes": [
+    "The items, the delivery fee and the sum for free delivery are in the data object at the top of the script.",
+    "It sends change with items, delivery and total whenever a count changes, and pay when Pay is pressed.",
+    "To take the payment yourself, call event.preventDefault() on pay, then event.detail.paid() to show the receipt."
+  ],
+  "tags": ["cart", "basket", "shopping cart", "checkout", "free delivery", "quantity stepper", "receipt"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Pay button", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Delivery bar", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "press": "[data-more='napkins']", "then": 1700 },
+    { "press": ".slab-cart-pay", "then": 3000 },
+    { "press": ".slab-cart-close", "then": 1300 },
+    { "press": "[data-less='soap']", "then": 1500 },
+    { "press": "[data-back='soap']", "then": 1500 }
+  ] }
+}
+-->
+<style>
+.slab-cart {
+  --c1: #FFC9A3;
+  --c2: #8CF2D0;
+  --surface: #6B2A14;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-cart *, .slab-cart *::before { box-sizing: border-box; margin: 0; }
+.slab-cart-block { position: relative; height: 580px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.slab-cart-view, .slab-cart-page { position: absolute; inset: 0; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-cart-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-cart-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+.slab-cart-paint { border-radius: 6px; }
+.slab-cart .slab-cart-pay, .slab-cart-list { --fill: var(--c1); }
+.slab-cart-have, .slab-cart-note { --fill: var(--c2); }
+
+/* Every button is a slab. Its corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-cart-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-cart button {
+  padding: 0; border: 0; border-radius: max(6px, var(--slab-cart-open)); font: inherit; letter-spacing: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation;
+  transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)), --slab-cart-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-cart button:hover { --slab-cart-open: 16px; } }
+.slab-cart button:is(:active, :focus-visible) { --slab-cart-open: 32px; }
+.slab-cart button:focus-visible { outline: 3px solid; outline-offset: -7px; }
+.slab-cart svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.7; }
+.slab-cart-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-cart-words span { grid-area: 1 / 1; white-space: nowrap; }
+
+/* A row: how many, what, and more or less. The script gives it a top and a height. */
+.slab-cart-row, .slab-cart-back, .slab-cart-empty { position: absolute; left: 0; width: 100%; overflow: clip; }
+.slab-cart-row { display: grid; grid: "n what more" minmax(0, 1fr) "n what less" minmax(0, 1fr) / 78px minmax(0, 1fr) 54px; gap: 3px; }
+.slab-cart-row > * { overflow: clip; }
+.slab-cart-n { grid-area: n; display: grid; place-content: center; font-size: 52px; font-weight: 720; font-stretch: 112%; line-height: 1; letter-spacing: -.04em; }
+.slab-cart-n > span { transform: scale(var(--big)); }
+.slab-cart-n span { justify-self: center; }
+.slab-cart-n.is-long { font-size: 34px; }
+.slab-cart-what { grid-area: what; display: flex; flex-direction: column; align-items: flex-start; padding: 17px 18px 16px; font-size: 19px; line-height: 24px; white-space: nowrap; }
+.slab-cart-what small { line-height: 19px; }
+.slab-cart-sum { margin-top: auto; }
+
+/* What was taken out leaves a hole for a while, where it can be put back. */
+.slab-cart .slab-cart-back { display: flex; justify-content: space-between; align-items: center; padding: 0 20px 0 24px; background: none; color: inherit; }
+.slab-cart-empty { display: grid; align-content: center; padding: 0 24px; font-size: 34px; line-height: 1.15; letter-spacing: -.035em; }
+
+/* The way to free delivery. Between what you have and the goal there is nothing but the page. */
+.slab-cart-way { position: absolute; left: 0; bottom: 173px; width: 100%; height: 60px; }
+.slab-cart-way > * { position: absolute; inset: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 20px 0 24px; }
+.slab-cart-way > .slab-cart-goal { left: auto; padding: 0 20px; }
+
+/* Pay. It opens over the block like a window, and its figure stays where it is. */
+.slab-cart .slab-cart-pay { position: absolute; left: 0; bottom: 0; width: 100%; height: 170px; }
+.slab-cart .slab-cart-pay:disabled { background: none; color: inherit; opacity: .62; }
+.slab-cart .slab-cart-pay.is-paid { background: none; }
+.slab-cart-verb { position: absolute; left: 24px; top: 17px; font-size: 25px; line-height: 30px; letter-spacing: -.035em; }
+.slab-cart-fee { position: absolute; right: 24px; top: 23px; }
+.slab-cart-pay:disabled .slab-cart-fee { color: inherit; }
+.slab-cart-figure { position: absolute; left: 24px; right: 22px; bottom: 9px; height: 1.1em; margin-left: -.035em; font-size: 104px; font-weight: 720; font-stretch: 112%; line-height: 1.1; letter-spacing: 0; transform-origin: 0 85%; transition: transform calc(.5s / var(--speed)) var(--spring); }
+.slab-cart-slot { position: absolute; left: 0; top: 0; height: 1.1em; font-style: normal; transition: transform calc(.44s / var(--speed)) var(--spring), opacity calc(.2s / var(--speed)); }
+.slab-cart-slot.is-digit { clip-path: inset(0 -.1em); }
+.slab-cart-slot.is-digit::before { content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; display: block; white-space: pre; transform: translateY(calc(var(--digit, 0) * -1.1em)); transition: transform calc(.56s / var(--speed)) var(--spring); }
+.slab-cart-probe { position: absolute; width: max-content; visibility: hidden; font-size: 200px; }
+.slab-cart-probe i { display: inline-block; font-style: normal; }
+
+/* The receipt lies ready behind Pay. */
+.slab-cart-page { display: grid; grid: 142px minmax(0, 1fr) / minmax(0, 1fr) 64px; gap: 3px; }
+.slab-cart-note { padding: 21px 24px; }
+.slab-cart-when { margin-top: 5px; font-size: 34px; line-height: 1.12; letter-spacing: -.04em; }
+.slab-cart-list { grid-column: span 2; padding: 23px 24px; }
+.slab-cart-list li { display: flex; justify-content: space-between; font-size: 19px; line-height: 36px; }
+@media (prefers-reduced-motion: reduce) {
+  .slab-cart *, .slab-cart *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-cart">
+  <div class="slab-cart-block">
+    <div class="slab-cart-view">
+      <div class="slab-cart-rows"><p class="slab-cart-empty slab-cart-paint">Your basket is empty</p></div>
+      <div class="slab-cart-way" aria-live="polite">
+        <p><span class="slab-cart-words"></span></p>
+        <p class="slab-cart-goal slab-cart-paint">Free delivery</p>
+        <p class="slab-cart-have slab-cart-paint" aria-hidden="true"><span class="slab-cart-words"></span><span>Free delivery</span></p>
+      </div>
+    </div>
+    <div class="slab-cart-page">
+      <div class="slab-cart-note slab-cart-paint" aria-live="polite"><p class="slab-cart-order slab-cart-quiet"></p><p class="slab-cart-when"></p></div>
+      <button class="slab-cart-close slab-cart-paint" type="button" aria-label="Back to the shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <ul class="slab-cart-list slab-cart-paint"></ul>
+    </div>
+    <button class="slab-cart-pay slab-cart-paint" type="button">
+      <span class="slab-cart-verb slab-cart-words"></span>
+      <small class="slab-cart-fee slab-cart-quiet slab-cart-words"></small>
+      <span class="slab-cart-figure" role="img" aria-live="polite"><span class="slab-cart-probe"></span></span>
+    </button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-cart').forEach(root => {
+  const data = {
+    items: [
+      { id: 'napkins', name: 'Linen napkins', about: 'Four, in clay', price: 18, n: 2 },
+      { id: 'candle', name: 'Beeswax candle', about: 'Burns for 40 hours', price: 13, n: 1 },
+      { id: 'soap', name: 'Olive soap', about: 'A bar of 200 g', price: 8, n: 1 }
+    ],
+    delivery: 6, freeFrom: 75, most: 99,
+    order: 'Order 4816', today: '2026-12-21', days: 2 // how long it takes to arrive
+  };
+
+  const SEAM = 3, OUTER = 32, INNER = 6, HOLE = 44;
+  const $ = name => root.querySelector('.slab-cart-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-cart-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+  const sum = list => list.reduce((a, b) => a + b, 0);
+  const money = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0 });
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  // ---- Words that roll up one line, and a figure whose digits turn ----
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+  const figure = $('figure'), probe = $('probe'), widths = {}, slots = new Map();
+  for (const c of '0123456789$,.') add(probe, 'i', '', c);
+  function count(text) {
+    for (const i of probe.children) widths[i.textContent] = i.offsetWidth / 200 - .028;
+    let x = 0;
+    const place = new Map([...text].map((c, i) => [i ? text.length - i : '$', c])); // counted from the right, so thousands stay thousands
+    for (const [key, slot] of slots) if (!place.has(key)) {
+      slots.delete(key);
+      slot.style.opacity = 0;
+      setTimeout(() => slot.remove(), 300 / speed);
+    }
+    for (const [key, c] of place) {
+      const digit = c >= '0', at = `transform: translateX(${x}em)`;
+      if (!slots.has(key)) {
+        const slot = add(figure, 'i', 'slot', digit ? '' : c);
+        slot.classList.toggle('is-digit', digit);
+        slot.style.cssText = `${at}; opacity: 0`;
+        slot.offsetWidth; // draw it here once, so that it moves from here
+        slots.set(key, slot);
+      }
+      slots.get(key).style.cssText = `${at}; --digit: ${c}`;
+      x += widths[c];
+    }
+    figure.setAttribute('aria-label', text);
+    figure.style.transform = `scale(${Math.min(1, figure.clientWidth / x / parseFloat(getComputedStyle(figure).fontSize))})`;
+  }
+
+  // ---- The rows ----
+  const icon = { more: 'M12 4v16M4 12h16', less: 'M4 12h16', out: 'm6 6 12 12M18 6 6 18' };
+  const draws = (el, name) => { el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon[name]}"/></svg>`; };
+  const button = (parent, name, press) => {
+    const el = add(parent, 'button', name);
+    el.type = 'button';
+    on(el, 'click', press);
+    return el;
+  };
+  let hole = null, paid = false, held = false; // the item taken out last, whether the receipt shows, and whether the focus was on Pay
+  const rows = data.items.flatMap(item => {
+    const row = add($('rows'), 'div', 'row'), what = [add(row, 'p', 'n paint'), add(row, 'div', 'what paint')][1];
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', item.name);
+    item.start = item.n;
+    item.count = add(row.firstElementChild, 'span', 'words');
+    add(what, 'p', '', item.name);
+    add(what, 'small', 'quiet', item.about);
+    item.sum = add(what, 'p', 'sum words');
+    item.more = button(row, 'paint', () => set(item, item.n + 1));
+    item.more.setAttribute('aria-label', `One more, ${item.name}`);
+    item.more.dataset.more = item.id;
+    draws(item.more, 'more');
+    item.less = button(row, 'paint', () => set(item, item.n - 1));
+    item.less.dataset.less = item.id;
+    item.back = button($('rows'), 'back', () => set(item, 1));
+    item.back.dataset.back = item.id;
+    add(item.back, 'span', '', item.name);
+    add(item.back, 'span', '', 'Put back');
+    return [{ el: row, size: spring(), want: () => item.n ? 1 : 0 }, { el: item.back, size: spring(), want: () => hole === item ? HOLE + SEAM : 0 }];
+  });
+  rows.push({ el: $('empty'), size: spring(), want: () => data.items.some(i => i.n) ? 0 : 1 });
+
+  const have = spring(0, 300, .8), grow = spring(0, 300, .9); // the delivery bar, and how far Pay has grown
+  const springs = () => [...rows.map(r => r.size), have, grow];
+  const block = root.firstElementChild, [far, goal, near] = $('way').children;
+  let W = 0, H = 0, PAY = 0;
+
+  // ---- Drawing ----
+  const clip = (el, value) => { el.style.clipPath = value; };
+  function draw() {
+    // The rows share the room, and fill it at every moment.
+    const room = H - PAY - 60 - 2 * SEAM, sizes = rows.map(r => Math.max(0, r.size.x)), all = sum(sizes);
+    let y = 0;
+    rows.forEach(({ el }, i) => {
+      const h = sizes[i] / all * (room + SEAM);
+      el.style.top = y + 'px';
+      el.style.height = Math.max(0, h - SEAM) + 'px';
+      el.style.setProperty('--big', clamp(h / 116, 1, 1.4)); // fewer rows, larger numbers
+      el.style.visibility = h > SEAM || !el.inert ? '' : 'hidden';
+      y += h;
+    });
+
+    // What you have, the gap, and the goal, which is cut away as soon as the gap has closed.
+    const x = have.x, left = goal.offsetLeft;
+    clip(near, `inset(0 ${W - x}px 0 0 round ${Math.min(INNER, x / 2)}px)`);
+    clip(goal, `inset(0 0 0 ${clamp(x + SEAM - left, 0, W)}px round ${INNER}px)`);
+
+    // The window opens from Pay to the whole block, with a seam above it.
+    const g = grow.x / 100, edge = (H - PAY) * (1 - g), round = INNER + (OUTER - INNER) * clamp(g * 4, 0, 1);
+    $('page').style.visibility = g > 0 || paid ? '' : 'hidden';
+    clip($('page'), `inset(${edge}px 0 0 0 round ${round}px ${round}px 0 0)`);
+    clip($('view'), g > 0 ? `inset(0 0 ${H - edge + SEAM}px 0)` : 'none');
+  }
+
+  // ---- Show the state ----
+  const goods = () => sum(data.items.map(i => i.n * i.price));
+  const fee = () => goods() && goods() < data.freeFrom ? data.delivery : 0;
+  function update(now) {
+    const got = goods(), live = data.items.filter(i => i.n).length || 1, room = H - PAY - 60 - SEAM;
+    for (const { size, want, el } of rows) {
+      size.to = want() === 1 ? (room - (hole ? HOLE + SEAM : 0)) / live : want();
+      el.inert = !want();
+    }
+    for (const item of data.items) {
+      if (item.n) {
+        words(item.count, `${item.n}`);
+        words(item.sum, money(item.n * item.price));
+        item.count.parentElement.classList.toggle('is-long', item.n > 9);
+      }
+      if (item.last !== item.n < 2) draws(item.less, item.n < 2 ? 'out' : 'less'); // at one, the next press takes it out
+      item.last = item.n < 2;
+      item.less.setAttribute('aria-label', item.last ? `Take out ${item.name}` : `One less, ${item.name}`);
+      item.more.disabled = item.n === data.most;
+    }
+    const missing = data.freeFrom - got;
+    for (const el of [far, near]) words(el.firstElementChild, missing > 0 ? `${money(missing)} to go` : `${money(data.delivery)} saved`);
+    have.to = missing > 0 ? got / data.freeFrom * (goal.offsetLeft - SEAM) : W;
+    if (!paid || now) words($('verb'), paid ? 'Paid' : 'Pay');
+    words($('fee'), fee() ? `With ${money(data.delivery)} delivery` : got ? 'Delivery is free' : 'Nothing yet');
+    count(money(got + fee()));
+    $('pay').disabled = !got;
+    $('pay').classList.toggle('is-paid', paid);
+    $('view').inert = $('pay').inert = paid;
+    $('page').inert = !paid;
+    grow.to = paid ? 100 : 0;
+    wake(now);
+  }
+  const detail = () => ({ items: data.items.filter(i => i.n).map(({ id, name, n, price }) => ({ id, name, n, price })), delivery: fee(), total: goods() + fee() });
+  /** What was pressed may be gone after this, so the focus moves along. */
+  function set(item, n) {
+    const had = document.activeElement, was = item.n;
+    item.n = Math.min(n, data.most);
+    hole = n ? null : item;
+    update();
+    const next = !n ? item.back : !was ? item.more : null;
+    if (next && (had === item.less || had === item.back)) { item.back.style.visibility = item.more.parentElement.style.visibility = ''; next.focus({ preventScroll: true }); }
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: detail() }));
+  }
+
+  // ---- Pay, and the receipt ----
+  function pay() {
+    let done = false;
+    held = document.activeElement === $('pay');
+    const show = () => { if (!done) { done = true; turn(true); } };
+    if (root.dispatchEvent(new CustomEvent('pay', { bubbles: true, cancelable: true, detail: { ...detail(), paid: show } }))) show();
+    else { words($('verb'), 'Paying'); $('view').inert = $('pay').inert = true; }
+  }
+  function turn(on) {
+    const had = held || document.activeElement === $('close');
+    held = false;
+    if (on) {
+      const list = $('list'), when = new Date(Date.parse(data.today) + data.days * 864e5);
+      list.textContent = '';
+      for (const [name, cost] of [...data.items.filter(i => i.n).map(i => [`${i.n} ${i.name}`, money(i.n * i.price)]), ['Delivery', fee() ? money(fee()) : 'Free']]) {
+        const row = add(list, 'li');
+        add(row, 'span', '', name);
+        add(row, 'span', '', cost);
+      }
+      $('order').textContent = `${data.order} is paid`;
+      $('when').textContent = `Here on ${when.toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long' })}`;
+    } else { hole = null; for (const item of data.items) item.n = item.start; } // the sample basket is back
+    paid = on;
+    words($('verb'), on ? 'Paid' : 'Pay');
+    update();
+    $('page').style.visibility = '';
+    if (had) $(on ? 'close' : 'pay').focus({ preventScroll: true });
+  }
+  on($('pay'), 'click', pay);
+  on($('close'), 'click', () => turn(false));
+
+  const lay = () => {
+    [W, H, PAY] = [block.clientWidth, block.clientHeight, $('pay').offsetHeight];
+    update(true);
+  };
+  lay();
+  new ResizeObserver(lay).observe(block);
+});
+</script>

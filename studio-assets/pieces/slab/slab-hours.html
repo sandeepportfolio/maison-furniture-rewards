@@ -1,0 +1,440 @@
+<!--
+{
+  "name": "Slab opening hours",
+  "about": "Opening hours for seven days: pull either end of a day, add a break, close it, or copy it to the whole week.",
+  "motion": "The day you choose is a tall loose slab. Copy it and it drops through the week like a weight, leaves its hours on every day it passes and lands with a small bounce.",
+  "notes": [
+    "The week is in the array at the top of the script. Times are hours, so 17.5 is half past five. A closed day keeps its hours.",
+    "Drag the ends of the chosen day or of its break, or move them with the arrow keys, half an hour at a time.",
+    "Copying skips the days that are closed, and can be put back until the next change.",
+    "It sends change with hours, the total, and week, a list of all seven days."
+  ],
+  "tags": ["opening hours", "business hours", "availability", "schedule", "working hours", "time range"],
+  "size": "w",
+  "frame": [700, 240],
+  "phone": [358, 612],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Open hours", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Total", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "drag": ".slab-hours-end:nth-child(4)", "by": [72, 0], "ms": 1000, "then": 700 },
+    { "press": ".slab-hours-same", "then": 2600 },
+    { "press": ".slab-hours-same", "then": 1300 },
+    { "drag": ".slab-hours-end:nth-child(4)", "by": [-72, 0], "ms": 900, "then": 600 },
+    { "press": ".slab-hours-break", "then": 1200 },
+    { "press": ".slab-hours-break", "then": 1600 }
+  ] }
+}
+-->
+<style>
+.slab-hours {
+  --c1: #FF7A45;
+  --c2: #F3C6FF;
+  --surface: #3A1140;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-hours *, .slab-hours *::before { box-sizing: border-box; margin: 0; }
+.slab-hours-block {
+  display: grid; grid: "week total total" minmax(0, 1fr) "week break close" 58px "week same same" 64px / minmax(0, 1fr) 91px 91px; gap: 3px;
+  height: 240px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-hours-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-hours-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+.slab-hours-paint { border-radius: 6px; }
+
+/* Every button is a slab. Its corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-hours-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-hours button {
+  padding: 0; border: 0; border-radius: max(6px, var(--slab-hours-open)); font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation;
+  transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)), --slab-hours-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-hours button:hover { --slab-hours-open: 16px; } }
+.slab-hours button:is(:active, :focus-visible) { --slab-hours-open: 32px; }
+.slab-hours button:focus-visible { outline: 3px solid; outline-offset: -7px; }
+.slab-hours button:disabled { background: none; color: inherit; opacity: .62; cursor: default; }
+.slab-hours-break { grid-area: break; }
+.slab-hours-close { grid-area: close; }
+.slab-hours .slab-hours-same { --fill: var(--c1); grid-area: same; }
+.slab-hours-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-hours-words span { grid-area: 1 / 1; white-space: nowrap; }
+
+/* The hours of the whole week */
+.slab-hours-total { --fill: var(--c2); grid-area: total; display: flex; flex-direction: column; justify-content: space-between; padding: 16px 22px 13px; }
+.slab-hours-sum { margin-left: -1px; font-size: 72px; font-weight: 720; font-stretch: 112%; line-height: .84; letter-spacing: -.05em; }
+.slab-hours-sum.is-long { font-size: 52px; line-height: 1.16; }
+
+/* A day: its name, and the strip from six in the morning to midnight. --big runs from 0 to 1, the chosen day. */
+.slab-hours-week { --name: 76px; grid-area: week; position: relative; }
+.slab-hours-day { position: absolute; left: 0; width: 100%; cursor: pointer; }
+.slab-hours .slab-hours-name { position: absolute; left: 0; width: var(--name); height: 100%; overflow: clip; }
+.slab-hours-name span { position: absolute; left: 22px; top: 50%; white-space: nowrap; }
+.slab-hours-name span:first-child { transform: translateY(calc(-50% - 10px * var(--big))) scale(calc(.83 + .17 * var(--big))); transform-origin: 0 50%; }
+.slab-hours-name span:last-child { transform: translateY(calc(1px + 60px * (1 - var(--big)))); }
+.slab-hours-closed { position: absolute; left: calc(var(--name) + 21px); top: 50%; opacity: .62; transform: translateY(-50%) scale(calc(.83 + .17 * var(--big))); transform-origin: 0 50%; }
+.slab-hours-strip { position: absolute; left: calc(var(--name) + 3px); right: 0; height: 100%; }
+.slab-hours-strip > div { position: absolute; inset: 0; border-radius: 0; }
+.slab-hours-strip .slab-hours-bar { --fill: var(--c1); }
+.slab-hours-time { position: absolute; left: 0; top: 50%; white-space: pre; transform-origin: 0 50%; }
+
+/* The ends of the chosen day are sliders with a grip. The ends of the break show theirs when you take hold of them. */
+.slab-hours-ends { position: absolute; left: calc(var(--name) + 3px); right: 0; top: 0; }
+.slab-hours-end { --fill: var(--c1); position: absolute; left: 0; top: 0; height: 100%; color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); cursor: ew-resize; touch-action: pan-y; outline: 0; }
+.slab-hours-end::before { content: ""; position: absolute; left: var(--at); top: calc(50% - 13px); width: 3px; height: 26px; background: currentColor; transform: scaleY(var(--grip)); }
+.slab-hours-end:focus-visible::before { border-radius: 4px; outline: 3px solid; outline-offset: 2px; background: none; }
+
+@container (max-width: 560px) {
+  .slab-hours-block { grid: "total total" 88px "week week" minmax(0, 1fr) "break close" 60px "same same" 64px / 1fr 1fr; height: 612px; }
+  .slab-hours-total { flex-direction: row; justify-content: flex-start; align-items: center; gap: 14px; padding: 0 22px; }
+  .slab-hours .slab-hours-sum { font-size: 52px; line-height: 1; }
+  .slab-hours-total .slab-hours-quiet { width: 80px; line-height: 18px; }
+  .slab-hours-week { --name: 64px; }
+  .slab-hours-name span { left: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slab-hours *, .slab-hours *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-hours">
+  <div class="slab-hours-block">
+    <div class="slab-hours-week"><div class="slab-hours-days" role="radiogroup" aria-label="Day"></div><div class="slab-hours-ends"></div></div>
+    <div class="slab-hours-total slab-hours-paint" aria-live="polite"><p class="slab-hours-sum slab-hours-words"></p><p class="slab-hours-quiet">hours open a week</p></div>
+    <button class="slab-hours-break slab-hours-paint" type="button"><span class="slab-hours-words"></span></button>
+    <button class="slab-hours-close slab-hours-paint" type="button"><span class="slab-hours-words"></span></button>
+    <button class="slab-hours-same slab-hours-paint" type="button"><span class="slab-hours-words"></span></button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-hours').forEach(root => {
+  // 17.5 is half past five. A pause is a break in the day.
+  const week = [
+    { day: 'Monday', open: true, from: 9, to: 18, pause: [13, 14] },
+    { day: 'Tuesday', open: true, from: 9, to: 17, pause: null },
+    { day: 'Wednesday', open: true, from: 12, to: 20, pause: null },
+    { day: 'Thursday', open: true, from: 9, to: 17, pause: null },
+    { day: 'Friday', open: true, from: 9, to: 21, pause: [14, 16] },
+    { day: 'Saturday', open: true, from: 10, to: 16, pause: null },
+    { day: 'Sunday', open: false, from: 11, to: 16, pause: null }
+  ];
+
+  const SEAM = 3, OUTER = 32, INNER = 6, FIRST = 6, LAST = 24; // the strip runs from 6 am to midnight
+  const $ = name => root.querySelector('.slab-hours-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-hours-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length + tick(dt);
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+
+  const n = week.length, ends = $('ends');
+  const rows = week.map((d, i) => {
+    const el = add($('days'), 'div', 'day'), name = add(el, 'button', 'name paint'), closed = add(el, 'span', 'closed', 'Closed'), strip = add(el, 'div', 'strip');
+    name.type = 'button';
+    name.setAttribute('role', 'radio');
+    add(name, 'span', '', d.day.slice(0, 3));
+    const hours = add(name, 'span', 'quiet'), shut = add(strip, 'div', 'paint'), bar = add(strip, 'div', 'bar paint');
+    strip.setAttribute('aria-hidden', true);
+    on(el, 'click', () => choose(i));
+    // Opens, break from, break to, closes: in hundredths of an hour
+    return { el, name, closed, strip, hours, shut, bar, times: [0, 1, 2, 3].map(() => { const el = add(bar, 'span', 'time'); return { el, at: add(el, 'span'), half: add(el, 'span') }; }), at: [0, 0, 0, 0].map(() => spring(0, 820, .84)), gone: spring(0, 190, 1) };
+  });
+  const sliders = ['opens', 'break from', 'break to', 'closes'].map(() => {
+    const el = add(ends, 'div', 'end');
+    el.setAttribute('role', 'slider');
+    el.tabIndex = 0;
+    return el;
+  });
+  const grips = [100, 0, 0, 100].map(x => spring(x));
+  let chosen = 0, before = null, fall = null, pulling = false, W = 0, H = 0, LOW = 26; // before is the week to put back, fall is the copy on its way down
+  const tall = spring(0, 300, .9); // which day is the tall one, in hundredths of a row
+  const springs = () => [...grips, ...fall?.down ? [] : [tall], ...rows.flatMap(r => [...r.at, r.gone])];
+
+  // ---- What a day says ----
+  const edges = d => { const mid = d.pause || [(d.from + d.to) / 2, (d.from + d.to) / 2]; return [d.from, ...mid, d.to]; };
+  const length = d => d.open ? d.to - d.from - (d.pause ? d.pause[1] - d.pause[0] : 0) : 0;
+  const clock = t => (Math.floor(t) % 12 || 12) + (t % 1 ? ':30' : ''), half = t => t % 24 < 12 ? ' am' : ' pm', say = t => clock(t) + half(t);
+  function tell(i, now) {
+    const d = week[i], r = rows[i];
+    edges(d).forEach((t, k) => {
+      r.at[k].to = t * 100;
+      if (now) jump(r.at[k]);
+      const time = r.times[k];
+      time.at.textContent = clock(t);
+      time.half.textContent = half(t);
+      time.el.hidden = time.half.hidden = false;
+      time.wide = [time.at.offsetWidth, time.el.offsetWidth]; // without and with am or pm
+    });
+    r.gone.to = d.open ? 0 : 100;
+    r.pause = !!d.pause;
+    r.hours.textContent = `${length(d)} h`;
+    r.name.setAttribute('aria-label', d.open ? `${d.day}, ${say(d.from)} to ${say(d.to)}${d.pause ? `, break from ${say(d.pause[0])} to ${say(d.pause[1])}` : ''}` : `${d.day}, closed`);
+  }
+
+  // ---- Drawing ----
+  const clip = (el, value) => { el.style.clipPath = value; };
+  /** A rectangle with four corners, as a path */
+  function rect(l, r, h, corners) {
+    if (r - l < 1) return '';
+    const [a, b, c, d] = corners.map(x => Math.min(x, (r - l) / 2, h / 2)), arc = (r, dx, dy) => `a${r} ${r} 0 0 1 ${dx} ${dy}`;
+    return `M${l + a} 0H${r - b}${arc(b, b, b)}V${h - c}${arc(c, -c, c)}H${l + d}${arc(d, -d, -d)}V${a}${arc(a, a, -a)}Z`;
+  }
+  const all = r => [r, r, r, r];
+
+  function draw() {
+    const p = clamp(tall.x / 100, 0, n - 1), more = H - n * LOW - (n - 1) * SEAM, unit = W / (LAST - FIRST);
+    let y = 0;
+    rows.forEach((r, i) => {
+      const big = Math.max(0, 1 - Math.abs(i - p)), h = LOW + more * big;
+      Object.assign(r.el.style, { top: y + 'px', height: h + 'px' });
+      r.el.style.setProperty('--big', big);
+      const [a, b, c, d] = r.at.map(s => (s.x / 100 - FIRST) * unit), split = c - b > .5, round = INNER + (OUTER - INNER) * big;
+      clip(r.bar, `path("${split ? rect(a, b, h, [round, INNER, INNER, round]) + rect(c, d, h, [INNER, round, round, INNER]) : rect(a, d, h, all(round))}")`);
+      clip(r.shut, `path("M0 0${rect(0, a - SEAM, h, all(INNER))}${rect(b + SEAM, c - SEAM, h, all(INNER))}${rect(d + SEAM, W, h, all(INNER))}")`);
+      // Times stand at the ends of the bar. When there is little room they lose am and pm, first in the middle
+      // of the day. On a tall day they stand one above the other.
+      const size = .83 + .17 * big, pads = grips.map(g => 11 + (1 + (i === chosen ? g.x / 10 : 0)) * big);
+      const parts = (split && r.pause ? [[0, 1, a, b], [2, 3, c, d]] : [[0, 3, a, d]]).map(([one, two, from, to]) => {
+        const both = [r.times[one], r.times[two]], ends = [one, two].map(k => k % 3 === 0);
+        const wide = level => both.map((time, k) => time.wide[+(level > 1 || level && ends[k])] * size);
+        const stack = LOW > 40 && both[0].wide[1] + both[1].wide[1] + 48 > to - from, pad = stack ? [12, 12] : [pads[one], pads[two]];
+        const fits = level => (stack && big > .6 ? Math.max(...wide(level)) - 4 : wide(level)[0] + wide(level)[1] + 10) + pad[0] + pad[1] <= to - from;
+        return { both, ends, wide, pad, from, to, best: [2, 1, 0].find(fits), up: stack ? 25 * big : 0 };
+      });
+      const most = parts.every(p => p.best > 1) ? 2 : 1;
+      for (const { both, ends, wide, pad, from, to, best, up } of parts) both.forEach((time, k) => {
+        const level = Math.min(best ?? 0, most);
+        time.half.hidden = !(level > 1 || level && ends[k]);
+        time.el.style.transform = `translate(${k ? to - pad[1] - wide(level)[1] : from + pad[0]}px, calc(-50% + ${k ? up : -up}px)) scale(${size})`;
+        time.el.style.visibility = best === undefined ? 'hidden' : '';
+      });
+      r.times[1].el.hidden = r.times[2].el.hidden = !(split && r.pause);
+      // A closed day is a missing slab. The cut runs across from the left.
+      const x = r.gone.x / 100 * (W + SEAM);
+      clip(r.strip, x > 0 ? `inset(0 0 0 ${x}px)` : 'none');
+      clip(r.closed, x > 0 ? `inset(0 max(0px, calc(100% - ${Math.max(0, x - 20)}px)) 0 0)` : 'inset(50%)');
+      if (i === chosen) {
+        Object.assign(ends.style, { top: y + 'px', height: h + 'px' });
+        const parts = split ? [b - a, d - c] : [d - a, d - a];
+        [a, b, c, d].forEach((x, k) => {
+          // As far as half way to the next end, so that two never lie on top of each other
+          const { style } = sliders[k], part = parts[k >> 1], out = k % 3 ? Math.min(14, (c - b) / 2) : 14, into = Math.min(30, part / 2), at = Math.min(10, (part - 3) / 2);
+          style.width = out + into + 'px';
+          style.transform = `translateX(${x - (k % 2 ? into : out)}px)`;
+          style.setProperty('--at', (k % 2 ? into - at - 3 : out + at) + 'px');
+          style.setProperty('--grip', grips[k].x / 100 * big);
+        });
+      }
+      y += h + SEAM;
+    });
+  }
+
+  // ---- Show the state ----
+  function show(now) {
+    const d = week[chosen], at = edges(d), total = week.reduce((sum, d) => sum + length(d), 0);
+    rows.forEach((r, i) => {
+      if (!fall) tell(i, now);
+      r.name.setAttribute('aria-checked', i === chosen);
+      r.name.tabIndex = i === chosen ? 0 : -1;
+    });
+    sliders.forEach((el, k) => {
+      el.hidden = !!fall || !d.open || !d.pause && k % 3 > 0;
+      el.style.display = el.hidden ? 'none' : '';
+      const aria = { label: `${d.day} ${['opens', 'break from', 'break to', 'closes'][k]}`, valuemin: FIRST, valuemax: LAST, valuenow: at[k], valuetext: say(at[k]) };
+      for (const key in aria) el.setAttribute('aria-' + key, aria[key]);
+    });
+    $('sum').classList.toggle('is-long', total > 99 && total % 1 > 0);
+    const sum = $('sum').lastElementChild;
+    if (pulling && sum) sum.textContent = total;
+    else words($('sum'), `${total}`);
+    words($('break').firstElementChild, d.open && d.pause ? 'No break' : 'Break');
+    words($('close').firstElementChild, d.open ? 'Day off' : 'Open');
+    words($('same').firstElementChild, before ? 'Undo' : 'Same all week');
+    $('break').disabled = !d.open || !d.pause && d.to - d.from < 2;
+    $('same').disabled = !d.open && !before;
+    $('close').setAttribute('aria-label', `${d.open ? 'Close' : 'Open'} ${d.day}`);
+    if (!fall) tall.to = chosen * 100;
+    wake(now);
+  }
+  const send = () => root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { hours: week.reduce((sum, d) => sum + length(d), 0), week: week.map(d => ({ ...d, pause: d.pause && [...d.pause] })) } }));
+  function choose(i) {
+    land();
+    chosen = i;
+    show();
+  }
+  /** Something about the chosen day has changed. */
+  function edit(change) {
+    land();
+    change(week[chosen]);
+    before = null;
+    show();
+    send();
+  }
+  /** Moves one end: 0 opens, 1 and 2 are the break, 3 closes. Each stays half an hour away from the next. */
+  function move(k, t) {
+    const at = edges(week[chosen]), d = week[chosen], next = d.pause ? [at[k - 1], at[k + 1]] : [at[0], at[3]];
+    t = clamp(Math.round(t * 2) / 2, k ? next[0] + .5 : FIRST, k < 3 ? next[1] - .5 : LAST);
+    if (t === at[k]) return;
+    edit(d => { if (k % 3) d.pause[k - 1] = t; else d[k ? 'to' : 'from'] = t; });
+  }
+
+  // ---- The copy. The tall slab is lifted to the first day, then it drops, and every open day it passes takes its hours. ----
+  function same() {
+    if (before) {
+      land();
+      week.forEach((d, i) => Object.assign(d, before.week[i]));
+      chosen = before.chosen;
+      before = null;
+    } else {
+      const { from, to, pause } = week[chosen];
+      before = { chosen, week: week.map(d => ({ ...d })) };
+      for (const d of week) if (d.open) Object.assign(d, { from, to, pause: pause && [...pause] });
+      chosen = week.findLastIndex(d => d.open);
+      fall = { v: 0, down: false, left: new Set(week.keys()) };
+      tall.to = 0;
+    }
+    show();
+    if (calm.matches) { land(); show(true); }
+    send();
+  }
+  function pass() {
+    for (const i of fall.left) if (Math.abs(tall.x / 100 - i) < .8) { fall.left.delete(i); tell(i, true); }
+  }
+  /** One more moment of the drop. Says whether it is still on its way. */
+  function tick(dt) {
+    if (!fall) return 0;
+    if (!fall.down && tall.x < 3) { fall.down = true; tall.x = Math.max(0, tall.x); }
+    if (fall.down) {
+      fall.v += 3400 * dt;
+      tall.x += fall.v * dt;
+      if (tall.x >= chosen * 100) {
+        tall.x = chosen * 100;
+        if (fall.v < 260) { land(); show(); return 1; }
+        fall.v *= -.3;
+      }
+    }
+    pass();
+    return 1;
+  }
+  /** The end of the drop, also when something else is pressed half way. */
+  function land() {
+    if (!fall) return;
+    fall = null;
+    tall.v = 0;
+    rows.forEach((_, i) => tell(i));
+  }
+
+  // ---- Mouse, touch and keyboard ----
+  sliders.forEach((el, k) => {
+    let drag = null;
+    if (k % 3) for (const type of ['focus', 'blur']) on(el, type, () => { grips[k].to = type === 'focus' ? 100 : 0; wake(); });
+    on(el, 'pointerdown', e => {
+      drag = [e.clientX, edges(week[chosen])[k]];
+      try { el.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
+    });
+    on(el, 'pointermove', e => {
+      if (!drag || !e.buttons) return;
+      pulling = true;
+      move(k, drag[1] + (e.clientX - drag[0]) / W * (LAST - FIRST));
+      pulling = false;
+    });
+    for (const type of ['pointerup', 'pointercancel']) on(el, type, () => { drag = null; });
+    on(el, 'keydown', e => {
+      const now = edges(week[chosen])[k], to = { ArrowLeft: now - .5, ArrowDown: now - .5, ArrowRight: now + .5, ArrowUp: now + .5, Home: FIRST, End: LAST }[e.key];
+      if (to !== undefined) { e.preventDefault(); move(k, to); }
+    });
+  });
+  on($('days'), 'keydown', e => {
+    const by = { ArrowUp: n - 1, ArrowLeft: n - 1, ArrowDown: 1, ArrowRight: 1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    choose((chosen + by) % n);
+    rows[chosen].name.focus({ preventScroll: true });
+  });
+  on($('break'), 'click', () => edit(d => {
+    // The break you had comes back. Without one, it is the hour in the middle.
+    const r = rows[chosen], mid = Math.floor((d.from + d.to) / 2), [a, b] = r.last || [mid, mid + 1];
+    if (d.pause) [r.last, d.pause] = [d.pause, null];
+    else d.pause = a > d.from && b < d.to ? [a, b] : [mid, mid + 1];
+  }));
+  on($('close'), 'click', () => edit(d => { d.open = !d.open; }));
+  on($('same'), 'click', same);
+
+  const lay = () => {
+    land();
+    [W, H] = [rows[0].strip.clientWidth, $('week').clientHeight];
+    LOW = H > 300 ? 46 : 26;
+    show(true);
+  };
+  lay();
+  for (const el of [$('week'), $('break').firstElementChild]) new ResizeObserver(lay).observe(el);
+});
+</script>

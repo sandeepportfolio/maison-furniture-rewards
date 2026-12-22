@@ -1,0 +1,282 @@
+<!--
+{
+  "name": "Bright versus",
+  "about": "Two products side by side on five plain questions. Mark the ones that matter to you and it says which one to take, and why.",
+  "motion": "A marked question grows, its hot color is pulled out to the side of the better product, and the big one above is dragged along: it slides from one name to the other, and the words turn over at its edge.",
+  "notes": [
+    "Your products and questions are at the top of the script. Each question has two amounts, says whether less is better, and holds the words for the reason.",
+    "A bar is as long as the win: how much smaller the smaller amount is. The color above stands where the wins of the marked questions add up to.",
+    "It sends `change` with { matters, winner, share } on every mark. `share` is the part of the points that went to the first product, from 0 to 1."
+  ],
+  "tags": ["compare", "comparison table", "versus", "product comparison", "decision", "shop", "which one"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 640],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Left side", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Right side", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-row='0']", "then": 1900 },
+      { "press": "[data-row='3']", "then": 1900 },
+      { "press": "[data-row='0']", "then": 1500 },
+      { "press": "[data-row='4']", "then": 1900 },
+      { "press": "[data-row='3']", "then": 1500 },
+      { "press": "[data-row='4']", "then": 1700 }
+    ]
+  }
+}
+-->
+<style>
+.bright-versus {
+  --c1: #e5102f;
+  --c2: #8b18d8;
+  --surface: #a9dcff;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.bright-versus-card { position: relative; height: 580px; overflow: hidden; border-radius: 44px; background: var(--surface); color: var(--ink); }
+
+/* The verdict. It is drawn twice, and the hot copy is cut to the side that wins. */
+.bright-versus-top { position: absolute; left: 0; right: 0; top: 0; height: 262px; }
+.bright-versus-top.is-hot {
+  --at: 0; /* 0 is the left product, 1 the right one */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  background: var(--accent);
+  color: color(from var(--accent) var(--words));
+}
+.bright-versus p { margin: 0; }
+.bright-versus-label { position: absolute; left: 32px; right: 32px; top: 28px; color: var(--mute); }
+.bright-versus-top.is-hot .bright-versus-label { color: inherit; }
+.bright-versus-name { position: absolute; top: 40px; font-size: 136px; font-weight: 700; line-height: 1; letter-spacing: -.045em; white-space: nowrap; }
+.bright-versus-name:nth-of-type(1) { left: 28px; transform-origin: 0 83%; }
+.bright-versus-name:nth-of-type(2) { right: 34px; transform-origin: 100% 83%; }
+.bright-versus-say { position: absolute; left: 31px; right: 31px; top: 172px; height: 76px; overflow: hidden; font-size: 34px; font-weight: 700; line-height: 37px; letter-spacing: -.04em; text-wrap: balance; }
+.bright-versus-say span { position: absolute; inset: 0; }
+.bright-versus-say .is-right { text-align: right; }
+
+/* The questions. Three copies of each: on the card, on the quiet bar and on the hot one. */
+.bright-versus-rows { position: absolute; left: 0; right: 0; top: 268px; bottom: 0; }
+.bright-versus-row {
+  --size: 1;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -.04em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.bright-versus-row > span { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 32px; white-space: nowrap; }
+.bright-versus-row i { justify-self: start; scale: var(--size); transform-origin: 0 50%; font-style: normal; }
+.bright-versus-row b { scale: var(--size); font-weight: inherit; }
+.bright-versus-row i:last-child { justify-self: end; transform-origin: 100% 50%; }
+.bright-versus-row:active b { scale: calc(var(--size) * .94); }
+/* The ring is part of every copy, so it changes color at the edge too. */
+.bright-versus-row:focus-visible { outline: 0; }
+.bright-versus-row:focus-visible > span::after { content: ""; position: absolute; inset: 7px 15px; border-radius: 17px; outline: 3px solid currentColor; }
+.bright-versus-row .bright-versus-bar { background: var(--bar); color: color(from var(--bar) var(--words)); }
+.bright-versus-row .bright-versus-pull { --accent: var(--c1); background: var(--accent); color: color(from var(--accent) var(--words)); }
+.bright-versus-row.is-right .bright-versus-pull { --accent: var(--c2); }
+.bright-versus-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@container (max-width: 560px) {
+  .bright-versus-card { height: 640px; border-radius: 40px; }
+  .bright-versus-top { height: 296px; }
+  .bright-versus-label { left: 24px; right: 24px; top: 24px; font-size: 15px; }
+  .bright-versus-name { font-size: 94px; }
+  .bright-versus-name:nth-of-type(1) { left: 21px; top: 40px; transform-origin: 0 14%; }
+  .bright-versus-name:nth-of-type(2) { right: 25px; top: 90px; transform-origin: 100% 83%; }
+  .bright-versus-say { left: 23px; right: 23px; top: 194px; height: 90px; font-size: 26px; line-height: 29px; }
+  .bright-versus-rows { top: 302px; }
+  .bright-versus-row { font-size: 19px; letter-spacing: -.03em; }
+  .bright-versus-row > span { padding: 0 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .bright-versus-row:active b { scale: var(--size); } }
+</style>
+
+<section class="bright-versus" aria-label="Which one to take">
+  <div class="bright-versus-card">
+    <div class="bright-versus-top">
+      <p class="bright-versus-label">Two cordless vacuums. Mark what matters.</p>
+      <b class="bright-versus-name"></b>
+      <b class="bright-versus-name"></b>
+      <p class="bright-versus-say" aria-hidden="true"><span></span><span></span></p>
+    </div>
+    <div class="bright-versus-rows" role="group" aria-label="Mark what matters to you"></div>
+    <output class="bright-versus-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-versus').forEach(root => {
+  // Your two products, and the questions. `less` is true where the smaller amount is the better one.
+  const names = ['Wren', 'Heron'];
+  const questions = [
+    { ask: 'Which is lighter?', amounts: [5.1, 7.4], less: true, unit: n => `${n} lb`, why: n => `is ${n} lb lighter`, short: 'is lighter' },
+    { ask: 'Which costs less?', amounts: [289, 399], less: true, unit: n => `$${n}`, why: n => `costs $${n} less`, short: 'costs less' },
+    { ask: 'Which runs longer?', amounts: [40, 60], unit: n => `${n} min`, why: n => `runs ${n} minutes longer`, short: 'runs longer' },
+    { ask: 'Which holds more?', amounts: [.5, .8], unit: n => `${n} qt`, why: n => `holds ${n} quarts more`, short: 'holds more' },
+    { ask: 'Which is here first?', amounts: [3, 7], less: true, unit: n => `${n} days`, why: n => `arrives ${n} days sooner`, short: 'arrives first' }
+  ];
+  const marked = new Set([0, 1, 2]);
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-versus-' + name), px = n => n.toFixed(2) + 'px';
+  const card = $('card'), top = $('top'), list = $('rows'), heard = $('heard');
+  top.querySelectorAll('b').forEach((el, i) => { el.textContent = names[i]; });
+  const hot = top.cloneNode(true); hot.classList.add('is-hot'); hot.setAttribute('aria-hidden', 'true'); top.after(hot);
+  const titles = [0, 1].map(i => [top, hot].map(each => each.querySelectorAll('b')[i]));
+  const [now, old] = [0, 1].map(i => [top, hot].map(each => each.querySelectorAll('span')[i]));
+
+  // Each side of the hot shape is a spring. They are parts of the width, 0 is the left wall and 1 the right one.
+  const left = spring(0), right = spring(0), at = spring(0), roll = spring(0), sizes = [spring(1), spring(1)];
+  const rows = questions.map((question, i) => {
+    const [a, b] = question.amounts, lead = 1 - Math.min(a, b) / Math.max(a, b); // the win, 0 to 1
+    const side = a === b ? -1 : (a < b) === !!question.less ? 0 : 1, words = `<i>${question.unit(a)}</i><b>${question.ask}</b><i>${question.unit(b)}</i>`;
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'bright-versus-row' + (side ? ' is-right' : ''); el.dataset.row = i;
+    el.setAttribute('aria-label', `${question.ask} ${names[0]} ${question.unit(a)}, ${names[1]} ${question.unit(b)}`);
+    el.innerHTML = `<span>${words}</span><span class="bright-versus-bar">${words}</span><span class="bright-versus-pull">${words}</span>`;
+    el.addEventListener('click', () => mark(i));
+    list.append(el);
+    const edge = side ? .5 - lead / 2 : .5 + lead / 2;
+    return { question, side, lead, edge, el, bar: el.children[1], pull: el.children[2], high: spring(0), size: spring(0), cut: spring(edge), from: spring(side), to: spring(side) };
+  });
+
+  /** Marked rows take the room, the others give way. */
+  function arrange(move = go) {
+    const room = list.clientHeight - 6 * (rows.length - 1), big = marked.size, small = rows.length - big, tight = card.clientWidth <= 560;
+    const quiet = big ? Math.max(tight ? 48 : 44, room / (small + big * 1.6)) : room / rows.length, loud = big ? (room - quiet * small) / big : 0;
+    rows.forEach((row, i) => { const on = marked.has(i); move(row.high, on ? loud : quiet, .38, .1); move(row.size, on ? 1 : tight ? .84 : .64, .34, .08); });
+  }
+  /** Add up the wins and send the verdict to its side. */
+  function judge(move = go) {
+    const wins = [0, 1].map(side => rows.filter((row, i) => marked.has(i) && row.side === side)), [a, b] = wins.map(list => list.reduce((sum, row) => sum + row.lead, 0));
+    const share = a + b ? a / (a + b) : .5, best = a === b ? -1 : a > b ? 0 : 1, wait = move === go ? .07 : 0;
+    // The side that leads the way is quicker than the one that follows, so the color stretches as it crosses.
+    const [l, r] = best < 0 ? [right.to < 1 ? 0 : 1, right.to < 1 ? -.02 : 1] : best ? [share, 1] : [0, share];
+    move(left, l, l > left.x ? .52 : .3, .16, wait); move(right, r, r > right.x ? .3 : .52, .16, wait);
+    if (best >= 0) move(at, best, .42, 0, wait);
+    // The winner's name is as large as its side allows, so a narrow win looks narrow.
+    const wide = card.clientWidth, fit = best < 0 || wide <= 560 ? 1 : ((best ? 1 - share : share) * wide - 64) / titles[best][0].offsetWidth;
+    sizes.forEach((size, i) => move(size, best < 0 ? .68 : i === best ? Math.min(1, Math.max(.7, fit)) : .44, .44, .14, wait));
+    const why = best < 0 ? [] : wins[best].map(({ question: { amounts: [x, y], why, short } }) => wins[best].length > 2 ? short : why(+Math.abs(x - y).toFixed(2)));
+    const words = why.length ? `Take the ${names[best]}: it ${why.length > 1 ? why.slice(0, -1).join(', ') + ' and ' + why.at(-1) : why[0]}.` : marked.size ? 'Those cancel out. What else matters?' : 'What matters most to you?';
+    speak(words, best === 1, move);
+    return { matters: [...marked].sort().map(i => questions[i].ask), winner: names[best] || '', share: +share.toFixed(3) };
+  }
+  /** The old sentence rolls out and the new one rolls in. */
+  function speak(words, toRight, move) {
+    if (now[0].textContent === words) return;
+    heard.textContent = words;
+    if (roll.x < .5) { old.forEach((el, i) => { el.textContent = now[i].textContent; el.className = now[i].className; }); put(roll, 1 + roll.x); }
+    now.forEach(el => { el.textContent = words; el.className = toRight ? 'is-right' : ''; });
+    move(roll, 0, .44, .06, move === go ? .05 : 0);
+  }
+  function mark(i) {
+    const row = rows[i], on = !marked.has(i), wall = row.side;
+    if (on) marked.add(i); else marked.delete(i);
+    row.el.setAttribute('aria-pressed', on);
+    if (row.side >= 0) {
+      if (on) { // it starts where the bar ends and is pulled out to the wall
+        if (wall ? row.to.x > .99 : row.to.x < .01) { put(row.from, row.edge); put(row.to, row.edge); }
+        go(row.from, wall, .4, 0); go(row.to, row.edge, .3, .1);
+        go(row.cut, row.edge, .5, .34); if (!calm.matches) row.cut.v = (wall ? -1 : 1) * .9; // the pull is felt at the other end
+      } else { go(row.to, wall ? 1.04 : -.04, .36, 0); go(row.from, wall, .3, 0); } // a little past the wall, so the end does not linger
+    }
+    arrange();
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: judge() }));
+  }
+
+  /** Cut a layer to the part between two places. A corner is round unless it lies on a wall. */
+  function cut(el, from, to, W, high, most) {
+    const a = Math.max(0, Math.min(from, to)) * W, b = Math.min(1, Math.max(from, to)) * W, l = Math.min(most, a, (b - a) / 2, high / 2), r = Math.min(most, W - b, (b - a) / 2, high / 2);
+    el.style.visibility = b - a < .5 ? 'hidden' : '';
+    el.style.clipPath = `inset(0 ${px(W - b)} 0 ${px(a)} round ${px(l)} ${px(r)} ${px(r)} ${px(l)})`;
+  }
+  function paint() {
+    const W = card.clientWidth;
+    hot.style.setProperty('--at', Math.min(1, Math.max(0, at.x)).toFixed(3));
+    cut(hot, left.x, right.x, W, top.clientHeight, 44);
+    titles.forEach((pair, i) => pair.forEach(el => { el.style.transform = `scale(${sizes[i].x.toFixed(4)})`; }));
+    now.forEach(el => { el.style.transform = `translateY(${(roll.x * 100).toFixed(2)}%)`; });
+    old.forEach(el => { el.style.transform = `translateY(${(roll.x * 100 - 100).toFixed(2)}%)`; el.style.visibility = roll.x ? '' : 'hidden'; });
+    let y = 0;
+    for (const { el, bar, pull, side, high, size, cut: place, from, to, edge } of rows) {
+      el.style.transform = `translateY(${px(y)})`; el.style.height = px(high.x); el.style.setProperty('--size', size.x.toFixed(4));
+      const wall = Math.max(0, side), lean = place.x - edge;
+      cut(bar, wall, side < 0 ? 0 : place.x, W, high.x, 22);
+      cut(pull, from.x === wall ? wall : from.x, to.x === wall ? wall : to.x + lean, W, high.x, 22);
+      y += high.x + 6;
+    }
+  }
+
+  // Start, and measure again when the width changes.
+  rows.forEach((row, i) => { const on = marked.has(i); row.el.setAttribute('aria-pressed', on); if (on && row.side >= 0) put(row.to, row.edge); });
+  judge(put); arrange(put); paint();
+  new ResizeObserver(() => { arrange(put); judge(put); paint(); }).observe(card);
+  new ResizeObserver(() => { judge(put); paint(); }).observe(titles[0][0]); // its width follows the typeface
+});
+</script>

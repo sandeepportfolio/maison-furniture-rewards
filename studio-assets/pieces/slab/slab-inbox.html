@@ -1,0 +1,377 @@
+<!--
+{
+  "name": "Slab inbox",
+  "about": "An inbox where every message is a slab: open one, clear it, or take it back from the pile at the foot.",
+  "motion": "Nothing leaves: what you do not need is pressed flat. A cleared message turns pale up to the cut, is pressed to a thin slab and falls through the others onto the pile.",
+  "notes": [
+    "The messages are in the array at the top of the script, the newest first. Those with cleared: true begin on the pile.",
+    "Clear a message by dragging it sideways, with Clear when it is open, or with Delete or Backspace. Z takes the last one back.",
+    "Press Cleared to open the pile and any message in it to take it back. Escape goes back to the inbox.",
+    "It sends change with id, cleared and left, the number of messages still in the inbox."
+  ],
+  "tags": ["inbox", "email", "message list", "swipe to archive", "notifications", "swipe actions", "undo"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 640],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Open message", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Cleared pile", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "drag": ".slab-inbox-row[data-id='omar']", "by": [-185, 0], "ms": 800, "then": 1400 },
+    { "press": ".slab-inbox-row[data-id='maya']", "then": 1900 },
+    { "press": ".slab-inbox-clear", "then": 1600 },
+    { "press": ".slab-inbox-foot", "then": 1500 },
+    { "press": ".slab-inbox-row[data-id='maya']", "then": 1100 },
+    { "press": ".slab-inbox-row[data-id='omar']", "then": 1100 },
+    { "press": ".slab-inbox-head", "then": 1700 }
+  ] }
+}
+-->
+<style>
+.slab-inbox {
+  --c1: #130D11;
+  --c2: #FFFFFF;
+  --surface: #FFA6D9;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-inbox *, .slab-inbox *::before { box-sizing: border-box; margin: 0; }
+.slab-inbox-block { position: relative; height: 580px; border-radius: 32px; overflow: clip; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-inbox-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-inbox-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+
+/* Every button is a slab. Its corners open under the pointer, and all the way when pressed, focused or chosen. */
+@property --slab-inbox-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-inbox button {
+  position: absolute; left: 0; width: 100%; padding: 0; border: 0; border-radius: max(6px, var(--slab-inbox-open)); overflow: clip; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; outline: 0;
+  transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)), --slab-inbox-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-inbox button:hover { --slab-inbox-open: 16px; } }
+.slab-inbox button:is(:active, :focus-visible, .is-on) { --slab-inbox-open: 32px; }
+.slab-inbox button:focus-visible { outline: 3px solid; outline-offset: -7px; }
+
+/* Inbox at the top and Cleared at the foot. The one you are in is loose. */
+.slab-inbox .slab-inbox-bar { display: flex; justify-content: space-between; align-items: center; height: 64px; padding: 0 24px; font-size: 25px; letter-spacing: -.035em; touch-action: manipulation; }
+.slab-inbox .slab-inbox-head { top: 0; }
+.slab-inbox .slab-inbox-foot { bottom: 0; }
+.slab-inbox .slab-inbox-bar.is-on { --fill: var(--c1); }
+.slab-inbox .slab-inbox-bar:disabled { background: none; color: inherit; opacity: .62; }
+.slab-inbox-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-inbox-words span { grid-area: 1 / 1; white-space: nowrap; }
+
+/* A message is drawn twice, as it is and as cleared, and a clip decides which drawing shows. */
+.slab-inbox .slab-inbox-row { background: none; touch-action: pan-y; }
+.slab-inbox-face { position: absolute; inset: 0; transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)); }
+.slab-inbox-row.is-on .slab-inbox-face { --fill: var(--c1); }
+.slab-inbox-done, .slab-inbox-row.is-on .slab-inbox-done { --fill: var(--c2); }
+.slab-inbox-text { position: absolute; left: 24px; right: 24px; top: 0; }
+.slab-inbox-from { display: flex; justify-content: space-between; line-height: 18px; }
+.slab-inbox-title { display: block; margin-top: 1px; font-size: 25px; line-height: 30px; letter-spacing: -.035em; white-space: nowrap; }
+.slab-inbox-body { display: -webkit-box; -webkit-box-orient: vertical; margin-top: 7px; font-weight: 540; line-height: 24px; letter-spacing: -.015em; overflow: clip; }
+
+/* The two answers are cut from the foot of the open message. */
+.slab-inbox-tools { position: absolute; left: 0; right: 0; overflow: clip; }
+.slab-inbox .slab-inbox-tools button { height: 64px; text-align: center; touch-action: manipulation; }
+.slab-inbox .slab-inbox-back { width: calc(50% - 1.5px); }
+.slab-inbox .slab-inbox-clear { --fill: var(--c2); left: auto; right: 0; width: calc(50% - 1.5px); }
+
+/* When there is nothing left */
+.slab-inbox-none { cursor: default; position: absolute; left: 0; right: 0; border-radius: 6px; overflow: clip; }
+.slab-inbox-none p { position: absolute; left: 24px; top: 20px; font-size: 52px; font-weight: 720; font-stretch: 112%; line-height: 1.04; letter-spacing: -.045em; }
+
+@container (max-width: 480px) and (min-width: 350px) {
+  .slab-inbox-block { height: 640px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slab-inbox *, .slab-inbox *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-inbox">
+  <div class="slab-inbox-block">
+    <button class="slab-inbox-head slab-inbox-bar slab-inbox-paint" type="button"><span>Inbox</span><span class="slab-inbox-words"></span></button>
+    <div class="slab-inbox-none slab-inbox-paint"><p>All clear</p></div>
+    <div class="slab-inbox-rows"></div>
+    <div class="slab-inbox-tools">
+      <button class="slab-inbox-back slab-inbox-paint" type="button">Back</button>
+      <button class="slab-inbox-clear slab-inbox-paint" type="button">Clear</button>
+    </div>
+    <button class="slab-inbox-foot slab-inbox-bar slab-inbox-paint" type="button"><span>Cleared</span><span class="slab-inbox-words"></span></button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-inbox').forEach(root => {
+  // The newest first. A title is best under 22 letters.
+  const messages = [
+    { id: 'maya', from: 'Maya Ortiz', at: '9:41', title: 'Check in at noon?', body: 'Our train arrives at half past eleven on Friday. Could we have the room at noon, or at least leave two suitcases with you? We are happy to pay for the extra hours.' },
+    { id: 'omar', from: 'Omar Haddad', at: '9:12', title: 'Charged twice', body: 'My card shows two payments of $24 for breakfast on Sunday. There were two of us, but we only went once. Could you look into it and send one of them back?' },
+    { id: 'lena', from: 'Lena Fischer', at: '8:30', title: 'Swap my Thursday', body: 'I can take the early shift on Wednesday instead of Thursday. Jonas has said yes to the change. It only needs your approval.' },
+    { id: 'theo', from: 'Theo Lind', at: 'Yesterday', title: 'The heater in 204', body: 'It is loud at night but it does get warm. No hurry, we are here until the 28th. Any afternoon is fine for somebody to come and look.' },
+    { id: 'ines', from: 'Ines Duarte', at: 'Yesterday', title: 'Room for a cot', body: 'We are bringing our daughter in January. Is there space for a cot in room 101, or should we take a larger one?' },
+    { id: 'bakery', from: 'Bakery Nowak', at: 'Saturday', title: 'Bread over the holidays', body: 'We bake on the 24th and close until the 27th. Please send your order for those days by Tuesday evening.', cleared: true },
+    { id: 'sofia', from: 'Sofia Marin', at: 'Saturday', title: 'Left my scarf', body: 'It is green wool and should be on the hook in suite 3. I can pay for the postage.', cleared: true }
+  ];
+
+  const SEAM = 3, BAR = 64, THIN = 9; // THIN is a message pressed flat
+  const $ = name => root.querySelector('.slab-inbox-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-inbox-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+
+  const block = root.firstElementChild, [head, foot] = [$('head'), $('foot')], tools = $('tools'), none = $('none');
+  const rows = messages.map((m, i) => {
+    const el = add($('rows'), 'button', 'row');
+    el.type = 'button';
+    el.dataset.id = m.id;
+    const faces = ['face paint', 'done face paint'].map((name, i) => {
+      const face = add(el, 'span', name), text = add(face, 'span', 'text'), from = add(text, 'span', 'from quiet');
+      add(from, 'span', '', m.from);
+      add(from, 'span', i ? 'does' : '', i ? 'Clear' : m.at);
+      add(text, 'span', 'title', m.title);
+      add(text, 'span', 'body', m.body);
+      return face;
+    });
+    // Three springs: its share of the height, how far the cut is, and how far it has fallen.
+    return { ...m, el, faces, cleared: m.cleared ? i + 1 : 0, pile: 0, size: spring(0, 300, .9), cut: spring(0, 300, 1), fall: spring(0, 210, .86), side: 1 };
+  });
+  let view = 'inbox', open = null, order = rows.length, W = 0, H = 0; // view is 'inbox' or 'cleared'; order counts what was cleared, the latest last
+  const bar = spring(0, 300, .9), rest = spring(0, 300, .9); // the room for Back and Clear, and for the words when nothing is left
+  const springs = () => [bar, rest, ...rows.flatMap(r => [r.size, r.cut, r.fall])];
+
+  // ---- Drawing. All messages share the height: the ones that are pressed flat keep 9 pixels, the others divide the rest. ----
+  const clip = (el, value) => { el.style.clipPath = value; };
+
+  function draw() {
+    const top = BAR + SEAM, bottom = H - BAR, free = bottom - top - rows.length * (THIN + SEAM);
+    const sum = rows.reduce((all, r) => all + Math.max(0, r.size.x), Math.max(0, rest.x)) || 1;
+    for (const r of rows) {
+      r.high = THIN + free * Math.max(0, r.size.x) / sum;
+      // It is pressed first. Only then does it fall, or rise again.
+      const to = r.cleared ? 100 : 0;
+      if (r.fall.to !== to && r.high < 26) { r.fall.to = to; if (calm.matches) jump(r.fall); }
+      r.f = clamp(r.fall.x / 100, 0, 1);
+    }
+    // Its place in the list closes as its place on the pile opens, so the block is always full.
+    let y = top;
+    for (const r of rows) { r.y = y; y += (r.high + SEAM) * (1 - r.f); }
+    const left = Math.max(0, free * Math.max(0, rest.x) / sum - SEAM);
+    Object.assign(none.style, { top: y + 'px', height: left + 'px', visibility: left ? '' : 'hidden' });
+    y = bottom;
+    for (const r of [...rows].sort((a, b) => a.pile - b.pile)) { y -= (r.high + SEAM) * r.f; r.y += (y - r.y) * r.f; }
+
+    const moving = rows.filter(r => r.f > 0 && r.f < 1);
+    for (const r of rows) {
+      const { el, faces, cut, side, high, y } = r, tool = r === open || r === closing ? Math.min(bar.x, high - THIN) : 0, h = high - Math.max(0, tool) - Math.min(SEAM, Math.max(0, tool));
+      Object.assign(el.style, { top: y + 'px', height: h + 'px', zIndex: r.f > 0 && r.f < 1 ? 1 : '' });
+      const x = clamp(cut.x / 100, 0, 1) * (W + SEAM), shown = `${W + SEAM - x}px`, gone = `${x}px`;
+      clip(faces[0], x ? `inset(0 ${side < 0 ? gone : 0} 0 ${side < 0 ? 0 : gone})` : 'none');
+      clip(faces[1], `inset(0 ${side < 0 ? 0 : shown} 0 ${side < 0 ? shown : 0})`);
+      // The text stands in the middle of a low slab and at the top of a high one, with as many whole lines as fit.
+      // A slab that is pressed flat squeezes it out.
+      const lines = Math.floor((h - 98) / 24);
+      for (const face of faces) {
+        const text = face.firstElementChild, body = text.lastElementChild;
+        text.style.top = (h < 53 ? (53 - h) / 2 : clamp((h - 53) / 2, 0, r === open ? 26 : 20)) + 'px';
+        body.style.webkitLineClamp = Math.max(1, lines);
+        body.style.display = lines > 0 ? '' : 'none';
+      }
+      if (tool > 0) Object.assign(tools.style, { top: y + h + Math.min(SEAM, tool) + 'px', height: tool + 'px' });
+      // What falls cuts through the slabs it passes.
+      let from = 0, path = '';
+      for (const m of moving.filter(m => m !== r).sort((a, b) => a.y - b.y)) {
+        const [a, b] = [m.y - SEAM - y, m.y + m.high + SEAM - y];
+        if (b <= from || a >= h || r.f > 0 && r.f < 1) continue;
+        if (a > from) path += `M0 ${from}H${W}V${a}H0Z`;
+        from = b;
+      }
+      clip(el, from ? `path("${path}${from < h ? `M0 ${from}H${W}V${h}H0Z` : 'M0 0'}")` : 'none');
+    }
+    tools.style.visibility = bar.x > 0 ? '' : 'hidden';
+    if (bar.x <= 0 && !bar.to) closing = null;
+  }
+  let closing = null; // the message that Back and Clear are still leaving
+
+  // ---- Show the state ----
+  function show(now) {
+    const left = rows.filter(r => !r.cleared), done = rows.filter(r => r.cleared);
+    if (view === 'cleared' && !done.length) view = 'inbox';
+    for (const r of rows) {
+      const wide = open ? r === open : view === 'cleared' ? r.cleared : !r.cleared;
+      r.pile = r.cleared || r.pile;
+      if (view === 'cleared' && r.cleared) r.el.querySelector('.slab-inbox-does').textContent = 'Take back';
+      r.size.to = wide ? 100 : 0;
+      r.cut.to = r.cleared ? 100 : 0;
+      r.el.inert = !wide;
+      r.el.classList.toggle('is-on', r === open);
+      r.el.setAttribute('aria-expanded', r === open);
+      r.faces.forEach((face, i) => face.setAttribute('aria-hidden', !i === !!r.cleared));
+    }
+    rest.to = !left.length && view === 'inbox' ? 100 : 0;
+    bar.to = open ? BAR : 0;
+    tools.inert = !open;
+    head.classList.toggle('is-on', view === 'inbox' && !open);
+    foot.classList.toggle('is-on', view === 'cleared');
+    foot.disabled = !done.length;
+    words(head.lastElementChild, `${left.length}`);
+    words(foot.lastElementChild, `${done.length}`);
+    head.setAttribute('aria-label', `Inbox, ${left.length} messages`);
+    foot.setAttribute('aria-label', `Cleared, ${done.length} messages`);
+    wake(now);
+  }
+  const focus = el => el?.focus({ preventScroll: true });
+  const held = () => root.contains(document.activeElement) && document.activeElement;
+
+  function go(to, message = null) {
+    const had = held(), was = open;
+    closing = was || closing;
+    [view, open] = [to, message];
+    if (message) { closing = null; jump(bar, 0); }
+    show();
+    if (had && was && !message) focus(was.el);
+  }
+  /** Clears a message, or takes it back */
+  function put(r, cleared) {
+    const had = held(), list = rows.filter(o => !o.cleared === !r.cleared), next = list[list.indexOf(r) + 1] || list.at(-2);
+    if (!cleared === !r.cleared) return;
+    r.cleared = cleared ? ++order : 0;
+    if (open) [closing, open] = [open, null];
+    show();
+    if (had) focus(next ? next.el : view === 'inbox' ? foot : head);
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { id: r.id, cleared, left: rows.filter(r => !r.cleared).length } }));
+  }
+
+  // ---- Mouse, touch and keyboard ----
+  let drag = null, swiped = false;
+  for (const r of rows) {
+    on(r.el, 'click', () => {
+      if (swiped) return swiped = false;
+      if (r.cleared) put(r, false);
+      else go('inbox', open === r ? null : r);
+    });
+    on(r.el, 'pointerdown', e => { swiped = false; if (!r.cleared) drag = { r, x: e.clientX, y: e.clientY, at: e.timeStamp, by: 0, speed: 0 }; });
+    on(r.el, 'pointermove', e => {
+      if (drag?.r !== r || !e.buttons) return;
+      const by = e.clientX - drag.x;
+      if (!swiped) {
+        if (Math.abs(by) < 6) return;
+        swiped = true;
+        r.el.querySelector('.slab-inbox-does').textContent = 'Clear';
+        try { r.el.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
+      }
+      drag.speed = (by - drag.by) / Math.max(1, e.timeStamp - drag.at);
+      [drag.by, drag.at] = [by, e.timeStamp];
+      r.side = Math.sign(by) || 1;
+      jump(r.cut, Math.abs(by) / W * 100);
+      wake();
+    });
+    for (const type of ['pointerup', 'pointercancel']) on(r.el, type, () => {
+      if (drag?.r !== r || !swiped) return drag = null;
+      const { by, speed } = drag;
+      drag = null;
+      if (type === 'pointerup' && (Math.abs(by) > W * .36 || speed * r.side > .5)) put(r, true);
+      else show();
+      setTimeout(() => { swiped = false; }); // the click that follows is not a press
+    });
+  }
+  // Slabs that are pressed flat are too thin for a button, but a mouse can still press them.
+  on(block, 'click', e => {
+    const y = e.clientY - block.getBoundingClientRect().top, r = !e.target.closest('button') && rows.find(r => y >= r.y && y < r.y + r.high + SEAM);
+    if (r) go(r.cleared ? 'cleared' : 'inbox', open && !r.cleared ? r : null);
+  });
+  on(head, 'click', () => go('inbox'));
+  on(foot, 'click', () => go(view === 'cleared' ? 'inbox' : 'cleared'));
+  on($('back'), 'click', () => go('inbox'));
+  on($('clear'), 'click', () => { if (open) { open.side = 1; put(open, true); } });
+  on(root, 'keydown', e => {
+    const at = rows.find(r => r.el === document.activeElement), by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    const last = rows.filter(r => r.cleared).sort((a, b) => b.cleared - a.cleared)[0];
+    if (by) {
+      const stops = [head, ...rows.filter(r => !r.el.inert).sort((a, b) => a.y - b.y).map(r => r.el), foot].filter(el => !el.disabled);
+      focus(stops[stops.indexOf(document.activeElement) + by]);
+    } else if (['Delete', 'Backspace'].includes(e.key) && (open || at && !at.cleared)) { (open || at).side = 1; put(open || at, true); }
+    else if (e.key === 'z' && last) put(last, false);
+    else if (e.key === 'Escape' && (open || view === 'cleared')) go('inbox');
+    else return;
+    e.preventDefault();
+  });
+
+  const lay = () => {
+    [W, H] = [block.clientWidth, block.clientHeight];
+    for (const r of rows) jump(r.fall, r.cleared ? 100 : 0);
+    show(true);
+  };
+  lay();
+  new ResizeObserver(lay).observe(block);
+});
+</script>

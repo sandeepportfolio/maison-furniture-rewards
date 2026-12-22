@@ -1,0 +1,324 @@
+<!--
+{
+  "name": "Signal free time finder",
+  "about": "Three people and one day. Slide the window to see who is free, or let it find every time that suits all three, the best one first.",
+  "motion": "Each stroke is ten free minutes of one person. Find a time and the strokes of all three grow together wherever they are all free, while the rest sink to dots.",
+  "notes": [
+    "The names and what keeps each of them busy are at the top of the script, in minutes since midnight. length is how long the meeting takes.",
+    "The best time is the one in the longest stretch all three share, on the hour or half hour if it can be. The rules are in the lines under Every time that suits all.",
+    "It sends change with detail { start, end, free } as the window moves, and book and undo with the same detail. free holds the names of who can come.",
+    "The window is a slider: arrow keys move ten minutes, Page Up and Page Down an hour."
+  ],
+  "tags": ["scheduler", "meeting time", "find a time", "availability", "calendar", "group scheduling", "time picker", "booking", "team"],
+  "size": "w",
+  "frame": [700, 240],
+  "phone": [358, 412],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Needle", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Free time", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 900 },
+      { "drag": ".signal-overlap-window", "onto": ".signal-overlap-hour[data-hour='13']", "ms": 1500, "then": 1000 },
+      { "press": ".signal-overlap-go", "then": 2600 },
+      { "press": ".signal-overlap-next", "then": 2000 },
+      { "press": ".signal-overlap-go", "then": 2000 },
+      { "press": ".signal-overlap-go", "then": 900 },
+      { "drag": ".signal-overlap-window", "onto": ".signal-overlap-hour[data-hour='10']", "ms": 1000, "then": 1200 }
+    ]
+  }
+}
+-->
+<style>
+.signal-overlap {
+  --c1: #ff4417;
+  --c2: #121014;
+  --surface: #ffd95c;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 11%, var(--surface));
+  --idle: color-mix(in oklab, var(--ink) 34%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-overlap, .signal-overlap-go, .signal-overlap-next {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-overlap *, .signal-overlap *::before { box-sizing: border-box; margin: 0; }
+.signal-overlap-card { position: relative; height: 240px; border-radius: 32px; overflow: clip; background: var(--surface); -webkit-user-select: none; user-select: none; }
+.signal-overlap-total { position: absolute; left: 28px; top: 2px; height: 1em; margin-left: -.035em; font-size: 108px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
+.signal-overlap-part, .signal-overlap-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-overlap-probe { visibility: hidden; }
+.signal-overlap-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-overlap-digit span { display: block; }
+.signal-overlap-digit span span { height: 1em; }
+.signal-overlap-side { position: absolute; left: 0; top: 54px; line-height: 22px; white-space: nowrap; color: var(--quiet); }
+.signal-overlap-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.signal-overlap-side b { display: block; font-weight: 600; color: var(--ink); }
+
+/* The main button and the one beside it share the corner. */
+.signal-overlap-row { position: absolute; right: 24px; top: 20px; width: 188px; height: 56px; }
+.signal-overlap-row button { --surface: var(--c1); position: absolute; right: 0; top: 0; height: 56px; padding: 0; border: 0; border-radius: 28px; overflow: hidden; background: var(--surface); font: inherit; font-size: 18px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.15s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-overlap-row .signal-overlap-next { --surface: var(--soft); right: auto; left: 0; }
+.signal-overlap-row .is-done { --surface: var(--c2); }
+.signal-overlap-row button:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-overlap-row button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+
+.signal-overlap-names { position: absolute; left: 28px; top: 130px; height: 88px; display: flex; flex-direction: column; justify-content: space-between; font-size: 17px; font-weight: 600; line-height: 24px; }
+.signal-overlap-names span { transition: color calc(.12s / var(--speed)); }
+.signal-overlap-names .is-busy { color: var(--quiet); font-weight: 500; }
+.signal-overlap-field { position: absolute; left: 88px; right: 24px; top: 130px; height: 88px; cursor: ew-resize; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.signal-overlap-hour { position: absolute; left: -15px; top: -26px; width: 30px; font-size: 15px; line-height: 20px; text-align: center; color: var(--quiet); pointer-events: none; }
+.signal-overlap-window { position: absolute; left: 0; top: -8px; bottom: -8px; border-radius: 5px 16px 16px 5px; background: var(--c2); outline: 0; cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.signal-overlap-field i { position: absolute; left: -2.5px; top: 0; width: 5px; border-radius: 2.5px; background: var(--c2); pointer-events: none; }
+.signal-overlap-field .is-low { background: var(--idle); }
+.signal-overlap-field .is-in { background: var(--surface); }
+.signal-overlap-field .is-in.is-low { background: color-mix(in oklab, var(--surface) 40%, var(--c2)); }
+.signal-overlap-field .signal-overlap-needle { top: -16px; bottom: -8px; background: var(--c1); }
+.signal-overlap-needle::before { content: ""; position: absolute; left: -5.5px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--c1); }
+.signal-overlap-window:focus-visible ~ .signal-overlap-needle::before { box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--ring); }
+
+@container (max-width: 640px) {
+  .signal-overlap-card { height: 318px; }
+  .signal-overlap-row { left: 24px; top: auto; bottom: 20px; width: auto; }
+}
+@container (max-width: 480px) {
+  .signal-overlap-card { height: 412px; }
+  .signal-overlap-total { left: 22px; top: 2px; font-size: 122px; }
+  .signal-overlap-side { left: 22px; top: 116px; }
+  .signal-overlap-names { left: 22px; top: 206px; height: 106px; line-height: 30px; }
+  .signal-overlap-field { left: 72px; right: 24px; top: 206px; height: 106px; }
+  .signal-overlap-field i:not(.signal-overlap-needle) { left: -1.5px; width: 3px; border-radius: 1.5px; }
+  .signal-overlap-hour:nth-child(even) { display: none; }
+  .signal-overlap-row { left: 20px; right: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-overlap * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-overlap">
+  <section class="signal-overlap-card" aria-label="Find a time for three people">
+    <div class="signal-overlap-total" aria-hidden="true"></div>
+    <p class="signal-overlap-side" aria-hidden="true"></p>
+    <p class="signal-overlap-live" role="status"></p>
+    <div class="signal-overlap-names"></div>
+    <div class="signal-overlap-field">
+      <div class="signal-overlap-window" role="slider" tabindex="0" aria-label="Start of the meeting"></div>
+    </div>
+    <div class="signal-overlap-row">
+      <button class="signal-overlap-next" type="button">Next</button>
+      <button class="signal-overlap-go" type="button"></button>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-overlap').forEach(root => {
+  // Times are minutes since midnight. h(14, 10) is 2:10 pm. busy lists what each person already has, from and to.
+  const h = (hour, minute = 0) => hour * 60 + minute, opens = h(9), closes = h(18), length = 60, step = 10;
+  const people = [
+    { name: 'Ana', busy: [[h(9), h(10)], [h(12), h(13)], [h(15, 40), h(16, 20)]] },
+    { name: 'Leo', busy: [[h(10, 30), h(10, 50)], [h(13), h(14, 10)]] },
+    { name: 'Maya', busy: [[h(9, 30), h(10, 40)], [h(13, 30), h(14)], [h(16), h(16, 50)]] }
+  ];
+  let start = h(9, 30), state = 'look', offer = -1; // state is look, found or booked
+
+  const clock = t => `${Math.floor(t / 60 + 11) % 12 + 1}:${String(t % 60).padStart(2, '0')}`, list = names => names.join(' and ');
+  const find = name => root.querySelector('.signal-overlap-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-overlap-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-overlap-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      const small = Math.min(1, room() / (x * size));
+      fit[jump ? 'set' : 'go'](small);
+      return x * size * small; // how wide it is now
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+
+  // ── Every time that suits all: the stretches all three share, the longest first.
+  const count = (closes - opens) / step, size = length / step, time = i => opens + i * step;
+  const free = people.map(p => Array.from({ length: count }, (_, i) => !p.busy.some(([a, b]) => time(i) >= a && time(i) < b))), all = free[0].map((_, i) => free.every(f => f[i]));
+  const offers = [];
+  for (let a = 0; a < count; a++) if (all[a] && !all[a - 1]) {
+    let b = a; while (all[b]) b++;
+    const off = i => Math.abs(i + size / 2 - (a + b) / 2) + (time(i) % 30 ? 99 : 0); // on the hour or half hour, as near the middle as it can be
+    const starts = Array.from({ length: Math.max(0, b - a - size + 1) }, (_, i) => a + i).sort((x, y) => off(x) - off(y));
+    if (starts.length) offers.push({ at: time(starts[0]), room: b - a });
+  }
+  offers.sort((x, y) => y.room - x.room || x.at - y.at);
+
+  const card = find('card'), field = find('field'), win = find('window'), side = find('side'), names = find('names'), go = find('go'), next = find('next'), row = find('row');
+  const tags = people.map(p => { const el = document.createElement('span'); el.textContent = p.name; names.append(el); return el; });
+  const strokes = people.flatMap((p, lane) => free[lane].map((on, i) => ({ el: make('i', 'stroke', field), lane, i, on, long: spring(0, .46, .16), join: spring(0, .4, .1), low: null, inside: null })));
+  const needle = make('i', 'needle', field), hours = [];
+  for (let t = opens; t <= closes; t += 60) { const el = make('span', 'hour', field); el.dataset.hour = t / 60; el.textContent = (t / 60 + 11) % 12 + 1; hours.push({ el, i: (t - opens) / step }); }
+  field.prepend(...hours.map(o => o.el));
+  const at = spring((start - opens) / step, .34, .1), two = spring(0, .36, .1), beside = spring(0, .4, .06);
+  const small = () => card.clientWidth <= 480, stacked = () => card.clientWidth <= 640, total = counter(find('total'), () => card.clientWidth - (small() ? 40 : stacked() ? 230 : 420));
+  let pitch = 10, high = 26;
+
+  const who = () => { const i = (start - opens) / step; return people.filter((_, p) => free[p].slice(i, i + size).every(Boolean)).map(p => p.name); };
+  function write(jump) {
+    const how = jump ? 'set' : 'go', first = (start - opens) / step, can = who(), not = people.map(p => p.name).filter(n => !can.includes(n)), fits = !not.length, end = start + length, booked = state === 'booked';
+    // Looking, everyone has a lane. Found, only what all three share stands, joined. Booked, only the meeting does.
+    for (const s of strokes) {
+      const inside = s.i >= first && s.i < first + size, up = state === 'look' ? s.on : all[s.i] && (!booked || inside), wait = jump ? 0 : state === 'found' && s.long.next !== +up ? s.i * .011 : Math.abs(s.i - first) * .004;
+      if (s.long.next !== +up || jump) s.long[how](up ? 1 : 0, wait);
+      const join = state !== 'look' && up ? 1 : 0; if (s.join.next !== join || jump) s.join[how](join, wait);
+    }
+    at[how](first); two[how](state === 'found' && offers.length > 1 ? 1 : 0); next.inert = state !== 'found';
+    beside[how](28 + 14 + total.show(clock(start), jump));
+    tags.forEach((el, p) => el.classList.toggle('is-busy', !can.includes(people[p].name)));
+    const place = offers.findIndex(o => o.at === start), rank = ['the best', 'second', 'third', 'fourth', 'fifth'][place];
+    side.innerHTML = booked ? `<b>Booked</b>${clock(start)} to ${clock(end)}` : fits ? `<b>All ${['', '', 'two', 'three', 'four', 'five'][people.length] || people.length} are free</b>${state === 'found' ? `${rank} of ${offers.length}` : `until ${clock(end)}`}`
+      : can.length ? `<b>${list(can)} ${can.length > 1 ? 'are' : 'is'} free</b>${list(not)} ${not.length > 1 ? 'are' : 'is'} busy` : '<b>Nobody is free</b>at this time';
+    find('live').textContent = `${clock(start)}. ${side.firstChild.textContent}, ${side.lastChild.textContent}`;
+    go.textContent = booked ? 'Undo' : fits ? 'Book it' : 'Find a time'; go.classList.toggle('is-done', booked);
+    win.setAttribute('aria-valuemin', opens); win.setAttribute('aria-valuemax', closes - length); win.setAttribute('aria-valuenow', start); win.setAttribute('aria-valuetext', `${clock(start)} to ${clock(end)}. ${fits ? 'All are free' : can.length ? list(can) + ' free' : 'Nobody is free'}`); win.setAttribute('aria-disabled', booked);
+  }
+  const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { start: clock(start), end: clock(start + length), free: who() } }));
+  function move(t) { // by hand, so the lanes come apart again
+    t = keep(Math.round(t / step) * step, opens, closes - length); if (state === 'booked' || t === start) return;
+    start = t; state = 'look'; write(); tell('change');
+  }
+  function show(i) { offer = i; state = 'found'; start = offers[i].at; write(); tell('change'); }
+  go.addEventListener('click', () => {
+    if (state === 'booked') { state = offers.some(o => o.at === start) ? 'found' : 'look'; tell('undo'); write(); }
+    else if (who().length === people.length) { state = 'booked'; tell('book'); write(); }
+    else if (offers.length) show(0);
+  });
+  next.addEventListener('click', () => show((offers.findIndex(o => o.at === start) + 1) % offers.length));
+
+  function draw() {
+    const thin = small() ? 3 : 5, from = at.x * pitch, to = from + size * pitch, gap = 8, wide = row.clientWidth;
+    for (const s of strokes) {
+      const x = (s.i + .5) * pitch, long = keep(s.long.x, 0, 1.1), low = long < .12, inside = x > from && x < to, half = high / 2 - thin / 2, sunk = gap + half * (1 - long);
+      if (low !== s.low) s.el.classList.toggle('is-low', s.low = low);
+      if (inside !== s.inside) s.el.classList.toggle('is-in', s.inside = inside);
+      const past = keep((x - from) / pitch + .5, 0, 1), after = keep((x - to) / pitch + .5, 0, 1); // strokes sit well inside the window, and the others make room for it
+      const aside = -4 * (1 - past) * Math.exp(Math.min(0, x - from) / 9) + past * (5 * (1 - after) + 11 * after * Math.exp(Math.min(0, to - x) / 16));
+      s.el.style.transform = `translate(${x + aside * thin / 5}px,${s.lane * (high + gap) - gap}px)`;
+      const reach = s.join.x * (gap / 2 + thin / 2); // joined strokes meet between the lanes
+      s.el.style.clipPath = `inset(${Math.max(0, sunk - (s.lane ? reach : 0))}px 0 ${Math.max(0, sunk - (s.lane < people.length - 1 ? reach : 0))}px round ${thin / 2}px)`;
+    }
+    win.style.width = size * pitch + 1.6 * thin + 'px'; win.style.transform = `translateX(${from}px)`; needle.style.transform = `translateX(${from}px)`;
+    for (const o of hours) { o.el.style.transform = `translateX(${o.i * pitch}px)`; o.el.style.opacity = keep((Math.abs(o.i * pitch - from) - 12) / 10, 0, 1); }
+    const main = stacked() ? wide - two.x * (wide * .36 + 6) : 146 - two.x * 46; // the main button makes room for Next
+    go.style.width = main + 'px'; next.style.width = Math.max(56, wide - main - 6) + 'px'; next.style.opacity = keep(two.x * 2 - 1, 0, 1); next.style.visibility = two.x < .5 ? 'hidden' : '';
+    side.style.transform = small() ? '' : `translateX(${beside.x}px)`;
+    total.draw();
+  }
+
+  // ── Hands. The picture may be shown scaled, so screen pixels are turned back into its own.
+  let held = null;
+  const spot = e => { const box = field.getBoundingClientRect(); return (e.clientX - box.left) * field.clientWidth / box.width / pitch * step + opens; };
+  field.addEventListener('pointerdown', e => {
+    if (e.button > 0 || state === 'booked') return;
+    held = e.target === win ? start - spot(e) : -length / 2; // the window by where you took it, or its middle to where you pressed
+    try { field.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
+    move(spot(e) + held);
+  });
+  field.addEventListener('pointermove', e => { if (held !== null) move(spot(e) + held); });
+  for (const name of ['pointerup', 'pointercancel']) field.addEventListener(name, () => { held = null; });
+  win.addEventListener('keydown', e => {
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 6, PageDown: -6, Home: -999, End: 999 }[e.key];
+    if (by) { e.preventDefault(); move(start + by * step); }
+  });
+
+  function fit() {
+    if (!field.clientWidth) return;
+    pitch = field.clientWidth / count; high = (field.clientHeight - 8 * (people.length - 1)) / people.length;
+    for (const s of strokes) s.el.style.height = high + 16 + 'px';
+    write(true); draw();
+  }
+  new ResizeObserver(fit).observe(field);
+  fit();
+});
+</script>

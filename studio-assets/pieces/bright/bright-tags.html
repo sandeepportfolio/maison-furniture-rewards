@@ -1,0 +1,341 @@
+<!--
+{
+  "name": "Bright people field",
+  "about": "A sentence you fill with people. Type a name or pick one from below, press one to take it out, and see how many seats are left.",
+  "motion": "The person Enter would add is always the hot one: it flies up from the suggestions into the sentence, turns over at its own edge, and the others give way, wrap to the next line and get smaller together.",
+  "notes": [
+    "The people to suggest, those who are in already and the number of seats are at the top of the script. Any other name can be typed too.",
+    "Enter or a comma adds the hot name, the up and down arrows choose another, and a list with commas can be pasted. Backspace in the empty field opens the last name to fix it. Escape clears the field.",
+    "It sends `change` with { names, added, removed } on every change."
+  ],
+  "tags": ["tags input", "people picker", "multi select", "invite", "chips", "autocomplete", "form field"],
+  "size": "w",
+  "frame": [700, 240],
+  "phone": [358, 284],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "First name", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Last name", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "lead", "label": "First words", "type": "text", "max": 14 }
+  ],
+  "demo": {
+    "play": [
+      { "type": ".bright-tags-field", "text": "So", "ms": 600, "then": 900 },
+      { "key": "Enter", "on": ".bright-tags-field", "then": 1300 },
+      { "type": ".bright-tags-field", "text": "Kofi", "ms": 900, "then": 700 },
+      { "key": "Enter", "on": ".bright-tags-field", "then": 1500 },
+      { "key": "Backspace", "on": ".bright-tags-field", "then": 1300 },
+      { "key": "Escape", "on": ".bright-tags-field", "then": 900 },
+      { "press": "[data-name='Sofia']", "then": 1800 }
+    ]
+  }
+}
+-->
+<style>
+.bright-tags {
+  --c1: #0b3bff;
+  --c2: #00806a;
+  --surface: #c6f3dc;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 700 34px/56px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.04em;
+}
+.bright-tags-card {
+  --at: 0; /* 0 is the first name, 1 is the last seat */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  --on: color(from var(--accent) var(--words));
+  position: relative;
+  height: 240px;
+  overflow: hidden;
+  border-radius: 44px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.bright-tags p { margin: 0; }
+
+/* The hot shape travels over the card. Every word it can cross has a hot copy, cut to the same shape. */
+.bright-tags-hot { position: absolute; inset: 0; background: var(--accent); }
+.bright-tags-lead, .bright-tags-lead + p, .bright-tags-ruler { position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: pre; }
+.bright-tags-lead + p { background: var(--accent); color: var(--on); }
+.bright-tags-ruler { visibility: hidden; }
+.bright-tags-field { position: absolute; left: 0; top: 0; height: 56px; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; outline: 0; caret-color: var(--c1); transform-origin: 0 0; }
+.bright-tags-field::placeholder { color: var(--mute); opacity: 1; }
+.bright-tags-card:has(.bright-tags-field:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
+
+/* A person has three copies: in the row of suggestions, in the sentence, and hot. */
+.bright-tags button { position: absolute; z-index: 1; left: 0; top: 0; height: 56px; margin: 0; padding: 0; border: 0; border-radius: 28px; overflow: hidden; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: scale calc(.18s / var(--speed)); }
+.bright-tags button:active { scale: .94; }
+.bright-tags button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-tags button span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 20px; background: var(--bar); color: color(from var(--bar) var(--words)); }
+.bright-tags button span:nth-child(2) { background: var(--ink); color: var(--surface); }
+.bright-tags button span:nth-child(3) { background: var(--accent); color: var(--on); }
+.bright-tags button b { overflow: hidden; font-weight: inherit; white-space: pre; text-overflow: ellipsis; }
+.bright-tags button svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; rotate: calc(45deg - 45deg * var(--in, 0)); }
+
+/* How many seats are taken. The figure is a wheel, as tall as the names beside it. */
+.bright-tags-count { position: absolute; right: 30px; bottom: 16px; display: flex; align-items: flex-end; gap: 8px; height: 56px; color: var(--mute); font-size: 17px; font-weight: 600; line-height: 20px; letter-spacing: -.02em; }
+.bright-tags-count b { height: 56px; clip-path: inset(-2px -4px); color: var(--ink); font-size: 80px; font-weight: 700; line-height: 80px; letter-spacing: -.036em; }
+.bright-tags-count i { display: block; margin-top: -13px; font-style: normal; text-align: right; }
+.bright-tags-count span { width: min-content; }
+.bright-tags-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@container (max-width: 560px) {
+  .bright-tags-card { height: 284px; border-radius: 40px; }
+  .bright-tags-count { right: 24px; height: 48px; gap: 6px; }
+  .bright-tags-count b { height: 48px; font-size: 69px; line-height: 69px; }
+  .bright-tags-count i { margin-top: -11px; }
+}
+@media (prefers-reduced-motion: reduce) { .bright-tags button { transition: none; } }
+</style>
+
+<section class="bright-tags" aria-label="Who is coming">
+  <div class="bright-tags-card">
+    <div class="bright-tags-hot"></div>
+    <p class="bright-tags-lead" data-edit="lead">Dinner with</p>
+    <p aria-hidden="true"></p>
+    <input class="bright-tags-field" type="text" maxlength="90" aria-label="Add someone" autocomplete="off" autocapitalize="words" spellcheck="false">
+    <p class="bright-tags-count" aria-hidden="true"></p>
+    <span class="bright-tags-ruler" aria-hidden="true"></span>
+    <output class="bright-tags-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-tags').forEach(root => {
+  // The people to suggest, the ones who are in already, and the number of seats.
+  const names = ['Maya', 'Leo', 'Otis', 'Ida', 'Priya', 'Sofia', 'Ben', 'Tom', 'Marta', 'Samir', 'Lena', 'Theo'];
+  const start = ['Maya', 'Otis', 'Priya', 'Ben'], seats = 6;
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-tags-' + name), px = n => n.toFixed(2) + 'px';
+  const part = n => Math.min(1, Math.max(0, n)); // kept between 0 and 1
+  const card = $('card'), hot = $('hot'), lead = $('lead'), twin = lead.nextElementSibling, field = $('field'), ruler = $('ruler'), count = $('count');
+  const wide = words => { ruler.textContent = words; return ruler.offsetWidth; }; // how wide words are at 34px
+  const empty = 'Add someone', full = 'No seats left', TALL = 56, GAP = 8, SIDE = 16;
+
+  // A person is one button that moves between the suggestions and the sentence.
+  function makePerson(name) {
+    const el = document.createElement('button'), copy = '<b></b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg>';
+    el.type = 'button'; el.innerHTML = `<span>${copy}</span><span>${copy}</span><span>${copy}</span>`;
+    const person = { el, copies: [...el.children], x: spring(0), y: spring(0), size: spring(1), width: spring(0), room: spring(0) };
+    rename(person, name);
+    el.addEventListener('pointerdown', event => { if (event.pointerType === 'mouse') event.preventDefault(); }); // the field keeps the focus
+    el.addEventListener('mousedown', event => event.preventDefault());
+    el.addEventListener('click', event => {
+      const byKey = !event.detail && root.matches(':focus-within');
+      if (chosen.includes(person)) remove(person); else add(person);
+      if (byKey) field.focus({ preventScroll: true });
+    });
+    return person;
+  }
+  function rename(person, name) {
+    person.name = person.el.dataset.name = name; person.wide = wide(name) + 65;
+    person.copies.forEach(copy => { copy.firstChild.textContent = name; });
+  }
+
+  const known = names.map(makePerson), here = [], left = spring(0), right = spring(0), top = spring(0), bottom = spring(0), at = spring(0), taken = spring(0), scale = spring(1), leadX = spring(0), fieldX = spring(0), fieldY = spring(0);
+  let chosen = start.map(name => known.find(person => person.name === name)), draft = null, shown = [], active = 0, aim = null, rides = null, W = 0, H = 0, line = 0;
+  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+  /** Work out who is suggested. A name nobody has becomes a new person while it is typed. */
+  function refresh(move = go) {
+    const typed = field.value.trim().slice(0, 24), free = chosen.length < seats, twice = typed && chosen.find(person => same(person.name, typed));
+    let list = !free ? [] : known.filter(person => !chosen.includes(person) && person.name.toLowerCase().startsWith(typed.toLowerCase()));
+    if (typed && free && !twice && (typed.length > 1 || !list.length) && !list.some(person => same(person.name, typed))) {
+      const name = typed[0].toUpperCase() + typed.slice(1);
+      if (draft) rename(draft, name); else draft = makePerson(name);
+      list.push(draft);
+    } else draft = null;
+    arrange(list, typed ? twice : chosen.at(-1), move);
+    field.readOnly = !free; field.placeholder = free ? empty : full;
+  }
+
+  /** Give everybody a place. When the lines are full, all of it gets smaller together. */
+  function arrange(list, target, move) {
+    const tight = W <= 560, base = tight ? .86 : 1, floor = H - SIDE - TALL * base, need = field.value ? wide(field.value) + 30 : wide(chosen.length < seats ? empty : full) + 6;
+    let places, x, row, k;
+    for (k of [base, .78, .66, .54, .44]) {
+      places = []; row = 0; x = (tight ? 24 : 28) + (lead.offsetWidth + 14) * k;
+      for (const person of chosen) {
+        const w = Math.min(person.wide, (W - SIDE * 2) / k);
+        if (x + w * k > W - SIDE) { x = SIDE; row++; }
+        places.push([x, SIDE + row * (TALL + GAP) * k, w]); x += (w + GAP) * k;
+      }
+      x += 5 * k; if (x + need * k > W - SIDE) { x = 28; row++; }
+      if ((row + 1) * (TALL + GAP) * k - GAP * k <= floor - SIDE - 6) break;
+    }
+    line = floor - 4;
+    move(scale, k, .4, .06); move(leadX, tight ? 24 : 28, .4, .06); move(fieldX, x, .34, .06); move(fieldY, SIDE + row * (TALL + GAP) * k, .34, .06);
+    field.style.width = px((W - SIDE - x) / k);
+
+    // The suggestions stand on one line, as many as fit beside the number.
+    let edge = SIDE; const end = W - (tight ? 118 : 150); shown = [];
+    for (const person of list) {
+      const w = Math.min(person.wide, (end - SIDE) / base); if (edge + w * base > end) { if (person !== draft) continue; const last = shown.pop(); if (last) edge = last.goal[0]; }
+      person.goal = [edge, floor, w]; shown.push(person); edge += (w + GAP) * base;
+    }
+    active = Math.max(0, Math.min(active, shown.length - 1));
+    chosen.forEach((person, i) => { person.goal = places[i]; });
+    for (const person of [...chosen, ...shown]) {
+      const [x, y, w] = person.goal, size = chosen.includes(person) ? k : base, fresh = !here.includes(person);
+      if (fresh) { here.push(person); put(person.room, 0); }
+      const how = fresh || person.room.x < .1 ? put : move, far = Math.abs(y - person.y.x) > 80;
+      how(person.x, x, far ? .44 : .36, .1); how(person.y, y, far ? .4 : .34, .1); how(person.size, size, .4, .06); how(person.width, w, .22, 0);
+      move(person.room, 1, .3, .06, how === put && move === go ? .06 : 0);
+    }
+    for (const person of here) if (!chosen.includes(person) && !shown.includes(person)) move(person.room, 0, .2, 0);
+    // The same order for a screen reader and the Tab key.
+    const order = [...chosen, null, ...shown].map(person => person ? person.el : field), now = [...card.children].filter(el => order.includes(el));
+    if (order.some((el, i) => el !== now[i])) { field.before(...chosen.map(person => person.el)); field.after(...shown.map(person => person.el)); }
+    for (const person of here) person.el.setAttribute('aria-label', (chosen.includes(person) ? 'Remove ' : 'Add ') + person.name);
+
+    // The hot shape goes to the one the next key acts on: Enter adds it, Backspace opens it.
+    const person = field.value.trim() ? shown[active] || target : target, [a, b, w] = person ? person.goal : [(left.to + right.to) / 2, (top.to + bottom.to) / 2, 0], size = person ? chosen.includes(person) ? k : base : 0;
+    const goals = [[left, a, -1], [right, a + w * size, 1], [top, b, -1], [bottom, b + TALL * size, 1]];
+    if (person && right.x - left.x < 1) goals.forEach(([s, to], i) => put(s, i < 2 ? a + w * size / 2 : b + TALL * size / 2)); // out of its middle
+    if (person && person === rides || person && person === aim && Math.abs(left.x - person.x.x) + Math.abs(top.x - person.y.x) < 3 && move === go) rides = person; else rides = null;
+    aim = person;
+    if (!rides) for (const [s, to, side] of goals) { const front = (to - s.x) * side > 0; move(s, to, front ? .26 : .4, front ? .04 : .1); } // the front edge is quicker, so it stretches
+    if (person) move(at, ((chosen.includes(person) ? chosen.indexOf(person) : chosen.length) / (seats - 1)) ** 3, .4, 0);
+    move(taken, chosen.length, .4, .1);
+  }
+
+  function tell(added, removed) {
+    $('heard').textContent = `${added ? added + ' added' : removed + ' taken out'}, ${chosen.length} of ${seats} seats`;
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { names: chosen.map(person => person.name), added, removed } }));
+  }
+  const hint = () => { if (field.value.trim()) $('heard').textContent = shown[active] ? `Enter adds ${shown[active].name}` : 'Already in'; };
+  function add(person) {
+    if (!person || chosen.length >= seats) return;
+    if (person === draft) { known.unshift(person); draft = null; } // from now on it can be suggested as well
+    chosen.push(person); field.value = ''; active = 0;
+    refresh(); tell(person.name, '');
+  }
+  function remove(person) {
+    chosen = chosen.filter(other => other !== person);
+    refresh(); tell('', person.name);
+  }
+
+  field.addEventListener('input', () => {
+    const words = field.value.split(','), rest = words.pop();
+    if (!words.length) active = 0;
+    for (const word of words) { field.value = word.trim(); refresh(); if (field.value) add(shown[active]); }
+    if (words.length) field.value = rest.trimStart();
+    refresh();
+    hint();
+  });
+  field.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    const typed = field.value.trim(), key = event.key;
+    if (key === 'Enter' && typed) { if (shown.length) add(shown[active]); else { field.value = ''; refresh(); } }
+    else if (key === 'Backspace' && !field.value && chosen.length) { // open the last one to fix it
+      const person = chosen.pop();
+      field.value = person.name;
+      if (!names.includes(person.name)) { known.splice(known.indexOf(person), 1); draft = person; }
+      refresh(); active = Math.max(0, shown.indexOf(person)); refresh(); tell('', person.name);
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
+    else if ((key === 'ArrowDown' || key === 'ArrowUp') && typed && shown.length) { active = (active + (key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length; refresh(); hint(); }
+    else if (key === 'Escape' && field.value) { field.value = ''; refresh(); }
+    else return;
+    event.preventDefault();
+  });
+  field.addEventListener('change', event => event.stopPropagation()); // only the piece's own event leaves it
+
+  /** Cut a hot copy to the hot shape. x, y and size say where the copy is, w is how wide it is. */
+  function cut(el, x, y, size, w) {
+    const out = right.x <= x || left.x >= x + w * size || bottom.x <= y || top.x >= y + TALL * size || right.x - left.x < .5;
+    el.style.visibility = out ? 'hidden' : '';
+    if (!out) el.style.clipPath = `inset(${px((top.x - y) / size)} ${px(w - (right.x - x) / size)} ${px(TALL - (bottom.x - y) / size)} ${px((left.x - x) / size)} round ${px(Math.min(28, (bottom.x - top.x) / 2) / size)})`;
+  }
+  function paint() {
+    card.style.setProperty('--at', at.x.toFixed(3));
+    if (rides) { // the hot shape is on somebody who moves, so it moves with them
+      const { x, y, size, width } = rides;
+      put(left, x.x); put(right, x.x + width.x * size.x); put(top, y.x); put(bottom, y.x + TALL * size.x);
+    }
+    hot.style.visibility = right.x - left.x < .5 ? 'hidden' : '';
+    hot.style.clipPath = `inset(${px(top.x)} ${px(W - right.x)} ${px(H - bottom.x)} ${px(left.x)} round 28px)`;
+    const k = scale.x; lead.style.transform = twin.style.transform = `translate(${px(leadX.x)}, ${SIDE}px) scale(${k.toFixed(4)})`;
+    cut(twin, leadX.x, SIDE, k, lead.offsetWidth);
+    field.style.transform = `translate(${px(fieldX.x)}, ${px(fieldY.x)}) scale(${k.toFixed(4)})`;
+    for (const person of [...here]) {
+      const { el, copies: [low, high, bright], x: { x }, y: { x: y }, size: { x: size }, width: { x: w }, room } = person, open = part(room.x);
+      if (!open && !room.to) {
+        el.style.visibility = 'hidden'; here.splice(here.indexOf(person), 1);
+        if (person !== draft && !known.includes(person)) { el.remove(); for (const s of Object.values(person)) springs.delete(s); }
+        continue;
+      }
+      el.style.visibility = ''; el.style.width = px(w);
+      el.style.transform = `translate(${px(x - w * (1 - size) / 2)}, ${px(y - TALL * (1 - size) / 2)}) scale(${size.toFixed(4)})`;
+      el.style.clipPath = open < 1 ? `inset(0 ${px(w * (1 - open) / 2)} round 28px)` : '';
+      // Between the sentence and the suggestions runs a line. A name changes color exactly where it crosses it.
+      const over = Math.min(TALL, Math.max(0, (line - y) / size));
+      low.style.clipPath = `inset(${px(over)} 0 0 0)`; high.style.clipPath = `inset(0 0 ${px(TALL - over)} 0)`;
+      el.style.setProperty('--in', part((line - y) / 60).toFixed(3));
+      cut(bright, x, y, size, w);
+    }
+    count.querySelector('i').style.transform = `translateY(${(-100 * taken.x / (seats + 1)).toFixed(3)}%)`;
+  }
+
+  // Start, and measure again when the width or the typeface changes.
+  count.innerHTML = `<b><i>${Array.from({ length: seats + 1 }, (_, i) => i).join('<br>')}</i></b><span>of&nbsp;${seats} seats</span>`;
+  function measure() {
+    W = card.clientWidth; H = card.clientHeight; twin.textContent = lead.textContent;
+    for (const person of [...known, ...here]) person.wide = wide(person.name) + 65;
+    refresh(put); paint();
+  }
+  measure();
+  new ResizeObserver(measure).observe(card);
+  new ResizeObserver(measure).observe(lead); // its width follows the words and the typeface
+});
+</script>

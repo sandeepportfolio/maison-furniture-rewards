@@ -1,0 +1,245 @@
+<!--
+{
+  "name": "Signal order tracker",
+  "about": "Where your order is. The whole way runs around the edge of the card, one stroke for every minute, with the minutes left in giant figures and four stages in plain words.",
+  "motion": "Ask for five more minutes and five strokes grow in at the end, so all the others slide back around the corners. Call, and the strokes ring outward from the needle.",
+  "notes": [
+    "The stages, the minute each one begins, the time it all began and who brings it are in the first lines of the script.",
+    "As time passes, send root.dispatchEvent(new CustomEvent('left', { detail: { left: 9 } })). At 0 the order is at the door.",
+    "It sends more and undo with detail { left, arrives }, and call and hangup with detail { seconds }. Place the real call from your page."
+  ],
+  "tags": ["order status", "delivery", "tracking", "courier", "eta", "food delivery", "progress", "call driver"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Needle", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Way so far", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 1000 },
+      { "press": ".signal-order-more", "then": 2000 },
+      { "press": ".signal-order-more", "then": 1400 },
+      { "press": ".signal-order-call", "then": 3400 },
+      { "press": ".signal-order-call", "then": 1300 }
+    ]
+  }
+}
+-->
+<style>
+.signal-order {
+  --c1: #ffd23f;
+  --c2: #ffffff;
+  --surface: #2442d6;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 18%, var(--surface));
+  --idle: color-mix(in oklab, var(--ink) 38%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-order, .signal-order-row button {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-order *, .signal-order *::before { box-sizing: border-box; margin: 0; }
+.signal-order-card { position: relative; height: 240px; border-radius: 32px; overflow: clip; background: var(--surface); -webkit-user-select: none; user-select: none; }
+
+/* A stroke hangs from the edge of the card and turns about the point where it touches it. */
+.signal-order-way i { position: absolute; left: -2.5px; top: -4px; width: 5px; height: 44px; background: var(--idle); transform-origin: 50% 4px; pointer-events: none; }
+.signal-order-way .is-done { background: var(--c2); }
+.signal-order-way .signal-order-needle { background: var(--c1); }
+
+.signal-order-total { position: absolute; left: 38px; top: 28px; height: 1em; margin-left: -.035em; font-size: 112px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
+.signal-order-part, .signal-order-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-order-probe { visibility: hidden; }
+.signal-order-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-order-digit span { display: block; }
+.signal-order-digit span span { height: 1em; }
+.signal-order-side { position: absolute; left: 38px; top: 131px; line-height: 24px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.signal-order-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.signal-order-stages { position: absolute; right: 30px; top: 32px; width: 104px; padding: 0; list-style: none; font-size: 15px; line-height: 25px; white-space: nowrap; color: var(--quiet); }
+.signal-order-stages li { position: relative; padding-left: 14px; }
+.signal-order-stages li::before { content: ""; position: absolute; left: 0; top: 6px; width: 4px; height: 13px; border-radius: 2px; background: var(--idle); transition: background-color calc(.2s / var(--speed)); }
+.signal-order-stages .is-done::before { background: var(--c2); }
+.signal-order-stages .is-now { font-weight: 600; color: var(--ink); }
+.signal-order-stages .is-now::before { background: var(--c1); }
+
+.signal-order-row { position: absolute; inset: auto 32px 20px; height: 48px; }
+.signal-order-row button { --surface: var(--soft); position: absolute; top: 0; height: 48px; padding: 0; border: 0; border-radius: 24px; background: var(--surface); font: inherit; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; cursor: pointer; touch-action: manipulation; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), width calc(.36s / var(--speed)) cubic-bezier(.3, 1.2, .3, 1), background-color calc(.15s / var(--speed)), opacity calc(.15s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-order-row .signal-order-more { --surface: var(--c1); left: 0; width: calc(60% - 6px); }
+.signal-order-row .signal-order-more.is-asked { --surface: var(--c2); }
+.signal-order-row .signal-order-more:disabled { --surface: var(--soft); color: var(--quiet); cursor: default; }
+.signal-order-row .signal-order-call { right: 0; width: 40%; }
+.signal-order-row.is-calling .signal-order-call { --surface: var(--c2); width: 100%; }
+.signal-order-row.is-calling .signal-order-more { opacity: 0; }
+.signal-order-row button:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-order-row button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .signal-order *, .signal-order *::before { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-order">
+  <section class="signal-order-card" aria-label="Your order">
+    <div class="signal-order-way" aria-hidden="true"></div>
+    <div class="signal-order-total" aria-hidden="true"></div>
+    <p class="signal-order-side" aria-hidden="true"></p>
+    <p class="signal-order-live" role="status"></p>
+    <ol class="signal-order-stages"></ol>
+    <div class="signal-order-row">
+      <button class="signal-order-more" type="button"></button>
+      <button class="signal-order-call" type="button"></button>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-order').forEach(root => {
+  // Each stage and the minute it begins. It all began at 6:02, and the last stage is the arrival.
+  const stages = [['Baked', 0], ['Packed', 11], ['On the way', 16], ['Here', 45]], began = 6 * 60 + 2, who = 'Sam', ask = 5;
+  let gone = 28, extra = 0, calling = false, seconds = 0;
+
+  const find = name => root.querySelector('.signal-order-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-order-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-order-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      const small = Math.min(1, room() / (x * size));
+      fit[jump ? 'set' : 'go'](small);
+      return x * size * small; // how wide it is now
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+
+  const card = find('card'), way = find('way'), side = find('side'), list = find('stages'), row = find('row'), more = find('more'), call = find('call');
+  const strokes = Array.from({ length: stages[3][1] + ask }, () => make('i', 'stroke', way)), needle = make('i', 'needle', way), lines = stages.map(() => make('li', 'stage', list));
+  const at = spring(gone, .5, .08), whole = spring(stages[3][1], .75, .2), ring = spring(0, .3, .02), total = counter(find('total'), () => card.clientWidth - 188);
+  const all = () => stages[3][1] + extra, left = () => all() - gone, clock = () => { const t = began + all(); return `${Math.floor(t / 60) % 12 || 12}:${String(t % 60).padStart(2, '0')}`; };
+
+  const words = () => { side.textContent = calling ? `Calling ${who} ${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}` : !left() ? 'at your door' : (left() === 1 ? 'minute' : 'minutes') + (extra ? `, ${who} knows` : ' left'); };
+  function write(jump) {
+    const how = jump ? 'set' : 'go', now = !left() ? 3 : stages.findLastIndex(([, from], i) => i < 3 && gone >= from);
+    at[how](gone); whole[how](all()); total.show(String(left()), jump); words();
+    lines.forEach((el, i) => {
+      el.textContent = i === 3 ? `${stages[3][0]} at ${clock()}` : stages[i][0]; el.classList.toggle('is-done', i < now); el.classList.toggle('is-now', i === now);
+      if (i === now) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
+    });
+    more.textContent = extra ? 'Undo' : `${ask} more minutes`; more.classList.toggle('is-asked', !!extra);
+    more.disabled = left() <= extra; more.inert = calling; // too late to change it
+    find('live').textContent = calling ? `Calling ${who}` : `${left() || ''} ${side.textContent}, ${lines[3].textContent}`;
+    call.textContent = calling ? 'Hang up' : `Call ${who}`; row.classList.toggle('is-calling', calling);
+  }
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  more.addEventListener('click', () => { extra = extra ? 0 : ask; write(); tell(extra ? 'more' : 'undo', { left: left(), arrives: clock() }); });
+  call.addEventListener('click', () => { const spent = Math.floor(seconds); calling = !calling; seconds = 0; ring.go(+calling); write(); tell(calling ? 'call' : 'hangup', { seconds: calling ? 0 : spent }); });
+  root.addEventListener('left', e => { gone = keep(all() - Math.round(e.detail.left), 0, all()); write(); });
+
+  // The way: up the left edge, around the corner, along the top and down the right edge. Returns the point and the turn of a stroke there.
+  function point(s, wide) {
+    const r = 32, side = 240 - r - 36, bend = r * Math.PI / 2, top = wide - 2 * r, turn = -90 + 90 * keep((s - side) / bend, 0, 1) + 90 * keep((s - side - bend - top) / bend, 0, 1), a = turn * Math.PI / 180;
+    const along = keep(s - side - bend, 0, top), climb = keep(s, 0, side), fall = keep(s - side - 2 * bend - top, 0, side);
+    return `translate(${r + along + r * Math.sin(a)}px,${r + side - climb * (s <= side) - side * (s > side) + fall - r * Math.cos(a)}px) rotate(${turn}deg)`;
+  }
+  function draw(dt = 0) {
+    if (calling) { const was = Math.floor(seconds); seconds += dt; if (Math.floor(seconds) !== was) words(); }
+    const wide = card.clientWidth, pitch = (2 * (240 - 68) + 32 * Math.PI + wide - 64) / whole.x, wave = calm.matches ? 0 : ring.x;
+    const aside = i => Math.sign(i - at.x) * 3 * Math.exp(-Math.abs(i - at.x) / 1.4) / pitch; // the needle has a little room
+    const put = (el, i, long) => { el.style.transform = point(i * pitch, wide); el.style.clipPath = `inset(0 0 ${40 - long}px round 2.5px)`; };
+    strokes.forEach((el, i) => {
+      const here = keep(whole.x - i, 0, 1), done = keep(at.x - i, 0, 1), far = Math.abs(i + .5 - at.x), first = stages.some(s => s[1] === i);
+      el.style.visibility = here ? '' : 'hidden'; if (!here) return;
+      el.classList.toggle('is-done', done > .5);
+      put(el, i + .5 + aside(i + .5), here * (9 + 7 * done + 6 * first + 6 * Math.exp(-((far / 2.6) ** 2)) + wave * 12 * Math.max(0, Math.sin(far * .7 - seconds * 8)) * Math.exp(-far / 14)));
+    });
+    put(needle, at.x, 25 + 6 * keep((Math.min(at.x, whole.x - at.x) * pitch - 150) / 40, 0, 1)); total.draw(); // shorter beside the buttons
+    return calling;
+  }
+  new ResizeObserver(() => { if (card.clientWidth) { write(true); draw(); } }).observe(card);
+  write(true); draw();
+});
+</script>

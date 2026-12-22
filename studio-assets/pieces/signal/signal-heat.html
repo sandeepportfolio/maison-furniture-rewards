@@ -1,0 +1,275 @@
+<!--
+{
+  "name": "Signal thermostat",
+  "about": "Sets the heat of one room. It shows how warm the room is now, how warm you want it, and at what time it gets there.",
+  "motion": "The panel is filled as high as the room is warm. Your figure rides up and down the strokes with the needle, and its color turns where it goes under.",
+  "notes": [
+    "Set yours at the top of the script: room holds the temperature now, the lowest and highest you can ask for, and the minutes a degree takes to warm or cool. For Celsius, change the numbers.",
+    "When your sensor has a new reading, send the element a room event with detail { now }. The panel fills or drains to it.",
+    "It sends a change event with detail { degrees, minutes } half a second after you stop.",
+    "Drag the strokes or the figure, press a stroke, or hold plus and minus. Arrow keys, Page Up, Page Down, Home and End work too."
+  ],
+  "tags": ["thermostat", "temperature", "heating", "room climate", "smart home", "slider", "stepper", "gauge", "plus and minus"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Button", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Level", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 900 },
+      { "press": ".signal-heat-more", "then": 320 },
+      { "press": ".signal-heat-more", "then": 320 },
+      { "press": ".signal-heat-more", "then": 1300 },
+      { "drag": ".signal-heat-dial", "by": [0, 110], "then": 1500 },
+      { "drag": ".signal-heat-dial", "by": [0, -84], "then": 1200 }
+    ]
+  }
+}
+-->
+<style>
+.signal-heat {
+  --c1: #ff4417;
+  --c2: #2442d6;
+  --surface: #efe6d6;
+  --speed: 1;
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 500 17px/20px "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-heat, .signal-heat-under, .signal-heat button {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  color: var(--ink);
+}
+.signal-heat *, .signal-heat *::before, .signal-heat *::after { box-sizing: border-box; margin: 0; }
+.signal-heat-card { position: relative; height: 240px; border-radius: 32px; overflow: clip; background: var(--surface); }
+
+/* Everything is written twice: on the panel, and on the level, which is cut to where the room stands. */
+.signal-heat-over, .signal-heat-under { position: absolute; inset: 0; pointer-events: none; }
+.signal-heat-under { --surface: var(--c2); background: var(--surface); }
+.signal-heat-over i, .signal-heat-under i { position: absolute; left: 0; top: -1.5px; width: 64px; height: 3px; background: color-mix(in oklab, var(--ink) 34%, var(--surface)); }
+.signal-heat-over .is-lit { background: var(--c2); }
+.signal-heat-under .is-lit { background: var(--ink); }
+.signal-heat-needle { position: absolute; left: 0; top: -2.5px; width: 72px; height: 5px; background: var(--c1); pointer-events: none; }
+
+.signal-heat-row { position: absolute; left: 68px; top: 0; }
+.signal-heat-figure { position: absolute; left: 0; top: -.5em; width: 1.4em; height: 1em; font-size: 84px; font-weight: 540; font-stretch: 104%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; }
+.signal-heat-digit, .signal-heat-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-heat-probe { visibility: hidden; }
+.signal-heat-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-heat-digit span { display: block; }
+.signal-heat-digit span span { height: 1em; }
+.signal-heat-degree { position: absolute; left: .02em; top: .13em; width: .19em; height: .19em; border: .058em solid; border-radius: 50%; }
+.signal-heat-when { position: absolute; left: 106px; bottom: -35px; font-weight: 600; white-space: pre; } /* its last line stands on the line of the figure */
+
+.signal-heat-dial { position: absolute; left: 0; top: 0; width: 176px; height: 100%; border-radius: 32px; outline: 0; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.signal-heat-dial:active { cursor: grabbing; }
+/* The dial shows its focus as a ring around the panel, once on each layer, so that it reads on both. */
+.signal-heat-dial:focus-visible ~ .signal-heat-over::after, .signal-heat-dial:focus-visible ~ .signal-heat-under::after { content: ""; position: absolute; inset: 4px; border: 3px solid var(--ink); border-radius: 28px; }
+
+/* One switch of two halves. The half you press takes room from the other. */
+.signal-heat-switch { position: absolute; right: 20px; top: 20px; bottom: 20px; width: 56px; display: flex; flex-direction: column; gap: 4px; }
+.signal-heat button { --surface: var(--c1); position: relative; flex: 1 1 0; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: var(--surface); cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; transition: flex-grow calc(.42s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); }
+.signal-heat .signal-heat-more { border-radius: 28px 28px 8px 8px; }
+.signal-heat .signal-heat-less { border-radius: 8px 8px 28px 28px; }
+.signal-heat button:active { flex-grow: 1.22; transition-duration: calc(.1s / var(--speed)); }
+.signal-heat button::before, .signal-heat-more::after { content: ""; position: absolute; left: calc(50% - 12px); top: calc(50% - 2px); width: 24px; height: 4px; border-radius: 2px; background: var(--ink); }
+.signal-heat-more::after { transform: rotate(90deg); }
+.signal-heat button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+
+@container (max-width: 334px) {
+  .signal-heat-row { left: 62px; }
+  .signal-heat-figure { font-size: 72px; }
+  .signal-heat-when { left: 91px; bottom: -31px; font-size: 15px; }
+  .signal-heat-switch { right: 16px; width: 52px; }
+}
+@container (max-width: 296px) {
+  .signal-heat-row { left: 60px; }
+  .signal-heat-figure { font-size: 60px; }
+  .signal-heat-when { left: 76px; bottom: -27px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-heat * { transition: none !important; }
+}
+</style>
+
+<div class="signal-heat">
+  <section class="signal-heat-card" aria-label="Living room heat">
+    <div class="signal-heat-dial" role="slider" tabindex="0" aria-label="Temperature" aria-orientation="vertical"></div>
+    <div class="signal-heat-over" aria-hidden="true"></div>
+    <div class="signal-heat-under" aria-hidden="true"></div>
+    <div class="signal-heat-needle"></div>
+    <div class="signal-heat-switch">
+      <button class="signal-heat-more" type="button" aria-label="Warmer"></button>
+      <button class="signal-heat-less" type="button" aria-label="Cooler"></button>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-heat').forEach(root => {
+  // The room: degrees now, what you can ask for, and how many minutes one degree takes.
+  const room = { now: 62, lowest: 50, highest: 75, warming: 7, cooling: 11 };
+  let wish = 70;
+
+  const find = name => root.querySelector('.signal-heat-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); if (name) el.className = 'signal-heat-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0,
+      go(to) { if (calm.matches) return s.set(to); s.to = to; wake(); },
+      set(to) { s.x = s.to = to; s.v = 0; wake(); },
+      step(dt) {
+        if (s.x === s.to && !s.v) return false;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    last = moving ? now : 0;
+    draw();
+    if (moving) wake();
+  }
+
+  // ── The strokes, one for each degree, and the two figures, on both layers.
+  const card = find('card'), dial = find('dial'), needle = find('needle'), under = find('under'), layers = [find('over'), under];
+  const count = room.highest - room.lowest, pitch = 192 / count, height = t => 24 + (room.highest - t) * pitch;
+  const strokes = Array.from({ length: count + 1 }, (_, i) => ({ t: room.lowest + i, els: layers.map(l => make('i', '', l)) }));
+  const level = spring(height(room.now), .7, .16), pin = spring(height(wish), .26, .1), held = spring(0, .3, .1);
+
+  /** Two digits that turn like a counter, the short way round, with a line of words beside them. */
+  function figure() {
+    const rows = layers.map(l => make('div', 'row', l)), boxes = rows.map(r => make('b', 'figure', r)), words = rows.map(r => make('p', 'when', r));
+    const probe = make('span', 'probe', boxes[0]), y = spring(120, .42, .12), seen = spring(1, .18, .02);
+    const digits = [0, 1].map(() => ({ els: boxes.map(b => { const el = make('span', 'digit', b); el.innerHTML = '<span>' + [...'01234567890'].map(n => `<span>${n}</span>`).join('') + '</span>'; return el; }), turn: spring(0, .5, .14) }));
+    const degrees = boxes.map(b => make('span', 'degree', b)), ends = [spring(.6, .4, .05), spring(1.2, .4, .05)];
+    let shown = '00';
+    probe.textContent = '0';
+    function show(n, jump) {
+      const how = jump ? 'set' : 'go', size = parseFloat(getComputedStyle(boxes[0]).fontSize);
+      shown = String(n).padStart(2, '0').slice(-2);
+      digits.forEach((d, i) => d.turn[how](d.turn.to + ((shown[i] - d.turn.to) % 10 + 15) % 10 - 5));
+      let x = 0;
+      ends.forEach((end, i) => { probe.textContent = shown[i].repeat(20); end[how](x += probe.offsetWidth / 20 / size); });
+      probe.textContent = '0';
+    }
+    new ResizeObserver(() => { show(shown, true); place(true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      y, seen, show,
+      say(text) { for (const w of words) if (w.textContent !== text) w.textContent = text; },
+      size: () => parseFloat(getComputedStyle(boxes[0]).fontSize),
+      draw() {
+        for (const r of rows) { r.style.transform = `translateY(${y.x}px)`; r.style.opacity = seen.x; }
+        digits.forEach((d, i) => d.els.forEach(el => { el.style.transform = `translateX(${i ? ends[0].x : 0}em)`; el.firstChild.style.transform = `translateY(${-(d.turn.x % 10 + 10) % 10}em)`; }));
+        for (const d of degrees) d.style.transform = `translateX(${ends[1].x}em)`;
+      }
+    };
+  }
+  const later = figure(), here = figure();
+
+  function draw() {
+    under.style.clipPath = `inset(${keep(level.x - pitch / 2, 0, 240)}px 0 0)`;
+    const between = [Math.min(pin.x, level.x) - 1, Math.max(pin.x, level.x) + 1];
+    for (const s of strokes) {
+      const y = height(s.t), swell = Math.exp(-(((y - pin.x) / (20 + held.x * 6)) ** 2)), lit = y > between[0] && y < between[1];
+      let long = lit ? 26 : s.t % 5 ? 14 : 24;
+      long += (50 - long) * swell;
+      for (const el of s.els) { el.className = lit ? 'is-lit' : ''; el.style.transform = `translateY(${y}px)`; el.style.clipPath = `inset(0 ${64 - long}px 0 -3px round 1.5px)`; }
+    }
+    needle.style.transform = `translateY(${pin.x}px)`; needle.style.clipPath = `inset(0 ${14 - held.x * 4}px 0 -5px round 2.5px)`;
+    later.draw(); here.draw();
+  }
+
+  /** Stand the figures at their degrees. They keep clear of each other, and of the edge of the level. */
+  function place(jump) {
+    if (!here) return;
+    const how = jump ? 'set' : 'go', half = later.size() * .36, top = 22 + half, bottom = 218 - half, gap = half * 2 + 12;
+    const edge = height(room.now) - pitch / 2, way = Math.sign(room.now - wish); // 1 when it has to cool
+    let a = height(wish), b = edge - way * (half + 18);
+    if (way) {
+      a = keep(way * Math.max(way * a, way * (edge + way * (half + 12))), top, bottom); b = keep(b, top, bottom);
+      if ((a - b) * way < gap) { b = keep(a - way * gap, top, bottom); a = keep(b + way * gap, top, bottom); }
+    } else a = b = keep(edge, top, bottom);
+    later.y[how](a); here.y[how](b); here.seen[how](way ? 1 : 0);
+    pin[how](height(wish)); level[how](height(room.now));
+  }
+
+  const minutes = () => Math.abs(wish - room.now) * (wish > room.now ? room.warming : room.cooling);
+  function tell() {
+    const clock = new Date(Date.now() + minutes() * 60000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase().replace(/\s/, ' ');
+    const text = wish === room.now ? 'now' : (wish > room.now ? 'warm' : 'cool') + ' by\n' + clock;
+    later.say(text); here.say('now');
+    for (const [name, value] of [['valuemin', room.lowest], ['valuemax', room.highest], ['valuenow', wish], ['valuetext', `${wish} degrees, ` + (wish === room.now ? 'as it is now' : `${text.replace('\n', ' ')}. ${room.now} degrees now`)]]) dial.setAttribute('aria-' + name, value);
+  }
+
+  // ── What can happen.
+  let quiet = 0;
+  function ask(t) {
+    t = keep(Math.round(t), room.lowest, room.highest);
+    if (t === wish) return;
+    wish = t; later.show(wish); tell(); place();
+    clearTimeout(quiet);
+    quiet = setTimeout(() => root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { degrees: wish, minutes: minutes() } })), 500);
+  }
+  root.addEventListener('room', e => { if (!e.detail || !isFinite(e.detail.now)) return; room.now = keep(Math.round(e.detail.now), room.lowest, room.highest); here.show(room.now); tell(); place(); });
+
+  // ── Hands. A press on a stroke goes there, a press on the figure picks it up.
+  let from = null;
+  dial.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    const box = card.getBoundingClientRect(), zoom = box.height / 240;
+    if (e.clientX && e.clientX - box.left < 64 * zoom) ask(room.highest - ((e.clientY - box.top) / zoom - 24) / pitch);
+    from = { y: e.clientY, t: wish, step: pitch * zoom }; held.go(1);
+    try { dial.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
+  });
+  dial.addEventListener('pointermove', e => { if (from) ask(from.t + (from.y - e.clientY) / from.step); });
+  for (const name of ['pointerup', 'pointercancel']) dial.addEventListener(name, () => { from = null; held.go(0); });
+  dial.addEventListener('keydown', e => {
+    const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5, Home: -999, End: 999 }[e.key];
+    if (step) { e.preventDefault(); ask(wish + step); }
+  });
+  for (const [name, step] of [['more', 1], ['less', -1]]) {
+    const button = find(name);
+    let timer = 0, ran = false; // held down, it goes on by itself
+    const stop = () => { clearTimeout(timer); timer = 0; };
+    const run = () => { if (!root.isConnected) return; ran = true; ask(wish + step); timer = setTimeout(run, 110); };
+    button.addEventListener('pointerdown', e => { ran = false; if (!e.button) { stop(); timer = setTimeout(run, 420); } });
+    for (const end of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(end, stop);
+    button.addEventListener('click', () => { if (ran) ran = false; else ask(wish + step); });
+  }
+
+  later.show(wish, true); here.show(room.now, true); tell(); place(true); draw();
+  const clock = setInterval(() => { if (root.isConnected) tell(); else clearInterval(clock); }, 15000); // the time it gets there moves on with the clock
+});
+</script>
