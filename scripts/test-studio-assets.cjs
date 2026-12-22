@@ -146,6 +146,11 @@ if (want.length) process.exit(failed ? 1 : 0);
     assert.ok(/rel="icon"[^>]*favicon\.svg/.test(html) && /rel="apple-touch-icon"/.test(html), `${page}: has the tab and phone icons`);
     const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); assert.equal(new Set(ids).size, ids.length, `${page}: an id is used twice`);
   }
+  // A class on the whole page is a state. If a part of the page had the same class, its style would hit the body too.
+  const code = ['app.js', 'page.html'].map(file => fs.readFileSync(path.join(root, '../site', file), 'utf8')).join('');
+  const states = new Set([...code.matchAll(/document\.(?:body|documentElement)\.classList\.\w+\('([\w-]+)'/g)].map(m => m[1])); assert.ok(states.has('still') && states.has('benched'));
+  const parts = [...code.matchAll(/class="([^"{$]+)"/g)].flatMap(m => m[1].split(/\s+/));
+  for (const state of states) assert.ok(!parts.includes(state), `.${state} is a state of the whole page and also the class of a part`);
   assert.deepEqual(['email daily', 'an AI box', 'date-picker', 'calendar'].map(t => words.says(t.toLowerCase(), 'ai')), [false, true, false, false], 'a short search word matches the start of a word');
   for (const shelf of library.shelves.filter(s => s.kit)) for (const cols of [2, 4]) assert.equal(holes(shelf.pieces.map(p => p.size), cols), 0, `${shelf.id}: the order in shelves.json leaves a hole at ${cols} columns`);
   for (const cols of [2, 3, 4]) for (const sizes of [['l', 's', 's', 's'], ['s', 's', 's'], ['l', 't', 's', 'w', 's']]) assert.ok(holes(fitSizes(sizes, cols), cols) <= holes(sizes, cols));

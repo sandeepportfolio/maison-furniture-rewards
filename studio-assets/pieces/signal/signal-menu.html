@@ -60,7 +60,7 @@
 .signal-menu *, .signal-menu *::before { box-sizing: border-box; margin: 0; }
 .signal-menu-card { position: relative; height: 580px; border-radius: 32px; overflow: clip; -webkit-user-select: none; }
 
-/* Two layers hold the same lines and strokes. The top one is cut to the pill, so everything turns as it passes. */
+/* Two layers hold the same lines and strokes. The top one is cut to the pill. */
 .signal-menu-list, .signal-menu-over { position: absolute; inset: 0; background: var(--surface); }
 .signal-menu-over { --surface: var(--c2); --soft: color-mix(in oklab, var(--ink) 16%, var(--surface)); --idle: color-mix(in oklab, var(--ink) 32%, var(--surface)); --ring: var(--ink); pointer-events: none; }
 .signal-menu-over.is-open { pointer-events: auto; }
@@ -145,7 +145,7 @@ document.querySelectorAll('.signal-menu').forEach(root => {
   const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-menu-' + name; parent.append(el); return el; };
   const keep = (n, low, high) => Math.max(low, Math.min(high, n));
 
-  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  // ── Springs. Each can be sent somewhere new at any moment.
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
   let frame = 0, last = 0;
   function spring(x, time = .4, bounce = .12) {
@@ -334,7 +334,7 @@ document.querySelectorAll('.signal-menu').forEach(root => {
 
   field.addEventListener('input', () => filter());
   field.addEventListener('change', e => e.stopPropagation()); // the browser's own, without a detail
-  root.addEventListener('pointerdown', () => { keys = false; });
+  root.addEventListener('pointerdown', e => { keys = e.pointerType === 'mouse'; }); // a finger would open a keyboard
   root.addEventListener('keydown', e => {
     const way = { ArrowDown: 1, ArrowUp: -1 }[e.key]; keys = true;
     if (e.key === 'Escape') { if (inside) leave(); else if (field.value) { field.value = ''; filter(); } else return; }
