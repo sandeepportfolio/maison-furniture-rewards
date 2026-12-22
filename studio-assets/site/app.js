@@ -16,7 +16,8 @@ document.documentElement.classList.add('js');
 const ICON = {
   close: '<path d="M5 5l10 10M15 5L5 15"/>', prev: '<path d="M12.2 4.5L6.7 10l5.5 5.5"/>', next: '<path d="M7.8 4.5l5.5 5.5-5.5 5.5"/>',
   pause: '<path d="M7 4.5v11M13 4.5v11"/>', play: '<path class="fillable" d="M6.5 4.2v11.6L15.6 10z"/>',
-  save: '<path class="fillable" d="M5.5 3.5h9v13L10 13l-4.5 3.5z"/>', link: '<path d="M8.4 11.6a3 3 0 0 0 4.3 0l2.4-2.4a3 3 0 0 0-4.3-4.3l-.9.9M11.6 8.4a3 3 0 0 0-4.3 0l-2.4 2.4a3 3 0 0 0 4.3 4.3l.9-.9"/>'
+  save: '<path class="fillable" d="M5.5 3.5h9v13L10 13l-4.5 3.5z"/>', link: '<path d="M8.4 11.6a3 3 0 0 0 4.3 0l2.4-2.4a3 3 0 0 0-4.3-4.3l-.9.9M11.6 8.4a3 3 0 0 0-4.3 0l-2.4 2.4a3 3 0 0 0 4.3 4.3l.9-.9"/>',
+  send: '<path d="M16.5 3.5L3.6 8.2l5.3 2.9 2.9 5.3z"/><path d="M16.5 3.5L8.9 11.1"/>', out: '<path d="M6.5 13.5l7-7M7.6 6.5h5.9v5.9"/>'
 };
 const icon = name => `<svg viewBox="0 0 20 20" aria-hidden="true">${ICON[name]}</svg>`;
 
@@ -181,6 +182,7 @@ class Preview {
     const all = s => Array.from(this.root.querySelectorAll(s));
     const every = d.every || 2400;
     let step = 0;
+    if (d.play) this.play(d.play, every);
     const tick = fn => this.ticker = setInterval(() => { if (this.on && !quiet() && !this.touched && !document.hidden) fn(step++); }, every);
     if (d.hover || d.cycle || d.type) this.ghost();
     if (d.hover) tick(n => all(d.hover).forEach(e => e.classList.toggle('is-demo', n % 2 === 0)));
@@ -204,13 +206,48 @@ class Preview {
         if (at >= words[word].length) { at = 0; word = (word + 1) % words.length; hold = 24; }
       }, 110);
     }
-    const stop = () => { if (this.touched) return; this.touched = true;
+    const stop = () => { if (this.touched) return; this.touched = true; if (this.finger) this.finger.lift();
       if (d.type && this.typed) { const field = this.root.querySelector(d.type); this.typed = false; if (field) { field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); } } this.root.querySelectorAll('.is-demo').forEach(e => e.classList.remove('is-demo')); };
     this.host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') stop(); });
     this.host.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.used) this.touched = false; });
     // In the editor the piece keeps playing until someone really uses it. The dialog's own first focus does not count.
     const use = () => { this.used = true; stop(); };
-    if (this.editable) { this.host.addEventListener('pointerdown', use); this.host.addEventListener('focusin', () => { if (!bench.opening) use(); }); }
+    if (this.editable) { this.host.addEventListener('pointerdown', e => { if (e.isTrusted) use(); }); this.host.addEventListener('focusin', () => { if (!bench.opening) use(); }); }
+  }
+  /** Flat cards are shown being used: a finger presses, slides or holds the piece's own controls,
+      one step at a time. Everything it does is a real event on a real control. */
+  play(steps, every) {
+    this.ghost();
+    const dot = document.createElement('i'), wait = ms => new Promise(r => setTimeout(r, ms)), go = () => this.on && !this.dead && !quiet() && !this.touched && !document.hidden;
+    dot.style.cssText = 'position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;background:rgb(70 68 84/.3);box-shadow:inset 0 0 0 2px rgb(20 18 30/.32),0 0 0 1.5px rgb(255 255 255/.5);pointer-events:none;opacity:0;z-index:9;transition:opacity .16s,scale .16s cubic-bezier(.2,.8,.2,1)';
+    this.root.append(dot);
+    const at = (el, share) => {
+      const h = this.host.getBoundingClientRect(), r = el.getBoundingClientRect(), k = h.width / this.host.offsetWidth || 1;
+      const x = share == null ? r.left + r.width / 2 : r.left + r.height / 2 + share * (r.width - r.height);
+      dot.style.transform = `translate(${(x - h.left) / k}px,${(r.top + r.height / 2 - h.top) / k}px)`;
+    };
+    const down = on => { dot.style.scale = on ? '.82' : '1'; };
+    let held = null, busy = false, n = 0;
+    const lift = () => { dot.style.opacity = 0; down(false); this.root.querySelectorAll('.is-press').forEach(e => e.classList.remove('is-press')); if (held) { held.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); held = null; } };
+    this.finger = { lift };
+    const perform = async s => {
+      const el = this.root.querySelector(s.press || s.slide || s.hold); if (!el || el.disabled) return;
+      const range = s.slide ? v => (v - el.min) / (el.max - el.min || 1) : null;
+      dot.style.scale = '1.35'; at(el, range && range(el.value)); dot.style.opacity = 1; await wait(240); if (!go()) return;
+      down(true); el.classList.add('is-press');
+      if (s.press) { await wait(130); if (!go()) return; el.click(); at(el); await wait(110); }
+      else if (s.hold) { held = el; el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true })); await wait(s.ms || 1300); }
+      else {
+        const from = Number(el.value), to = s.to, ms = s.ms || 1000, t0 = performance.now();
+        for (let p = 0; p < 1;) {
+          await new Promise(r => requestAnimationFrame(r)); if (!go()) return;
+          p = Math.min(1, (performance.now() - t0) / ms); const e = p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2;
+          el.value = from + (to - from) * e; el.dispatchEvent(new Event('input', { bubbles: true })); at(el, range(from + (to - from) * e));
+        }
+        await wait(120); el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    };
+    this.ticker = setInterval(async () => { if (busy || !go()) return; busy = true; try { await perform(steps[n++ % steps.length]); } finally { lift(); busy = false; } }, every);
   }
   /** Copy every :hover and :focus rule onto .is-demo. Done here so copied code stays clean. */
   ghost() {
@@ -219,6 +256,7 @@ class Preview {
       if (r.selectorText) {
         if (/:(hover|focus)/.test(r.selectorText) && !/:active|:not\([^)]*:(hover|focus)/.test(r.selectorText))
           out.push(wrap(r.selectorText.replace(/:(hover|focus-visible|focus-within|focus)(?![\w-])/g, '.is-demo') + '{' + r.style.cssText + '}'));
+        else if (this.piece.demo.play && /:active/.test(r.selectorText)) out.push(wrap(r.selectorText.replace(/:active(?![\w-])/g, '.is-press') + '{' + r.style.cssText + '}'));
       } else if (r.media) {
         const m = r.media.mediaText; if (/reduced-motion/.test(m)) continue;
         walk(r.cssRules, /hover|pointer/.test(m) ? wrap : s => wrap(`@media ${m}{${s}}`));
@@ -318,8 +356,80 @@ function sayInto(box, parts, piece, values, ground) {
   });
 }
 
+// ── The strip ──────────────────────────────────────────────────────────────
+/** The flat room opens on a line of cards. Swiping it changes the piece in the sentence, and
+    changing the piece in the sentence moves the strip. It has no ends. */
+const strip = $('#strip') && (() => {
+  const box = $('#strip'), line = order, n = line.length, slots = new Map();
+  let at = line.indexOf(BOOT.hero.id), goal = at, speed = 0, frame = 0, last = 0, wide = 1, reach = 3, on = true, used = false, timer = 0;
+  const id = k => line[((k % n) + n) % n], home = Math.round(at);
+  $$('.slot', box).forEach(el => slots.set(home + Number(el.style.getPropertyValue('--at')), { el, view: null }));
+  function measure() { const s = $('.slot', box); if (!s) return; wide = s.offsetWidth + parseFloat(getComputedStyle(box).columnGap || 0); reach = Math.min(Math.ceil(innerWidth / wide / 2) + 1, Math.max(1, (n - 1) >> 1)); }
+  function draw() {
+    const mid = Math.round(at);
+    for (const [k, slot] of slots) if (Math.abs(k - mid) > reach) { if (slot.view) slot.view.end(); slot.el.remove(); slots.delete(k); }
+    for (let k = mid - reach; k <= mid + reach; k++) {
+      let slot = slots.get(k); const piece = byId.get(id(k));
+      if (!slot) { if (!piece) continue; const el = document.createElement('div'); el.className = 'slot'; el.dataset.id = piece.id; el.append(hostFor(piece)); box.append(el); slots.set(k, slot = { el, view: null }); }
+      if (!slot.view && piece && self.RSA_PIECES) { slot.el.classList.toggle('icon', tiles.get(piece.id).closest('.shelf').classList.contains('icons')); slot.view = new Preview(piece, $('.host', slot.el), false); slot.view.show(on); }
+      slot.el.style.setProperty('--at', (k - at).toFixed(4)); slot.el.style.setProperty('--off', Math.min(1, Math.abs(k - at)).toFixed(3));
+    }
+    const now = id(mid); if (now !== open.piece.id && byId.has(now)) { open.piece = byId.get(now); state.pick = now; syncSays(); save(); }
+  }
+  /** A critically damped spring: it can be caught and thrown again at any moment. */
+  function run(t) {
+    const dt = Math.min(.032, (t - last) / 1000 || .016); last = t;
+    if (calm.matches) { at = goal; speed = 0; } else { const w = 13; speed += (-(at - goal) * w * w - 2 * w * speed) * dt; at += speed * dt; }
+    if (Math.abs(at - goal) < .001 && Math.abs(speed) < .01) { at = goal; speed = 0; frame = 0; return draw(); }
+    draw(); frame = requestAnimationFrame(run);
+  }
+  const go = k => { goal = k; if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); } };
+  const halt = () => { cancelAnimationFrame(frame); frame = 0; };
+  function rest() { used = true; clearInterval(timer); }
+  box.parentElement.addEventListener('pointerdown', e => {
+    if (e.button) return; rest(); hidePop();
+    const x0 = e.clientX, y0 = e.clientY, from = at; let moved = false, px = x0, pt = e.timeStamp, v = 0; halt();
+    const move = ev => {
+      if (ev.pointerId !== e.pointerId) return; const dx = ev.clientX - x0;
+      if (!moved) { if (Math.abs(dx) < 6) return; if (Math.abs(ev.clientY - y0) > Math.abs(dx)) return void end({ pointerId: e.pointerId, type: 'pointercancel' }); moved = true; try { box.setPointerCapture(e.pointerId); } catch { /* lifted */ } }
+      const dt = Math.max(1, ev.timeStamp - pt); v = .7 * (ev.clientX - px) / dt + .3 * v; px = ev.clientX; pt = ev.timeStamp;
+      at = from - dx / wide; draw();
+    };
+    const end = ev => {
+      if (ev.pointerId !== e.pointerId) return;
+      removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+      if (moved) { speed = -v * 1000 / wide; return go(Math.round(at - v * 190 / wide)); }
+      if (ev.type !== 'pointerup') return go(Math.round(at));
+      const hit = document.elementsFromPoint(ev.clientX, ev.clientY).find(el => el.classList.contains('slot')), k = hit && [...slots].find(([, s]) => s.el === hit);
+      if (!k) return go(Math.round(at));
+      if (k[0] !== Math.round(at)) return go(k[0]);
+      go(k[0]); whenReady(() => openBench(open.piece.id, { push: true, from: hit }));
+    };
+    addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  });
+  let wheel = 0;
+  box.parentElement.addEventListener('wheel', e => { if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); rest(); halt(); speed = 0; at += e.deltaX / wide; draw(); clearTimeout(wheel); wheel = setTimeout(() => go(Math.round(at)), 90); }, { passive: false });
+  // It moves on by itself until someone takes over.
+  timer = setInterval(() => { if (used || !on || quiet() || document.hidden || pop.word || bench.open || open.say.contains(document.activeElement)) return; go(Math.round(goal) + 1); }, 3600);
+  const all = fn => slots.forEach(s => s.view && fn(s.view));
+  return {
+    lay() { measure(); draw(); }, rest,
+    to(want) {
+      const now = Math.round(at); if (id(now) === want && !frame) return draw(); if (id(Math.round(goal)) === want) return;
+      let by = ((line.indexOf(want) - now) % n + n) % n; if (by > n / 2) by -= n;
+      // Far away: take the short way in, not a ride past fifty cards.
+      if (Math.abs(by) > reach + 1) { const near = line.indexOf(want); slots.forEach(s => { if (s.view) s.view.end(); s.el.remove(); }); slots.clear(); at = near - Math.sign(by) * .8; speed = 0; draw(); return go(near); }
+      go(now + by);
+    },
+    mid() { const s = slots.get(Math.round(goal)) || slots.get(Math.round(at)); return s && s.el; },
+    apply() { all(v => v.apply()); }, sync() { all(v => v.sync()); }, end() {},
+    show(yes) { on = yes; all(v => v.show(yes)); }
+  };
+})();
+
 /** A short last line leaves room beside it. The piece rises into that room. */
 function fitOpen() {
+  if (strip) return strip.lay();
   const box = open.say, r = document.createRange(); r.selectNodeContents(box);
   let lift = 0, push = 0;
   if (innerWidth >= 1000) {
@@ -332,6 +442,7 @@ function fitOpen() {
 
 // The opening and the dock hold the same sentence, about the same piece.
 const open = { el: $('#open'), say: $('#say'), stage: $('#openStage'), piece: BOOT.hero, view: null, seen: true, show: null };
+if (strip) open.view = strip;
 const openValues = () => ({ ...valuesOf(open.piece), ...(open.show || {}) });
 function syncSays() {
   const piece = open.piece, values = openValues(), ground = groundOf(piece), parts = P.lead(piece, values, ground);
@@ -341,6 +452,7 @@ function syncSays() {
   if (bench.open) syncBench();
 }
 function fillOpen(again) {
+  if (strip) return strip.to(open.piece.id);
   if (!open.seen || bench.open) { open.stale = true; return; }
   open.stale = false;
   if (open.view) open.view.end();
@@ -358,15 +470,16 @@ function hostFor(piece) {
 function setPick(id) {
   const piece = byId.get(id); if (!piece) return;
   state.pick = id;
-  if (open.piece.id !== id) { open.piece = piece; open.show = null; open.el.style.setProperty('--len', P.plain(P.lead(piece, openValues(), groundOf(piece))).length); fillOpen(true); }
+  if (open.piece.id !== id) { open.piece = piece; open.show = null; if (!strip) open.el.style.setProperty('--len', P.plain(P.lead(piece, openValues(), groundOf(piece))).length); fillOpen(true); }
   syncSays(); save();
 }
-open.stage.addEventListener('click', e => whenReady(() => openBench(open.piece.id, { push: true, from: open.stage })));
+if (!strip) open.stage.addEventListener('click', () => whenReady(() => openBench(open.piece.id, { push: true, from: open.stage })));
 new IntersectionObserver(([e]) => { open.seen = e.isIntersecting; if (!open.seen) stopShow(); if (open.seen && open.stale) fillOpen(true); if (open.view) open.view.show(open.seen && !bench.open); }).observe(open.stage);
 
 /** The one way a word changes, wherever it was touched. On the wall, color and speed
     belong to every piece. In the editor they belong to the piece in front of you. */
 function change(scope, key, value) {
+  if (strip) strip.rest();
   const wall = scope === 'wall', piece = wall ? open.piece : bench.piece, id = piece.id;
   stopShow();
   if (key === '@piece') { if (wall) setPick(value); else goTo(value); return true; }
@@ -461,7 +574,7 @@ let showTimers = [];
 function stopShow() { if (!showTimers.length) return; showTimers.forEach(clearTimeout); showTimers = []; $$('.held', open.say).forEach(w => w.classList.remove('held')); if (open.show) { open.show = null; if (open.view) open.view.apply(); syncSays(); } }
 function playShow() {
   const main = P.mainOf(open.piece);
-  if (quiet() || bench.open || query || location.search || state.tint || state.edits[open.piece.id] || !open.seen || !main) return;
+  if (strip || quiet() || bench.open || query || location.search || state.tint || state.edits[open.piece.id] || !open.seen || !main) return;
   const at = nearest(RING, main.value), n = RING.length, put = hex => {
     open.show = hex ? shared(open.piece, hex) : null; if (open.view) open.view.apply(); syncSays();
     const el = $(`[data-w="${CSS.escape(main.var)}"]`, open.say); if (el) el.classList.toggle('held', !!hex);
@@ -693,7 +806,7 @@ cats.addEventListener('click', e => {
   const a = e.target.closest('a'); if (!a || e.metaKey || e.ctrlKey) return;
   e.preventDefault(); if (query || onlySaved) { find.value = ''; onlySaved = false; filter(); }
   const shelf = document.getElementById(a.dataset.shelf);
-  history.replaceState(history.state, '', `${BOOT.base}#${a.dataset.shelf}`);
+  history.replaceState(history.state, '', `${BOOT.home}#${a.dataset.shelf}`);
   shelf.scrollIntoView({ behavior: calm.matches || !e.detail ? 'auto' : 'smooth' });
 });
 
@@ -703,6 +816,7 @@ let query = '', onlySaved = false;
 const hay = new Map();
 /** Results keep full rows too: the pieces that are left are sized again for each column count. */
 function pack(shelf, some) {
+  if (!shelf.classList.contains('quilt')) return;
   const list = some || $$('.tile', shelf);
   for (const [key, cols] of [['c4', 4], ['c3', 3], ['c2', 2]]) {
     const sizes = some && some.length > 1 ? P.fitSizes(some.map(t => byId.get(t.dataset.id).size), cols) : null;
@@ -760,12 +874,15 @@ function renderDock() {
     `<button class="tool" type="button" data-k="pause" aria-label="${quiet() ? 'Play motion' : 'Pause motion'}" title="${quiet() ? 'Play motion' : 'Pause motion'}">${icon(quiet() ? 'play' : 'pause')}</button>` +
     `<button class="tool" type="button" data-k="saved" aria-pressed="${onlySaved}" aria-label="Show saved pieces (${state.saved.length})" title="Saved pieces">${icon('save')}</button>`;
   dock.hidden = false; markDots();
+  const still = $('#openStill'); still.innerHTML = icon(quiet() ? 'play' : 'pause'); still.setAttribute('aria-label', quiet() ? 'Play motion' : 'Pause motion'); still.title = quiet() ? 'Play motion' : 'Pause motion';
   if (had) { const el = dockWall.querySelector(`[data-k="${had}"]`); if (el) el.focus({ preventScroll: true }); }
 }
 function markDots() { const now = state.tint || 'orig', dots = $$('.dot', dockWall), any = dots.some(d => d.dataset.k === now); dots.forEach((d, i) => { const on = d.dataset.k === now; d.setAttribute('aria-checked', String(on)); d.tabIndex = on || !any && !i ? 0 : -1; }); }
+const flipMotion = () => { state.paused = !quiet(); applyAll(); save(); renderDock(); };
+$('#openStill').addEventListener('click', flipMotion);
 dockWall.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
-  if (k === 'pause') { state.paused = !quiet(); applyAll(); save(); return renderDock(); }
+  if (k === 'pause') return flipMotion();
   if (k === 'saved') {
     if (!onlySaved && !state.saved.some(id => tiles.has(id))) return toast('Nothing saved yet. Open a piece and press the bookmark.');
     onlySaved = !onlySaved; return whenReady(() => { filter(); if (onlySaved) $('#wall').scrollIntoView(); });
@@ -787,7 +904,7 @@ dock.classList.add('away'); dockWatch($('#openCopy'), '0px'); dockWatch($('.clos
 
 // ── Editor ─────────────────────────────────────────────────────────────────
 const bench = { el: $('#bench'), open: false, piece: null, view: null, key: null };
-const baseTitle = BOOT.piece ? 'Animated components, backgrounds and glass illustrations | Regent Studio' : document.title;
+const baseTitle = BOOT.title;
 
 let running = null;
 /** Pairs are [name, element now, function that finds it afterwards]. */
@@ -804,7 +921,7 @@ function openBench(id, { push = false, from = null } = {}) {
   const piece = byId.get(id); if (!piece) return;
   hidePop(); stopShow(); document.documentElement.style.setProperty('--vt', groundOf(piece));
   if (push) history.pushState({ piece: id, wall: true }, '', `${BOOT.base}/${id}`);
-  const inner = from && $('.stage', from);
+  const inner = from && $('.stage', from); bench.top = !!from && open.stage.contains(from);
   morph(from && (inner ? [['bench', from, () => bench.el], ['piece', inner, () => $('.bench-stage', bench.el)]] : [['piece', from, () => $('.bench-stage', bench.el)]]), () => {
     if (!bench.open) buildBench();
     fillBench(piece);
@@ -822,19 +939,19 @@ function closeBench(fromHistory, still) {
   if (!bench.open) return;
   if (!fromHistory) {
     if (history.state && history.state.wall) return void history.back();
-    history.replaceState(null, '', BOOT.base + (query ? '?q=' + encodeURIComponent(find.value.trim()) : ''));
+    history.replaceState(null, '', BOOT.home + (query ? '?q=' + encodeURIComponent(find.value.trim()) : ''));
   }
   document.documentElement.style.setProperty('--vt', groundOf(bench.piece));
-  const tile = tiles.get(bench.piece.id), shown = tile && !tile.hidden;
-  if (shown) { const r = tile.getBoundingClientRect(); if (r.bottom < 100 || r.top > innerHeight - 180) tile.scrollIntoView({ block: 'center' }); }
-  morph(shown && !still && [['bench', bench.el, () => tile], ['piece', $('.bench-stage', bench.el), () => $('.stage', tile)]], () => {
+  const tile = tiles.get(bench.piece.id), shown = tile && !tile.hidden, top = bench.top && open.seen;
+  if (shown && !top) { const r = tile.getBoundingClientRect(); if (r.bottom < 100 || r.top > innerHeight - 180) tile.scrollIntoView({ block: 'center' }); }
+  morph(!still && (top ? [['piece', $('.bench-stage', bench.el), () => strip ? strip.mid() : open.stage]] : shown && [['bench', bench.el, () => tile], ['piece', $('.bench-stage', bench.el), () => $('.stage', tile)]]), () => {
     const id = bench.piece.id;
     bench.view.end(); bench.view = null; bench.piece = null; bench.open = false;
     $('#wall').prepend($('#status')); document.body.append($('#toast'));
     bench.el.close(); bench.el.textContent = ''; document.body.classList.remove('benched'); document.title = baseTitle;
     tiles.forEach((t, key) => { const v = previews.get(key); if (v) v.show(!!t.seen); });
     if (open.view) open.view.show(open.seen); setPick(id); if (open.stale && open.seen) fillOpen(true);
-    if (shown) $('h3 a', tile).focus({ preventScroll: true });
+    if (top) $('.w', open.say).focus({ preventScroll: true }); else if (shown) $('h3 a', tile).focus({ preventScroll: true });
   });
 }
 function step(by) {
@@ -852,8 +969,8 @@ function buildBench() {
     `<div class="code"><div><pre tabindex="0" aria-label="Everything you copy"></pre></div></div><p class="fine"></p></div>` +
     `<div class="tray"><div class="ctl-head"><span id="trayName"></span><button class="text-btn" type="button" data-do="reset">Start over</button></div><div id="trayBody"></div></div>` +
     `<div class="as"><div class="seg" role="radiogroup" aria-label="Copy it as">${[['prompt', 'Sentence'], ['html', 'HTML'], ['react', 'React']].map(([v, n]) => `<label><input type="radio" name="format" value="${v}"${state.format === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div><button class="text-btn" type="button" data-do="look" aria-expanded="false">Read it first</button></div>` +
-    `<div class="act"><button class="go main" type="button" data-do="copy"><span class="txt"></span></button><button class="side" type="button" data-do="save">${icon('save')}</button><button class="side" type="button" data-do="share" aria-label="Copy a link to your version" title="Copy a link to your version">${icon('link')}</button></div></div>` +
-    `<div class="bench-top"><button class="round" type="button" data-do="prev" aria-label="Previous piece">${icon('prev')}</button><button class="round" type="button" data-do="next" aria-label="Next piece">${icon('next')}</button><button class="round" type="button" data-do="close" aria-label="Back to the wall">${icon('close')}</button></div>`;
+    `<div class="act"><button class="go main" type="button" data-do="copy"><span class="txt"></span></button><button class="side" type="button" data-do="save">${icon('save')}</button><button class="side" type="button" data-do="send" aria-label="Send it to your AI tool" title="Send it to your AI tool" aria-haspopup="menu" aria-controls="send">${icon('send')}</button></div></div>` +
+    `<div class="bench-top"><button class="round" type="button" data-do="prev" aria-label="Previous piece">${icon('prev')}</button><button class="round" type="button" data-do="next" aria-label="Next piece">${icon('next')}</button><button class="round" type="button" data-do="share" aria-label="Copy a link to your version" title="Copy a link to your version">${icon('link')}</button><button class="round" type="button" data-do="close" aria-label="Back to the wall">${icon('close')}</button></div>`;
 }
 function fillBench(piece) {
   if (bench.view) bench.view.end();
@@ -929,6 +1046,37 @@ function renderCode() {
   if (!main.classList.contains('done')) $('.txt', main).textContent = label;
   labels.set(main, label);
 }
+/** This piece with your changes: the page (''), its markdown ('.md') or its install file ('r/', '.json'). */
+function addressOf(piece, end = '', from = '', origin = location.origin) {
+  const url = new URL(`${BOOT.base}/${from}${piece.id}${end}`, origin), values = valuesOf(piece);
+  changedKeys(piece).forEach(k => url.searchParams.set(k.replace(/^--/, ''), String(values[k]).replace(/^#/, '')));
+  return url.href;
+}
+/** Opens the tool with the sentence written and the exact code one link away. */
+const send = $('#send');
+function openSend(button) {
+  const piece = bench.piece, item = addressOf(piece, '.json', 'r/', BOOT.origin);
+  const ask = encodeURIComponent(`${P.plain(P.sentence(piece, valuesOf(piece), groundOf(piece)))}\n\nThe exact code, settings and notes are at ${addressOf(piece, '.md', '', BOOT.origin)}\nUse that code as the source of truth and keep its proportions, colors and timing.`);
+  const to = [['Claude', 'https://claude.ai/new?q=' + ask], ['ChatGPT', 'https://chatgpt.com/?q=' + ask], ['Cursor', 'https://cursor.com/link/prompt?text=' + ask], ['v0', 'https://v0.app/chat/api/open?url=' + encodeURIComponent(item)]];
+  send.innerHTML = to.map(([name, href]) => `<a role="menuitem" href="${esc(href)}" target="_blank" rel="noopener">Open in ${name}${icon('out')}</a>`).join('') + `<button role="menuitem" type="button" data-copy="${esc(`npx shadcn@latest add "${item}"`)}"><span class="txt">Copy the install command</span></button>`;
+  bench.el.append(send); // a dialog hides everything outside itself
+  if (!send.showPopover) return void send.toggleAttribute('open');
+  send.showPopover();
+  const b = button.getBoundingClientRect(), w = send.offsetWidth, h = send.offsetHeight;
+  send.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.right - w)) + 'px'; send.style.top = Math.max(8, b.top - h - 10) + 'px';
+  $('a', send).focus({ preventScroll: true });
+}
+send.addEventListener('keydown', e => {
+  const items = $$('[role=menuitem]', send), i = items.indexOf(document.activeElement), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[e.key];
+  if (to === undefined) return; e.preventDefault(); items[(to + items.length) % items.length].focus();
+});
+send.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]');
+  if (b) copy(b.dataset.copy, b, 'Install command copied').then(ok => ok && setTimeout(() => { if (send.hidePopover && send.matches(':popover-open')) send.hidePopover(); }, 900));
+  else if (e.target.closest('a') && send.hidePopover) send.hidePopover();
+});
+$('#ai').addEventListener('click', e => { const b = e.target.closest('[data-line]'); if (b) copy($(`[data-for="${$('#ai input:checked').value}"] code`).textContent, b, 'Copied'); });
+
 bench.el.addEventListener('input', e => {
   if (e.target.name === 'format') { state.format = e.target.value; flash($('.act .main', bench.el), false); renderCode(); $('.code pre', bench.el).scrollTop = 0; return save(); }
   onField(e, 'bench');
@@ -949,9 +1097,8 @@ bench.el.addEventListener('click', e => {
       const has = state.saved.includes(piece.id); state.saved = has ? state.saved.filter(id => id !== piece.id) : [...state.saved, piece.id];
       b.setAttribute('aria-pressed', String(!has)); renderDock(); save(); return void ($('#status').textContent = has ? 'Removed from saved' : 'Saved'); }
     case 'share': {
-      const url = new URL(`${BOOT.base}/${piece.id}`, location.origin), values = valuesOf(piece);
-      changedKeys(piece).forEach(k => url.searchParams.set(k.replace(/^--/, ''), String(values[k]).replace(/^#/, '')));
-      return void copy(url.href, b, 'Link copied').then(ok => ok && toast('Link copied. It opens your version.')); }
+      return void copy(addressOf(piece), b, 'Link copied').then(ok => ok && toast('Link copied. It opens your version.')); }
+    case 'send': return void openSend(b);
     case 'reset': {
       const id = piece.id, before = { edits: state.edits[id], ground: state.grounds[id] };
       delete state.edits[id]; delete state.grounds[id]; applyPiece(id); syncSays(); $$('#trayBody>.ctl').forEach(r => syncField(r, 'bench')); save();
@@ -969,7 +1116,7 @@ if (document.fonts) document.fonts.ready.then(() => { if (!bench.open) fitOpen()
 
 // ── Start ──────────────────────────────────────────────────────────────────
 markShelf(null); renderDock(); document.body.classList.toggle('still', quiet());
-if (!BOOT.piece) fillOpen(); else open.stale = true;
+if (strip) { strip.lay(); whenReady(() => { let most = 0; for (const p of byId.values()) most = Math.max(most, P.plain(P.lead(p, valuesOf(p), groundOf(p))).length); open.el.style.setProperty('--len', most); strip.lay(); }); } else if (!BOOT.piece) fillOpen(); else open.stale = true;
 syncSays();
 const params = new URLSearchParams(location.search);
 if (BOOT.piece) {
@@ -980,7 +1127,7 @@ if (BOOT.piece) {
   document.body.classList.add('benched'); openBench(piece.id);
 } else {
   if (params.get('q')) { find.value = params.get('q').slice(0, 60); whenReady(filter); }
-  if (BOOT.missing) { history.replaceState(null, '', BOOT.base); toast('That piece is not here any more. This is the whole library.'); }
+  if (BOOT.missing) { history.replaceState(null, '', BOOT.home); toast('That piece is not here any more. This is the whole library.'); }
   // Coming back part way down the wall, the dock still holds the piece you had.
   ready.then(() => { if (state.pick && scrollY > innerHeight / 2) setPick(state.pick); }, () => {});
   playShow();

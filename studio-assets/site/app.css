@@ -3,6 +3,8 @@
 @font-face{font-family:'Schibsted Grotesk';src:url('/studio/assets/_/{{v}}/schibsted.woff2') format('woff2');font-weight:400 700;font-display:swap}
 /* Only the previews use this one: the pieces were drawn with it. */
 @font-face{font-family:'Funnel Sans';src:url('/studio/assets/_/{{v}}/funnelsans.woff2') format('woff2');font-weight:300 800;font-display:swap}
+/* The flat cards were drawn with this one. Only that room downloads it. */
+@font-face{font-family:'Plus Jakarta Sans';src:url('/studio/assets/_/{{v}}/jakarta.woff2') format('woff2');font-weight:400 800;font-display:swap}
 :root{
   color-scheme:only light;
   --ink:#17171C;--quiet:#5F5F68;--line:#E2E2E6;--wash:#F1F1F3;--white:#fff;
@@ -67,6 +69,11 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .brand-mark{width:23px;height:24px}
 .brand-mark path{fill:currentColor;stroke-width:2.5}
 .top nav{display:flex;gap:26px}
+/* Two rooms, one switch. */
+.top .rooms{gap:2px;padding:4px;border-radius:15px;background:var(--p)}
+.top .rooms a{min-height:40px;padding:0 16px;border-radius:11px}
+.top .rooms a[aria-current]{background:var(--i);color:var(--g)}
+.top .site{min-width:0}
 .top nav a,.foot nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
 @media(hover:hover) and (pointer:fine){.top nav a:hover,.foot nav a:hover{text-decoration:underline}}
 .open-in{flex:1;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,31fr) minmax(0,69fr);padding:clamp(8px,2.4svh,30px) var(--pad) var(--pad)}
@@ -75,13 +82,17 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .open-stage .host{--cap-scale:2.4;--roomw:88cqw;--roomh:96cqh}
 .open-stage .host.fill{inset:22px 0 0;height:auto}
 .open-do{grid-column:1;grid-row:2;align-self:end;display:grid;gap:20px;justify-items:start}
+.open-act{display:flex;gap:8px;width:100%}
+.still{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:18px;background:var(--p);transition:transform .16s var(--out)}
+.still svg{width:23px;height:23px}.still:active{transform:scale(.94)}
 .open-do p{max-width:34ch;font-size:17px;line-height:1.4;font-weight:500;text-wrap:pretty}
 .open-stage.in .host,.bench-stage.in .host{animation:drop .26s var(--pop)}
 @keyframes drop{from{transform:scale(calc(var(--fit)*.93))}}
 @media(max-width:699px){
   .open-stage .host.fill{inset:0}
   .open{min-height:calc(100svh - 52px)}
-  .top{padding-top:6px}.top nav{gap:0}.top nav a:not(:last-child){display:none}
+  .top{padding-top:6px;gap:8px}.top .site{display:none}.top .rooms a{padding:0 13px}
+  .open-act .go{flex:1;padding:0 12px}
   .open-in{grid-template:minmax(200px,1fr) auto auto/minmax(0,1fr);gap:14px;padding-top:0}
   .open-stage{grid-area:1/1;margin:0 calc(-1*var(--pad))}
   .open .say{grid-area:2/1}.open-do{grid-area:3/1}
@@ -90,6 +101,50 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
   .open-do{gap:12px;justify-items:stretch;align-self:stretch}
   .open-do p{font-size:15px;max-width:none}
 }
+
+/* ── The flat room ─────────────────────────────────────────────────────────
+   Cards stand on one quiet ground, and the room opens on a line of them. */
+.in-flat .open-in{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);padding-bottom:clamp(20px,3.2svh,34px)}
+.in-flat .open .say{--H:24svh;min-height:min(var(--H),2.3em)}
+.in-flat .open-stage{grid-area:2/1;margin:0 calc(-1*var(--pad));cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.in-flat .open-stage:active{cursor:grabbing}
+.strip{--tall:min(88cqh,470px);--cw:calc(var(--tall)*252/301);column-gap:clamp(14px,1.8vw,28px);position:relative;width:var(--cw);height:var(--tall)}
+.slot{position:absolute;inset:0;container-type:size;display:grid;place-items:center;transform:translateX(calc(var(--at)*(100% + clamp(14px,1.8vw,28px)))) scale(calc(1 - .07*var(--off,1)));will-change:transform}
+.slot .host{--cap-scale:3;--roomw:100cqw;--roomh:100cqh;pointer-events:none}
+.slot.icon{border-radius:26cqw;background:#fff;box-shadow:0 2px 6px rgb(20 16 40/.05)}
+.slot.icon .host{--cap-scale:6;--roomw:46cqw;--roomh:46cqw}
+.in-flat .open-do{grid-area:3/1;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:24px;width:100%}
+.in-flat .open-act{width:auto}.in-flat .open-do p{max-width:62ch;justify-self:end;font-size:16px}
+@media(max-width:699px){
+  .in-flat .open-in{grid-template:minmax(200px,1fr) auto auto/minmax(0,1fr)}
+  .in-flat .open-stage{grid-area:1/1}.in-flat .open .say{grid-area:2/1;--H:21svh}.in-flat .open-do{grid-area:3/1;grid-template-columns:minmax(0,1fr);gap:12px}
+  .in-flat .open-act{width:100%}.in-flat .open-do p{justify-self:start;font-size:15px}
+  .strip{--tall:min(90cqh,430px)}
+}
+.cards,.icons{background:var(--g);color:var(--i)}
+.in-flat .shelf+.shelf{margin-top:0}
+.cards .shelf-head,.icons .shelf-head{margin:0;background:none}
+.cards .grid,.icons .grid{--cols:2;grid-auto-rows:auto;gap:clamp(10px,2cqw,30px) clamp(10px,1.8cqw,26px);padding:clamp(6px,1cqw,16px) var(--pad) clamp(40px,6cqw,96px)}
+.cards .tile,.icons .tile{border-radius:clamp(22px,2.4cqw,34px)}
+.cards .stage{flex:none;aspect-ratio:252/301;overflow:visible}
+.cards .stage .host{--cap-scale:2.4;--roomw:100cqw;--roomh:100cqh}
+.cards .cap{padding:0 2px 0 6px}
+@container(min-width:640px){.cards .grid{--cols:3}}@container(min-width:940px){.cards .grid{--cols:4}}@container(min-width:1240px){.cards .grid{--cols:5}}@container(min-width:1800px){.cards .grid{--cols:6}}
+.bars .stage{aspect-ratio:380/184}.bars .grid{--cols:1}
+@container(min-width:640px){.bars .grid{--cols:2}}@container(min-width:1100px){.bars .grid{--cols:3}}
+.icons .grid{--cols:3;gap:clamp(8px,1cqw,14px)}
+.icons .tile{background:color-mix(in oklab,var(--g),#fff 62%)}
+.icons .stage{flex:none;aspect-ratio:1/.92;overflow:visible}
+.icons .stage .host{--cap-scale:3;--roomw:50cqw;--roomh:50cqw}
+@container(min-width:640px){.icons .grid{--cols:5}}@container(min-width:940px){.icons .grid{--cols:6}}@container(min-width:1240px){.icons .grid{--cols:8}}
+.cards .said,.icons .said{border-radius:inherit}
+/* The way into the other room: its own sentence, on its own color. */
+.next{display:grid;gap:22px;justify-items:start;margin-top:var(--gap);padding:clamp(40px,6vw,96px) var(--pad);background:var(--g);color:var(--i);text-decoration:none}
+.next .say{font-size:clamp(34px,5.6vw,96px);max-width:18em}
+.next .w{cursor:pointer}
+.next b{display:inline-grid;place-items:center;min-height:60px;padding:0 28px;border-radius:18px;background:var(--i);color:var(--g);font-weight:600;font-size:19px;letter-spacing:-.015em;transition:transform .16s var(--out)}
+.next:active b{transform:scale(.97)}
+.narrowed~.next{display:none}
 
 /* ── Shelves and search ────────────────────────────────────────────────── */
 .bar{position:sticky;top:0;z-index:20;display:flex;align-items:stretch;height:var(--bar);background:var(--bg,var(--white));color:var(--bi,var(--ink));transition:background-color .2s var(--out)}
@@ -169,6 +224,21 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .empty .w{cursor:default}
 
 /* ── Close ─────────────────────────────────────────────────────────────── */
+/* For people whose AI tool does the building: connect once, then ask. */
+.ai{--g:#15131C;--i:#F6F4FA;--s:#ABA6BA;--p:#26232F;margin-top:var(--gap);background:var(--g);color:var(--i);padding:clamp(48px,7vw,112px) var(--pad);display:grid;gap:clamp(24px,3vw,44px);scroll-margin-top:64px}
+.ai .say{font-size:clamp(40px,7.4vw,136px);line-height:.96;letter-spacing:-.052em;color:var(--i);text-wrap:balance}
+.ai-do{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.ai-do>p{max-width:56ch;font-weight:500;font-size:clamp(17px,1.4vw,21px);line-height:1.4;color:var(--s);text-wrap:pretty}
+.ai .seg{flex-wrap:wrap;margin:6px 0 0 -14px}.ai .seg label{flex:none}
+.ai-line{display:flex;gap:12px;align-items:start}
+.ai-line>div{display:none;flex:1;min-width:0}
+.ai-line pre{overflow-x:auto;padding:0 22px;height:60px;border-radius:18px;background:var(--p);font:500 15px/60px var(--mono);white-space:pre;scrollbar-width:none}
+.ai-line pre::-webkit-scrollbar{display:none}
+.ai-line p{margin-top:12px;color:var(--s);font-size:15px}
+.ai:has([value=claude-code]:checked) [data-for=claude-code],.ai:has([value=claude]:checked) [data-for=claude],.ai:has([value=chatgpt]:checked) [data-for=chatgpt],.ai:has([value=cursor]:checked) [data-for=cursor],.ai:has([value=vscode]:checked) [data-for=vscode],.ai:has([value=codex]:checked) [data-for=codex],.ai:has([value=shadcn]:checked) [data-for=shadcn]{display:block}
+.ai-line .go{background:var(--i);color:var(--g);min-width:112px}
+.ai-do>.ai-more{font-size:15px}.ai-more a{text-decoration-thickness:1.5px;text-underline-offset:.24em}
+@media(max-width:699px){.ai-line{flex-direction:column;align-items:stretch}.ai-line p{margin-top:8px}.ai-line .go{width:100%}}
 .close{--g:#FF6F4D;--i:#260000;--s:#260000;margin-top:var(--gap);background:var(--g);color:var(--i);padding:clamp(48px,8vw,130px) var(--pad) clamp(24px,3vw,44px);display:grid;gap:32px}
 .close .say{font-size:clamp(56px,12.4vw,240px);line-height:.88;letter-spacing:-.055em;margin-left:-.04em;text-wrap:balance}
 .close-do{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:24px}
@@ -212,6 +282,13 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 
 /* ── Changing a word ───────────────────────────────────────────────────── */
 .pop{position:fixed;inset:auto;margin:0;border:0;padding:14px;width:min(540px,100vw - 16px);border-radius:26px;background:var(--white);color:var(--ink);--g:var(--white);--i:var(--ink);--s:var(--quiet);--p:#EBEBEE;box-shadow:0 0 0 1px rgb(23 23 28/.06),0 2px 6px rgb(23 23 28/.08),0 28px 60px -12px rgb(23 23 28/.4);transition:opacity .16s var(--out),transform .2s var(--out)}
+.send{position:fixed;inset:auto;margin:0;border:0;padding:8px;width:min(272px,100vw - 16px);border-radius:24px;background:var(--white);color:var(--ink);--i:var(--ink);--g:var(--white);--p:#EBEBEE;box-shadow:0 0 0 1px rgb(23 23 28/.06),0 24px 60px -12px rgb(23 23 28/.34);opacity:1;transition:opacity .16s var(--out),transform .16s var(--out)}
+@starting-style{.send:popover-open{opacity:0;transform:translateY(8px)}}
+.send a,.send button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 14px;border-radius:16px;font-weight:600;font-size:17px;letter-spacing:-.018em;text-decoration:none;color:inherit;text-align:left}
+.send svg{width:20px;height:20px;color:var(--quiet)}
+.send button{margin-top:4px;background:var(--p)}
+.send button.done{background:var(--ink);color:var(--white)}
+@media(hover:hover) and (pointer:fine){.send a:hover{background:var(--p)}}
 .pop.wide{width:min(560px,100vw - 16px)}
 @starting-style{.pop:popover-open{opacity:0;transform:translateY(8px)}}
 .pop .go{width:100%;margin-top:12px}

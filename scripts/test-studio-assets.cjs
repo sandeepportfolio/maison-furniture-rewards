@@ -11,6 +11,7 @@ const root = path.join(__dirname, '..', 'studio-assets', 'pieces');
 const want = process.argv.slice(2);
 let failed = 0, checked = 0;
 const names = new Map();
+const plan = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root, '..', 'shelves.json'), 'utf8')).map(s => [s.id, s]));
 
 function stripComments(css) { return css.replace(/\/\*[\s\S]*?\*\//g, ''); }
 /** Walk the rules at the top level and inside @media: [selector, body]. */
@@ -72,12 +73,21 @@ function check(shelf, id) {
     try { new Function(piece.js); } catch (error) { bad.push('script does not parse: ' + error.message); }
   }
   if (piece.credit) need(piece.credit.by && /^https:\/\//.test(piece.credit.url) && /^(MIT|ISC|BSD|Apache-2\.0|CC0)/.test(piece.credit.license || ''), 'credit needs by, url and an open license');
-  if (piece.demo) need(['hover', 'cycle', 'toggle', 'click', 'type'].some(k => piece.demo[k]), 'demo must be hover, cycle, toggle, click or type');
-  const limit = shelf === 'isometric-glass' ? 26000 : shelf.endsWith('-filters') ? 32000 : 12000; // a filter is a scene and its controls
+  if (piece.demo) need(['hover', 'cycle', 'toggle', 'click', 'type', 'play'].some(k => piece.demo[k]), 'demo must be hover, cycle, toggle, click, type or play');
+  const flat = plan[shelf] && plan[shelf].room === 'flat', cards = flat && plan[shelf].layout === 'cards';
+  if (cards) {
+    // Every card stands on the same shell, so a page of them looks like one set.
+    const shell = [...rules(css)].filter(([head]) => head === '.' + id).map(([, body]) => body).join(';');
+    for (const line of ['--size: 252px', '--u: calc(var(--size) / 378)', 'width: var(--size)', 'height: calc(var(--u) * 451)', 'border-radius: calc(var(--u) * 98)', 'background: var(--card)', '"Plus Jakarta Sans"']) need(shell.includes(line), `the card shell needs "${line}"`);
+    need(piece.demo && Array.isArray(piece.demo.play), 'a flat card shows itself being used: demo.play');
+  }
+  if (piece.demo && piece.demo.play) for (const step of piece.demo.play) need(step && ['press', 'slide', 'hold'].filter(k => typeof step[k] === 'string').length === 1 && (!step.slide || typeof step.to === 'number'), 'each demo.play step is {press}, {slide, to} or {hold}');
+  const limit = flat ? (plan[shelf].layout === 'icons' ? 6000 : 16000) : shelf === 'isometric-glass' ? 26000 : shelf.endsWith('-filters') ? 32000 : 12000; // a filter is a scene and its controls
   need(source.length <= limit, `${source.length} bytes, limit ${limit}`);
   return bad;
 }
 for (const shelf of fs.readdirSync(root).filter(d => !d.startsWith('.'))) {
+  if (!plan[shelf]) { failed++; console.log(`✗ ${shelf} is not in shelves.json`); continue; }
   for (const file of fs.readdirSync(path.join(root, shelf)).filter(n => n.endsWith('.html'))) {
     const id = file.slice(0, -5);
     if (want.length && !want.includes(shelf) && !want.includes(id)) continue;
@@ -111,11 +121,14 @@ if (want.length) process.exit(failed ? 1 : 0);
   const get = (url, headers = {}) => new Promise((ok, no) => http.get({ port: listener.address().port, path: url, headers }, res => {
     const parts = []; res.on('data', d => parts.push(d)); res.on('end', () => ok({ status: res.statusCode, headers: res.headers, body: Buffer.concat(parts).toString() }));
   }).on('error', no));
+  const post = (body, headers = {}) => new Promise((ok, no) => { const req = http.request({ port: listener.address().port, path: '/studio/assets/mcp', method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers } }, res => {
+    const parts = []; res.on('data', d => parts.push(d)); res.on('end', () => { const t = Buffer.concat(parts).toString(); ok({ status: res.statusCode, headers: res.headers, body: t ? JSON.parse(t) : null }); });
+  }).on('error', no); req.end(typeof body === 'string' ? body : JSON.stringify(body)); });
   const page = await get('/studio/assets');
   assert.equal(page.status, 200);
   assert.match(page.headers['cache-control'], /must-revalidate/);
   assert.doesNotMatch(page.headers['cache-control'], /no-store/);
-  assert.equal((page.body.match(/class="tile"/g) || []).length, library.count, 'every piece is in the first HTML');
+  assert.equal((page.body.match(/class="tile"/g) || []).length, library.rooms.glass.count, 'every piece is in the first HTML');
   assert.doesNotMatch(page.body, /\{\{\w+\}\}/, 'no unfilled slots');
   assert.equal((await get('/studio/assets', { 'if-none-match': page.headers.etag })).status, 304);
   assert.equal((await get('/studio/assets', { 'accept-encoding': 'br' })).headers['content-encoding'], 'br');
@@ -127,11 +140,56 @@ if (want.length) process.exit(failed ? 1 : 0);
   assert.equal((await get(`/studio/assets/${one.id}.txt`)).body.trim(), words.prompt(one).trim());
   const catalog = JSON.parse(page.body.match(/id="boot">(.*?)<\/script>/s)[1]).catalog, hashed = await get(catalog);
   assert.match(hashed.headers['cache-control'], /immutable/);
-  assert.equal(JSON.parse(hashed.body).pieces.length, library.count);
-  assert.doesNotMatch((await get(catalog.replace(library.version, 'oldoldoldold'))).headers['cache-control'], /immutable/);
-  assert.equal((await get(`/studio/assets/_/${library.version}/constructor`)).status, 404);
+  assert.equal(JSON.parse(hashed.body).pieces.length, library.rooms.glass.count);
+  const hash = catalog.match(/\/_\/(\w+)\//)[1];
+  assert.doesNotMatch((await get(catalog.replace(hash, 'oldoldoldold'))).headers['cache-control'], /immutable/);
+  assert.equal((await get(`/studio/assets/_/${hash}/constructor`)).status, 404);
+  // The other room: its own page, its own data, and pieces that open in it.
+  assert.equal(library.shelves.flatMap(s => s.pieces).length, library.count);
+  const flat = library.rooms.flat, flatPage = await get('/studio/assets/flat');
+  assert.equal((flatPage.body.match(/class="tile"/g) || []).length, flat.count);
+  assert.match(flatPage.body, /<link rel="canonical" href="https:\/\/www\.bookwithregent\.com\/studio\/assets\/flat">/);
+  assert.doesNotMatch(flatPage.body, /\{\{\w+\}\}/, 'no unfilled slots');
+  assert.match((await get('/studio/assets/' + flat.pieces[0].id)).body, /flat-catalog\.json/);
+  for (const id of ['flat', 'mcp', 'r', 'llms', '_']) assert.ok(!library.byId.has(id), `${id} is an address, not a piece`);
+
+  // What an AI tool sees.
+  const main = one.controls.find(c => c.type === 'color'), short = main.var.replace(/^--/, '');
+  const index = (await get('/studio/assets/llms.txt')).body;
+  for (const piece of all) assert.ok(index.includes(`/studio/assets/${piece.id}.md)`), `${piece.id} is in llms.txt`);
+  const sheet = await get(`/studio/assets/${one.id}.md?${short}=123456&nope=1`);
+  assert.match(sheet.headers['content-type'], /text\/markdown/);
+  assert.ok(sheet.body.includes(`${main.var}: #123456;`) && !sheet.body.includes('nope'));
+  assert.ok((await get(`/studio/assets/${one.id}.txt?${short}=123456`)).body.includes(`${main.var}: #123456;`));
+  assert.ok(!(await get(`/studio/assets/${one.id}.md?${short}=red%3B%7D%3Cscript%3E`)).body.includes('red;}'), 'a bad setting is dropped');
+  assert.equal((await get('/studio/assets/not-a-piece.md')).status, 404);
+  assert.equal((await get('/studio/assets/r/not-a-piece.json')).status, 404);
+  const registry = JSON.parse((await get('/studio/assets/r/registry.json')).body);
+  assert.equal(registry.items.length, library.count);
+  const install = JSON.parse((await get(`/studio/assets/r/${one.id}.json?${short}=123456`)).body);
+  assert.ok(install.files[0].content.includes(`${main.var}: #123456;`) && install.files[0].path === `components/${one.id}.tsx`);
+  const now = '2026-07-28', meta = { 'io.modelcontextprotocol/protocolVersion': now, 'io.modelcontextprotocol/clientCapabilities': {} };
+  const rpc = (method, params = {}, extra = {}) => post({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: meta } }, { 'mcp-protocol-version': now, 'mcp-method': method, ...(params.name ? { 'mcp-name': params.name } : {}), ...extra });
+  const hello = await rpc('server/discover');
+  assert.deepEqual([hello.status, hello.body.result.resultType, hello.body.result.supportedVersions, hello.body.result.cacheScope], [200, 'complete', [now], 'public']);
+  assert.equal((await rpc('tools/list')).body.result.tools.length, 2);
+  const found = await rpc('tools/call', { name: 'search_assets', arguments: { query: 'weekly goal ring' } });
+  assert.equal(found.body.result.structuredContent.results[0].id, 'goal-ring');
+  const got = await rpc('tools/call', { name: 'get_asset', arguments: { id: 'goal-ring', format: 'react', settings: { c1: '#123456', card: 'nonsense' } } });
+  assert.ok(got.body.result.content[0].text.includes('--c1: #123456;') && !got.body.result.content[0].text.includes('nonsense'));
+  assert.equal((await rpc('tools/call', { name: 'get_asset', arguments: { id: 'goal rong' } })).body.result.isError, true);
+  assert.deepEqual([(await rpc('tools/list', {}, { 'mcp-method': 'other' })).body.error.code, (await rpc('nope')).status, (await rpc('nope')).body.error.code], [-32020, 404, -32601]);
+  const stale = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: { _meta: { ...meta, 'io.modelcontextprotocol/protocolVersion': '1900-01-01' } } }, { 'mcp-protocol-version': '1900-01-01', 'mcp-method': 'tools/list' });
+  assert.deepEqual([stale.status, stale.body.error.code, stale.body.error.data.supported[0]], [400, -32022, now]);
+  // Tools that still open with a handshake.
+  const legacy = await post({ jsonrpc: '2.0', id: 0, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } });
+  assert.deepEqual([legacy.status, legacy.body.result.protocolVersion, legacy.body.result.resultType], [200, '2025-06-18', undefined]);
+  assert.equal((await post({ jsonrpc: '2.0', method: 'notifications/initialized' }, { 'mcp-protocol-version': '2025-06-18' })).status, 202);
+  assert.equal((await post({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { 'mcp-protocol-version': '2025-06-18' })).body.result.tools.length, 2);
+  assert.deepEqual([(await post('{')).status, (await post([])).status, (await get('/studio/assets/mcp')).status], [400, 400, 405]);
+  assert.equal((await post({ jsonrpc: '2.0', id: 1, method: 'ping' }, { origin: 'null' })).status, 403);
   assert.match((await get('/studio/assets/licenses.txt')).body, /Permission is hereby granted/);
   listener.close();
-  console.log('routes, caching and copy checks pass');
+  console.log('routes, caching, copy and AI checks pass');
   process.exit(failed ? 1 : 0);
 })().catch(error => { console.error(error); process.exit(1); });

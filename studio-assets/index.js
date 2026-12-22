@@ -10,13 +10,44 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const words = require('./site/prompt');
+const { mountAi, fromQuery } = require('./ai');
 
 const ORIGIN = 'https://www.bookwithregent.com';
 const BASE = '/studio/assets';
 const SITE = path.join(__dirname, 'site');
 const PIECES = path.join(__dirname, 'pieces');
 const SIZES = ['s', 'w', 't', 'l'];
+// How each tool connects to the library: [id, name, what to copy, where it goes].
+const MCP = ORIGIN + BASE + '/mcp';
+const TOOLS = [
+  ['claude-code', 'Claude Code', `claude mcp add --transport http regent-assets ${MCP}`, 'Run it in a terminal.'],
+  ['claude', 'Claude', MCP, 'Settings, Connectors, Add custom connector. Paste this address.'],
+  ['chatgpt', 'ChatGPT', MCP, 'Settings, Connectors, with developer mode on. Paste this address.'],
+  ['cursor', 'Cursor', JSON.stringify({ mcpServers: { 'regent-assets': { url: MCP } } }), 'Goes in .cursor/mcp.json.'],
+  ['vscode', 'VS Code', `code --add-mcp '${JSON.stringify({ name: 'regent-assets', type: 'http', url: MCP })}'`, 'Run it in a terminal.'],
+  ['codex', 'Codex', `codex mcp add regent-assets --url ${MCP}`, 'Run it in a terminal.'],
+  ['shadcn', 'shadcn', `npx shadcn@latest add ${ORIGIN}${BASE}/r/goal-ring.json`, 'Swap goal-ring for any piece.']
+];
 const EAGER = 8; // tiles whose code ships inside the first HTML response
+
+// The library has two rooms. Each has its own page, its own data file and its own
+// opening, so opening one never downloads the other. A shelf picks its room in shelves.json.
+const ROOMS = {
+  glass: {
+    path: BASE, name: 'Glass', files: '', hero: ['glass-stack', 'cube-core'], strip: 0,
+    title: 'Animated components, backgrounds and glass illustrations | Regent Studio',
+    describe: n => `${n} animated components, backgrounds and isometric glass illustrations you can recolor and copy as a prompt or as code. Free, from Regent Studio.`,
+    intro: n => `${n} moving pieces for your website. Change the words, copy, and paste into the AI tool you build with. Free, no account.`,
+    share: 'share-studio-assets.png', shareAlt: 'The sentence “Add a glass stack to my site, in cobalt” beside a floating glass stack, a glass bakery and a glass music player.'
+  },
+  flat: {
+    path: BASE + '/flat', name: 'Flat', files: 'flat-', hero: ['goal-ring'], strip: 4,
+    title: 'Flat animated cards and moving icons | Regent Studio',
+    describe: n => `${n} flat animated cards and moving icons you can recolor and copy as a prompt or as code. Free, from Regent Studio.`,
+    intro: n => `${n} flat cards and moving icons. Swipe to one you like, change the words, copy, and paste into the AI tool you build with. Free, no account.`,
+    share: 'share-studio-assets.png', shareAlt: 'The sentence “Add a glass stack to my site, in cobalt” beside a floating glass stack, a glass bakery and a glass music player.'
+  }
+};
 
 // Named stage grounds. The lights share one lightness and the darks another, so any
 // two can sit side by side on the wall. Text on them is worked out by words.inkOf.
@@ -24,7 +55,7 @@ const GROUNDS = {
   paper: '#E9E5DC', card: '#F1F1EE', ink: '#17171C', night: '#1C2148', cobalt: '#2B3FDB',
   sky: '#A9D3F7', blush: '#FFC4BC', leaf: '#C2E394', clay: '#DB8E5C', ember: '#FF6F4D',
   mint: '#93E5C0', butter: '#FFDB72', plum: '#551539', pine: '#0D3D2C', lilac: '#CBC2FF',
-  fog: '#C3CFDF', sand: '#F2CB9C', brick: '#B8305C'
+  fog: '#C3CFDF', sand: '#F2CB9C', brick: '#B8305C', mist: '#DBD9E3'
 };
 
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -81,13 +112,12 @@ function readLibrary({ log = console.warn } = {}) {
       try { pieces.push(parsePiece(fs.readFileSync(path.join(dir, id + '.html'), 'utf8'), id, shelf.id, shelf)); }
       catch (error) { log(`[studio-assets] skipped ${shelf.id}/${id}: ${error.message}`); }
     }
-    if (pieces.length) shelves.push({ id: shelf.id, title: shelf.title, short: shelf.short || shelf.title, add: shelf.add || shelf.title, ground: GROUNDS[shelf.ground] || GROUNDS.card, blurb: shelf.blurb, find: [shelf.title, shelf.find].filter(Boolean).join(' '), pieces });
+    if (pieces.length) shelves.push({ id: shelf.id, room: ROOMS[shelf.room] ? shelf.room : 'glass', layout: shelf.layout || 'quilt', title: shelf.title, short: shelf.short || shelf.title, add: shelf.add || shelf.title, ground: GROUNDS[shelf.ground] || GROUNDS.card, blurb: shelf.blurb, find: [shelf.title, shelf.find].filter(Boolean).join(' '), pieces });
   }
   return shelves;
 }
 
 const MARK = '<svg class="brand-mark" viewBox="12 6 84 88" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M14 22A14 14 0 0 1 28 8H52A30 30 0 0 1 77.5 53.8C80 70 85 84 93 92C76 92 62 82 55 68H36V81A11 11 0 0 1 14 81Z M36 27H52A11 11 0 0 1 52 49H36Z"/></svg>';
-const HERO = ['glass-stack', 'cube-core']; // the piece the page opens with; the first one that exists
 
 function shadowTemplate(piece, shadowCss) {
   return `<template shadowrootmode="open"><style>${shadowCss}</style><style>${piece.css}</style>${piece.html}</template>`;
@@ -113,62 +143,85 @@ function build({ only, quick } = {}) {
   const read = name => fs.readFileSync(path.join(SITE, name), 'utf8');
   const shadowCss = read('shadow.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '');
   const files = {
-    'catalog.json': { type: 'application/json; charset=utf-8', body: JSON.stringify({ pieces: all.map(({ props, js, ...p }) => ({ ...p, js })) }) },
-    'pieces.js': { type: 'text/javascript; charset=utf-8', body: '// Runs each piece’s own script against its preview instead of the page.\nself.RSA_PIECES={\n' +
-      all.filter(p => p.js).map(p => `${JSON.stringify(p.id)}:function(document,requestAnimationFrame,cancelAnimationFrame,setTimeout,clearTimeout,setInterval,clearInterval){\n${p.js}\n}`).join(',\n') + '\n};\n' },
     'app.css': { type: 'text/css; charset=utf-8', body: read('app.css') },
     'app.js': { type: 'text/javascript; charset=utf-8', body: read('prompt.js') + '\n' + read('app.js') }
   };
-  for (const font of ['schibsted', 'funnelsans']) files[font + '.woff2'] = { type: 'font/woff2', body: fs.readFileSync(path.join(SITE, font + '.woff2')), raw: true };
-  const version = sha(Object.values(files).map(f => sha(f.body)).join('') + read('page.html') + shadowCss + fs.readFileSync(__filename, 'utf8'));
-  // Fonts keep an address of their own, so a change to a piece never makes anyone fetch them again.
-  for (const file of Object.values(files)) file.v = file.raw ? sha(file.body) : version;
+  for (const font of ['schibsted', 'funnelsans', 'jakarta']) files[font + '.woff2'] = { type: 'font/woff2', body: fs.readFileSync(path.join(SITE, font + '.woff2')), raw: true };
+  for (const [key, room] of Object.entries(ROOMS)) {
+    const own = shelves.filter(s => s.room === key).flatMap(s => s.pieces);
+    files[room.files + 'catalog.json'] = { type: 'application/json; charset=utf-8', body: JSON.stringify({ pieces: own.map(({ props, js, ...p }) => ({ ...p, js })) }) };
+    files[room.files + 'pieces.js'] = { type: 'text/javascript; charset=utf-8', body: '// Runs each piece’s own script against its preview instead of the page.\nself.RSA_PIECES={\n' +
+      own.filter(p => p.js).map(p => `${JSON.stringify(p.id)}:function(document,requestAnimationFrame,cancelAnimationFrame,setTimeout,clearTimeout,setInterval,clearInterval){\n${p.js}\n}`).join(',\n') + '\n};\n' };
+  }
+  // Every file is addressed by its own contents, so a change to one piece never makes anyone fetch the rest again.
   const url = name => `${BASE}/_/${files[name].v}/${name}`;
-  for (const file of Object.values(files)) {
-    file.body = Buffer.from(typeof file.body === 'string' ? file.body.replace(/\/studio\/assets\/_\/\{\{v\}\}\/([\w.-]+)/g, (_, name) => url(name)) : file.body);
+  for (const file of Object.values(files).sort((x, y) => !!y.raw - !!x.raw)) {
+    if (!file.raw) file.body = file.body.replace(/\/studio\/assets\/_\/\{\{v\}\}\/([\w.-]+)/g, (_, name) => url(name));
+    file.v = sha(file.body);
+    file.body = Buffer.from(file.body);
     if (!file.raw) {
       file.br = zlib.brotliCompressSync(file.body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: quick ? 2 : 9 } });
       file.gzip = zlib.gzipSync(file.body, { level: 9 });
     }
   }
+  const version = sha(Object.values(files).map(f => f.v).join('') + read('page.html') + shadowCss + fs.readFileSync(__filename, 'utf8'));
 
-  let seen = 0;
-  const wall = shelves.map(shelf => {
-    const base = shelf.pieces.map(p => p.size);
-    const c4 = words.fitSizes(base, 4), c3 = words.fitSizes(base, 3), c2 = words.fitSizes(base, 2);
-    return `<section class="shelf" id="${shelf.id}" aria-labelledby="h-${shelf.id}" data-find="${esc(shelf.find)}"><header class="shelf-head" style="${tone(shelf.ground)}"><h2 id="h-${shelf.id}">${esc(shelf.add)}</h2><p>${esc(shelf.blurb)}</p></header><div class="grid">` +
-      shelf.pieces.map((p, i) => tile(p, { c4: c4[i], c3: c3[i], c2: c2[i] }, seen++ < EAGER, shadowCss)).join('') + '</div></section>';
-  }).join('\n');
-  const props = all.map(p => p.props).filter(Boolean).join('\n');
+  const rooms = {};
+  for (const [key, plan] of Object.entries(ROOMS)) {
+    const own = shelves.filter(s => s.room === key), pieces = own.flatMap(s => s.pieces);
+    if (!pieces.length) continue;
+    let seen = 0;
+    const wall = own.map(shelf => {
+      const base = shelf.pieces.map(p => p.size), fit = cols => shelf.layout === 'quilt' ? words.fitSizes(base, cols) : base;
+      const c4 = fit(4), c3 = fit(3), c2 = fit(2);
+      return `<section class="shelf ${shelf.layout}" id="${shelf.id}" aria-labelledby="h-${shelf.id}" data-find="${esc(shelf.find)}"><header class="shelf-head" style="${tone(shelf.ground)}"><h2 id="h-${shelf.id}">${esc(shelf.add)}</h2><p>${esc(shelf.blurb)}</p></header><div class="grid">` +
+        shelf.pieces.map((p, i) => tile(p, { c4: c4[i], c3: c3[i], c2: c2[i] }, seen++ < (plan.strip ? 0 : EAGER), shadowCss)).join('') + '</div></section>';
+    }).join('\n');
+    rooms[key] = { ...plan, key, wall, pieces, shelves: own, count: pieces.length, props: pieces.map(p => p.props).filter(Boolean).join('\n'), hero: plan.hero.map(id => byId.get(id)).find(Boolean) || pieces[0] };
+  }
   const page = read('page.html');
   const count = all.length;
-  const hero = HERO.map(id => byId.get(id)).find(Boolean) || all[0];
-  const description = `${count} animated components, backgrounds and isometric glass illustrations you can recolor and copy as a prompt or as code. Free, from Regent Studio.`;
+  /** The flat room opens on a strip of cards. The nearest few are drawn before any script runs. */
+  function strip(room) {
+    const line = room.pieces.filter(p => p.shelf === room.hero.shelf), start = line.indexOf(room.hero), n = line.length;
+    return `<div class="strip" id="strip" aria-hidden="true">` + Array.from({ length: Math.min(n, 2 * room.strip + 1) }, (_, i) => i - Math.min(room.strip, (n - 1) >> 1)).map(at => {
+      const p = line[((start + at) % n + n) % n];
+      return `<div class="slot" data-id="${p.id}" style="--at:${at}">${host(p, shadowTemplate(p, shadowCss))}</div>`;
+    }).join('') + '</div>';
+  }
 
-  function render(piece, missing) {
-    const canonical = ORIGIN + BASE + (piece ? '/' + piece.id : '');
-    const title = piece ? `${piece.name}: animated component by Regent Studio` : 'Animated components, backgrounds and glass illustrations | Regent Studio';
+  function render(piece, missing, name = piece ? shelves.find(s => s.id === piece.shelf).room : 'glass') {
+    const room = rooms[name] || Object.values(rooms)[0], hero = room.hero, others = Object.values(rooms).filter(r => r !== room);
+    const canonical = ORIGIN + (piece ? `${BASE}/${piece.id}` : room.path);
+    const title = piece ? `${piece.name}: animated component by Regent Studio` : room.title;
+    const description = room.describe(room.count);
     const summary = piece ? `${piece.about} Recolor it, then copy the prompt or the code.` : description;
     const ld = piece
-      ? { '@context': 'https://schema.org', '@type': 'SoftwareSourceCode', name: piece.name, description: piece.about, url: canonical, programmingLanguage: ['HTML', 'CSS'].concat(piece.js ? ['JavaScript'] : []), isPartOf: { '@type': 'CollectionPage', name: 'Regent Studio Assets', url: ORIGIN + BASE } }
+      ? { '@context': 'https://schema.org', '@type': 'SoftwareSourceCode', name: piece.name, description: piece.about, url: canonical, programmingLanguage: ['HTML', 'CSS'].concat(piece.js ? ['JavaScript'] : []), isPartOf: { '@type': 'CollectionPage', name: 'Regent Studio Assets', url: ORIGIN + room.path } }
       : { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Regent Studio Assets', description, url: canonical, publisher: { '@type': 'Organization', name: 'Regent Studio', url: ORIGIN + '/studio' } };
     const bench = piece ? `<div class="bench-stage${piece.fill ? ' full' : ''}">${host(piece, shadowTemplate(piece, shadowCss))}</div>` +
-      `<div class="bench-panel"><div class="bench-in"><h1 class="bench-name" style="--len:${words.plain(words.sentence(piece, {}, piece.ground)).length}">${sayHtml(words.sentence(piece, {}, piece.ground), piece, false)}</h1><p class="bench-about">${esc(piece.about)} ${esc(piece.motion)}</p><pre class="plain">${esc(words.prompt(piece))}</pre><p><a href="${BASE}">See the whole library</a></p></div></div>` : '';
+      `<div class="bench-panel"><div class="bench-in"><h1 class="bench-name" style="--len:${words.plain(words.sentence(piece, {}, piece.ground)).length}">${sayHtml(words.sentence(piece, {}, piece.ground), piece, false)}</h1><p class="bench-about">${esc(piece.about)} ${esc(piece.motion)}</p><pre class="plain">${esc(words.prompt(piece))}</pre><p><a href="${room.path}">See the whole library</a></p></div></div>` : '';
     const opening = words.lead(hero, {}, hero.ground);
     const slots = {
       title: esc(title), description: esc(summary), canonical, robots: missing ? '<meta name="robots" content="noindex">' : '',
-      css: url('app.css'), js: url('app.js'), pieces: url('pieces.js'), catalog: url('catalog.json'),
-      font: url('schibsted.woff2'), ld: inlineJson(ld), props,
-      count: String(count), mark: MARK, wall,
-      cats: shelves.map(s => `<a href="${BASE}#${s.id}" data-shelf="${s.id}" data-g="${s.ground}">${esc(s.short)}</a>`).join(''),
-      opentone: tone(hero.ground), openlong: String(words.plain(opening).length), opensay: sayHtml(opening, hero, true), openhost: host(hero, piece ? '' : shadowTemplate(hero, shadowCss)),
+      css: url('app.css'), js: url('app.js'), pieces: url(room.files + 'pieces.js'), catalog: url(room.files + 'catalog.json'),
+      font: url('schibsted.woff2'), ld: inlineJson(ld), props: room.props, share: `${ORIGIN}/images/studio/${room.share}`, sharealt: esc(room.shareAlt),
+      mark: MARK, wall: room.wall, home: room.path, intro: esc(room.intro(room.count)),
+      rooms: Object.values(rooms).map(r => `<a href="${r.path}"${r === room ? ' aria-current="page"' : ''}>${r.name}</a>`).join(''),
+      cats: room.shelves.map(s => `<a href="${room.path}#${s.id}" data-shelf="${s.id}" data-g="${s.ground}">${esc(s.short)}</a>`).join(''),
+      opentone: tone(hero.ground), openlong: String(words.plain(opening).length), opensay: sayHtml(opening, hero, true),
+      openhost: room.strip ? strip(room) : host(hero, piece ? '' : shadowTemplate(hero, shadowCss)),
+      next: others.map(r => `<a class="next" href="${r.path}" style="${tone(r.hero.ground)}"><span class="say">${sayHtml(words.lead(r.hero, {}, r.hero.ground), r.hero, false)}</span><b>${r.count} more in ${esc(r.name)}</b></a>`).join(''),
+      alttype: piece ? 'text/markdown' : 'text/plain', althref: ORIGIN + BASE + (piece ? `/${piece.id}.md` : '/llms.txt'),
+      aitools: TOOLS.map(([id, name], i) => `<label><input type="radio" name="tool" value="${id}"${i ? '' : ' checked'}><span>${name}</span></label>`).join(''),
+      ailines: TOOLS.map(([id, , line, note]) => `<div data-for="${id}"><pre tabindex="0"><code>${esc(line)}</code></pre><p>${esc(note)}</p></div>`).join(''),
       themecolor: (piece || hero).ground, benchtone: piece ? tone(piece.ground) : '',
-      benchopen: piece ? ' open' : '', bodyclass: piece ? 'benched' : '', bench,
-      boot: inlineJson({ v: version, base: BASE, origin: ORIGIN, catalog: url('catalog.json'), shadow: shadowCss, piece: piece ? { ...piece, props: undefined } : null, hero: { ...hero, props: undefined }, grounds: Object.values(GROUNDS).map(g => g.toLowerCase()), missing: !!missing })
+      benchopen: piece ? ' open' : '', bodyclass: `in-${room.key}${piece ? ' benched' : ''}`, bench,
+      boot: inlineJson({ v: version, base: BASE, room: room.key, home: room.path, title: room.title, origin: ORIGIN, catalog: url(room.files + 'catalog.json'), shadow: shadowCss, piece: piece ? { ...piece, props: undefined } : null, hero: { ...hero, props: undefined }, grounds: Object.values(GROUNDS).map(g => g.toLowerCase()), missing: !!missing })
     };
     return page.replace(/\{\{(\w+)\}\}/g, (_, key) => slots[key] ?? '');
   }
-  return { version, files, byId, shelves, count, render, url };
+  return { version, files, byId, shelves, rooms, count, render, url };
 }
 
 function licenses(library) {
@@ -189,7 +242,7 @@ const HEADERS = {
 
 function mountStudioAssets(app, { dev = false } = {}) {
   let library = build();
-  const pages = new Map(); // id or '' -> { etag, body, br, gzip }
+  const pages = new Map(); // id, or '/' and a room -> { etag, body, br, gzip }
   const fresh = req => {
     if (!dev) return library;
     const only = typeof req.query.only === 'string' ? req.query.only.split(',') : null;
@@ -210,11 +263,11 @@ function mountStudioAssets(app, { dev = false } = {}) {
     res.status(status).set('Content-Length', String(body.length));
     return req.method === 'HEAD' ? res.end() : res.end(body);
   };
-  const page = (req, res, lib, piece, missing) => {
-    const key = missing ? '?' : piece ? piece.id : '';
+  const page = (req, res, lib, piece, missing, room = piece ? undefined : 'glass') => {
+    const key = missing ? '?' : piece ? piece.id : '/' + room;
     let item = pages.get(key);
     if (!item) {
-      const body = Buffer.from(lib.render(piece, missing));
+      const body = Buffer.from(lib.render(piece, missing, room));
       item = { body, br: zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }), gzip: zlib.gzipSync(body), etag: `"${sha(body)}"` };
       // Bounded: one entry for each known piece, plus the wall and the missing page.
       pages.set(key, item);
@@ -241,10 +294,15 @@ function mountStudioAssets(app, { dev = false } = {}) {
     if (req.path.endsWith('/')) return res.redirect(301, BASE + (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : ''));
     return page(req, res, fresh(req), null);
   });
-  // The default prompt as plain text, for assistants that can open a link.
+  for (const [key, room] of Object.entries(ROOMS)) if (key !== 'glass') app.get(room.path, (req, res, next) => {
+    const lib = fresh(req);
+    return lib.rooms[key] ? page(req, res, lib, null, false, key) : next();
+  });
+  mountAi(app, { base: BASE, origin: ORIGIN, fresh, send, sha });
+  // The prompt as plain text, with any settings in the address applied.
   app.get(`${BASE}/:id([a-z0-9-]+).txt`, (req, res) => {
     const piece = fresh(req).byId.get(req.params.id);
-    const body = Buffer.from(piece ? words.prompt(piece) + '\n' : 'No piece by that name. The library is at ' + ORIGIN + BASE + '\n');
+    const body = Buffer.from(piece ? words.prompt(piece, fromQuery(piece, req.query)) + '\n' : 'No piece by that name. The library is at ' + ORIGIN + BASE + '\n');
     return send(req, res, { body }, 'text/plain; charset=utf-8', 'public, max-age=300, stale-while-revalidate=86400', `"${sha(body)}"`, piece ? 200 : 404);
   });
   app.get(`${BASE}/:id([a-z0-9-]+)`, (req, res) => {
@@ -252,7 +310,7 @@ function mountStudioAssets(app, { dev = false } = {}) {
     const piece = lib.byId.get(req.params.id);
     return page(req, res, lib, piece || null, !piece);
   });
-  return { get library() { return library; }, sitemap: () => [{ loc: BASE, priority: '0.7', changefreq: 'weekly' }, ...[...library.byId.keys()].map(id => ({ loc: `${BASE}/${id}`, priority: '0.4', changefreq: 'monthly' }))] };
+  return { get library() { return library; }, sitemap: () => [...Object.values(library.rooms).map(r => ({ loc: r.path, priority: '0.7', changefreq: 'weekly' })), ...[...library.byId.keys()].map(id => ({ loc: `${BASE}/${id}`, priority: '0.4', changefreq: 'monthly' }))] };
 }
 
-module.exports = { mountStudioAssets, build, parsePiece, holes: words.holes, fitSizes: words.fitSizes, GROUNDS };
+module.exports = { mountStudioAssets, build, parsePiece, ROOMS, holes: words.holes, fitSizes: words.fitSizes, GROUNDS };

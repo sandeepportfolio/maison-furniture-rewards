@@ -213,8 +213,10 @@
   }
   function code(piece, values) {
     return '<!-- ' + credit(piece) + ' -->\n<style>\n' + cssFor(piece, values) + '\n</style>\n\n' + htmlFor(piece, values) +
-      (piece.js ? '\n\n<script>\n' + piece.js + '\n</script>' : '');
+      (piece.js ? '\n\n<script>\n' + jsFor(piece) + '\n</script>' : '');
   }
+  /** Each copy on a page is set up once, however often the script runs: two copies pasted in, or React running effects twice. */
+  const jsFor = piece => piece.js.replace(/^(document\.querySelectorAll\('\.[\w-]+)('\)\.forEach\((\w+) => \{)/, (_, a, b, root) => `${a}:not([data-ready])${b}\n  ${root}.dataset.ready = '';`);
   function prompt(piece, values, ground) {
     return [
       plain(sentence(piece, values, ground)),
@@ -241,45 +243,58 @@
   const ATTR = { class: 'className', for: 'htmlFor', tabindex: 'tabIndex', maxlength: 'maxLength', minlength: 'minLength', readonly: 'readOnly', autocomplete: 'autoComplete', inputmode: 'inputMode', viewbox: 'viewBox', novalidate: 'noValidate', spellcheck: 'spellCheck', checked: 'defaultChecked', value: 'defaultValue', 'xlink:href': 'xlinkHref' };
   const VOID = /^(area|br|col|hr|img|input|wbr)$/;
   const camel = name => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+  const ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', bull: '•', middot: '·', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', hellip: '…', times: '×', deg: '°', ndash: '–', mdash: '—', rarr: '→', larr: '←', euro: '€', pound: '£', copy: '©' };
+  const decode = text => text.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => hex ? String.fromCodePoint(parseInt(hex, 16)) : dec ? String.fromCodePoint(Number(dec)) : ENTITY[name] ?? all);
+  /** The pieces are small, well-formed markup, so a small reader is enough. It runs on the server too, where there is no DOM. */
+  function parse(html) {
+    const top = { kids: [] }, open = [top];
+    const token = /<!--[\s\S]*?-->|<\/([\w:-]+)\s*>|<([\w:-]+)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*(\/?)>|[^<]+/g;
+    for (let m; (m = token.exec(html));) {
+      const into = open[open.length - 1];
+      if (m[1]) { while (open.length > 1 && open.pop().tag.toLowerCase() !== m[1].toLowerCase()); }
+      else if (m[2]) {
+        const svg = m[2] === 'svg' || !!into.svg && into.tag !== 'foreignObject', node = { tag: svg ? m[2] : m[2].toLowerCase(), svg, kids: [], attrs: [] };
+        for (const [, name, , a, b, c] of m[3].matchAll(/([^\s=>/]+)(\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)) node.attrs.push([svg ? name : name.toLowerCase(), decode(a ?? b ?? c ?? '')]);
+        into.kids.push(node); if (!m[4] && !VOID.test(node.tag)) open.push(node);
+      } else if (!m[0].startsWith('<!--')) into.kids.push({ text: decode(m[0]) });
+    }
+    return top.kids;
+  }
   function jsx(node, depth) {
     const pad = '  '.repeat(depth);
-    if (node.nodeType === 3) {
-      const text = node.nodeValue.replace(/\s+/g, ' ');
+    if (node.text !== undefined) {
+      const text = node.text.replace(/\s+/g, ' ');
       return text.trim() ? pad + (/[{}<>]/.test(text) ? '{' + JSON.stringify(text.trim()) + '}' : text.trim()) + '\n' : '';
     }
-    if (node.nodeType !== 1) return '';
-    const tag = node.localName;
-    const attrs = Array.from(node.attributes).map(a => {
-      if (a.name === 'style') {
-        const style = a.value.split(';').filter(s => s.includes(':')).map(s => {
+    const { tag } = node;
+    const attrs = node.attrs.map(([key, value]) => {
+      if (key === 'style') {
+        const style = value.split(';').filter(s => s.includes(':')).map(s => {
           const i = s.indexOf(':'), k = s.slice(0, i).trim(), v = s.slice(i + 1).trim();
           return JSON.stringify(k.startsWith('--') ? k : camel(k)).replace(/^"([a-zA-Z]+)"$/, '$1') + ': ' + JSON.stringify(v);
         });
         return ' style={{ ' + style.join(', ') + ' }}';
       }
-      const native = node.namespaceURI === 'http://www.w3.org/2000/svg';
-      let name = a.name;
+      let name = key;
       if (name === 'value' && !/^(input|textarea|select)$/.test(tag)) name = 'value';
       else if (ATTR[name]) name = ATTR[name];
-      else if (/^(aria|data)-/.test(name)) name = a.name;
-      else if (native || name.includes('-')) name = camel(name);
-      return a.value === '' && !/^(alt|className)$/.test(name) ? ' ' + name : ' ' + name + '=' + (/["{}\\]/.test(a.value) ? '{' + JSON.stringify(a.value) + '}' : '"' + a.value + '"');
+      else if (/^(aria|data)-/.test(name)) name = key;
+      else if (node.svg || name.includes('-')) name = camel(name);
+      return value === '' && !/^(alt|className)$/.test(name) ? ' ' + name : ' ' + name + '=' + (/["{}\\]/.test(value) ? '{' + JSON.stringify(value) + '}' : '"' + value + '"');
     }).join('');
-    const inner = Array.from(node.childNodes).map(child => jsx(child, depth + 1)).join('');
+    const inner = node.kids.map(child => jsx(child, depth + 1)).join('');
     if (!inner || VOID.test(tag)) return pad + '<' + tag + attrs + ' />\n';
-    const only = node.childNodes.length === 1 && node.firstChild.nodeType === 3;
+    const only = node.kids.length === 1 && node.kids[0].text !== undefined;
     return only ? pad + '<' + tag + attrs + '>' + inner.trim() + '</' + tag + '>\n' : pad + '<' + tag + attrs + '>\n' + inner + pad + '</' + tag + '>\n';
   }
-  /** Browser only: needs a DOM to read the markup properly. */
+  const nameFor = piece => piece.id.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join('').replace(/^\d/, 'N$&');
   function react(piece, values) {
-    const holder = document.createElement('template');
-    holder.innerHTML = htmlFor(piece, values);
-    const name = piece.id.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join('').replace(/^\d/, 'N$&');
-    const roots = Array.from(holder.content.childNodes).map(n => jsx(n, 3)).join('');
+    const roots = parse(htmlFor(piece, values)).map(n => jsx(n, 3)).join('');
     const tick = s => s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
-    return '// ' + credit(piece) + '\n' + (piece.js ? 'import { useEffect } from "react";\n\n' : '\n') +
-      'const css = `\n' + tick(cssFor(piece, values)) + '\n`;\n\nexport default function ' + name + '() {\n' +
-      (piece.js ? '  useEffect(() => {\n' + piece.js.split('\n').map(l => l ? '    ' + l : l).join('\n') + '\n  }, []);\n\n' : '') +
+    // Plain DOM code in a typed project: the two marks keep the checkers from stopping a build over it.
+    return '/* eslint-disable */\n// @ts-nocheck\n// ' + credit(piece) + '\n' + (piece.js ? '"use client";\n\n' : '') + (piece.js ? 'import { useEffect } from "react";\n\n' : '\n') +
+      'const css = `\n' + tick(cssFor(piece, values)) + '\n`;\n\nexport default function ' + nameFor(piece) + '() {\n' +
+      (piece.js ? '  useEffect(() => {\n' + jsFor(piece).split('\n').map(l => l ? '    ' + l : l).join('\n') + '\n  }, []);\n\n' : '') +
       '  return (\n    <>\n      <style>{css}</style>\n' + roots + '    </>\n  );\n}\n';
   }
   // How the wall is laid out. Here because the browser needs it too: search results are packed again.
@@ -332,5 +347,5 @@
     return out;
   }
 
-  return { holes, fitSizes, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, htmlFor, credit, code, prompt, react, keyOf, valueOf, cssValue, show };
+  return { holes, fitSizes, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, htmlFor, jsFor, nameFor, credit, code, prompt, react, keyOf, valueOf, cssValue, show };
 });
