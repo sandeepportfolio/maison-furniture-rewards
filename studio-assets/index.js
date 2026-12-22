@@ -45,7 +45,7 @@ const ROOMS = {
     title: 'Flat animated cards and moving icons | Regent Studio',
     describe: n => `${n} flat animated cards and moving icons you can recolor and copy as a prompt or as code. Free, from Regent Studio.`,
     intro: n => `${n} flat cards and moving icons. Swipe to one you like, change the words, copy, and paste into the AI tool you build with. Free, no account.`,
-    share: 'share-studio-assets.png', shareAlt: 'The sentence “Add a glass stack to my site, in cobalt” beside a floating glass stack, a glass bakery and a glass music player.'
+    share: 'share-studio-assets-flat.png', shareAlt: 'The sentence “Add a goal ring to my site, in violet” beside a wall of flat cards: a goal ring at 63%, a shift timer and today’s sales.'
   }
 };
 
