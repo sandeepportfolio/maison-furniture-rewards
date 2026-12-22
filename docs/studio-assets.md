@@ -41,7 +41,8 @@ copied, what follows the visitor down the wall, and what the editor is built fro
   order in `shelves.json` was chosen for that.
 - In `shelves.json`, `say` gives the words for a piece in the sentence ("a folding map
   button"). Without one, the page uses the piece's name and the shelf's `noun`.
-- The share image is `public/images/studio/share-studio-assets.png`, 1200 by 630.
+- The share images are `public/images/studio/share-studio-assets.png` and `share-studio-assets-flat.png`, 1200 by 630.
+- The logo has two forms, both in `public/images/studio/`. On a light ground that never changes, use `regent-mark.svg`, the mark alone. On a dark ground, or one that changes color like the library's header, use `regent-icon.svg`, the mark on its own light tile, because its blue disappears on dark. `favicon.svg` picks between the two by itself. `apple-touch-icon.png` is square on purpose: the phone rounds it.
 
 ## Caching
 

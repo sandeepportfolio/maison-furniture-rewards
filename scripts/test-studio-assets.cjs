@@ -138,6 +138,14 @@ if (want.length) process.exit(failed ? 1 : 0);
     assert.ok(!/ (enterkeyhint|datetime|autocapitalize|tabindex|maxlength|for|class)=/.test(jsx), `${piece.id}: attributes have their React names`);
     if (/type="radio"/.test(piece.html)) assert.ok(piece.js ? /el\.name \+= own/.test(words.jsFor(piece)) : /type="radio" name=\{id/.test(jsx), `${piece.id}: every copy has its own radio group`);
   }
+  // The logo: in the header as code so it is there at once, and every file the pages point at exists.
+  const pub = path.join(root, '../../public');
+  for (const page of ['studio.html', 'studio-book.html', 'studio-privacy.html', '../studio-assets/site/page.html']) {
+    const html = fs.readFileSync(path.join(pub, page), 'utf8');
+    for (const [, src] of html.matchAll(/(?:href|src)="(\/images\/studio\/[^"{]+)"/g)) assert.ok(fs.existsSync(path.join(pub, src)), `${page}: ${src} is missing`);
+    assert.ok(/rel="icon"[^>]*favicon\.svg/.test(html) && /rel="apple-touch-icon"/.test(html), `${page}: has the tab and phone icons`);
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]); assert.equal(new Set(ids).size, ids.length, `${page}: an id is used twice`);
+  }
   assert.deepEqual(['email daily', 'an AI box', 'date-picker', 'calendar'].map(t => words.says(t.toLowerCase(), 'ai')), [false, true, false, false], 'a short search word matches the start of a word');
   for (const shelf of library.shelves.filter(s => s.kit)) for (const cols of [2, 4]) assert.equal(holes(shelf.pieces.map(p => p.size), cols), 0, `${shelf.id}: the order in shelves.json leaves a hole at ${cols} columns`);
   for (const cols of [2, 3, 4]) for (const sizes of [['l', 's', 's', 's'], ['s', 's', 's'], ['l', 't', 's', 'w', 's']]) assert.ok(holes(fitSizes(sizes, cols), cols) <= holes(sizes, cols));

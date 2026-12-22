@@ -97,7 +97,7 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
   // It answers the stateless 2026-07-28 protocol and the older ones that begin with "initialize".
   const NOW = '2026-07-28', OLD = ['2025-11-25', '2025-06-18', '2025-03-26'], META = 'io.modelcontextprotocol/', LIMIT = 64 * 1024;
   const guide = 'Regent Studio Assets is a free library of animated web components, backgrounds, glass illustrations, flat UI kits and moving icons. Call search_assets to find a piece, then get_asset for its code. To build several things that match, call get_style first: it returns the rules of a whole kit. Settings such as colors and speed can be passed to get_asset. Keep the credit comment in the code.';
-  const serverInfo = { name: 'regent-studio-assets', title: 'Regent Studio Assets', version: '1.0.0', websiteUrl: home };
+  const serverInfo = { name: 'regent-studio-assets', title: 'Regent Studio Assets', version: '1.0.0', websiteUrl: home, icons: [{ src: new URL('/images/studio/regent-studio-mark.png', home).href, mimeType: 'image/png', sizes: ['512x512'] }] };
   const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
   const tools = lib => [{
     name: 'search_assets', title: 'Search the library', annotations: readOnly,

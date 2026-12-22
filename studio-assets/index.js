@@ -125,7 +125,8 @@ function guideOf(id, log) {
   catch (error) { log(`[studio-assets] no rules for ${id}: ${error.message}`); return ''; }
 }
 
-const MARK = '<svg class="brand-mark" viewBox="12 6 84 88" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M14 22A14 14 0 0 1 28 8H52A30 30 0 0 1 77.5 53.8C80 70 85 84 93 92C76 92 62 82 55 68H36V81A11 11 0 0 1 14 81Z M36 27H52A11 11 0 0 1 52 49H36Z"/></svg>';
+/** The header changes color with every piece, so the logo wears its own tile there. */
+const MARK = fs.readFileSync(path.join(__dirname, '../public/images/studio/regent-icon.svg'), 'utf8').trim().replace('<svg ', '<svg class="brand-mark" width="30" height="30" aria-hidden="true" focusable="false" ').replace(/(id="|url\(#)r/g, '$1rm-');
 
 function shadowTemplate(piece, shadowCss) {
   return `<template shadowrootmode="open"><style>${shadowCss}</style><style>${piece.css}</style>${piece.html}</template>`;
@@ -213,7 +214,7 @@ function build({ only, quick } = {}) {
     const summary = piece ? `${piece.about} Recolor it, then copy the prompt or the code.` : description;
     const ld = piece
       ? { '@context': 'https://schema.org', '@type': 'SoftwareSourceCode', name: piece.name, description: piece.about, url: canonical, programmingLanguage: ['HTML', 'CSS'].concat(piece.js ? ['JavaScript'] : []), isPartOf: { '@type': 'CollectionPage', name: 'Regent Studio Assets', url: ORIGIN + room.path } }
-      : { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Regent Studio Assets', description, url: canonical, publisher: { '@type': 'Organization', name: 'Regent Studio', url: ORIGIN + '/studio' } };
+      : { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Regent Studio Assets', description, url: canonical, publisher: { '@type': 'Organization', name: 'Regent Studio', url: ORIGIN + '/studio', logo: ORIGIN + '/images/studio/regent-studio-mark.png' } };
     const bench = piece ? `<div class="bench-stage${piece.fill ? ' full' : ''}">${host(piece, shadowTemplate(piece, shadowCss))}</div>` +
       `<div class="bench-panel"><div class="bench-in"><h1 class="bench-name" style="--len:${words.plain(words.sentence(piece, {}, piece.ground)).length}">${sayHtml(words.sentence(piece, {}, piece.ground), piece, false)}</h1><p class="bench-about">${esc(piece.about)} ${esc(piece.motion)}</p><pre class="plain">${esc(words.prompt(piece))}</pre><p><a href="${room.path}">See the whole library</a></p></div></div>` : '';
     const opening = words.lead(hero, {}, hero.ground);
