@@ -1,0 +1,170 @@
+<!--
+{
+  "name": "Price gates",
+  "about": "A price range filter for a repair shop: two glass gates on a beam, a column for every ten dollars, and two fields to type in.",
+  "motion": "The gates slide along the beam and each column drops the moment a gate passes it, then stands up again when it is let back in.",
+  "notes": [
+    "Two real range inputs lie over the gates, so dragging, touch and arrow keys all work. The fields and the gates always agree.",
+    "Put your own prices in \"prices\". The columns and the count are worked out from that list.",
+    "Columns inside the range stand in front of the glass and the others behind it. That is a z-index change, delayed to match the gate."
+  ],
+  "tags": ["filter", "price", "range", "slider", "histogram", "dashboard", "isometric", "glass", "repairs"],
+  "size": "w",
+  "frame": [500,184],
+  "ground": "butter",
+  "controls": [
+    {"var": "--c1", "label": "Columns", "type": "color", "role": "main"},
+    {"var": "--c2", "label": "Gates", "type": "color", "role": "accent"},
+    {"var": "--ink", "label": "Text", "type": "color"},
+    {"var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 10, "step": 1, "unit": "px"},
+    {"var": "--round", "label": "Gate corners", "type": "range", "min": 0, "max": 20, "step": 1, "unit": "px"},
+    {"key": "noun", "label": "Unit", "type": "text", "max": 12}
+  ]
+}
+-->
+<style>
+.price-gates {
+  --c1: #2034cb;
+  --c2: #ff5a36;
+  --ink: #2b1f06;
+  --frost: 3px;
+  --round: 8px;
+  --out: cubic-bezier(.22, 1, .36, 1);
+  position: relative;
+  width: 500px;
+  height: 184px;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.price-gates-floor { position: absolute; left: 0; top: 0; width: 100%; height: 144px; overflow: visible; }
+.price-gates-col { position: absolute; left: 0; top: 106px; width: 1px; height: 1px; overflow: visible; z-index: 1; transition: z-index 0s calc(var(--n) * 1ms); }
+.price-gates-col.is-in { z-index: 3; }
+.price-gates-lift { color: var(--c1); transition: transform .5s var(--out) calc(var(--n) * 1ms), opacity .2s calc(var(--n) * 1ms); }
+.price-gates-gate { position: absolute; left: 0; top: 106px; z-index: 2; width: 0; height: 0; transition: transform .7s cubic-bezier(.65, 0, .35, 1); }
+.price-gates-gate i { position: absolute; left: -23px; top: -93px; width: 46px; height: 98px; box-sizing: border-box; border: 1.2px solid #fffc; border-radius: var(--round); background: linear-gradient(170deg, #ffffffe0, #ffffff73 44%, color-mix(in oklab, var(--c2) 46%, #ffffff80)); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.4); backdrop-filter: blur(var(--frost)) saturate(1.4); }
+.price-gates-low i { transform: matrix(.866, -.5, 0, 1, 0, 0); box-shadow: -1px -1px 0 var(--edge), -2px -2px 0 var(--edge), -3px -3px 0 var(--edge), -4px -4px 0 #fffc; }
+.price-gates-high i { transform: matrix(.866, .5, 0, 1, 0, 0); box-shadow: 1px -1px 0 var(--edge), 2px -2px 0 var(--edge), 3px -3px 0 var(--edge), 4px -4px 0 #fffc; }
+.price-gates-gate { --edge: color-mix(in oklab, var(--c2) 82%, #fff); --lip: color-mix(in oklab, var(--c2) 72%, #000); }
+.price-gates-gate i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 36px; margin: -18px 0 0 -8px; border-radius: 8px; background: linear-gradient(90deg, #fff, #fff) 5px 50% / 2px 14px no-repeat, linear-gradient(90deg, #fff, #fff) 9px 50% / 2px 14px no-repeat, var(--c2); }
+.price-gates-low i::after { left: 33%; box-shadow: -1px 1px 0 var(--lip), -2px 2px 0 var(--lip), -3px 3px 0 var(--lip); }
+.price-gates-high i::after { left: 67%; box-shadow: 1px 1px 0 var(--lip), 2px 2px 0 var(--lip), 3px 3px 0 var(--lip); }
+.price-gates.is-held .price-gates-gate, .price-gates.is-held .price-gates-lift, .price-gates.is-held .price-gates-col { transition-delay: 0s; }
+.price-gates.is-held .price-gates-gate { transition: none; }
+.price-gates-range { position: absolute; z-index: 4; left: -6px; top: 0; width: 512px; height: 132px; margin: 0; opacity: 0; pointer-events: none; -webkit-appearance: none; appearance: none; background: none; }
+.price-gates-range::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 44px; height: 132px; cursor: ew-resize; }
+.price-gates-range::-moz-range-thumb { pointer-events: auto; border: 0; width: 44px; height: 132px; cursor: ew-resize; }
+.price-gates-r0:focus-visible ~ .price-gates-low i, .price-gates-r1:focus-visible ~ .price-gates-high i { outline: 3px solid var(--ink); outline-offset: 2px; }
+.price-gates-row { position: absolute; left: 4px; right: 4px; bottom: 0; display: grid; grid-template-columns: 112px 1fr 112px; height: 40px; }
+.price-gates-field { display: flex; align-items: center; box-sizing: border-box; height: 40px; padding: 0 12px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 16%, transparent), 0 3px 6px -2px color-mix(in oklab, var(--ink) 30%, transparent); cursor: text; }
+.price-gates-field span { margin-right: auto; }
+.price-gates-field input { width: 3ch;  min-width: 1ch; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-weight: 600; -moz-appearance: textfield; appearance: textfield; }
+.price-gates-field input::-webkit-inner-spin-button, .price-gates-field input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.price-gates-field:focus-within { box-shadow: 0 0 0 3px var(--c1); }
+.price-gates-sum { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0; }
+.price-gates-sum strong { font-size: 28px; line-height: 40px; font-weight: 600; letter-spacing: -.03em; }
+.price-gates-mid { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.price-gates-clear { height: 36px; width: 60px; padding: 0; border: 0; border-radius: 10px; background: color-mix(in oklab, var(--ink) 12%, transparent); color: inherit; font: inherit; font-weight: 500; cursor: pointer; transition: background-color .2s, opacity .2s; }
+.price-gates-clear:hover { background: color-mix(in oklab, var(--ink) 20%, transparent); }
+.price-gates-clear:focus-visible { outline: 3px solid var(--c1); outline-offset: 2px; }
+.price-gates-clear:disabled { opacity: .5; cursor: default; }
+@supports (field-sizing: content) {
+  .price-gates-field input { width: auto; field-sizing: content; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .price-gates * { transition: none; }
+}
+</style>
+
+<div class="price-gates" role="group" aria-label="Filter repairs by price">
+  <svg class="price-gates-floor" viewBox="0 0 500 144" aria-hidden="true">
+    <defs><linearGradient id="price-gates-sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.08"/><stop offset="0.4" stop-color="#000" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.3"/><stop offset="0.6" stop-color="#000" stop-opacity="0.2"/><stop offset="1" stop-color="#000" stop-opacity="0.38"/></linearGradient><linearGradient id="price-gates-sl" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.5"/><stop offset="1" stop-color="#fff" stop-opacity="0.12"/></linearGradient><clipPath id="price-gates-foot"><path d="M11 0c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2V-400H11z"/></clipPath><linearGradient id="price-gates-gw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 14%, #fff)" stop-opacity="0.85"/><stop offset="0.4" stop-color="color-mix(in oklab, var(--c1) 14%, #fff)" stop-opacity="0.6"/><stop offset="0.5" stop-color="#fff" stop-opacity="1"/><stop offset="0.58" stop-color="color-mix(in oklab, var(--c1) 14%, #fff)" stop-opacity="0.7"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 34%, #fff)" stop-opacity="0.8"/></linearGradient><linearGradient id="price-gates-pw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.1"/><stop offset="0.06" stop-color="#000" stop-opacity="0"/><stop offset="0.09" stop-color="#fff" stop-opacity="0.75"/><stop offset="0.13" stop-color="#fff" stop-opacity="0.1"/><stop offset="0.9" stop-color="#000" stop-opacity="0.06"/><stop offset="0.93" stop-color="#fff" stop-opacity="0.5"/><stop offset="0.94" stop-color="#000" stop-opacity="0.24"/><stop offset="1" stop-color="#000" stop-opacity="0.4"/></linearGradient><linearGradient id="price-gates-pl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.78"/><stop offset="1" stop-color="#fff" stop-opacity="0.28"/></linearGradient><g id="price-gates-block"><path d="M-11 0c0-.8 .6-1.5 1.5-2l6-3.5c1-.5 2.2-.8 3.5-.8c1.3 0 2.5 .3 3.5 .8l6 3.5c.9 .5 1.5 1.2 1.5 2l0 90c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2Z" fill="currentColor"/><path d="M11 0c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2l0 90c0 .8 .6 1.5 1.5 2l6 3.5c1 .5 2.2 .8 3.5 .8c1.3 0 2.5-.3 3.5-.8l6-3.5c.9-.5 1.5-1.2 1.5-2Z" fill="url(#price-gates-sw)"/><path d="M-3.5-5.5c1-.5 2.2-.8 3.5-.8c1.3 0 2.5 .3 3.5 .8l6 3.5c.9 .5 1.5 1.2 1.5 2c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2c0-.8 .6-1.5 1.5-2Z" fill="url(#price-gates-sl)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></g><filter id="price-gates-soft" x="-10%" y="-60%" width="120%" height="260%"><feGaussianBlur stdDeviation="6"/></filter></defs>
+    <path d="M7.8 126.5Q0 122 7.8 117.5L28.6 105.5Q36.4 101 45.4 101L454.6 101Q463.6 101 471.4 105.5L492.2 117.5Q500 122 492.2 126.5L471.4 138.5Q463.6 143 454.6 143L45.4 143Q36.4 143 28.6 138.5Z" fill="var(--ink)" fill-opacity=".36" filter="url(#price-gates-soft)"/>
+    <g id="price-gates-side"><path d="M7.8 120.5Q0 116 7.8 111.5L28.6 99.5Q36.4 95 45.4 95L454.6 95Q463.6 95 471.4 99.5L492.2 111.5Q500 116 492.2 120.5L471.4 132.5Q463.6 137 454.6 137L45.4 137Q36.4 137 28.6 132.5ZM3.9 106h492.2v10H3.9z" fill="color-mix(in oklab, var(--c1) 46%, #fff)"/><path d="M7.8 120.5Q0 116 7.8 111.5L28.6 99.5Q36.4 95 45.4 95L454.6 95Q463.6 95 471.4 99.5L492.2 111.5Q500 116 492.2 120.5L471.4 132.5Q463.6 137 454.6 137L45.4 137Q36.4 137 28.6 132.5ZM3.9 106h492.2v10H3.9z" fill="url(#price-gates-pw)"/></g>
+    <path d="M7.8 110.5Q0 106 7.8 101.5L28.6 89.5Q36.4 85 45.4 85L454.6 85Q463.6 85 471.4 89.5L492.2 101.5Q500 106 492.2 110.5L471.4 122.5Q463.6 127 454.6 127L45.4 127Q36.4 127 28.6 122.5Z" fill="color-mix(in oklab, var(--c1) 30%, #fff)"/><path d="M7.8 110.5Q0 106 7.8 101.5L28.6 89.5Q36.4 85 45.4 85L454.6 85Q463.6 85 471.4 89.5L492.2 101.5Q500 106 492.2 110.5L471.4 122.5Q463.6 127 454.6 127L45.4 127Q36.4 127 28.6 122.5Z" fill="url(#price-gates-pl)" stroke="#fff"/>
+  </svg>
+  <input class="price-gates-range price-gates-r0" type="range" min="0" max="150" step="5" value="30" aria-label="Lowest price">
+  <input class="price-gates-range price-gates-r1" type="range" min="0" max="150" step="5" value="100" aria-label="Highest price">
+  <div class="price-gates-gate price-gates-low" aria-hidden="true"><i></i></div>
+  <div class="price-gates-gate price-gates-high" aria-hidden="true"><i></i></div>
+  <div class="price-gates-row">
+    <label class="price-gates-field"><span>From</span>$<input type="number" inputmode="numeric" min="0" max="150" step="5" value="30"></label>
+    <div class="price-gates-mid"><p class="price-gates-sum" role="status"><strong></strong> <span class="price-gates-of"></span> <span data-edit="noun">repairs</span></p><button class="price-gates-clear" type="button">Clear</button></div>
+    <label class="price-gates-field"><span>To</span>$<input type="number" inputmode="numeric" min="0" max="150" step="5" value="100"></label>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.price-gates').forEach(root => {
+  // What each repair cost this month.
+  const prices = [8, 12, 15, 18, 22, 24, 25, 28, 28, 31, 34, 35, 35, 38, 39, 41, 42, 45, 45, 46, 48, 49, 52, 54, 55, 55, 58, 59, 61, 62, 65, 65, 68, 72, 75, 75, 78, 81, 85, 88, 94, 95, 98, 104, 110, 118, 125, 128, 139, 145];
+  const TOP = 150, STEP = 10, TALL = 12; // highest price, dollars a column, pixels a repair
+  const all = name => [...root.querySelectorAll('.price-gates-' + name)];
+  const ranges = all('range'), gates = all('gate'), fields = [...root.querySelectorAll('.price-gates-field input')], number = root.querySelector('strong'), of = root.querySelector('.price-gates-of'), [clear] = all('clear');
+  const place = price => 16 + price / TOP * 468;
+  const bars = Array.from({ length: TOP / STEP }, (_, i) => prices.filter(p => Math.min(TOP / STEP - 1, Math.floor(p / STEP)) === i));
+  gates[0].insertAdjacentHTML('beforebegin', bars.map((bar, i) => {
+    const h = bar.length * TALL, left = 'M-11 ' + (0 - h);
+    return `<svg class="price-gates-col" style="transform: translateX(${place((i + .5) * STEP)}px)" aria-hidden="true"><path d="${left}c0 .8 .6 1.5 1.5 2l6 3.5c1 .5 2.2 .8 3.5 .8c1.3 0 2.5-.3 3.5-.8l6-3.5c.9-.5 1.5-1.2 1.5-2v${h}c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2z" fill="url(#price-gates-gw)"/><path d="${left}c0-.8 .6-1.5 1.5-2l6-3.5c1-.5 2.2-.8 3.5-.8c1.3 0 2.5 .3 3.5 .8l6 3.5c.9 .5 1.5 1.2 1.5 2c0 .8-.6 1.5-1.5 2l-6 3.5c-1 .5-2.2 .8-3.5 .8c-1.3 0-2.5-.3-3.5-.8l-6-3.5c-.9-.5-1.5-1.2-1.5-2z" fill="color-mix(in oklab, var(--c1) 8%, #fff)" fill-opacity=".9" stroke="#fff"/><g clip-path="url(#price-gates-foot)"><use class="price-gates-lift" href="#price-gates-block"/></g></svg>`;
+  }).join(''));
+  const cols = all('col'), lifts = all('lift');
+  let now = [30, 100], undo = null;
+  const open = () => now[0] === 0 && now[1] === TOP;
+  // When a gate on its way from one price to another passes a third, in milliseconds. It undoes the easing in the style.
+  const pass = (from, to, price) => {
+    const f = Math.max(0, Math.min(1, (price - from) / (to - from)));
+    return 700 * (f < .5 ? Math.cbrt(f / 4) : 1 - Math.cbrt(2 - 2 * f) / 2);
+  };
+  const set = (low, high) => {
+    const was = now; now = [low, high];
+    [low, high].forEach((price, i) => {
+      ranges[i].step = price % 5 ? 1 : 5; // a price typed between two steps still has its place
+      ranges[i].value = price;
+      ranges[i].setAttribute('aria-valuetext', '$' + price);
+      if (root.getRootNode().activeElement !== fields[i]) fields[i].value = price;
+      gates[i].style.transform = `translateX(${place(price)}px)`;
+    });
+    const fits = price => price >= low && price <= high;
+    number.textContent = prices.filter(fits).length;
+    of.textContent = 'of ' + prices.length;
+    if (!open()) undo = null;
+    clear.textContent = open() && undo ? 'Undo' : 'Clear';
+    clear.disabled = open() && !undo;
+    bars.forEach((bar, i) => {
+      const n = bar.filter(fits).length, mid = (i + .5) * STEP;
+      const met = [0, 1].filter(g => was[g] !== now[g] && mid > Math.min(was[g], now[g]) - STEP / 2 && mid < Math.max(was[g], now[g]) + STEP / 2);
+      cols[i].style.setProperty('--n', Math.round(Math.max(0, ...met.map(g => pass(was[g], now[g], mid)))));
+      cols[i].classList.toggle('is-in', mid > low && mid < high);
+      lifts[i].style.transform = `translateY(${-n * TALL}px)`;
+      lifts[i].style.opacity = n ? 1 : 0;
+    });
+  };
+  const keep = (i, value) => { // the gates never cross
+    const v = Math.round(Math.max(i ? now[0] + 5 : 0, Math.min(i ? TOP : now[1] - 5, +value || 0)));
+    i ? set(now[0], v) : set(v, now[1]);
+  };
+  ranges.forEach((range, i) => range.addEventListener('input', () => { keep(i, range.value); range.value = now[i]; }));
+  fields.forEach((field, i) => {
+    field.addEventListener('input', () => { if (field.value && (i ? +field.value > now[0] : +field.value < now[1]) && +field.value <= TOP) keep(i, field.value); });
+    field.addEventListener('change', () => { keep(i, field.value || (i ? TOP : 0)); field.value = now[i]; });
+  });
+  clear.addEventListener('click', () => { if (undo) set(...undo); else { undo = now; set(0, TOP); } });
+  root.addEventListener('pointerdown', event => root.classList.toggle('is-held', ranges.includes(event.target)));
+  ['pointerup', 'pointercancel', 'keydown'].forEach(type => root.addEventListener(type, () => root.classList.remove('is-held')));
+  set(...now);
+
+  // It plays by itself until someone takes over.
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const tour = [[30, 60], [60, 130], [0, 130], [30, 100]];
+  let step = 0, next = 0, used = false;
+  const stop = () => { used = true; }, play = time => {
+    if (used || !root.isConnected) return;
+    if (time > next) { if (next && !root.matches(':hover')) set(...tour[step++ % tour.length]); next = time + 2400; }
+    requestAnimationFrame(play);
+  };
+  requestAnimationFrame(play);
+  ['pointerdown', 'keydown', 'input'].forEach(type => root.addEventListener(type, stop));
+  root.addEventListener('focusin', () => setTimeout(() => root.matches(':focus-within') && stop(), 80)); // not when focus only passes through
+});
+</script>

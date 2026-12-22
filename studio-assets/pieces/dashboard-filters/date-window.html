@@ -1,0 +1,183 @@
+<!--
+{
+  "name": "Date window",
+  "about": "A date filter for a guest house: a month laid flat, a sheet of glass over the nights you pick, and a second sheet to compare.",
+  "motion": "The glass slides and stretches to the new dates, the tiles under it take color one after another, and their numbers come up onto the glass.",
+  "notes": [
+    "Each tile is as tall as the rooms booked that night, so the month reads as a chart before anything is picked.",
+    "Days are real buttons on a tilted plane. Press a start and an end, drag across with a mouse, or use the arrow keys and Enter.",
+    "Compare always uses the same weekdays, one or more whole weeks earlier."
+  ],
+  "tags": ["filter", "date range", "calendar", "dashboard", "compare", "presets", "isometric", "glass", "bookings"],
+  "size": "l",
+  "frame": [480,400],
+  "ground": "sky",
+  "controls": [
+    {"var": "--c1", "label": "Picked days", "type": "color", "role": "main"},
+    {"var": "--c2", "label": "Compared days", "type": "color", "role": "accent"},
+    {"var": "--ink", "label": "Text", "type": "color"},
+    {"var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 8, "step": 1, "unit": "px"},
+    {"var": "--round", "label": "Glass corners", "type": "range", "min": 4, "max": 20, "step": 1, "unit": "px"},
+    {"key": "noun", "label": "Unit", "type": "text", "max": 16}
+  ],
+  "demo": {"toggle": ".date-window-box", "every": 2400}
+}
+-->
+<style>
+.date-window {
+  --c1: #2034cb;
+  --c2: #ff5a36;
+  --ink: #0d1a4a;
+  --frost: 2px;
+  --round: 11px;
+  --deep: color-mix(in oklab, var(--c1) 72%, #000);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  position: relative;
+  width: 480px;
+  height: 400px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.date-window-layer { position: absolute; }
+.date-window-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.date-window-shadow { left: -16px; top: 100px; width: 513px; height: 321px; }
+.date-window-slab { left: 10px; top: 105px; width: 460px; height: 279px; }
+.date-window-set { margin: 0; padding: 0; border: 0; min-width: 0; }
+.date-window-set legend, .date-window-box { position: absolute; opacity: 0; pointer-events: none; }
+.date-window-bar { position: absolute; left: 0; top: 0; width: 100%; display: flex; gap: 8px; }
+.date-window-chip { flex: 1 1 auto; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 9px; border-radius: 12px; background: #ffffffa8; box-shadow: inset 0 0 0 1px #ffffffb3; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .2s, color .2s; }
+.date-window-chip:hover { background: #fff; }
+.date-window-chip b { font-weight: 600; }
+.date-window-chip:has(:checked) { background: var(--ink); color: #fff; box-shadow: none; }
+.date-window-chip:has(:disabled) { opacity: .6; cursor: not-allowed; }
+.date-window-chip:has(:focus-visible), .date-window-dates:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.date-window-tick { width: 20px; height: 20px; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 2px var(--c2); transition: background-color .2s; }
+.date-window-tick path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset .28s var(--out); }
+.date-window-chip:has(:checked) .date-window-tick { background: var(--c2); }
+.date-window-chip:has(:checked) .date-window-tick path { stroke-dashoffset: 0; }
+.date-window-sum { position: absolute; left: 0; top: 56px; margin: 0; }
+.date-window-sum strong { display: block; font-size: 60px; line-height: 56px; font-weight: 600; letter-spacing: -.04em; }
+.date-window-dates { position: absolute; left: 0; top: 144px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 12px; border: 0; border-radius: 12px; background: #ffffffa8; box-shadow: inset 0 0 0 1px #ffffffb3; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.date-window-dates:hover { background: #fff; }
+.date-window-dates svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.date-window-than { position: absolute; right: 0; bottom: 0; margin: 0; text-align: right; transition: opacity .25s, transform .4s var(--out); }
+.date-window-than strong { display: block; font-size: 30px; line-height: 34px; font-weight: 600; letter-spacing: -.03em; }
+.date-window-than[hidden] { display: block; visibility: hidden; opacity: 0; transform: translateY(8px); }
+.date-window-tiles { position: absolute; inset: 0; width: 100%; height: 100%; }
+.date-window-tile { color: color-mix(in oklab, var(--c1) 26%, #fff); transition: color .25s calc(var(--n, 0) * 22ms); }
+.date-window-tile.is-in { color: var(--c1); }
+.date-window-tile.is-then { color: var(--c2); }
+.date-window-plane { position: absolute; left: 48.7px; top: 282px; width: 304px; height: 172px; transform-origin: 0 0; transform: matrix(.866, -.5, .866, .5, 0, 0); }
+.date-window-pane { position: absolute; left: -2px; top: -2px; width: 44px; height: 44px; box-sizing: border-box; border: 1.4px solid #fff; border-radius: var(--round); background: linear-gradient(120deg, #ffffffb3, #ffffff66 45%, #ffffff8c); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.3); backdrop-filter: blur(var(--frost)) saturate(1.3); --edge: color-mix(in oklab, color-mix(in oklab, var(--tone) 82%, var(--ink)) 38%, #ffffffd9); box-shadow: -1px 1px 0 var(--edge), -2px 2px 0 var(--edge), -3px 3px 0 var(--edge), -4px 4px 0 var(--edge), -5px 5px 0 #ffffffe6, -20px 20px 10px color-mix(in oklab, var(--tone) 40%, #0006); --tone: var(--c1); transition: transform .6s cubic-bezier(.65, 0, .35, 1), width .6s cubic-bezier(.65, 0, .35, 1), height .6s cubic-bezier(.65, 0, .35, 1), opacity .25s; }
+.date-window-pane.is-then { --tone: var(--c2); }
+.date-window-pane.is-away { opacity: 0; }
+.date-window-head, .date-window-day { position: absolute; left: 0; top: 0; width: 40px; text-align: center; font-weight: 600; }
+.date-window-head { top: -44px; line-height: 24px; font-size: 15px; }
+.date-window-day { height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 18px; font-weight: 500; cursor: pointer; touch-action: manipulation; transition: transform .45s var(--out) calc(var(--n) * 22ms); }
+.date-window-day[aria-pressed=true] { font-weight: 700; }
+.date-window-day:hover { box-shadow: inset 0 0 0 2px var(--c1); }
+.date-window-day:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) {
+  .date-window *, .date-window-tick path { transition: none; }
+}
+</style>
+
+<div class="date-window" role="group" aria-label="Filter bookings by date">
+  <div class="date-window-layer date-window-shadow"><svg viewBox="-16 100 513 321" aria-hidden="true"><defs><filter id="date-window-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="10"/></filter></defs><path d="M258.3 135c5.5-3.2 13-5 20.8-5c7.8 0 15.3 1.8 20.8 5l157.6 91c5.5 3.2 8.6 7.5 8.6 12c0 4.5-3.1 8.8-8.6 12l-235.6 136c-5.5 3.2-13 5-20.8 5c-7.7 0-15.2-1.8-20.7-5l-157.7-91c-5.5-3.2-8.6-7.5-8.6-12c0-4.5 3.1-8.8 8.6-12Z" fill="color-mix(in oklab, var(--c1) 50%, var(--deep))" fill-opacity="0.4" filter="url(#date-window-g1)"/></svg></div>
+  <div class="date-window-layer date-window-slab"><svg viewBox="10 105 460 279" aria-hidden="true"><defs><linearGradient id="date-window-g2" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 14%, #fff) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 14%, #fff) 86%, #fff)"/></linearGradient><linearGradient id="date-window-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 14%, #fff) 94%, var(--deep))"/><stop offset="0.34" stop-color="color-mix(in oklab, var(--c1) 14%, #fff)"/><stop offset="0.42" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 14%, #fff) 80%, #fff)"/><stop offset="0.52" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 14%, #fff) 82%, var(--deep))"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 14%, #fff) 66%, var(--deep))"/></linearGradient></defs><path d="M12.1 261c0-3.8 2.6-7.3 7.2-10l242.5-140c4.6-2.7 10.8-4.1 17.3-4.1c6.5 0 12.7 1.4 17.3 4.1l164.6 95c4.6 2.7 7.1 6.2 7.1 10l0 12c0 3.8-2.5 7.3-7.1 10l-242.5 140c-4.6 2.7-10.9 4.1-17.4 4.1c-6.4 0-12.7-1.4-17.3-4.1l-164.5-95c-4.6-2.7-7.2-6.2-7.2-10Z" fill="url(#date-window-g3)"/><path d="M261.8 111c4.6-2.7 10.8-4.1 17.3-4.1c6.5 0 12.7 1.4 17.3 4.1l164.6 95c4.6 2.7 7.1 6.2 7.1 10c0 3.8-2.5 7.3-7.1 10l-242.5 140c-4.6 2.7-10.9 4.1-17.4 4.1c-6.4 0-12.7-1.4-17.3-4.1l-164.5-95c-4.6-2.7-7.2-6.2-7.2-10c0-3.8 2.6-7.3 7.2-10Z" fill="url(#date-window-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></svg></div>
+  <svg class="date-window-tiles" viewBox="0 0 480 400" aria-hidden="true"><defs><linearGradient id="date-window-sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--deep)" stop-opacity="0.08"/><stop offset="0.4" stop-color="var(--deep)" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.3"/><stop offset="0.6" stop-color="var(--deep)" stop-opacity="0.2"/><stop offset="1" stop-color="var(--deep)" stop-opacity="0.38"/></linearGradient><linearGradient id="date-window-sl" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.5"/><stop offset="1" stop-color="#fff" stop-opacity="0.12"/></linearGradient><clipPath id="date-window-foot"><path d="M30.6 0c0 1.5-1 2.9-2.9 4l-20.8 12c-1.8 1.1-4.3 1.7-6.9 1.7c-2.6 0-5.1-.6-6.9-1.7l-20.8-12c-1.9-1.1-2.9-2.5-2.9-4V-400H30.6z"/></clipPath><g id="date-window-day"><path d="M-30.6 0c0-1.5 1-2.9 2.9-4l20.8-12c1.8-1.1 4.3-1.7 6.9-1.7c2.6 0 5.1 .6 6.9 1.7l20.8 12c1.9 1.1 2.9 2.5 2.9 4l0 20c0 1.5-1 2.9-2.9 4l-20.8 12c-1.8 1.1-4.3 1.7-6.9 1.7c-2.6 0-5.1-.6-6.9-1.7l-20.8-12c-1.9-1.1-2.9-2.5-2.9-4Z" fill="currentColor"/><path d="M30.6 0c0 1.5-1 2.9-2.9 4l-20.8 12c-1.8 1.1-4.3 1.7-6.9 1.7c-2.6 0-5.1-.6-6.9-1.7l-20.8-12c-1.9-1.1-2.9-2.5-2.9-4l0 20c0 1.5 1 2.9 2.9 4l20.8 12c1.8 1.1 4.3 1.7 6.9 1.7c2.6 0 5.1-.6 6.9-1.7l20.8-12c1.9-1.1 2.9-2.5 2.9-4Z" fill="url(#date-window-sw)"/><path d="M-6.9-16c1.8-1.1 4.3-1.7 6.9-1.7c2.6 0 5.1 .6 6.9 1.7l20.8 12c1.9 1.1 2.9 2.5 2.9 4c0 1.5-1 2.9-2.9 4l-20.8 12c-1.8 1.1-4.3 1.7-6.9 1.7c-2.6 0-5.1-.6-6.9-1.7l-20.8-12c-1.9-1.1-2.9-2.5-2.9-4c0-1.5 1-2.9 2.9-4Z" fill="url(#date-window-sl)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></g></defs></svg>
+  <fieldset class="date-window-set date-window-bar"><legend>Dates</legend>
+    <label class="date-window-chip"><input class="date-window-box" type="radio" name="date-window" value="15-21" checked>This week<b></b></label>
+    <label class="date-window-chip"><input class="date-window-box" type="radio" name="date-window" value="20-21">Weekend<b></b></label>
+    <label class="date-window-chip"><input class="date-window-box" type="radio" name="date-window" value="15-28">Two weeks<b></b></label>
+    <label class="date-window-chip"><input class="date-window-box date-window-compare" type="checkbox" checked><svg class="date-window-tick" viewBox="-3 -3 20 20" aria-hidden="true"><path d="M2 7.5l3.6 3.5l6.4-7.5"/></svg>Compare</label>
+  </fieldset>
+  <p class="date-window-sum" role="status"><strong></strong> <span data-edit="noun">nights booked</span></p>
+  <button class="date-window-dates" type="button"><span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg></button>
+  <p class="date-window-than"><strong></strong> <span></span></p>
+  <div class="date-window-plane"></div>
+</div>
+
+<script>
+document.querySelectorAll('.date-window').forEach(root => {
+  // Rooms booked on each night of February 2026, which starts on a Sunday and fills four weeks exactly.
+  const booked = [1, 2, 2, 3, 3, 5, 6, 2, 1, 2, 3, 4, 6, 6, 4, 2, 3, 3, 4, 5, 6, 2, 2, 1, 3, 4, 6, 5];
+  const MONTH = 'Feb', LAST = booked.length, CELL = 44;
+  const $ = name => root.querySelector('.date-window-' + name), all = name => [...root.querySelectorAll('.date-window-' + name)];
+  const plane = $('plane'), compare = $('compare'), dates = $('dates'), than = $('than'), presets = [...root.querySelectorAll('[type=radio]')];
+  const high = day => 2 + booked[day - 1] * 2, col = day => (day - 1) % 7, week = day => Math.floor((day - 1) / 7);
+  const sum = (from, to) => booked.slice(from - 1, to).reduce((a, b) => a + b, 0);
+  const named = (from, to) => from === 1 && to === LAST ? 'All of ' + MONTH : from === to ? MONTH + ' ' + from : `${MONTH} ${from} to ${to}`;
+  const days = booked.map((_, i) => i + 1);
+
+  // The tiles, back to front, then the glass, then the numbers people press.
+  $('tiles').innerHTML += [...days].sort((a, b) => (week(a) - col(a)) - (week(b) - col(b))).map(day => {
+    const x = week(day) * CELL + 22, y = 308 - col(day) * CELL - 22;
+    return `<g transform="translate(${(312 + (x - y) * .866).toFixed(1)} ${128 + (x + y) / 2})"><g clip-path="url(#date-window-foot)"><use class="date-window-tile" data-day="${day}" href="#date-window-day" y="${-high(day)}"/></g></g>`;
+  }).join('');
+  plane.innerHTML = [...'SMTWTFS'].map((d, i) => `<span class="date-window-head" aria-hidden="true" style="left: ${i * CELL}px">${d}</span>`).join('') +
+    '<i class="date-window-pane is-then is-away"></i>'.repeat(3) + '<i class="date-window-pane is-away"></i>'.repeat(3) +
+    days.map(day => `<button class="date-window-day" type="button" data-day="${day}" aria-label="${MONTH} ${day}, ${booked[day - 1]} rooms booked" style="--n: ${col(day)}">${day}</button>`).join('');
+  const tiles = all('tile'), buttons = all('day').filter(b => b.dataset.day), panes = all('pane');
+
+  // A run of days as at most three rectangles: the first part of a week, whole weeks, the last part.
+  const boxes = (from, to) => {
+    const out = [];
+    for (let day = from; day <= to;) {
+      const whole = !col(day) && to - day >= 6, end = whole ? day - 1 + Math.floor((to - day + 1) / 7) * 7 : Math.min(to, day + 6 - col(day));
+      out.push([col(day), week(day), col(end) - col(day) + 1, week(end) - week(day) + 1]); day = end + 1;
+    }
+    return out;
+  };
+  const lay = (set, list, z) => set.forEach((pane, i) => {
+    const [x, y, w, h] = list[Math.min(i, list.length - 1)] || [0, 0, 1, 1];
+    pane.classList.toggle('is-away', i >= list.length);
+    if (!list.length) return;
+    pane.style.transform = `translate(${x * CELL + z}px, ${y * CELL - z}px)`; pane.style.width = w * CELL + 'px'; pane.style.height = h * CELL + 'px';
+  });
+  let range = [15, 21], undo = null, open = 0, down = 0, dragged = false;
+  const show = () => {
+    const [from, to] = range, back = Math.ceil((to - from + 1) / 7) * 7, can = from > back, on = can && compare.checked;
+    const inside = day => day >= from && day <= to, then = day => on && inside(day + back);
+    const now = sum(from, to), gap = on ? now - sum(from - back, to - back) : 0;
+    $('sum').firstChild.textContent = now;
+    dates.firstChild.textContent = open ? `${MONTH} ${open} to \u2026` : named(from, to);
+    dates.setAttribute('aria-label', undo ? 'Go back to ' + named(...undo) : named(from, to) + (to - from + 1 < LAST ? ', remove' : ''));
+    dates.querySelector('path').setAttribute('d', undo ? 'M3 6.5h6.500a3.500 3.500 0 0 1 0 7H6M6 3.500l-3 3 3 3' : to - from + 1 < LAST ? 'M4 4l8 8M12 4l-8 8' : 'M4 8h8');
+    compare.disabled = !can;
+    if (on) { than.firstChild.textContent = gap ? Math.abs(gap) + (gap > 0 ? ' more' : ' fewer') : 'The same'; than.lastChild.textContent = (gap ? 'than ' : 'as ') + named(from - back, to - back); }
+    than.hidden = !on;
+    presets.forEach(p => { const [a, b] = p.value.split('-').map(Number); p.checked = a === from && b === to; p.parentNode.querySelector('b').textContent = sum(a, b); });
+    lay(panes.slice(0, 3), on ? boxes(from - back, to - back) : [], 18);
+    lay(panes.slice(3), boxes(from, to), 18);
+    tiles.forEach(tile => { const day = +tile.dataset.day; tile.style.setProperty('--n', col(day)); tile.classList.toggle('is-in', inside(day)); tile.classList.toggle('is-then', then(day)); });
+    buttons.forEach((button, i) => {
+      const day = i + 1, up = inside(day) || then(day) ? 18 : high(day);
+      button.setAttribute('aria-pressed', inside(day));
+      button.style.transform = `translate(${col(day) * CELL + up}px, ${week(day) * CELL - up}px)`;
+      button.tabIndex = day === focus ? 0 : -1;
+    });
+  };
+  let focus = 15;
+  const pick = (a, b) => { range = [Math.min(a, b), Math.max(a, b)]; undo = null; show(); };
+  root.addEventListener('change', e => { if (e.target === compare) show(); else { open = 0; pick(...e.target.value.split('-').map(Number)); } });
+  dates.addEventListener('click', () => { open = 0; if (undo) { range = undo; undo = null; } else if (range[1] - range[0] + 1 < LAST) { undo = range; range = [1, LAST]; } show(); });
+  // Press one day for the start and another for the end, or drag from one to the other.
+  const dayOf = e => { const b = e.target.closest('[data-day]'); return b ? +b.dataset.day : 0; };
+  // A finger only presses: a drag there would fight with scrolling the page.
+  plane.addEventListener('pointerdown', e => { down = e.pointerType === 'touch' ? 0 : dayOf(e); dragged = false; });
+  plane.addEventListener('pointerover', e => {
+    const day = dayOf(e); if (e.buttons !== 1) down = 0;
+    if (down && day && (day !== down || dragged)) { dragged = true; open = 0; pick(down, day); }
+  });
+  plane.addEventListener('click', e => { const day = dayOf(e); if (!day || dragged && e.detail) return; const start = open; open = start ? 0 : day; focus = day; pick(start || day, day); });
+  plane.addEventListener('keydown', e => {
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key]; if (!step) return;
+    e.preventDefault(); const next = focus + step; if (next < 1 || next > LAST) return;
+    buttons[focus - 1].tabIndex = -1; focus = next; buttons[focus - 1].tabIndex = 0; buttons[focus - 1].focus();
+  });
+  show();
+});
+</script>

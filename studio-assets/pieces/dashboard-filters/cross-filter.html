@@ -1,0 +1,216 @@
+<!--
+{
+  "name": "Repair crossings",
+  "about": "Two isometric charts on one sheet of glass, where pressing a column in one refilters the other.",
+  "motion": "Pressed rows light up under the frosted glass, and the bars inside the other chart sink or rise to what is left.",
+  "notes": ["The glass columns keep the full total, so the share that is left is always seen against it.", "Every column is a real button lying on the floor plane, with its count worked out from the small table in the script.", "Several days or repairs can be held at once. Clear offers an undo."],
+  "tags": ["filter", "cross filter", "dashboard", "chart", "isometric", "glass", "bars", "chips"],
+  "size": "l",
+  "frame": [540, 436],
+  "ground": "cobalt",
+  "controls": [
+    { "var": "--c1", "label": "Glass", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Bars and light", "type": "color", "role": "accent" },
+    { "var": "--ink", "label": "Text", "type": "color" },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 20, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "max": 20 }
+  ],
+  "demo": {
+    "click": ".cross-filter-clear, .cross-filter-day[data-n=\"4\"], .cross-filter-day[data-n=\"5\"], .cross-filter-kind[data-n=\"5\"]",
+    "every": 2300
+  }
+}
+-->
+<style>
+.cross-filter {
+  --c1: #2b45e6;
+  --c2: #ffdf8e;
+  --ink: #ffffff;
+  --frost: 9px;
+  --speed: 1;
+  position: relative;
+  width: 540px;
+  height: 436px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 20px;
+}
+.cross-filter-bar { position: absolute; z-index: 1; left: 14px; right: 14px; top: 0; height: 36px; display: flex; align-items: center; gap: 8px; }
+.cross-filter-title { margin-right: 4px; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.cross-filter-chip, .cross-filter-clear, .cross-filter-pick { border: 0; font: inherit; cursor: pointer; }
+.cross-filter-chip { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 12px; font-weight: 600; color: #121211; background: var(--c2); }
+.cross-filter-chip svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.cross-filter-clear { height: 36px; margin-left: auto; padding: 0 14px; border-radius: 12px; font-weight: 600; color: inherit; background: color-mix(in srgb, currentColor 18%, transparent); }
+.cross-filter [hidden] { display: none; }
+.cross-filter-layer { position: absolute; }
+.cross-filter-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cross-filter-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.cross-filter-shadow { left: -13px; top: 110px; width: 566px; height: 358px; }
+.cross-filter-deck { left: 0px; top: 110px; width: 540px; height: 328px; }
+.cross-filter-pane { left: 12px; top: 96px; width: 516px; height: 310px; }
+.cross-filter-pane i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 516 310'%3E%3Cpath d='M2 150C2 144.7 5.6 139.7 12 136L233.8 8C240.2 4.3 248.9 2.2 258 2.2L258 2.2C267.1 2.2 275.8 4.3 282.2 8L504 136C510.4 139.7 514 144.7 514 150L514 160C514 165.3 510.4 170.3 504 174L282.2 302C275.8 305.7 267.1 307.8 258 307.8L258 307.8C248.9 307.8 240.2 305.7 233.8 302L12 174C5.6 170.3 2 165.3 2 160Z'/%3E%3C/svg%3E"); }
+.cross-filter-floor { position: absolute; left: 270px; top: 90px; width: 312px; height: 312px; transform-origin: 0 0; transform: matrix(.866, .5, -.866, .5, 0, 0); }
+.cross-filter-lights { top: 94px; }
+.cross-filter-lights i { position: absolute; left: calc(86px + var(--i) * 36px); top: 8px; width: 32px; height: 296px; border-radius: 12px; background: linear-gradient(var(--c2) 38%, transparent 72%); opacity: 0; transform: scaleY(.1); transform-origin: 0 0; transition: transform calc(.7s / var(--speed)) cubic-bezier(.22, 1, .36, 1), opacity calc(.25s / var(--speed)); }
+.cross-filter-lights .cross-filter-across { left: 8px; top: calc(86px + var(--i) * 36px); width: 296px; height: 32px; background: linear-gradient(90deg, var(--c2) 46%, transparent 76%); transform: scaleX(.1); }
+.cross-filter-lights .is-on { opacity: .9; transform: none; }
+.cross-filter-pick { position: absolute; padding: 0; border-radius: 12px; color: inherit; background: none; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; transition: background-color .2s; }
+.cross-filter-pick b { font-weight: 700; }
+.cross-filter-day { left: calc(85px + var(--i) * 36px); top: 8px; width: 34px; height: 76px; padding-top: 36px; display: grid; justify-items: center; }
+.cross-filter-kind { left: 8px; top: calc(85px + var(--i) * 36px); width: 124px; height: 34px; padding: 0 12px 0 40px; display: flex; align-items: center; justify-content: space-between; }
+.cross-filter-pick:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.cross-filter-pick[aria-pressed="true"] { color: #121211; background: color-mix(in srgb, var(--c2) 92%, transparent); }
+.cross-filter-pick[aria-disabled="true"] { cursor: default; color: color-mix(in srgb, var(--ink) 74%, transparent); text-decoration: line-through; background: none; }
+.cross-filter-pick[aria-disabled="true"] b { font-weight: 500; }
+.cross-filter :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.cross-filter-pick:focus-visible { outline-offset: -3px; }
+.cross-filter-sum { position: absolute; right: 24px; bottom: 24px; margin: 0; display: grid; justify-items: end; }
+.cross-filter-sum b { font-size: 136px; line-height: 112px; font-weight: 700; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.cross-filter-sum span { font-size: 24px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.cross-filter-cols { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.cross-filter-col { cursor: pointer; pointer-events: auto; }
+.cross-filter-rise { transition: transform calc(.8s / var(--speed)) cubic-bezier(.3, 1.35, .5, 1) calc(var(--i) * 28ms); }
+.cross-filter-rise { --k: var(--c2); }
+.cross-filter-col.is-dim .cross-filter-rise { --k: color-mix(in oklab, var(--c1) 58%, #fff); }
+.cross-filter-say { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+@supports (color: oklch(from red l c h)) { /* readable on any color you choose */
+  .cross-filter-chip, .cross-filter-pick[aria-pressed="true"] { color: oklch(from var(--c2) clamp(.16, (.62 - l) * 1000, 1) 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cross-filter *, .cross-filter-lights i { transition: none; }
+}
+</style>
+
+<div class="cross-filter" role="group" aria-label="Repairs this week">
+  <div class="cross-filter-bar">
+    <strong class="cross-filter-title" data-edit="title">Repairs this week</strong>
+    <button class="cross-filter-chip" type="button" hidden><span></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+    <button class="cross-filter-chip" type="button" hidden><span></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+    <button class="cross-filter-clear" type="button" hidden>Clear</button>
+  </div>
+  <div class="cross-filter-layer cross-filter-shadow"><svg viewBox="-13 110 566 358" aria-hidden="true"><defs><filter id="cross-filter-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="12"/></filter></defs><path d="M244 153C250.9 149 260.3 146.8 270 146.8L270 146.8C279.7 146.8 289.1 149 296 153L505.6 274C512.4 278 516.3 283.4 516.3 289L516.3 289C516.3 294.6 512.4 300 505.6 304L296 425C289.1 429 279.7 431.2 270 431.2L270 431.2C260.3 431.2 250.9 429 244 425L34.4 304C27.6 300 23.7 294.6 23.7 289L23.7 289C23.7 283.4 27.6 278 34.4 274Z" fill="color-mix(in oklab, var(--c1) 34%, #000)" fill-opacity=".6" filter="url(#cross-filter-g1)"/></svg></div>
+  <div class="cross-filter-layer cross-filter-deck"><svg viewBox="0 110 540 328" aria-hidden="true"><defs><linearGradient id="cross-filter-w"><stop stop-color="#000" stop-opacity=".05"/><stop offset=".41" stop-color="#000" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".26"/><stop offset=".6" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient><linearGradient id="cross-filter-l" x1=".1" y1="0" x2=".85" y2="1"><stop stop-color="#fff" stop-opacity=".46"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient></defs><g style="--k:color-mix(in oklab, var(--c1) 46%, #0a0d2c)"><g fill="var(--k)"><path id="cross-filter-g2" d="M14 270A34.3 19.8 0 0 1 24 256L245.8 128A34.3 19.8 0 0 1 294.2 128L516 256A34.3 19.8 0 0 1 526 270L526 278A34.3 19.8 0 0 1 516 292L294.2 420A34.3 19.8 0 0 1 245.8 420L24 292A34.3 19.8 0 0 1 14 278Z"/></g><use href="#cross-filter-g2" fill="url(#cross-filter-w)"/><g fill="var(--k)"><path id="cross-filter-g3" d="M294.2 128L516 256A34.3 19.8 0 0 1 516 284L294.2 412A34.3 19.8 0 0 1 245.8 412L24 284A34.3 19.8 0 0 1 24 256L245.8 128A34.3 19.8 0 0 1 294.2 128Z"/></g><use href="#cross-filter-g3" fill="url(#cross-filter-l)" stroke="#fff" stroke-opacity=".28" stroke-width=".9"/></g></svg></div>
+  <div class="cross-filter-floor cross-filter-lights" aria-hidden="true"><i style="--i: 0"></i><i style="--i: 1"></i><i style="--i: 2"></i><i style="--i: 3"></i><i style="--i: 4"></i><i style="--i: 5"></i><i class="cross-filter-across" style="--i: 0"></i><i class="cross-filter-across" style="--i: 1"></i><i class="cross-filter-across" style="--i: 2"></i><i class="cross-filter-across" style="--i: 3"></i><i class="cross-filter-across" style="--i: 4"></i><i class="cross-filter-across" style="--i: 5"></i></div>
+  <div class="cross-filter-layer cross-filter-pane"><i></i><svg viewBox="12 96 516 310" aria-hidden="true"><defs><linearGradient id="cross-filter-g5" x1=".12" y1="0" x2=".82" y2="1"><stop stop-color="#fff" stop-opacity=".7"/><stop offset=".45" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity=".28"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity=".3"/></linearGradient><linearGradient id="cross-filter-g6" x1="0" y1="0" x2="1" y2="0"><stop stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity=".6"/><stop offset=".4" stop-color="color-mix(in oklab, var(--c1) 58%, #fff)" stop-opacity=".66"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset=".58" stop-color="color-mix(in oklab, var(--c1) 92%, #fff)" stop-opacity=".6"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 84%, #000)" stop-opacity=".55"/></linearGradient><linearGradient id="cross-filter-g7" x1="0" y1="0" x2="1" y2=".7"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient><linearGradient id="cross-filter-g8" x1="0" y1="0" x2="1" y2="0"><stop stop-color="var(--c1)" stop-opacity=".15"/><stop offset=".5" stop-color="color-mix(in oklab, var(--c1) 78%, #000)" stop-opacity=".5"/><stop offset="1" stop-color="var(--c1)" stop-opacity=".2"/></linearGradient></defs><path d="M526 246C526 251.3 522.4 256.3 516 260L294.2 388C287.8 391.7 279.1 393.8 270 393.8L270 393.8C260.9 393.8 252.2 391.7 245.8 388L24 260C17.6 256.3 14 251.3 14 246L14 256C14 261.3 17.6 266.3 24 270L245.8 398C252.2 401.7 260.9 403.8 270 403.8L270 403.8C279.1 403.8 287.8 401.7 294.2 398L516 270C522.4 266.3 526 261.3 526 256Z" fill="url(#cross-filter-g6)"/><path d="M245.8 104C252.2 100.3 260.9 98.2 270 98.2L270 98.2C279.1 98.2 287.8 100.3 294.2 104L516 232C522.4 235.7 526 240.7 526 246L526 246C526 251.3 522.4 256.3 516 260L294.2 388C287.8 391.7 279.1 393.8 270 393.8L270 393.8C260.9 393.8 252.2 391.7 245.8 388L24 260C17.6 256.3 14 251.3 14 246L14 246C14 240.7 17.6 235.7 24 232Z" fill="url(#cross-filter-g5)"/><g fill="none"><path d="M526 256C526 261.3 522.4 266.3 516 270L294.2 398C287.8 401.7 279.1 403.8 270 403.8L270 403.8C260.9 403.8 252.2 401.7 245.8 398L24 270C17.6 266.3 14 261.3 14 256" stroke="url(#cross-filter-g8)"/><path d="M526 246C526 251.3 522.4 256.3 516 260L294.2 388C287.8 391.7 279.1 393.8 270 393.8L270 393.8C260.9 393.8 252.2 391.7 245.8 388L24 260C17.6 256.3 14 251.3 14 246" stroke="#fff" stroke-opacity=".8"/><path d="M245.8 104C252.2 100.3 260.9 98.2 270 98.2L270 98.2C279.1 98.2 287.8 100.3 294.2 104L516 232C522.4 235.7 526 240.7 526 246L526 246C526 251.3 522.4 256.3 516 260L294.2 388C287.8 391.7 279.1 393.8 270 393.8L270 393.8C260.9 393.8 252.2 391.7 245.8 388L24 260C17.6 256.3 14 251.3 14 246L14 246C14 240.7 17.6 235.7 24 232Z" stroke="url(#cross-filter-g7)" stroke-width="1.3"/></g></svg></div>
+  <div class="cross-filter-floor">
+    <div class="cross-filter-axis" role="group" aria-label="Day">
+      <button class="cross-filter-pick cross-filter-day" type="button" data-n="0" aria-pressed="false" style="--i: 0"><span>Mon</span><b>7</b></button>
+      <button class="cross-filter-pick cross-filter-day" type="button" data-n="1" aria-pressed="false" style="--i: 1"><span>Tue</span><b>6</b></button>
+      <button class="cross-filter-pick cross-filter-day" type="button" data-n="2" aria-pressed="false" style="--i: 2"><span>Wed</span><b>5</b></button>
+      <button class="cross-filter-pick cross-filter-day" type="button" data-n="3" aria-pressed="false" style="--i: 3"><span>Thu</span><b>5</b></button>
+      <button class="cross-filter-pick cross-filter-day" type="button" data-n="4" aria-pressed="false" style="--i: 4"><span>Fri</span><b>11</b></button>
+      <button class="cross-filter-pick cross-filter-day" type="button" data-n="5" aria-pressed="false" style="--i: 5"><span>Sat</span><b>13</b></button>
+    </div>
+    <div class="cross-filter-axis" role="group" aria-label="Repair">
+      <button class="cross-filter-pick cross-filter-kind" type="button" data-n="0" aria-pressed="false" style="--i: 0"><span>Flats</span><b>10</b></button>
+      <button class="cross-filter-pick cross-filter-kind" type="button" data-n="1" aria-pressed="false" style="--i: 1"><span>Brakes</span><b>8</b></button>
+      <button class="cross-filter-pick cross-filter-kind" type="button" data-n="2" aria-pressed="false" style="--i: 2"><span>Gears</span><b>8</b></button>
+      <button class="cross-filter-pick cross-filter-kind" type="button" data-n="3" aria-pressed="false" style="--i: 3"><span>Chains</span><b>6</b></button>
+      <button class="cross-filter-pick cross-filter-kind" type="button" data-n="4" aria-pressed="false" style="--i: 4"><span>Wheels</span><b>4</b></button>
+      <button class="cross-filter-pick cross-filter-kind" type="button" data-n="5" aria-pressed="false" style="--i: 5"><span>Tuning</span><b>11</b></button>
+    </div>
+    <p class="cross-filter-sum" aria-hidden="true"><b>47</b><span>of 47 jobs</span></p>
+  </div>
+  <svg class="cross-filter-cols" viewBox="0 0 540 436" aria-hidden="true">
+    <defs>
+      <linearGradient id="cross-filter-tube"><stop stop-color="#fff" stop-opacity=".34"/><stop offset=".42" stop-color="#fff" stop-opacity=".1"/><stop offset=".5" stop-color="#fff" stop-opacity=".8"/><stop offset=".58" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".24"/></linearGradient>
+      <clipPath id="cross-filter-in"><path d="M-15.4-200a6.7 3.9 0 0 1 2-2.7l8.6-5a6.7 3.9 0 0 1 9.6 0l8.6 5a6.7 3.9 0 0 1 2 2.7v200a6.7 3.9 0 0 1 -2 2.8l-8.6 5a6.7 3.9 0 0 1 -9.6 0l-8.6-5a6.7 3.9 0 0 1 -2-2.8z"/></clipPath>
+      <g id="cross-filter-fill"><path fill="var(--k)" d="M-15.4 -112a6.7 3.9 0 0 1 2-2.7l8.6-5a6.7 3.9 0 0 1 9.6 0l8.6 5a6.7 3.9 0 0 1 2 2.7v112a6.7 3.9 0 0 1 -2 2.8l-8.6 5a6.7 3.9 0 0 1 -9.6 0l-8.6-5a6.7 3.9 0 0 1 -2-2.8z"/><path fill="url(#cross-filter-w)" d="M-15.4 -112a6.7 3.9 0 0 1 2-2.7l8.6-5a6.7 3.9 0 0 1 9.6 0l8.6 5a6.7 3.9 0 0 1 2 2.7v112a6.7 3.9 0 0 1 -2 2.8l-8.6 5a6.7 3.9 0 0 1 -9.6 0l-8.6-5a6.7 3.9 0 0 1 -2-2.8z"/><path fill="var(--k)" d="M-15.4 -112a6.7 3.9 0 0 1 2-2.7l8.6-5a6.7 3.9 0 0 1 9.6 0l8.6 5a6.7 3.9 0 0 1 2 2.7a6.7 3.9 0 0 1 -2 2.8l-8.6 5a6.7 3.9 0 0 1 -9.6 0l-8.6-5a6.7 3.9 0 0 1 -2-2.8z"/><path fill="url(#cross-filter-l)" d="M-15.4 -112a6.7 3.9 0 0 1 2-2.7l8.6-5a6.7 3.9 0 0 1 9.6 0l8.6 5a6.7 3.9 0 0 1 2 2.7a6.7 3.9 0 0 1 -2 2.8l-8.6 5a6.7 3.9 0 0 1 -9.6 0l-8.6-5a6.7 3.9 0 0 1 -2-2.8z"/></g>
+    </defs>
+  </svg>
+  <p class="cross-filter-say" role="status"></p>
+</div>
+
+<script>
+document.querySelectorAll('.cross-filter').forEach(root => {
+  // Your data: how many repairs of each kind are booked, Monday to Saturday.
+  const jobs = [
+    [1, 2, 1, 1, 2, 3], // Flats
+    [2, 1, 0, 2, 1, 2], // Brakes
+    [1, 1, 2, 1, 2, 1], // Gears
+    [0, 1, 1, 0, 2, 2], // Chains
+    [1, 0, 1, 0, 1, 1], // Wheels
+    [2, 1, 0, 1, 3, 4] // Tuning
+  ];
+  const long = [['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], null];
+  const unit = 8, $ = name => root.querySelector('.cross-filter-' + name), $$ = name => [...root.querySelectorAll('.cross-filter-' + name)];
+  const axes = [$$('day'), $$('kind')], lights = $$('lights i'), chips = $$('chip'), clear = $('clear'), cols = $('cols');
+  const names = axes.map(set => set.map(b => b.firstChild.textContent));
+  // What is held at the start: Friday and Saturday, and tuning. Leave both sets empty to open on everything.
+  let on = [new Set([4, 5]), new Set([5])], before = null;
+  const cell = (axis, i, j) => axis ? jobs[i][j] : jobs[j][i];
+  // How many jobs one day or kind would give, with the other chart's filter applied.
+  const count = (axis, i, other = on[1 - axis]) => [0, 1, 2, 3, 4, 5].reduce((sum, j) => sum + (!other.size || other.has(j) ? cell(axis, i, j) : 0), 0);
+  const none = new Set();
+
+  // Glass columns, as tall as the week's total, with a solid bar inside for what is left.
+  const draw = (tag, attrs, into) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return into.appendChild(n); };
+  const top = 'a9.8 5.7 0 0 1 2.9-4l10.4-6a9.8 5.7 0 0 1 13.8 0l10.4 6a9.8 5.7 0 0 1 2.9 4', foot = 'a9.8 5.7 0 0 1 -2.9 4l-10.4 6a9.8 5.7 0 0 1 -13.8 0l-10.4-6a9.8 5.7 0 0 1 -2.9-4';
+  const bars = axes.map((set, axis) => set.map((button, i) => {
+    const high = count(axis, i, none) * unit + 4, a = 102 + i * 36, x = 270 + (axis ? 26 - a : a - 26) * .866, y = 90 + (a + 26) / 2;
+    const col = draw('g', { class: 'cross-filter-col', transform: `translate(${x.toFixed(1)} ${y})` }, cols);
+    const hull = `M-20.2 ${-high}${top}v${high}${foot}z`, lid = `M-20.2 ${-high}${top}${foot}z`;
+    draw('path', { d: `M-20.2 0${top}${foot}z`, fill: '#000', 'fill-opacity': .16 }, col);
+    const rise = draw('g', { class: 'cross-filter-rise', style: '--i:' + i }, draw('g', { 'clip-path': 'url(#cross-filter-in)' }, col));
+    draw('use', { href: '#cross-filter-fill' }, rise);
+    draw('path', { d: hull, fill: 'url(#cross-filter-tube)' }, col);
+    draw('path', { d: hull, fill: 'none', stroke: '#fff', 'stroke-opacity': .5 }, col);
+    draw('path', { d: lid, fill: '#fff', 'fill-opacity': .22, stroke: '#fff', 'stroke-opacity': .95, 'stroke-width': 1.2 }, col);
+    col.addEventListener('click', () => button.click());
+    return { col, rise };
+  }));
+
+  const show = () => {
+    const total = jobs.flat().reduce((a, b) => a + b);
+    const shown = jobs.reduce((sum, row, k) => sum + (!on[1].size || on[1].has(k) ? row.reduce((s, n, d) => s + (!on[0].size || on[0].has(d) ? n : 0), 0) : 0), 0);
+    axes.forEach((set, axis) => set.forEach((button, i) => {
+      const n = count(axis, i), held = on[axis].has(i);
+      button.lastChild.textContent = n;
+      button.setAttribute('aria-pressed', held);
+      button.setAttribute('aria-disabled', !n && !held);
+      button.setAttribute('aria-label', `${(long[axis] || names[axis])[i]}, ${n} jobs`);
+      lights[axis * 6 + i].classList.toggle('is-on', held);
+      bars[axis][i].col.classList.toggle('is-dim', on[axis].size > 0 && !held);
+      bars[axis][i].rise.style.transform = `translateY(${112 - (n ? n * unit : -26)}px)`;
+    }));
+    const picked = on.map((set, axis) => [...set].sort().map(i => names[axis][i]));
+    chips.forEach((chip, axis) => {
+      const list = picked[axis]; chip.hidden = !list.length;
+      chip.firstChild.textContent = list.length > 2 ? list.length + (axis ? ' repairs' : ' days') : list.join(', ');
+      chip.setAttribute('aria-label', 'Remove ' + list.join(', '));
+    });
+    const active = on[0].size + on[1].size;
+    clear.hidden = !active && !before;
+    clear.textContent = active ? 'Clear' : 'Undo';
+    $('sum').firstChild.textContent = shown;
+    $('sum').lastChild.textContent = `of ${total} jobs`;
+    const words = `${shown} of ${total} jobs` + (active ? ': ' + picked.flat().join(', ') : '');
+    if ($('say').textContent !== words) $('say').textContent = words;
+  };
+  axes.forEach((set, axis) => {
+    set.forEach((button, i) => {
+      button.addEventListener('click', () => {
+        if (button.getAttribute('aria-disabled') === 'true') return;
+        if (!on[axis].delete(i)) on[axis].add(i);
+        before = null; show();
+      });
+      button.addEventListener('keydown', event => {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (!step) return;
+        event.preventDefault(); set[(i + step + 6) % 6].focus();
+      });
+    });
+    chips[axis].addEventListener('click', () => {
+      on[axis].clear(); show();
+      (on[1 - axis].size ? chips[1 - axis] : set[0]).focus({ preventScroll: true });
+    });
+  });
+  clear.addEventListener('click', () => {
+    if (before) { on = before; before = null; } else if (on[0].size + on[1].size) { before = on; on = [new Set(), new Set()]; }
+    show();
+  });
+  show();
+});
+</script>

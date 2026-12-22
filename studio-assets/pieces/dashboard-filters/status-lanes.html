@@ -1,0 +1,189 @@
+<!--
+{
+  "name": "Status lanes",
+  "about": "A status filter where each choice is an isometric lane carrying its own orders.",
+  "motion": "Orders ride out of the glass hood and close up in line, or roll back into it when their lane is switched off.",
+  "notes": ["Orders due today are the solid boxes, in the same color as the count on the Today chip.", "Each lane is a real checkbox label lying on the floor plane, so the whole lane is the target.", "Counts are worked out from the list of orders in the script."],
+  "tags": ["filter", "status", "orders", "dashboard", "isometric", "glass", "checkbox", "kanban"],
+  "size": "w",
+  "frame": [517, 208],
+  "ground": "plum",
+  "controls": [
+    { "var": "--c1", "label": "Lanes", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Orders", "type": "color", "role": "accent" },
+    { "var": "--ink", "label": "Text", "type": "color" },
+    { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 12, "step": 1, "unit": "px" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "click": ".status-lanes-box[value=\"3\"], .status-lanes-box[value=\"1\"], .status-lanes-today",
+    "every": 2400
+  }
+}
+-->
+<style>
+.status-lanes {
+  --c1: #ffb3a8;
+  --c2: #e8a317;
+  --ink: #fff3ee;
+  --frost: 4px;
+  --speed: 1;
+  position: relative;
+  width: 517px;
+  height: 208px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 20px;
+}
+.status-lanes-defs { position: absolute; width: 0; height: 0; }
+.status-lanes-lane { position: absolute; top: 0; width: 242px; height: 208px; pointer-events: none; }
+.status-lanes-art { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.status-lanes-under { --k: color-mix(in oklab, var(--c1) 26%, #2c0a1e); }
+.status-lanes-lift { position: absolute; inset: 0; transition: transform calc(.5s / var(--speed)) cubic-bezier(.3, 1.5, .5, 1); }
+.status-lanes-lift:has(.status-lanes-box:not(:checked)) { transform: translateY(9px); }
+.status-lanes-top { --k: var(--c1); }
+.status-lanes-lift:has(.status-lanes-box:not(:checked)) .status-lanes-top { --k: color-mix(in oklab, var(--c1) 34%, #3a0f27); }
+.status-lanes-cakes use { --k: var(--c2); transition: transform calc(.75s / var(--speed)) cubic-bezier(.65, 0, .35, 1) var(--wait), opacity calc(.2s / var(--speed)) var(--wait); }
+.status-lanes-cakes .is-later { --k: color-mix(in oklab, var(--c2) 34%, #fff); }
+.status-lanes-cakes .is-away { opacity: 0; transition-delay: var(--wait), calc(var(--wait) + .5s / var(--speed)); }
+.status-lanes-label { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 232px; height: 44px; padding: 4px 12px; display: grid; grid-template-columns: 18px auto 1fr; column-gap: 7px; align-content: center; align-items: center; color: #1b0813; border-radius: 12px; cursor: pointer; pointer-events: auto; transform-origin: 0 0; transform: matrix(.866, -.5, .866, .5, 1, 164); }
+.status-lanes-label b { font-size: 17px; line-height: 18px; font-weight: 700; letter-spacing: -.01em; }
+.status-lanes-label span { grid-column: 2; font-size: 15px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.status-lanes-label .status-lanes-tick { grid-row: 1 / 3; }
+.status-lanes-lift:has(.status-lanes-box:not(:checked)) .status-lanes-label { color: var(--ink); }
+.status-lanes-label:has(:disabled) { cursor: default; text-decoration: line-through; }
+.status-lanes-tick { box-sizing: border-box; display: grid; place-items: center; width: 18px; height: 18px; border: 2px solid currentColor; border-radius: 6px; }
+.status-lanes-tick svg { width: 16px; height: 16px; margin: -1px; fill: none; stroke: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.status-lanes :checked + .status-lanes-tick { background: #1b0813; border-color: #1b0813; }
+.status-lanes :checked + .status-lanes-tick svg { stroke: #fff; }
+.status-lanes-box, .status-lanes-today { position: absolute; opacity: 0; pointer-events: none; }
+.status-lanes :focus-visible, .status-lanes-label:has(:focus-visible), .status-lanes-chip:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.status-lanes-sum { position: absolute; left: 0; top: 0; margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+.status-lanes-sum b { display: block; font-size: 44px; line-height: 40px; font-weight: 700; letter-spacing: -.03em; }
+.status-lanes-chip, .status-lanes-all { position: absolute; right: 0; bottom: 0; box-sizing: border-box; height: 40px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; }
+.status-lanes-chip { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 11px; background: color-mix(in oklab, var(--ink) 18%, transparent); }
+.status-lanes-chip b { font-weight: 600; }
+.status-lanes-chip span { display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: 5px; color: #1b0813; background: var(--c2); font-variant-numeric: tabular-nums; }
+.status-lanes-chip:has(:checked) { color: #1b0813; background: var(--c1); }
+.status-lanes-all { left: 0; top: 66px; right: auto; bottom: auto; height: 36px; padding: 0 12px; color: inherit; background: color-mix(in oklab, var(--ink) 18%, transparent); }
+.status-lanes [hidden] { display: none; }
+.status-lanes-layer { position: absolute; }
+.status-lanes-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.status-lanes-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.status-lanes-shadow { left: -14px; top: 56px; width: 266px; height: 172px; }
+.status-lanes-hood { left: 174px; top: 17px; width: 59px; height: 70px; }
+.status-lanes-hood i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 59 70'%3E%3Cpath d='M1.8 17C1.8 15.1 3.1 13.3 5.4 12L19.3 4C21.6 2.7 24.7 1.9 27.9 1.9L27.9 1.9C31.2 1.9 34.3 2.7 36.6 4L53.9 14C56.2 15.3 57.5 17.1 57.5 19L57.5 53C57.5 54.9 56.2 56.7 53.9 58L40 66C37.7 67.3 34.6 68.1 31.4 68.1L31.4 68.1C28.1 68.1 25 67.3 22.7 66L5.4 56C3.1 54.7 1.8 52.9 1.8 51Z'/%3E%3C/svg%3E"); }
+.status-lanes-say { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+@supports (color: oklch(from red l c h)) { /* readable on any color you choose */
+  .status-lanes-lift:has(.status-lanes-box:checked) .status-lanes-label, .status-lanes-chip:has(:checked) { color: oklch(from var(--c1) clamp(.16, (.62 - l) * 1000, 1) 0 0); }
+  .status-lanes-chip span { color: oklch(from var(--c2) clamp(.16, (.62 - l) * 1000, 1) 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-lanes *, .status-lanes-cakes use { transition: none; }
+}
+</style>
+
+<div class="status-lanes" role="group" aria-label="Filter the orders">
+  <svg class="status-lanes-defs" aria-hidden="true"><defs><linearGradient id="status-lanes-w"><stop stop-color="#000" stop-opacity=".05"/><stop offset=".751" stop-color="#000" stop-opacity="0"/><stop offset=".841" stop-color="#fff" stop-opacity=".26"/><stop offset=".941" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient><linearGradient id="status-lanes-v"><stop stop-color="#000" stop-opacity=".05"/><stop offset=".291" stop-color="#000" stop-opacity="0"/><stop offset=".381" stop-color="#fff" stop-opacity=".26"/><stop offset=".481" stop-color="#000" stop-opacity=".16"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient><linearGradient id="status-lanes-l" x1=".1" y1="0" x2=".85" y2="1"><stop stop-color="#fff" stop-opacity=".46"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
+    <g id="status-lanes-slab"><g fill="var(--k)"><path id="status-lanes-g7" d="M7.1 164A14.7 8.5 0 0 1 11.4 158L191.5 54A14.7 8.5 0 0 1 212.3 54L229.6 64A14.7 8.5 0 0 1 233.9 70L233.9 78A14.7 8.5 0 0 1 229.6 84L49.5 188A14.7 8.5 0 0 1 28.7 188L11.4 178A14.7 8.5 0 0 1 7.1 172Z"/></g><use href="#status-lanes-g7" fill="url(#status-lanes-w)"/><g fill="var(--k)"><path id="status-lanes-g8" d="M212.3 54L229.6 64A14.7 8.5 0 0 1 229.6 76L49.5 180A14.7 8.5 0 0 1 28.7 180L11.4 170A14.7 8.5 0 0 1 11.4 158L191.5 54A14.7 8.5 0 0 1 212.3 54Z"/></g><use href="#status-lanes-g8" fill="url(#status-lanes-l)" stroke="#fff" stroke-opacity=".6" stroke-width=".9"/></g>
+    <g id="status-lanes-bed"><g fill="var(--k)"><path id="status-lanes-g9" d="M7.1 176A14.7 8.5 0 0 1 11.4 170L191.5 66A14.7 8.5 0 0 1 212.3 66L229.6 76A14.7 8.5 0 0 1 233.9 82L233.9 88A14.7 8.5 0 0 1 229.6 94L49.5 198A14.7 8.5 0 0 1 28.7 198L11.4 188A14.7 8.5 0 0 1 7.1 182Z"/></g><use href="#status-lanes-g9" fill="url(#status-lanes-w)"/><g fill="var(--k)"><path id="status-lanes-g10" d="M212.3 66L229.6 76A14.7 8.5 0 0 1 229.6 88L49.5 192A14.7 8.5 0 0 1 28.7 192L11.4 182A14.7 8.5 0 0 1 11.4 170L191.5 66A14.7 8.5 0 0 1 212.3 66Z"/></g><use href="#status-lanes-g10" fill="url(#status-lanes-l)" stroke="#fff" stroke-opacity=".22" stroke-width=".9"/></g>
+    <g id="status-lanes-cake"><g fill="var(--k)"><path id="status-lanes-g11" d="M95.2 105.5A3.7 2.1 0 0 1 96.3 104L104.9 99A3.7 2.1 0 0 1 110.1 99L127.4 109A3.7 2.1 0 0 1 128.5 110.5L128.5 124.5A3.7 2.1 0 0 1 127.4 126L118.8 131A3.7 2.1 0 0 1 113.6 131L96.3 121A3.7 2.1 0 0 1 95.2 119.5Z"/></g><use href="#status-lanes-g11" fill="url(#status-lanes-v)"/><g fill="var(--k)"><path id="status-lanes-g12" d="M110.1 99L127.4 109A3.7 2.1 0 0 1 127.4 112L118.8 117A3.7 2.1 0 0 1 113.6 117L96.3 107A3.7 2.1 0 0 1 96.3 104L104.9 99A3.7 2.1 0 0 1 110.1 99Z"/></g><use href="#status-lanes-g12" fill="url(#status-lanes-l)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/><g transform="matrix(.866 .5 -.866 .5 1 150)"><path d="M22 -113v14M10 -106h24" stroke="#fff" stroke-width="3" stroke-opacity=".85"/></g></g>
+  </defs></svg>
+  <div class="status-lanes-lane" style="left: -7px">
+    <div class="status-lanes-layer status-lanes-shadow"><svg viewBox="-14 56 266 172" aria-hidden="true"><defs><filter id="status-lanes-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="7"/></filter></defs><g id="status-lanes-soft"><path d="M188.1 80C190.8 78.4 194.6 77.5 198.5 77.5L198.5 77.5C202.4 77.5 206.1 78.4 208.8 80L226.2 90C228.9 91.6 230.5 93.7 230.5 96L230.5 96C230.5 98.3 228.9 100.4 226.2 102L49.5 204C46.7 205.6 43 206.5 39.1 206.5L39.1 206.5C35.2 206.5 31.5 205.6 28.7 204L11.4 194C8.6 192.4 7.1 190.3 7.1 188L7.1 188C7.1 185.7 8.6 183.6 11.4 182Z" fill="#1c0412" fill-opacity=".75" filter="url(#status-lanes-g1)"/></g></svg></div>
+    <svg class="status-lanes-art status-lanes-under" aria-hidden="true"><use href="#status-lanes-bed"/></svg>
+    <div class="status-lanes-lift">
+      <svg class="status-lanes-art" aria-hidden="true"><use class="status-lanes-top" href="#status-lanes-slab"/><g class="status-lanes-cakes"></g></svg>
+      <label class="status-lanes-label"><input class="status-lanes-box" type="checkbox" value="0" checked><i class="status-lanes-tick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.7 6L3.6 10.1L12.6 7"/></svg></i><b>New</b><span>3</span></label>
+    </div>
+    <div class="status-lanes-layer status-lanes-hood"><i></i><svg viewBox="174 17 59 70" aria-hidden="true"><defs><linearGradient id="status-lanes-g3" x1=".12" y1="0" x2=".82" y2="1"><stop stop-color="#fff" stop-opacity=".7"/><stop offset=".45" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 80%, #fff) 22%, #fff)" stop-opacity=".28"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 80%, #fff) 70%, #fff)" stop-opacity=".35"/></linearGradient><linearGradient id="status-lanes-g4" x1="0" y1="0" x2="1" y2="0"><stop stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 80%, #fff) 46%, #fff)" stop-opacity=".6"/><stop offset=".42" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 80%, #fff) 58%, #fff)" stop-opacity=".66"/><stop offset=".52" stop-color="#fff" stop-opacity=".95"/><stop offset=".6" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 80%, #fff) 92%, #fff)" stop-opacity=".6"/><stop offset="1" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 80%, #fff) 84%, #000)" stop-opacity=".55"/></linearGradient><linearGradient id="status-lanes-g5" x1="0" y1="0" x2="1" y2=".7"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient><linearGradient id="status-lanes-g6" x1="0" y1="0" x2="1" y2="0"><stop stop-color="color-mix(in oklab, var(--c1) 80%, #fff)" stop-opacity=".15"/><stop offset=".52" stop-color="color-mix(in oklab, color-mix(in oklab, var(--c1) 80%, #fff) 78%, #000)" stop-opacity=".5"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 80%, #fff)" stop-opacity=".2"/></linearGradient><clipPath id="status-lanes-g2"><path d="M193.3 21C195.6 19.7 198.7 18.9 201.9 18.9L201.9 18.9C205.2 18.9 208.3 19.7 210.6 21L227.9 31C230.2 32.3 231.5 34.1 231.5 36L231.5 36C231.5 37.9 230.2 39.7 227.9 41L214 49C211.7 50.3 208.6 51.1 205.4 51.1L205.4 51.1C202.1 51.1 199 50.3 196.7 49L179.4 39C177.1 37.7 175.8 35.9 175.8 34L175.8 34C175.8 32.1 177.1 30.3 179.4 29Z"/></clipPath></defs><g id="status-lanes-dome"><g fill="none" stroke="#fff" stroke-opacity=".5"><path d="M175.8 68C175.8 66.1 177.1 64.3 179.4 63L193.3 55C195.6 53.7 198.7 52.9 201.9 52.9L201.9 52.9C205.2 52.9 208.3 53.7 210.6 55L227.9 65C230.2 66.3 231.5 68.1 231.5 70"/><path d="M201.9 52.9L201.9 18.9"/></g><path d="M231.5 36C231.5 37.9 230.2 39.7 227.9 41L214 49C211.7 50.3 208.6 51.1 205.4 51.1L205.4 51.1C202.1 51.1 199 50.3 196.7 49L179.4 39C177.1 37.7 175.8 35.9 175.8 34L175.8 68C175.8 69.9 177.1 71.7 179.4 73L196.7 83C199 84.3 202.1 85.1 205.4 85.1L205.4 85.1C208.6 85.1 211.7 84.3 214 83L227.9 75C230.2 73.7 231.5 71.9 231.5 70Z" fill="url(#status-lanes-g4)"/><path d="M193.3 21C195.6 19.7 198.7 18.9 201.9 18.9L201.9 18.9C205.2 18.9 208.3 19.7 210.6 21L227.9 31C230.2 32.3 231.5 34.1 231.5 36L231.5 36C231.5 37.9 230.2 39.7 227.9 41L214 49C211.7 50.3 208.6 51.1 205.4 51.1L205.4 51.1C202.1 51.1 199 50.3 196.7 49L179.4 39C177.1 37.7 175.8 35.9 175.8 34L175.8 34C175.8 32.1 177.1 30.3 179.4 29Z" fill="url(#status-lanes-g3)"/><g clip-path="url(#status-lanes-g2)"><path class="status-lanes-sheen" d="M191.9 17.4L203.6 17.4L193.1 86.6L181.4 86.6Z" fill="#fff" fill-opacity=".2"/></g><g fill="none"><path d="M231.5 70C231.5 71.9 230.2 73.7 227.9 75L214 83C211.7 84.3 208.6 85.1 205.4 85.1L205.4 85.1C202.1 85.1 199 84.3 196.7 83L179.4 73C177.1 71.7 175.8 69.9 175.8 68" stroke="url(#status-lanes-g6)"/><path d="M231.5 36C231.5 37.9 230.2 39.7 227.9 41L214 49C211.7 50.3 208.6 51.1 205.4 51.1L205.4 51.1C202.1 51.1 199 50.3 196.7 49L179.4 39C177.1 37.7 175.8 35.9 175.8 34" stroke="#fff" stroke-opacity=".8"/><path d="M193.3 21C195.6 19.7 198.7 18.9 201.9 18.9L201.9 18.9C205.2 18.9 208.3 19.7 210.6 21L227.9 31C230.2 32.3 231.5 34.1 231.5 36L231.5 36C231.5 37.9 230.2 39.7 227.9 41L214 49C211.7 50.3 208.6 51.1 205.4 51.1L205.4 51.1C202.1 51.1 199 50.3 196.7 49L179.4 39C177.1 37.7 175.8 35.9 175.8 34L175.8 34C175.8 32.1 177.1 30.3 179.4 29Z" stroke="url(#status-lanes-g5)" stroke-width="1.3"/></g></g></svg></div>
+  </div>
+  <div class="status-lanes-lane" style="left: 89px">
+    <div class="status-lanes-layer status-lanes-shadow"><svg viewBox="-14 56 266 172" aria-hidden="true"><use href="#status-lanes-soft"/></svg></div>
+    <svg class="status-lanes-art status-lanes-under" aria-hidden="true"><use href="#status-lanes-bed"/></svg>
+    <div class="status-lanes-lift">
+      <svg class="status-lanes-art" aria-hidden="true"><use class="status-lanes-top" href="#status-lanes-slab"/><g class="status-lanes-cakes"></g></svg>
+      <label class="status-lanes-label"><input class="status-lanes-box" type="checkbox" value="1" checked><i class="status-lanes-tick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.7 6L3.6 10.1L12.6 7"/></svg></i><b>Baking</b><span>5</span></label>
+    </div>
+    <div class="status-lanes-layer status-lanes-hood"><i></i><svg viewBox="174 17 59 70" aria-hidden="true"><use href="#status-lanes-dome"/></svg></div>
+  </div>
+  <div class="status-lanes-lane" style="left: 185px">
+    <div class="status-lanes-layer status-lanes-shadow"><svg viewBox="-14 56 266 172" aria-hidden="true"><use href="#status-lanes-soft"/></svg></div>
+    <svg class="status-lanes-art status-lanes-under" aria-hidden="true"><use href="#status-lanes-bed"/></svg>
+    <div class="status-lanes-lift">
+      <svg class="status-lanes-art" aria-hidden="true"><use class="status-lanes-top" href="#status-lanes-slab"/><g class="status-lanes-cakes"></g></svg>
+      <label class="status-lanes-label"><input class="status-lanes-box" type="checkbox" value="2" checked><i class="status-lanes-tick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.7 6L3.6 10.1L12.6 7"/></svg></i><b>Ready</b><span>4</span></label>
+    </div>
+    <div class="status-lanes-layer status-lanes-hood"><i></i><svg viewBox="174 17 59 70" aria-hidden="true"><use href="#status-lanes-dome"/></svg></div>
+  </div>
+  <div class="status-lanes-lane" style="left: 281px">
+    <div class="status-lanes-layer status-lanes-shadow"><svg viewBox="-14 56 266 172" aria-hidden="true"><use href="#status-lanes-soft"/></svg></div>
+    <svg class="status-lanes-art status-lanes-under" aria-hidden="true"><use href="#status-lanes-bed"/></svg>
+    <div class="status-lanes-lift">
+      <svg class="status-lanes-art" aria-hidden="true"><use class="status-lanes-top" href="#status-lanes-slab"/><g class="status-lanes-cakes"></g></svg>
+      <label class="status-lanes-label"><input class="status-lanes-box" type="checkbox" value="3"><i class="status-lanes-tick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.7 6L3.6 10.1L12.6 7"/></svg></i><b>Sent</b><span>2</span></label>
+    </div>
+    <div class="status-lanes-layer status-lanes-hood"><i></i><svg viewBox="174 17 59 70" aria-hidden="true"><use href="#status-lanes-dome"/></svg></div>
+  </div>
+  <p class="status-lanes-sum"><b>14</b> of 14 orders</p>
+  <label class="status-lanes-chip"><input class="status-lanes-today" type="checkbox"><i class="status-lanes-tick"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.5l2.8 2.8L12 5.5"/></svg></i><b>Today</b><span>9</span></label>
+  <button class="status-lanes-all" type="button" hidden>Show all</button>
+  <p class="status-lanes-say" role="status"></p>
+</div>
+
+<script>
+document.querySelectorAll('.status-lanes').forEach(root => {
+  // Your orders: [status, due today].
+  const orders = [[0,1],[0,0],[0,0],[1,1],[1,1],[1,1],[1,1],[1,0],[2,1],[2,1],[2,1],[2,1],[3,0],[3,0]];
+  const $$ = name => [...root.querySelectorAll('.status-lanes-' + name)], boxes = $$('box'), [today] = $$('today'), [all] = $$('all'), [sum] = $$('sum'), [say] = $$('say');
+  const names = $$('label').map(label => label.querySelector('b').textContent);
+  let before = null;
+  // One cake box for each order, waiting in its lane.
+  const cakes = orders.map(([lane, due]) => {
+    const cake = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    cake.setAttribute('href', '#status-lanes-cake');
+    if (!due) cake.setAttribute('class', 'is-later');
+    $$('cakes')[lane].prepend(cake);
+    return cake;
+  });
+  const read = () => [...boxes, today].map(box => box.checked);
+  const show = () => {
+    let shown = 0, soon = 0;
+    boxes.forEach((box, lane) => {
+      const mine = orders.map((order, i) => i).filter(i => orders[i][0] === lane), fits = mine.filter(i => !today.checked || orders[i][1]);
+      if (box.checked) shown += fits.length;
+      box.disabled = !fits.length && !box.checked;
+      box.parentNode.querySelector('span').textContent = fits.length;
+      soon += box.checked ? mine.filter(i => orders[i][1]).length : 0;
+      box.setAttribute('aria-label', `${names[lane]}, ${fits.length} orders`);
+      mine.forEach((i, n) => {
+        // Orders that fit close up behind the label. The rest ride back into the glass hood.
+        const place = box.checked ? fits.indexOf(i) : -1, far = place < 0 ? 106 : place * 20, style = cakes[i].style;
+        style.setProperty('--wait', (place < 0 ? mine.length - n - 1 : place) * 35 + 'ms');
+        style.transform = `translate(${(far * .866).toFixed(1)}px, ${-far / 2}px)`;
+        cakes[i].classList.toggle('is-away', place < 0);
+      });
+    });
+    today.parentNode.querySelector('span').textContent = soon;
+    today.setAttribute('aria-label', `Due today, ${soon} orders`); today.disabled = !soon && !today.checked;
+    const plain = boxes.every(box => box.checked) && !today.checked;
+    all.hidden = plain && !before; all.textContent = plain ? 'Undo' : 'Show all';
+    sum.firstChild.textContent = shown; sum.lastChild.textContent = ` of ${orders.length} orders`;
+    const words = `${shown} of ${orders.length} orders` + (today.checked ? ' due today' : '');
+    if (say.textContent !== words) say.textContent = words;
+  };
+  const set = values => [...boxes, today].forEach((box, i) => { box.checked = values[i]; });
+  root.addEventListener('change', () => { before = null; show(); });
+  boxes.forEach((box, i) => box.addEventListener('keydown', event => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (step) { event.preventDefault(); boxes[(i + step + boxes.length) % boxes.length].focus(); }
+  }));
+  all.addEventListener('click', () => {
+    const now = read(), plain = boxes.every(box => box.checked) && !today.checked;
+    if (plain && before) { set(before); before = null; } else if (!plain) { before = now; set([true, true, true, true, false]); }
+    show();
+  });
+  show();
+});
+</script>

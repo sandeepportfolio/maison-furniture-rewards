@@ -1,0 +1,190 @@
+<!--
+{
+ "name": "Sort wheel",
+ "about": "A picker wheel that sorts a garden center's plants, each on a glass stand as tall as the number you sort by.",
+ "motion": "Spin the wheel and the plants hop over each other into order while their stands stretch or shrink to the new number.",
+ "notes": [
+  "The wheel is a set of radio buttons, so arrow keys and screen readers work. Dragging it only picks one of them.",
+  "The mouse wheel turns it only after it has been used, so it never traps a page that is scrolling past.",
+  "Plants run on springs, so a new choice picks them up from wherever they are."
+ ],
+ "tags": [
+  "sort",
+  "order by",
+  "picker",
+  "wheel",
+  "drum",
+  "radio",
+  "plants",
+  "isometric",
+  "glass"
+ ],
+ "size": "t",
+ "frame": [
+  288,
+  478
+ ],
+ "ground": "sky",
+ "controls": [
+  { "var": "--c1", "label": "Glass", "type": "color", "role": "main"
+  },
+  { "var": "--c2", "label": "Pots", "type": "color", "role": "accent"
+  },
+  { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 12, "step": 1, "unit": "px"
+  },
+  { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05
+  },
+  { "key": "what", "label": "Results", "type": "text", "max": 12
+  }
+ ],
+ "demo": {
+  "toggle": ".sort-wheel-pick",
+  "every": 2500
+ }
+}
+-->
+<style>
+.sort-wheel {
+  --c1: #2034cb;
+  --c2: #ee6a3c;
+  --frost: 4px;
+  --speed: 1;
+  --ink: #0c1440;
+  --on: #fff;
+  --c2-l80: color-mix(in oklab, var(--c2) 80%, #fff);
+  --c2-d72: color-mix(in oklab, var(--c2) 72%, #000);
+  --c2-l70: color-mix(in oklab, var(--c2) 70%, #fff);
+  position: relative;
+  box-sizing: border-box;
+  width: 288px;
+  height: 478px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+.sort-wheel-layer { position: absolute; }
+.sort-wheel-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sort-wheel-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.sort-wheel-shadow { left: -13px; top: 120px; width: 306px; height: 198px; }
+.sort-wheel-base { left: 13px; top: 129px; width: 258px; height: 158px; }
+.sort-wheel-say { margin: 0; font-size: 17px; line-height: 40px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sort-wheel-say b { margin-right: 4px; font-size: 40px; font-weight: 700; letter-spacing: -.03em; }
+@supports (color: oklch(from red l c h)) { .sort-wheel { --on: oklch(from var(--c1) clamp(0, (.64 - l) * 1000, 1) 0 0); } } /* dark or light text, whichever reads on your color */
+.sort-wheel-note { margin: 0; font-size: 15px; line-height: 20px; }
+.sort-wheel-legend, .sort-wheel-pick { position: absolute; opacity: 0; pointer-events: none; }
+.sort-wheel-kit { position: absolute; width: 0; height: 0; }
+.sort-wheel-item { position: absolute; left: 24px; top: 231px; width: 70px; height: 0; transform: translate(calc(var(--p) * 41.6px), calc(var(--p) * -24px - var(--z, 0) * 1px)); }
+.sort-wheel-item i, .sort-wheel-stand { position: absolute; left: 0; top: calc(var(--h) * -1px); width: 70px; height: calc(42px + var(--h) * 1px); --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 42'%3E%3Cpath d='M26.1 4C28.4 2.7 31.5 1.9 34.7 1.9L34.7 1.9C38 1.9 41.1 2.7 43.4 4L64.2 16C66.5 17.3 67.8 19.1 67.8 21L67.8 21C67.8 22.9 66.5 24.7 64.2 26L43.4 38C41.1 39.3 38 40.1 34.7 40.1L34.7 40.1C31.5 40.1 28.4 39.3 26.1 38L5.3 26C3 24.7 1.7 22.9 1.7 21L1.7 21C1.7 19.1 3 17.3 5.3 16Z'/%3E%3C/svg%3E"); -webkit-mask: var(--m) 0 0 / 100% 42px no-repeat, var(--m) 0 100% / 100% 42px no-repeat, linear-gradient(#000, #000) 2px 21px / 66px calc(100% - 42px) no-repeat; mask: var(--m) 0 0 / 100% 42px no-repeat, var(--m) 0 100% / 100% 42px no-repeat, linear-gradient(#000, #000) 2px 21px / 66px calc(100% - 42px) no-repeat; }
+.sort-wheel-item i { -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); }
+.sort-wheel-stand svg { display: block; width: 100%; height: 106px; }
+.sort-wheel-plant { position: absolute; left: 4.7px; top: -39px; width: 60px; height: 74px; overflow: visible; transform: translateY(calc(var(--h) * -1px)); }
+.sort-wheel-tag { font-size: 17px; font-weight: 700; fill: var(--on); paint-order: stroke; stroke: color-mix(in oklab, var(--c1) 70%, #0000); stroke-width: 2px; stroke-linejoin: round; }
+.sort-wheel-drum { position: absolute; left: 0; right: 0; bottom: 0; height: 188px; border-radius: 22px; overflow: hidden; background: linear-gradient(#ffffff40, #ffffffb8 30% 70%, #ffffff40); box-shadow: inset 0 0 0 1px #ffffff8c, 0 10px 16px -10px color-mix(in oklab, var(--c1) 50%, #0000); cursor: grab; user-select: none; -webkit-user-select: none; }
+.sort-wheel-drum:active { cursor: grabbing; }
+.sort-wheel-drum.is-live { touch-action: none; }
+.sort-wheel-drum:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.sort-wheel-band { position: absolute; left: 8px; right: 8px; top: 72px; height: 44px; border-radius: 14px; background: var(--c1); box-shadow: inset 0 1px 0 #ffffff80, 0 6px 10px -6px var(--c1); }
+.sort-wheel-row { position: absolute; left: 8px; right: 8px; top: 72px; height: 44px; display: grid; place-items: center; font-size: 19px; line-height: 24px; font-weight: 600; cursor: inherit; transition: color .15s; }
+.sort-wheel-row:has(:checked) { color: var(--on); }
+@media (prefers-reduced-motion: reduce) {
+  .sort-wheel *, .sort-wheel *::before, .sort-wheel *::after { animation: none; transition-duration: .01s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<fieldset class="sort-wheel">
+  <legend class="sort-wheel-legend">Sort by</legend>
+  <p class="sort-wheel-say"><b>5</b> <span data-edit="what">plants</span></p>
+  <p class="sort-wheel-note">Fern first, 31 sold</p>
+  <div class="sort-wheel-scene" aria-hidden="true">
+    <svg class="sort-wheel-kit"><defs><linearGradient id="sort-wheel-pot"><stop stop-color="var(--c2)"/><stop offset=".3" stop-color="var(--c2-l80)"/><stop offset="1" stop-color="var(--c2-d72)"/></linearGradient></defs></svg>
+    <div class="sort-wheel-layer sort-wheel-shadow"><svg viewBox="-13 120 306 198" aria-hidden="true"><defs><filter id="sort-wheel-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="8"/></filter></defs><path d="M211.1 148c3.7-2.1 8.7-3.3 13.9-3.3 5.2 0 10.2 1.2 13.9 3.3l24.2 14c3.7 2.1 5.7 5 5.7 8 0 3-2 5.9-5.7 8l-194 112c-3.7 2.1-8.6 3.3-13.8 3.3-5.2 0-10.2-1.2-13.9-3.3l-24.2-14c-3.7-2.1-5.8-5-5.8-8 0-3 2.1-5.9 5.8-8z" fill="color-mix(in oklab, var(--c1) 60%, #000)" fill-opacity=".5" filter="url(#sort-wheel-g1)"/></svg></div>
+    <div class="sort-wheel-layer sort-wheel-base"><svg viewBox="13 129 258 158" aria-hidden="true"><defs><linearGradient id="sort-wheel-g2" x1=".1" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 86%, #fff)"/></linearGradient><linearGradient id="sort-wheel-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 94%, #000)"/><stop offset=".1" stop-color="var(--c1)"/><stop offset=".18" stop-color="color-mix(in oklab, var(--c1) 80%, #fff)"/><stop offset=".28" stop-color="color-mix(in oklab, var(--c1) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 66%, #000)"/></linearGradient></defs><path d="M14.9 252c0-3 2-5.9 5.7-8l190.5-110c3.7-2.1 8.7-3.3 13.9-3.3 5.2 0 10.2 1.2 13.9 3.3l24.2 14c3.7 2.1 5.7 5 5.7 8l0 8c0 3-2 5.9-5.7 8l-190.5 110c-3.7 2.1-8.7 3.3-13.9 3.3-5.2 0-10.2-1.2-13.8-3.3l-24.3-14c-3.7-2.1-5.7-5-5.7-8z" fill="url(#sort-wheel-g3)"/><path d="M211.1 134c3.7-2.1 8.7-3.3 13.9-3.3 5.2 0 10.2 1.2 13.9 3.3l24.2 14c3.7 2.1 5.7 5 5.7 8 0 3-2 5.9-5.7 8l-190.5 110c-3.7 2.1-8.7 3.3-13.9 3.3-5.2 0-10.2-1.2-13.8-3.3l-24.3-14c-3.7-2.1-5.7-5-5.7-8 0-3 2-5.9 5.7-8z" fill="url(#sort-wheel-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/><g transform="matrix(.866 .5 -.866 .5 225 134)"><rect x="0" y="0" width="44" height="44" rx="10" fill="#000" fill-opacity=".18"/><rect x="0" y="48" width="44" height="44" rx="10" fill="#000" fill-opacity=".18"/><rect x="0" y="96" width="44" height="44" rx="10" fill="#000" fill-opacity=".18"/><rect x="0" y="144" width="44" height="44" rx="10" fill="#000" fill-opacity=".18"/><rect x="0" y="192" width="44" height="44" rx="10" fill="#000" fill-opacity=".18"/></g></svg></div>
+    <div class="sort-wheel-item" style="--p: 2; --h: 55; z-index: 7"><i></i><div class="sort-wheel-stand"><svg viewBox="24 167 70 106"><g id="sort-wheel-glass"><defs><linearGradient id="sort-wheel-g5" x1=".12" y1="0" x2=".82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".45" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity=".4"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity=".34"/></linearGradient><linearGradient id="sort-wheel-g6" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity=".62"/><stop offset=".4" stop-color="color-mix(in oklab, var(--c1) 58%, #fff)" stop-opacity=".6"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset=".58" stop-color="color-mix(in oklab, var(--c1) 92%, #fff)" stop-opacity=".7"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 84%, #000)" stop-opacity=".78"/></linearGradient><linearGradient id="sort-wheel-g7" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient><linearGradient id="sort-wheel-g8" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1)" stop-opacity=".15"/><stop offset=".5" stop-color="color-mix(in oklab, var(--c1) 78%, #000)" stop-opacity=".5"/><stop offset="1" stop-color="var(--c1)" stop-opacity=".2"/></linearGradient></defs><path d="M91.8 188c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-20.8-12c-2.3-1.3-3.6-3.1-3.6-5l0 64c0 1.9 1.3 3.7 3.6 5l20.8 12c2.3 1.3 5.4 2.1 8.6 2.1 3.3 0 6.4-.8 8.7-2.1l20.8-12c2.3-1.3 3.6-3.1 3.6-5z" fill="url(#sort-wheel-g6)"/><path d="M50.1 171c2.3-1.3 5.4-2.1 8.6-2.1 3.3 0 6.4 .8 8.7 2.1l20.8 12c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-20.8-12c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" fill="url(#sort-wheel-g5)"/><g fill="none"><path d="M91.8 252c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-20.8-12c-2.3-1.3-3.6-3.1-3.6-5" stroke="url(#sort-wheel-g8)"/><path d="M91.8 188c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-20.8-12c-2.3-1.3-3.6-3.1-3.6-5" stroke="#fff" stroke-opacity=".8"/><path d="M50.1 171c2.3-1.3 5.4-2.1 8.6-2.1 3.3 0 6.4 .8 8.7 2.1l20.8 12c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.7 2.1-3.2 0-6.3-.8-8.6-2.1l-20.8-12c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" stroke="url(#sort-wheel-g7)" stroke-width="1.3"/></g></g><text class="sort-wheel-tag" transform="matrix(.866 -.5 0 1 58.7 210)" x="22" y="20" text-anchor="middle">24</text></svg></div><svg class="sort-wheel-plant" viewBox="-30 -60 60 74"><path d="M-12.2 -13L-9.8 0A9.8 5.7 0 0 0 9.8 0L12.2 -13z" fill="url(#sort-wheel-pot)"/><ellipse cy="-13" rx="12.2" ry="7.1" fill="var(--c2-l70)"/><ellipse cy="-12.2" rx="9.8" ry="5.5" fill="#4a2a1d"/><path d="M-7.5 -12V-30a7.5 7.5 0 0 1 15 0V-12q-7.5 4 -15 0z" fill="#1b7a55"/><path d="M7 -20h3.5a3 3 0 0 0 3 -3v-4" fill="none" stroke="#1b7a55" stroke-width="5.6" stroke-linecap="round"/><path d="M-3 -13V-32M1.6 -12.4V-33" stroke="#7cc49f" stroke-width="1.5" stroke-linecap="round"/><circle cx="0" cy="-38" r="3.6" fill="#fff"/><circle cx="0" cy="-38" r="1.5" fill="var(--c2)"/></svg></div>
+    <div class="sort-wheel-item" style="--p: 0; --h: 64; z-index: 9"><i></i><div class="sort-wheel-stand"><svg viewBox="24 167 70 106"><use href="#sort-wheel-glass"/><text class="sort-wheel-tag" transform="matrix(.866 -.5 0 1 58.7 210)" x="22" y="20" text-anchor="middle">31</text></svg></div><svg class="sort-wheel-plant" viewBox="-30 -60 60 74"><path d="M-13.5 -13L-10.8 0A10.8 6.2 0 0 0 10.8 0L13.5 -13z" fill="url(#sort-wheel-pot)"/><ellipse cy="-13" rx="13.5" ry="7.8" fill="var(--c2-l70)"/><ellipse cy="-12.2" rx="11.1" ry="6.2" fill="#4a2a1d"/><g transform="translate(0 -13)"><path d="M0 1C-2.4 -35 -9 -34 -15 -23C-9.3 -26 -6 -24 -2.4 2z" fill="#0f5a3c"/><path d="M0 1C2.4 -36 9 -35 15 -24C9.3 -27 6 -25 2.4 2z" fill="#0f5a3c"/><path d="M0 0Q3.4 -13.4 -4 -32Q-6.6 -12.2 0 0z" fill="#1b7a55"/><path d="M0 0Q6.9 -11.6 5 -31Q-2.9 -13.2 0 0z" fill="#0f5a3c"/><path d="M0 1C-3.8 -21 -14.4 -20 -24 -9C-14.9 -12 -9.6 -10 -2.4 2z" fill="#1b7a55"/><path d="M0 1C3.8 -22 14.4 -21 24 -10C14.9 -13 9.6 -11 2.4 2z" fill="#1b7a55"/><path d="M0 0Q5 -10 0 -25Q-5 -10 0 0z" fill="#3f9a75"/><path d="M0 1C-3.5 -10.4 -13.2 -9.2 -22 4C-13.6 0.4 -8.8 3 -2.4 2z" fill="#3f9a75"/><path d="M0 1C3.5 -10.4 13.2 -9.2 22 4C13.6 0.4 8.8 3 2.4 2z" fill="#3f9a75"/><path d="M0 1C-2.1 -7.4 -7.8 -6.2 -13 7C-8.1 3.4 -5.2 6 -2.4 2z" fill="#7cc49f"/><path d="M0 1C2.1 -7.4 7.8 -6.2 13 7C8.1 3.4 5.2 6 2.4 2z" fill="#7cc49f"/></g></svg></div>
+    <div class="sort-wheel-item" style="--p: 3; --h: 47; z-index: 6"><i></i><div class="sort-wheel-stand"><svg viewBox="24 167 70 106"><use href="#sort-wheel-glass"/><text class="sort-wheel-tag" transform="matrix(.866 -.5 0 1 58.7 210)" x="22" y="20" text-anchor="middle">18</text></svg></div><svg class="sort-wheel-plant" viewBox="-30 -60 60 74"><path d="M-13.5 -14L-10.8 0A10.8 6.2 0 0 0 10.8 0L13.5 -14z" fill="url(#sort-wheel-pot)"/><ellipse cy="-14" rx="13.5" ry="7.8" fill="var(--c2-l70)"/><ellipse cy="-13.2" rx="11.1" ry="6.2" fill="#4a2a1d"/><g transform="translate(0 -13)"><path d="M-9.5 1Q-13.8 -19.4 -11 -33Q-2.2 -16 -2.5 1z" fill="#0f5a3c"/><path d="M2.5 1Q1.5 -18.2 12 -31Q15.3 -15 9.5 1z" fill="#0f5a3c"/><path d="M-3 2Q-5.9 -23.2 2 -40Q8.7 -19 5 2z" fill="#1b7a55"/><path d="M-6.5 4Q-10.5 -11.6 -7 -22Q1.3 -9 0.5 4z" fill="#3f9a75"/><path d="M2 4Q0.5 -9.2 8 -18Q11.9 -7 8 4z" fill="#7cc49f"/></g></svg></div>
+    <div class="sort-wheel-item" style="--p: 4; --h: 32; z-index: 5"><i></i><div class="sort-wheel-stand"><svg viewBox="24 167 70 106"><use href="#sort-wheel-glass"/><text class="sort-wheel-tag" transform="matrix(.866 -.5 0 1 58.7 210)" x="22" y="20" text-anchor="middle">6</text></svg></div><svg class="sort-wheel-plant" viewBox="-30 -60 60 74"><path d="M-13.5 -14L-10.8 0A10.8 6.2 0 0 0 10.8 0L13.5 -14z" fill="url(#sort-wheel-pot)"/><ellipse cy="-14" rx="13.5" ry="7.8" fill="var(--c2-l70)"/><ellipse cy="-13.2" rx="11.1" ry="6.2" fill="#4a2a1d"/><path d="M0-13c1-9-2-13 0-23" fill="none" stroke="#7a5236" stroke-width="3.4" stroke-linecap="round"/><circle cx="-8" cy="-37" r="9" fill="#0f5a3c"/><circle cx="8" cy="-38" r="9" fill="#1b7a55"/><circle cx="0" cy="-46" r="10.5" fill="#3f9a75"/><circle cx="-3" cy="-49" r="4.5" fill="#7cc49f"/></svg></div>
+    <div class="sort-wheel-item" style="--p: 1; --h: 59; z-index: 8"><i></i><div class="sort-wheel-stand"><svg viewBox="24 167 70 106"><use href="#sort-wheel-glass"/><text class="sort-wheel-tag" transform="matrix(.866 -.5 0 1 58.7 210)" x="22" y="20" text-anchor="middle">27</text></svg></div><svg class="sort-wheel-plant" viewBox="-30 -60 60 74"><path d="M-12.2 -12L-9.8 0A9.8 5.7 0 0 0 9.8 0L12.2 -12z" fill="url(#sort-wheel-pot)"/><ellipse cy="-12" rx="12.2" ry="7.1" fill="var(--c2-l70)"/><ellipse cy="-11.2" rx="9.8" ry="5.5" fill="#4a2a1d"/><g transform="translate(0 -12)"><path d="M0 0Q-5.7 -7.8 -19 -8Q-9.5 1.4 0 0z" fill="#0f5a3c"/><path d="M0 0Q9.7 0.9 19 -9Q5.5 -8.1 0 0z" fill="#0f5a3c"/><path d="M0 0Q-1.6 -10.6 -14 -19Q-9.6 -4.6 0 0z" fill="#1b7a55"/><path d="M0 0Q9.7 -5.1 14 -20Q1.5 -10.9 0 0z" fill="#1b7a55"/><path d="M0 0Q2.9 -11.7 -5 -27Q-6.9 -9.9 0 0z" fill="#3f9a75"/><path d="M0 0Q7.3 -9.3 6 -26Q-2.5 -11.5 0 0z" fill="#3f9a75"/><path d="M0 0Q6 -8 0 -20Q-6 -8 0 0z" fill="#7cc49f"/></g></svg></div>
+  </div>
+  <div class="sort-wheel-drum">
+    <span class="sort-wheel-band"></span>
+    <label class="sort-wheel-row" style="transform: translateY(0px) scale(1.000, 1.000); opacity: 1.00"><input class="sort-wheel-pick" type="radio" name="sort-wheel" value="0" checked><span>Best selling</span></label>
+    <label class="sort-wheel-row" style="transform: translateY(42.9px) scale(0.987, 0.927); opacity: 0.80"><input class="sort-wheel-pick" type="radio" name="sort-wheel" value="1"><span>Lowest price</span></label>
+    <label class="sort-wheel-row" style="transform: translateY(79.6px) scale(0.949, 0.719); opacity: 0.60"><input class="sort-wheel-pick" type="radio" name="sort-wheel" value="2"><span>Just in</span></label>
+    <label class="sort-wheel-row" style="transform: translateY(-79.6px) scale(0.949, 0.719); opacity: 0.60"><input class="sort-wheel-pick" type="radio" name="sort-wheel" value="3"><span>Tallest</span></label>
+    <label class="sort-wheel-row" style="transform: translateY(-42.9px) scale(0.987, 0.927); opacity: 0.80"><input class="sort-wheel-pick" type="radio" name="sort-wheel" value="4"><span>Least water</span></label>
+  </div>
+</fieldset>
+
+<script>
+document.querySelectorAll('.sort-wheel').forEach(root => {
+  // Name, price, sold this month, days in the shop, inches tall, days between drinks.
+  const plants = [['Cactus', 8, 24, 12, 6, 28], ['Fern', 14, 31, 3, 16, 2], ['Snake plant', 22, 18, 20, 28, 14], ['Olive', 45, 6, 9, 48, 7], ['Aloe', 11, 27, 30, 10, 21]];
+  // Column, direction, the tag on the stand, the words in the note.
+  const sorts = [[2, -1, v => v, v => v + ' sold'], [1, 1, v => '$' + v, v => '$' + v], [3, 1, v => v + 'd', v => v + ' days in'], [4, -1, v => v + '"', v => v + ' inches'], [5, -1, v => v + 'd', v => 'every ' + v + ' days']];
+  const all = name => [...root.querySelectorAll('.sort-wheel-' + name)];
+  const picks = all('pick'), rows = all('row'), items = all('item'), tags = all('tag'), [drum] = all('drum'), [note] = all('note');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), n = picks.length;
+  const loop = d => ((d + n / 2) % n + n) % n - n / 2; // the wheel has no ends
+  let at = picks.findIndex(pick => pick.checked), wheel = { x: at, v: 0, to: at }, grip = null, moved = false, frame = 0, before = 0;
+  const things = items.map(() => ({ p: { x: 0, v: 0 }, h: { x: 0, v: 0 } }));
+  const sort = () => {
+    const [col, way, tag, words] = sorts[at], top = Math.max(...plants.map(plant => plant[col]));
+    const list = plants.map((_, i) => i).sort((a, b) => way * (plants[a][col] - plants[b][col]));
+    list.forEach((i, rank) => { things[i].p.to = rank; things[i].h.to = 24 + 40 * plants[i][col] / top; tags[i].textContent = tag(plants[i][col]); });
+    note.textContent = plants[list[0]][0] + ' first, ' + words(plants[list[0]][col]);
+  };
+  const spring = (s, k, c, dt) => { for (let i = 0; i < 4; i++) { s.v += ((s.to - s.x) * k - s.v * c) * dt / 4; s.x += s.v * dt / 4; } if (Math.abs(s.to - s.x) + Math.abs(s.v) * .02 < .002) { s.x = s.to; s.v = 0; } return s.v !== 0; };
+  const draw = () => {
+    rows.forEach((row, i) => {
+      const d = loop(i - wheel.x), a = d * 0.3840, c = Math.max(0, Math.cos(a));
+      row.style.transform = 'translateY(' + (114.6 * Math.sin(a)).toFixed(1) + 'px) scale(' + (.82 + .18 * c).toFixed(3) + ', ' + c.toFixed(3) + ')';
+      row.style.opacity = Math.max(0, 1 - Math.abs(d) * .2).toFixed(2);
+    });
+    things.forEach(({ p, h }, i) => {
+      const set = items[i].style;
+      set.setProperty('--p', p.x.toFixed(3)); set.setProperty('--h', h.x.toFixed(1));
+      set.setProperty('--z', Math.min(34, Math.abs(p.v) * 5).toFixed(1)); // the faster it travels, the higher it hops
+      set.zIndex = Math.round(90 - p.x * 10);
+    });
+  };
+  const step = now => {
+    frame = 0; if (!root.isConnected) return;
+    const dt = Math.min(.03, (now - before) / 1000 || .016) * (parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1); before = now;
+    let busy = grip ? false : spring(wheel, 260, 27, dt);
+    things.forEach(({ p, h }) => { busy = spring(p, 78 - p.to * 7, 13.5, dt) || busy; busy = spring(h, 110, 15, dt) || busy; });
+    draw(); if (busy) go();
+  };
+  const go = () => { if (!frame) frame = requestAnimationFrame(step); };
+  const run = () => {
+    if (!calm.matches) { if (!frame) before = 0; return go(); }
+    if (!grip) wheel.x = wheel.to;
+    things.forEach(({ p, h }) => { p.x = p.to; h.x = h.to; }); draw();
+  };
+  const turn = to => { wheel.to = to; to = ((to % n) + n) % n; if (to !== at) { at = to; picks[at].checked = true; sort(); } };
+  root.addEventListener('change', () => { turn(wheel.to + Math.round(loop(picks.findIndex(q => q.checked) - wheel.to))); run(); });
+  // Dragging. Previews that cannot be focused leave the finger to the page.
+  drum.classList.toggle('is-live', picks[at].tabIndex >= 0);
+  drum.addEventListener('pointerdown', event => { moved = false; if (picks[at].tabIndex >= 0) grip = { y: event.clientY, x: wheel.x, v: 0, t: event.timeStamp, k: 44 * drum.getBoundingClientRect().height / drum.offsetHeight }; });
+  drum.addEventListener('pointermove', event => {
+    if (!grip || !event.buttons) return;
+    if (!moved && Math.abs(event.clientY - grip.y) < 5) return;
+    if (!moved) { moved = true; drum.setPointerCapture(event.pointerId); }
+    const x = grip.x - (event.clientY - grip.y) / grip.k;
+    grip.v = (x - wheel.x) / Math.max(8, event.timeStamp - grip.t); grip.t = event.timeStamp;
+    wheel.x = x; turn(Math.round(x)); draw(); run();
+  });
+  const drop = () => { if (!grip) return; if (moved) { wheel.v = grip.v * 1000; turn(Math.round(wheel.x + grip.v * 140)); picks[at].focus({ preventScroll: true }); } grip = null; run(); };
+  drum.addEventListener('pointerup', drop);
+  drum.addEventListener('pointercancel', drop);
+  drum.addEventListener('click', event => { if (moved && event.detail) { event.preventDefault(); moved = false; } });
+  let turned = 0;
+  drum.addEventListener('wheel', event => {
+    if (!drum.matches(':focus-within')) return;
+    event.preventDefault(); turned += event.deltaY;
+    if (Math.abs(turned) > 40) { turn(wheel.to + Math.sign(turned)); turned = 0; run(); }
+  }, { passive: false });
+  for (const kind of ['click', 'keydown']) root.addEventListener(kind, event => event.isTrusted && note.setAttribute('role', 'status'), true);
+  sort(); things.forEach(({ p, h }) => { p.x = p.to; h.x = h.to; }); draw();
+});
+</script>

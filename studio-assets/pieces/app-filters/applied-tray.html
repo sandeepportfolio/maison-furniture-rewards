@@ -1,0 +1,178 @@
+<!--
+{
+ "name": "Applied tray",
+ "about": "The filters that are on, lying in a tray as glass tiles beside a board of cheeses. Press a tile to take it off.",
+ "motion": "A tile lifts out, the rest slide up to close the gap, and the cheeses it was hiding rise through the board. Undo drops it back.",
+ "notes": [
+  "Each tile is a real button lying on the isometric plane, 148 by 44 before it is tilted.",
+  "The number on a tile is how many more you would see without it, worked out from the list in the script.",
+  "Undo steps back through every change, including Clear all."
+ ],
+ "tags": [
+  "applied filters",
+  "chips",
+  "remove",
+  "clear all",
+  "undo",
+  "tray",
+  "isometric",
+  "glass",
+  "shop"
+ ],
+ "size": "w",
+ "frame": [
+  596,
+  244
+ ],
+ "ground": "blush",
+ "controls": [
+  { "var": "--c1", "label": "Tray", "type": "color", "role": "main"
+  },
+  { "var": "--c2", "label": "Cheese", "type": "color", "role": "accent"
+  },
+  { "var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 10, "step": 1, "unit": "px"
+  },
+  { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05
+  },
+  { "key": "what", "label": "Results", "type": "text", "max": 10
+  }
+ ]
+}
+-->
+<style>
+.applied-tray {
+  --c1: #8a2f5c;
+  --c2: #f0b429;
+  --frost: 4px;
+  --speed: 1;
+  --ink: #2a0f1f;
+  --on: #fff;
+  --soft: #fff6e2;
+  --t: calc(.5s / var(--speed));
+  --c1-d60: color-mix(in oklab, var(--c1) 60%, #000);
+  --c1-d66: color-mix(in oklab, var(--c1) 66%, #000);
+  --c1-l80: color-mix(in oklab, var(--c1) 80%, #fff);
+  --c1-d82: color-mix(in oklab, var(--c1) 82%, #000);
+  --c1-d94: color-mix(in oklab, var(--c1) 94%, #000);
+  position: relative;
+  box-sizing: border-box;
+  width: 596px;
+  height: 244px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+.applied-tray-layer { position: absolute; }
+.applied-tray-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.applied-tray-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.applied-tray-tray-shadow { left: 216px; top: 11px; width: 308px; height: 196px; }
+.applied-tray-tray { left: 238px; top: 18px; width: 268px; height: 164px; }
+.applied-tray-board-shadow { left: 365px; top: 97px; width: 242px; height: 158px; }
+.applied-tray-board { left: 387px; top: 104px; width: 202px; height: 126px; }
+.applied-tray-slots { left: 229px; top: 13px; width: 369px; height: 214px; }
+.applied-tray-wheels { left: 378px; top: 84px; width: 220px; height: 143px; }
+.applied-tray-glass { left: 335px; top: 10px; width: 160px; height: 108px; }
+.applied-tray-glass i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 108'%3E%3Cpath d='M2 21c0-1.9 1.3-3.7 3.6-5l20.7-12c2.3-1.3 5.5-2.1 8.7-2.1 3.2 0 6.4 .8 8.7 2.1l110.8 64c2.3 1.3 3.6 3.1 3.6 5l0 14c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-110.8-64c-2.3-1.3-3.6-3.1-3.6-5z'/%3E%3C/svg%3E"); }
+.applied-tray-say { margin: 0; font-size: 17px; line-height: 40px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.applied-tray-say b { margin-right: 4px; font-size: 40px; font-weight: 700; letter-spacing: -.03em; }
+@supports (color: oklch(from red l c h)) { .applied-tray { --on: oklch(from var(--c1) clamp(0, (.64 - l) * 1000, 1) 0 0); } } /* dark or light text, whichever reads on your color */
+.applied-tray-list { width: 220px; margin: 4px 0 0; font-size: 16px; line-height: 22px; }
+.applied-tray-none { opacity: 0; transition: opacity .2s; }
+.applied-tray-none.is-on { opacity: 1; transition-delay: .2s; }
+.applied-tray-cheese { transition: transform var(--t) calc(var(--d) * 30ms) cubic-bezier(.3, 1.3, .5, 1); }
+.applied-tray-cheese.is-out { transform: translateY(43px); transition-timing-function: cubic-bezier(.65, 0, .35, 1); }
+.applied-tray-tiles { position: absolute; left: 0; top: 0; }
+.applied-tray-scene, .applied-tray-glass { pointer-events: none; }
+.applied-tray-tile { position: absolute; left: 0; top: 0; transform: translate(calc(var(--i) * -43.3px), calc(var(--i) * 25px)); transition: transform var(--t) cubic-bezier(.65, 0, .35, 1); }
+.applied-tray-tile i, .applied-tray-tile svg, .applied-tray-drop { transition: opacity .2s; }
+.applied-tray-glass, .applied-tray-drop { transition: translate var(--t) cubic-bezier(.22, 1, .36, 1), opacity .2s; }
+.applied-tray-drop { position: absolute; left: 0; top: 0; box-sizing: border-box; display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 7px; width: 148px; height: 44px; margin: 0; padding: 0 11px; border: 0; border-radius: 10px; font: inherit; font-size: 17px; line-height: 20px; font-weight: 650; text-align: left; white-space: nowrap; color: #1d0914; background: linear-gradient(120deg, #ffffffd9, #ffffff80); cursor: pointer; transform-origin: 0 0; transform: matrix(.866, .5, -.866, .5, 370, 9); }
+.applied-tray-drop svg { width: 18px; fill: var(--c1); stroke: none; }
+.applied-tray-drop path { stroke: var(--on); stroke-width: 2.4; stroke-linecap: round; }
+.applied-tray-more { font-weight: 500; font-variant-numeric: tabular-nums; }
+.applied-tray-drop:hover { background-color: #fff; }
+.applied-tray-tile:has(:active) :is(.applied-tray-glass, .applied-tray-drop) { translate: 0 5px; }
+.applied-tray-drop:focus-visible { outline: 3px solid #fff; outline-offset: -5px; box-shadow: inset 0 0 0 2px #1d0914; }
+.applied-tray-tile.is-off :is(.applied-tray-glass, .applied-tray-drop) { translate: 0 -44px; }
+.applied-tray-tile.is-off :is(i, svg, .applied-tray-drop) { opacity: 0; }
+.applied-tray-tile.is-off .applied-tray-drop { pointer-events: none; }
+.applied-tray-keys { position: absolute; left: 0; bottom: 0; display: flex; gap: 8px; }
+.applied-tray-key { height: 44px; margin: 0; padding: 0 18px; border: 0; border-radius: 14px; font: inherit; font-size: 16px; font-weight: 600; color: var(--ink); background: linear-gradient(#ffffffe6, #ffffff94); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px #ffffff73, 0 6px 10px -6px color-mix(in oklab, var(--c1) 60%, #0000); cursor: pointer; transition: transform .15s, background-color .15s; }
+.applied-tray-key:hover:enabled { background-color: #fff; }
+.applied-tray-key:active:enabled { transform: scale(.97); }
+.applied-tray-key:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.applied-tray-key:disabled { color: color-mix(in oklab, var(--ink) 76%, #fff); background: #ffffff3d; box-shadow: inset 0 0 0 1px #ffffff73; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .applied-tray *, .applied-tray *::before, .applied-tray *::after { animation: none; transition-duration: .01s !important; transition-delay: 0s !important; }
+  .applied-tray-tile.is-off :is(.applied-tray-glass, .applied-tray-drop) { translate: none; }
+  .applied-tray-tile :is(i, svg) { transition-duration: .01s; }
+}
+</style>
+
+<div class="applied-tray" role="group" aria-label="Filters">
+  <p class="applied-tray-say"><b class="applied-tray-num">2</b> of 8 <span data-edit="what">cheeses</span></p>
+  <p class="applied-tray-list">3 filters on</p>
+  <div class="applied-tray-scene" aria-hidden="true">
+    <div class="applied-tray-layer applied-tray-tray-shadow"><svg viewBox="216 11 308 196" aria-hidden="true"><defs><filter id="applied-tray-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="7"/></filter></defs><path d="M354.4 36c3.7-2.1 8.7-3.3 13.9-3.3 5.2 0 10.1 1.2 13.8 3.3l114.3 66c3.7 2.1 5.8 5 5.8 8 0 3-2.1 5.9-5.8 8l-110.8 64c-3.7 2.1-8.7 3.3-13.9 3.3-5.2 0-10.1-1.2-13.8-3.3l-114.3-66c-3.7-2.1-5.8-5-5.8-8 0-3 2.1-5.9 5.8-8z" fill="var(--c1-d60)" fill-opacity=".42" filter="url(#applied-tray-g1)"/></svg></div>
+    <div class="applied-tray-layer applied-tray-tray"><svg viewBox="238 18 268 164" aria-hidden="true"><defs><linearGradient id="applied-tray-g2" x1=".1" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 86%, #fff)"/></linearGradient><linearGradient id="applied-tray-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1-d94)"/><stop offset=".42" stop-color="var(--c1)"/><stop offset=".5" stop-color="var(--c1-l80)"/><stop offset=".6" stop-color="var(--c1-d82)"/><stop offset="1" stop-color="var(--c1-d66)"/></linearGradient></defs><path d="M239.6 95c0-3 2-5.9 5.7-8l110.8-64c3.7-2.1 8.7-3.3 13.9-3.3 5.2 0 10.2 1.2 13.9 3.3l114.3 66c3.6 2.1 5.7 5 5.7 8l0 8c0 3-2.1 5.9-5.7 8l-110.9 64c-3.7 2.1-8.6 3.3-13.8 3.3-5.2 0-10.2-1.2-13.9-3.3l-114.3-66c-3.7-2.1-5.7-5-5.7-8z" fill="url(#applied-tray-g3)"/><path d="M356.1 23c3.7-2.1 8.7-3.3 13.9-3.3 5.2 0 10.2 1.2 13.9 3.3l114.3 66c3.6 2.1 5.7 5 5.7 8 0 3-2.1 5.9-5.7 8l-110.9 64c-3.7 2.1-8.6 3.3-13.8 3.3-5.2 0-10.2-1.2-13.9-3.3l-114.3-66c-3.7-2.1-5.7-5-5.7-8 0-3 2-5.9 5.7-8z" fill="url(#applied-tray-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></svg></div>
+    <div class="applied-tray-layer applied-tray-board-shadow"><svg viewBox="365 97 242 158" aria-hidden="true"><defs><filter id="applied-tray-g4" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="7"/></filter></defs><path d="M503.4 122c3.6-2.1 8.6-3.3 13.8-3.3 5.2 0 10.2 1.2 13.9 3.3l48.5 28c3.7 2.1 5.7 5 5.7 8 0 3-2 5.9-5.7 8l-110.9 64c-3.6 2.1-8.6 3.3-13.8 3.3-5.2 0-10.2-1.2-13.9-3.3l-48.5-28c-3.7-2.1-5.7-5-5.7-8 0-3 2-5.9 5.7-8z" fill="var(--c1-d60)" fill-opacity=".42" filter="url(#applied-tray-g4)"/></svg></div>
+    <div class="applied-tray-layer applied-tray-board"><svg viewBox="387 104 202 126" aria-hidden="true"><defs><linearGradient id="applied-tray-g5" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1-d94)"/><stop offset=".26" stop-color="var(--c1)"/><stop offset=".34" stop-color="var(--c1-l80)"/><stop offset=".44" stop-color="var(--c1-d82)"/><stop offset="1" stop-color="var(--c1-d66)"/></linearGradient></defs><path d="M388.5 181c0-3 2.1-5.9 5.7-8l110.9-64c3.7-2.1 8.7-3.3 13.9-3.3 5.2 0 10.1 1.2 13.8 3.3l48.5 28c3.7 2.1 5.7 5 5.7 8l0 8c0 3-2 5.9-5.7 8l-110.8 64c-3.7 2.1-8.7 3.3-13.9 3.3-5.2 0-10.2-1.2-13.9-3.3l-48.5-28c-3.6-2.1-5.7-5-5.7-8z" fill="url(#applied-tray-g5)"/><path d="M505.1 109c3.7-2.1 8.7-3.3 13.9-3.3 5.2 0 10.1 1.2 13.8 3.3l48.5 28c3.7 2.1 5.7 5 5.7 8 0 3-2 5.9-5.7 8l-110.8 64c-3.7 2.1-8.7 3.3-13.9 3.3-5.2 0-10.2-1.2-13.9-3.3l-48.5-28c-3.6-2.1-5.7-5-5.7-8 0-3 2.1-5.9 5.7-8z" fill="url(#applied-tray-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></svg></div>
+    <div class="applied-tray-layer applied-tray-slots"><svg viewBox="229 13 369 214" aria-hidden="true"><g transform="matrix(.866 .5 -.866 .5 370 15)"><g fill="#000" fill-opacity=".2"><rect x="8" y="8" width="148" height="44" rx="10"/><rect x="8" y="58" width="148" height="44" rx="10"/><rect x="8" y="108" width="148" height="44" rx="10"/><circle cx="198" cy="26" r="14.6"/><circle cx="234" cy="26" r="14.6"/><circle cx="198" cy="62" r="14.6"/><circle cx="234" cy="62" r="14.6"/><circle cx="198" cy="98" r="14.6"/><circle cx="234" cy="98" r="14.6"/><circle cx="198" cy="134" r="14.6"/><circle cx="234" cy="134" r="14.6"/></g><text class="applied-tray-none" x="82" y="86" text-anchor="middle" font-size="17" font-weight="600" fill="var(--on)">No filters on</text></g></svg></div>
+    <div class="applied-tray-layer applied-tray-wheels"><svg viewBox="378 84 220 143" aria-hidden="true"><defs><g id="applied-tray-wheel"><path d="M507.8 135.6c-2.3-1-4.2-2.3-5.5-3.8-1.3-1.5-2-3.1-2-4.8l0-15c0 1.7 .7 3.3 2 4.8 1.3 1.5 3.2 2.8 5.5 3.8zM537.6 127c0 1.7-.7 3.3-2 4.8-1.3 1.5-3.1 2.8-5.4 3.8l0-15c2.3-1 4.1-2.3 5.4-3.8 1.3-1.5 2-3.1 2-4.8z" fill="currentColor"/><path d="M507.8 135.6c-2.3-1-4.2-2.3-5.5-3.8-1.3-1.5-2-3.1-2-4.8l0-15c0 1.7 .7 3.3 2 4.8 1.3 1.5 3.2 2.8 5.5 3.8z" fill="#000" fill-opacity=".12"/><path d="M537.6 127c0 1.7-.7 3.3-2 4.8-1.3 1.5-3.1 2.8-5.4 3.8l0-15c2.3-1 4.1-2.3 5.4-3.8 1.3-1.5 2-3.1 2-4.8z" fill="#000" fill-opacity=".34"/><path d="M519 127L507.8 135.6L507.8 120.6L519 112Z" fill="#fff3cf"/><path d="M519 127L530.2 135.6L530.2 120.6L519 112Z" fill="#ecd9a2"/><path d="M519 112l-11.2 8.6c-4.2-1.8-6.9-4.6-7.4-7.6-.5-3 1.3-6 4.8-8.2 3.5-2.3 8.5-3.5 13.8-3.5 5.2 0 10.2 1.2 13.7 3.5 3.5 2.2 5.3 5.2 4.8 8.2-.5 3-3.2 5.8-7.3 7.6z" fill="currentColor"/><path d="M519 112l-11.2 8.6c-4.2-1.8-6.9-4.6-7.4-7.6-.5-3 1.3-6 4.8-8.2 3.5-2.3 8.5-3.5 13.8-3.5 5.2 0 10.2 1.2 13.7 3.5 3.5 2.2 5.3 5.2 4.8 8.2-.5 3-3.2 5.8-7.3 7.6z" fill="#fff" fill-opacity=".34" stroke="#fff" stroke-opacity=".7" stroke-width=".8"/></g><g id="applied-tray-holes" fill="#a86c10" fill-opacity=".55"><ellipse cx="515.2" cy="106" rx="2.9" ry="1.7"/><ellipse cx="523.4" cy="108.6" rx="2.2" ry="1.3"/><ellipse cx="530.5" cy="112.6" rx="2.6" ry="1.5"/><ellipse cx="509.5" cy="110.5" rx="2" ry="1.1"/><ellipse cx="515.6" cy="119.8" rx="1.9" ry="2.1"/><ellipse cx="511.3" cy="127.7" rx="1.5" ry="1.7"/></g><clipPath id="applied-tray-well"><path d="M498.1 77c0-3.2 2.2-6.2 6.1-8.5 3.9-2.3 9.2-3.5 14.8-3.5 5.5 0 10.8 1.2 14.7 3.5 3.9 2.3 6.1 5.3 6.1 8.5l0 50c0 3.2-2.2 6.2-6.1 8.5-3.9 2.3-9.2 3.5-14.7 3.5-5.6 0-10.9-1.2-14.8-3.5-3.9-2.3-6.1-5.3-6.1-8.5z"/></clipPath></defs><g transform="translate(0 0)" clip-path="url(#applied-tray-well)"><g class="applied-tray-cheese is-out" style="--d: 0; color: var(--c2)"><use href="#applied-tray-wheel"/><use href="#applied-tray-holes"/></g></g><g transform="translate(31.2 18)" clip-path="url(#applied-tray-well)"><g class="applied-tray-cheese is-out" style="--d: 0; color: var(--soft)"><use href="#applied-tray-wheel"/></g></g><g transform="translate(-31.2 18)" clip-path="url(#applied-tray-well)"><g class="applied-tray-cheese" style="--d: 1; color: var(--soft)"><use href="#applied-tray-wheel"/></g></g><g transform="translate(0 36)" clip-path="url(#applied-tray-well)"><g class="applied-tray-cheese is-out" style="--d: 1; color: var(--c2)"><use href="#applied-tray-wheel"/><use href="#applied-tray-holes"/></g></g><g transform="translate(-62.4 36)" clip-path="url(#applied-tray-well)"><g class="applied-tray-cheese is-out" style="--d: 2; color: var(--c2)"><use href="#applied-tray-wheel"/><use href="#applied-tray-holes"/></g></g><g transform="translate(-31.2 54)" clip-path="url(#applied-tray-well)"><g class="applied-tray-cheese is-out" style="--d: 2; color: var(--soft)"><use href="#applied-tray-wheel"/></g></g><g transform="translate(-93.5 54)" clip-path="url(#applied-tray-well)"><g class="applied-tray-cheese" style="--d: 3; color: var(--soft)"><use href="#applied-tray-wheel"/></g></g><g transform="translate(-62.4 72)" clip-path="url(#applied-tray-well)"><g class="applied-tray-cheese is-out" style="--d: 3; color: var(--soft)"><use href="#applied-tray-wheel"/></g></g></svg></div>
+  </div>
+  <div class="applied-tray-tiles" role="group" aria-label="Filters that are on">
+    <div class="applied-tray-tile" style="--i: 0"><div class="applied-tray-layer applied-tray-glass"><i></i><svg viewBox="335 10 160 108" aria-hidden="true"><g id="applied-tray-pane"><defs><linearGradient id="applied-tray-g7" x1=".12" y1="0" x2=".82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity=".72"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity=".66"/></linearGradient><linearGradient id="applied-tray-g8" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity=".7"/><stop offset=".68" stop-color="color-mix(in oklab, var(--c1) 58%, #fff)" stop-opacity=".62"/><stop offset=".78" stop-color="#fff" stop-opacity=".95"/><stop offset=".86" stop-color="color-mix(in oklab, var(--c1) 92%, #fff)" stop-opacity=".5"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 84%, #000)" stop-opacity=".5"/></linearGradient><linearGradient id="applied-tray-g9" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".95"/></linearGradient><linearGradient id="applied-tray-g10" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1)" stop-opacity=".15"/><stop offset=".78" stop-color="color-mix(in oklab, var(--c1) 78%, #000)" stop-opacity=".5"/><stop offset="1" stop-color="var(--c1)" stop-opacity=".2"/></linearGradient></defs><path d="M493.1 83c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-110.8-64c-2.3-1.3-3.6-3.1-3.6-5l0 14c0 1.9 1.3 3.7 3.6 5l110.8 64c2.3 1.3 5.4 2.1 8.7 2.1 3.2 0 6.3-.8 8.6-2.1l20.8-12c2.3-1.3 3.6-3.1 3.6-5z" fill="url(#applied-tray-g8)"/><path d="M361.3 14c2.3-1.3 5.5-2.1 8.7-2.1 3.2 0 6.4 .8 8.7 2.1l110.8 64c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-110.8-64c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" fill="url(#applied-tray-g7)"/><g fill="none"><path d="M493.1 97c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-110.8-64c-2.3-1.3-3.6-3.1-3.6-5" stroke="url(#applied-tray-g10)"/><path d="M493.1 83c0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-110.8-64c-2.3-1.3-3.6-3.1-3.6-5" stroke="#fff" stroke-opacity=".8"/><path d="M361.3 14c2.3-1.3 5.5-2.1 8.7-2.1 3.2 0 6.4 .8 8.7 2.1l110.8 64c2.3 1.3 3.6 3.1 3.6 5 0 1.9-1.3 3.7-3.6 5l-20.8 12c-2.3 1.3-5.4 2.1-8.6 2.1-3.3 0-6.4-.8-8.7-2.1l-110.8-64c-2.3-1.3-3.6-3.1-3.6-5 0-1.9 1.3-3.7 3.6-5z" stroke="url(#applied-tray-g9)" stroke-width="1.3"/></g></g></svg></div><button class="applied-tray-drop" type="button" aria-label="Remove Soft"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9"/><path d="M5 9h8"/></svg><span>Soft</span><span class="applied-tray-more">+2</span></button></div>
+    <div class="applied-tray-tile" style="--i: 1"><div class="applied-tray-layer applied-tray-glass"><i></i><svg viewBox="335 10 160 108" aria-hidden="true"><use href="#applied-tray-pane"/></svg></div><button class="applied-tray-drop" type="button" aria-label="Remove Goat"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9"/><path d="M5 9h8"/></svg><span>Goat</span><span class="applied-tray-more">+1</span></button></div>
+    <div class="applied-tray-tile" style="--i: 2"><div class="applied-tray-layer applied-tray-glass"><i></i><svg viewBox="335 10 160 108" aria-hidden="true"><use href="#applied-tray-pane"/></svg></div><button class="applied-tray-drop" type="button" aria-label="Remove Under $9"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9"/><path d="M5 9h8"/></svg><span>Under $9</span><span class="applied-tray-more">+1</span></button></div>
+  </div>
+  <div class="applied-tray-keys"><button class="applied-tray-key applied-tray-clear" type="button">Clear all</button><button class="applied-tray-key applied-tray-undo" type="button" disabled>Undo</button></div>
+</div>
+
+<script>
+document.querySelectorAll('.applied-tray').forEach(root => {
+  // Soft, goat, price. In the same order as the board.
+  const cheeses = [[0, 1, 8], [1, 0, 7], [1, 1, 6], [0, 0, 8], [0, 1, 7], [1, 1, 11], [1, 1, 8], [1, 0, 13]];
+  const tests = [cheese => cheese[0], cheese => cheese[1], cheese => cheese[2] < 9];
+  const all = name => [...root.querySelectorAll('.applied-tray-' + name)];
+  const tiles = all('tile'), drops = all('drop'), mores = all('more'), wheels = all('cheese');
+  const [num] = all('num'), [list] = all('list'), [none] = all('none'), [clear] = all('clear'), [undo] = all('undo'), [say] = all('say');
+  let on = drops.map(() => true), past = [];
+  const fits = set => cheeses.map(cheese => tests.every((test, i) => !set[i] || test(cheese)));
+  const many = set => fits(set).filter(Boolean).length;
+  const show = () => {
+    const kept = fits(on), left = many(on); let place = 0;
+    wheels.forEach((wheel, i) => wheel.classList.toggle('is-out', !kept[i]));
+    num.textContent = left;
+    drops.forEach((drop, i) => {
+      const more = many(on.map((v, j) => v && i !== j)) - left;
+      tiles[i].classList.toggle('is-off', !on[i]);
+      drop.disabled = !on[i];
+      if (!on[i]) return;
+      tiles[i].style.setProperty('--i', place++);
+      mores[i].textContent = '+' + more;
+      drop.setAttribute('aria-label', 'Remove ' + drop.children[1].textContent + ', ' + more + ' more');
+    });
+    list.textContent = place ? place + (place > 1 ? ' filters on' : ' filter on') : 'Everything on the board';
+    none.classList.toggle('is-on', !place);
+    clear.disabled = !place;
+    undo.disabled = !past.length;
+  };
+  const change = next => {
+    const held = root.contains(root.getRootNode().activeElement);
+    past.push(on); on = next; show();
+    if (held) (drops.find(drop => !drop.disabled) || undo).focus();
+  };
+  drops.forEach((drop, i) => drop.addEventListener('click', () => change(on.map((v, j) => v && i !== j))));
+  clear.addEventListener('click', () => change(on.map(() => false)));
+  undo.addEventListener('click', () => { const held = undo === root.getRootNode().activeElement; on = past.pop(); show(); if (held && undo.disabled) drops.find(drop => !drop.disabled).focus(); });
+  // It plays by itself until someone uses it, and waits while a mouse rests on it.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), turns = [drops[0], drops[1], undo, undo, clear, undo];
+  let turn = 0;
+  const timer = setInterval(() => { if (!root.isConnected) clearInterval(timer); else if (!calm.matches && !root.matches(':hover')) turns[turn++ % turns.length].click(); }, 2300);
+  const stop = () => { clearInterval(timer); say.setAttribute('role', 'status'); };
+  root.addEventListener('pointerdown', stop);
+  root.addEventListener('focusin', () => setTimeout(() => { if (root.matches(':focus-within')) stop(); }, 60)); // a focus that only passes through does not count
+  show();
+});
+</script>

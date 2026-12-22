@@ -1,0 +1,165 @@
+<!--
+{
+  "name": "Order columns",
+  "about": "A filter bar for a bakery's week, over a tray of glass columns that hold the orders for each day.",
+  "motion": "The color inside each glass column drains when it does not match and rises again when it does, day by day along the tray.",
+  "notes": [
+    "The glass shows every order and never changes height. The color inside is the part that matches, so nothing has to be rescaled.",
+    "Put your own numbers in \"orders\" at the top of the script. All counts are worked out from it.",
+    "The day keys are real checkboxes lying on the tray with a CSS matrix."
+  ],
+  "tags": ["filter", "dashboard", "orders", "chart", "bakery", "isometric", "glass", "chips", "days"],
+  "size": "l",
+  "frame": [480,400],
+  "ground": "night",
+  "controls": [
+    {"var": "--c1", "label": "Bread", "type": "color", "role": "main"},
+    {"var": "--c2", "label": "Cakes", "type": "color", "role": "accent"},
+    {"var": "--c3", "label": "Pies", "type": "color"},
+    {"var": "--base", "label": "Tray", "type": "color"},
+    {"var": "--frost", "label": "Frost", "type": "range", "min": 0, "max": 10, "step": 1, "unit": "px"},
+    {"key": "noun", "label": "Unit", "type": "text", "max": 12}
+  ],
+  "demo": {"toggle": ".order-columns-box[value=\"1\"][name=item], .order-columns-box[name=way], .order-columns-box[value=\"5\"]", "every": 2200}
+}
+-->
+<style>
+.order-columns {
+  --c1: #ff5a36;
+  --c2: #ffdf8e;
+  --c3: #a9d3f7;
+  --base: #3547d6;
+  --frost: 3px;
+  --out: cubic-bezier(.22, 1, .36, 1);
+  position: relative;
+  width: 480px;
+  height: 400px;
+  color: #fff;
+  font-size: 16px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.order-columns-layer { position: absolute; }
+.order-columns-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.order-columns-shadow { left: -12px; top: 107px; width: 504px; height: 322px; }
+.order-columns-plate { left: 20px; top: 122px; width: 439px; height: 268px; }
+.order-columns-set { margin: 0; padding: 0; border: 0; min-width: 0; }
+.order-columns-set legend, .order-columns-box { position: absolute; opacity: 0; pointer-events: none; }
+.order-columns-bar { position: absolute; left: 0; top: 0; width: 100%; display: flex; gap: 8px; }
+.order-columns-chip { position: relative; flex: 1 1 auto; box-sizing: border-box; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 10px; border-radius: 12px; background: #ffffff1f; box-shadow: inset 0 0 0 1px #ffffff29, inset 0 1px 0 #ffffff33; font-weight: 500; cursor: pointer; transition: background-color .2s, color .2s; }
+.order-columns-chip:hover { background: #ffffff33; }
+.order-columns-chip b { margin-left: auto; min-width: 2ch; font-weight: 600; text-align: right; }
+.order-columns-dot { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--dot, #ffffff3d); }
+.order-columns-dot path { fill: none; stroke: #121211; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset .28s var(--out); }
+.order-columns-chip:has(:checked) { background: #fff; color: #17171c; }
+.order-columns-chip:has(:checked) .order-columns-dot path { stroke-dashoffset: 0; }
+.order-columns-chip:has(:checked) .order-columns-dot { background: var(--dot, #d9dbe6); }
+.order-columns-chip:has(:disabled), .order-columns-key:has(:disabled) { cursor: not-allowed; opacity: .55; }
+.order-columns-chip:has(:focus-visible), .order-columns-key:has(:focus-visible), .order-columns-clear:focus-visible { outline: 3px solid var(--c2); outline-offset: 2px; }
+.order-columns-sum { position: absolute; left: 0; top: 56px; margin: 0; }
+.order-columns-sum strong { display: block; font-size: 60px; line-height: 56px; font-weight: 600; letter-spacing: -.04em; }
+.order-columns-clear { position: absolute; left: 0; top: 148px; height: 36px; padding: 0 14px; border: 0; border-radius: 12px; background: #ffffff1f; box-shadow: inset 0 0 0 1px #ffffff29; color: inherit; font: inherit; font-weight: 500; cursor: pointer; transition: opacity .2s, background-color .2s; }
+.order-columns-clear:hover { background: #ffffff33; }
+.order-columns-clear[hidden] { display: block; visibility: hidden; opacity: 0; }
+.order-columns-row { position: absolute; left: 0; top: 0; width: 280px; height: 254px; pointer-events: none; }
+.order-columns-row svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.order-columns-row i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.5); backdrop-filter: blur(var(--frost)) saturate(1.5); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.order-columns-lift { transition: transform .6s var(--out) calc(var(--n) * 28ms), opacity .3s calc(var(--n) * 28ms); }
+.order-columns-days { position: absolute; left: 158.6px; top: 353px; width: 300px; height: 42px; display: grid; grid-template-columns: repeat(6, 46px); gap: 4px; padding: 0 2px; box-sizing: border-box; transform-origin: 0 0; transform: matrix(.866, -.5, .866, .5, 0, 0); }
+.order-columns-key { position: relative; display: grid; place-content: center; text-align: center; height: 42px; border-radius: 9px; background: color-mix(in oklab, var(--base) 88%, #000); box-shadow: inset 0 0 0 1px #ffffff3d; font-size: 15px; line-height: 17px; font-weight: 600; cursor: pointer; transition: transform .18s var(--out), background-color .2s, color .2s, box-shadow .18s; }
+.order-columns-key b { font-weight: 500; font-size: 14px; }
+.order-columns-key:has(:checked) { background: #fff; color: #17171c; }
+@supports (color: oklch(from red l c h)) {
+  .order-columns-chip[style] .order-columns-dot path { stroke: oklch(from var(--dot) clamp(.16, (.62 - l) * 1000, 1) 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .order-columns *, .order-columns-dot path { transition: none; }
+}
+</style>
+
+<div class="order-columns" role="group" aria-label="Filter this week's orders">
+  <div class="order-columns-layer order-columns-shadow"><svg viewBox="-12 107 504 322" aria-hidden="true"><defs><filter id="order-columns-g1" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="12"/></filter></defs><path d="M262.5 149c6-3.4 14.1-5.4 22.5-5.4c8.4 0 16.5 2 22.5 5.4l138.6 80c6 3.4 9.3 8.1 9.3 13c0 4.9-3.3 9.6-9.3 13l-228.6 132c-6 3.4-14.1 5.4-22.6 5.4c-8.4 0-16.5-2-22.5-5.4l-138.5-80c-6-3.4-9.4-8.1-9.4-13c0-4.9 3.4-9.6 9.4-13Z" fill="#000" fill-opacity="0.45" filter="url(#order-columns-g1)"/></svg></div>
+  <div class="order-columns-layer order-columns-plate"><svg viewBox="20 122 439 268" aria-hidden="true"><defs><linearGradient id="order-columns-g2" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--base) 56%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--base) 86%, #fff)"/></linearGradient><linearGradient id="order-columns-g3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--base) 94%, #000)"/><stop offset="0.32" stop-color="var(--base)"/><stop offset="0.4" stop-color="color-mix(in oklab, var(--base) 80%, #fff)"/><stop offset="0.5" stop-color="color-mix(in oklab, var(--base) 82%, #000)"/><stop offset="1" stop-color="color-mix(in oklab, var(--base) 66%, #000)"/></linearGradient></defs><path d="M22.5 276c0-4.1 2.8-8.1 7.9-11l235.5-136c5.1-2.9 12-4.6 19.1-4.6c7.1 0 14 1.7 19.1 4.6l145.4 84c5.1 2.9 7.9 6.9 7.9 11l0 12c0 4.1-2.8 8.1-7.9 11l-235.5 136c-5.1 2.9-11.9 4.6-19.1 4.6c-7.1 0-14-1.7-19-4.6l-145.5-84c-5.1-2.9-7.9-6.9-7.9-11Z" fill="url(#order-columns-g3)"/><path d="M265.9 129c5.1-2.9 12-4.6 19.1-4.6c7.1 0 14 1.7 19.1 4.6l145.4 84c5.1 2.9 7.9 6.9 7.9 11c0 4.1-2.8 8.1-7.9 11l-235.5 136c-5.1 2.9-11.9 4.6-19.1 4.6c-7.1 0-14-1.7-19-4.6l-145.5-84c-5.1-2.9-7.9-6.9-7.9-11c0-4.1 2.8-8.1 7.9-11Z" fill="url(#order-columns-g2)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></svg></div>
+  <svg width="0" height="0" aria-hidden="true"><defs><linearGradient id="order-columns-sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.08"/><stop offset="0.4" stop-color="#000" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.3"/><stop offset="0.6" stop-color="#000" stop-opacity="0.2"/><stop offset="1" stop-color="#000" stop-opacity="0.38"/></linearGradient><linearGradient id="order-columns-sl" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.5"/><stop offset="1" stop-color="#fff" stop-opacity="0.12"/></linearGradient><clipPath id="order-columns-foot"><path d="M19 0c0 1.3-.9 2.6-2.5 3.5l-10.4 6c-1.6 .9-3.8 1.4-6.1 1.4c-2.3 0-4.5-.5-6.1-1.4l-10.4-6c-1.6-.9-2.5-2.2-2.5-3.5V-400H19z"/></clipPath><linearGradient id="order-columns-gw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0.34"/><stop offset="0.4" stop-color="#fff" stop-opacity="0.16"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.9"/><stop offset="0.57" stop-color="#fff" stop-opacity="0.12"/><stop offset="1" stop-color="#fff" stop-opacity="0.05"/></linearGradient><linearGradient id="order-columns-gl" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.1"/><stop offset="1" stop-color="#fff" stop-opacity="0.22"/></linearGradient><g id="order-columns-fill"><path d="M-19 0c0-1.3 .9-2.6 2.5-3.5l10.4-6c1.6-.9 3.8-1.4 6.1-1.4c2.3 0 4.5 .5 6.1 1.4l10.4 6c1.6 .9 2.5 2.2 2.5 3.5l0 100c0 1.3-.9 2.6-2.5 3.5l-10.4 6c-1.6 .9-3.8 1.4-6.1 1.4c-2.3 0-4.5-.5-6.1-1.4l-10.4-6c-1.6-.9-2.5-2.2-2.5-3.5Z" fill="currentColor"/><path d="M19 0c0 1.3-.9 2.6-2.5 3.5l-10.4 6c-1.6 .9-3.8 1.4-6.1 1.4c-2.3 0-4.5-.5-6.1-1.4l-10.4-6c-1.6-.9-2.5-2.2-2.5-3.5l0 100c0 1.3 .9 2.6 2.5 3.5l10.4 6c1.6 .9 3.8 1.4 6.1 1.4c2.3 0 4.5-.5 6.1-1.4l10.4-6c1.6-.9 2.5-2.2 2.5-3.5Z" fill="url(#order-columns-sw)"/><path d="M-6.1-9.5c1.6-.9 3.8-1.4 6.1-1.4c2.3 0 4.5 .5 6.1 1.4l10.4 6c1.6 .9 2.5 2.2 2.5 3.5c0 1.3-.9 2.6-2.5 3.5l-10.4 6c-1.6 .9-3.8 1.4-6.1 1.4c-2.3 0-4.5-.5-6.1-1.4l-10.4-6c-1.6-.9-2.5-2.2-2.5-3.5c0-1.3 .9-2.6 2.5-3.5Z" fill="url(#order-columns-sl)" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/></g><g id="order-columns-lid"><path d="M-8.7-12c2.3-1.3 5.5-2.1 8.7-2.1c3.2 0 6.4 .8 8.7 2.1l12.1 7c2.3 1.3 3.6 3.1 3.6 5c0 1.9-1.3 3.7-3.6 5l-12.1 7c-2.3 1.3-5.5 2.1-8.7 2.1c-3.2 0-6.4-.8-8.7-2.1l-12.1-7c-2.3-1.3-3.6-3.1-3.6-5c0-1.9 1.3-3.7 3.6-5Z" fill="url(#order-columns-gl)" stroke="#fff" stroke-opacity=".85" stroke-width="1.2"/></g></defs></svg>
+  <div class="order-columns-row" style="transform: translate(37px, 45px); color: var(--c1)" aria-hidden="true"><svg viewBox="-248 -106 280 254"></svg><i></i><svg viewBox="-248 -106 280 254"></svg></div>
+  <div class="order-columns-row" style="transform: translate(80.3px, 70px); color: var(--c2)" aria-hidden="true"><svg viewBox="-248 -106 280 254"></svg><i></i><svg viewBox="-248 -106 280 254"></svg></div>
+  <div class="order-columns-row" style="transform: translate(123.6px, 95px); color: var(--c3)" aria-hidden="true"><svg viewBox="-248 -106 280 254"></svg><i></i><svg viewBox="-248 -106 280 254"></svg></div>
+  <fieldset class="order-columns-set order-columns-bar"><legend>What was ordered</legend>
+    <label class="order-columns-chip" style="--dot: var(--c1)"><input class="order-columns-box" type="checkbox" name="item" value="0"><svg class="order-columns-dot" viewBox="-3 -3 20 20" aria-hidden="true"><path d="M2 7.5l3.6 3.5l6.4-7.5"/></svg>Bread<b></b></label>
+    <label class="order-columns-chip" style="--dot: var(--c2)"><input class="order-columns-box" type="checkbox" name="item" value="1"><svg class="order-columns-dot" viewBox="-3 -3 20 20" aria-hidden="true"><path d="M2 7.5l3.6 3.5l6.4-7.5"/></svg>Cakes<b></b></label>
+    <label class="order-columns-chip" style="--dot: var(--c3)"><input class="order-columns-box" type="checkbox" name="item" value="2"><svg class="order-columns-dot" viewBox="-3 -3 20 20" aria-hidden="true"><path d="M2 7.5l3.6 3.5l6.4-7.5"/></svg>Pies<b></b></label>
+    <label class="order-columns-chip"><input class="order-columns-box" type="checkbox" name="way" value="1"><svg class="order-columns-dot" viewBox="-3 -3 20 20" aria-hidden="true"><path d="M2 7.5l3.6 3.5l6.4-7.5"/></svg>Delivery<b></b></label>
+  </fieldset>
+  <p class="order-columns-sum" role="status"><strong></strong> <span></span> <span data-edit="noun">orders</span></p>
+  <button class="order-columns-clear" type="button" hidden>Clear filters</button>
+  <fieldset class="order-columns-set order-columns-days"><legend>Day</legend>
+    <label class="order-columns-key"><input class="order-columns-box" type="checkbox" name="day" value="0">Mon<b></b></label>
+    <label class="order-columns-key"><input class="order-columns-box" type="checkbox" name="day" value="1">Tue<b></b></label>
+    <label class="order-columns-key"><input class="order-columns-box" type="checkbox" name="day" value="2">Wed<b></b></label>
+    <label class="order-columns-key"><input class="order-columns-box" type="checkbox" name="day" value="3">Thu<b></b></label>
+    <label class="order-columns-key"><input class="order-columns-box" type="checkbox" name="day" value="4">Fri<b></b></label>
+    <label class="order-columns-key"><input class="order-columns-box" type="checkbox" name="day" value="5">Sat<b></b></label>
+  </fieldset>
+</div>
+
+<script>
+document.querySelectorAll('.order-columns').forEach(root => {
+  // Orders for each item, Monday to Saturday: [picked up, delivered].
+  const orders = [
+    [[9, 0], [9, 3], [11, 4], [10, 5], [13, 6], [19, 4]],
+    [[4, 0], [5, 2], [4, 3], [7, 4], [9, 7], [11, 9]],
+    [[0, 0], [4, 0], [6, 2], [5, 0], [9, 5], [12, 4]]
+  ];
+  const TALL = 3.5; // pixels for one order
+  const all = name => [...root.querySelectorAll('.order-columns-' + name)];
+  const [clear] = all('clear'), [sum] = all('sum'), boxes = all('box'), number = sum.querySelector('strong');
+  const picked = name => boxes.filter(box => box.name === name && box.checked).map(box => +box.value);
+  const cells = orders.flatMap((row, item) => row.map((pair, day) => ({ item, day, pair })));
+  // How many orders fit. An empty list means anything goes.
+  const count = f => cells.reduce((n, c) => n + size(c, f), 0);
+  const size = (c, f) => (f.item.length && !f.item.includes(c.item)) || (f.day.length && !f.day.includes(c.day)) ? 0 : f.way.length ? c.pair[1] : c.pair[0] + c.pair[1];
+  const any = { item: [], day: [], way: [] }, total = count(any);
+
+  // Each item is one row of glass columns: color inside, then the glass that blurs it.
+  all('row').forEach((row, item) => {
+    const [inside, glass] = row.querySelectorAll('svg');
+    let hull = '';
+    for (let day = 5; day >= 0; day--) {
+      const tall = size({ pair: orders[item][day] }, any) * TALL, x = (day - 5) * 43.3, y = (5 - day) * 25;
+      const place = `transform="translate(${x} ${y})"`;
+      inside.innerHTML += `<g ${place}><g clip-path="url(#order-columns-foot)"><use class="order-columns-lift" href="#order-columns-fill" style="--n: ${day + item}"/></g></g>`;
+      if (!tall) continue;
+      const left = `${x + -24.4} ${y + 0 - tall - 4}`, far = 'c0-1.9 1.3-3.7 3.6-5l12.1-7c2.3-1.3 5.5-2.1 8.7-2.1c3.2 0 6.4 .8 8.7 2.1l12.1 7c2.3 1.3 3.6 3.1 3.6 5', near = 'c0 1.9-1.3 3.7-3.6 5l-12.1 7c-2.3 1.3-5.5 2.1-8.7 2.1c-3.2 0-6.4-.8-8.7-2.1l-12.1-7c-2.3-1.3-3.6-3.1-3.6-5', lip = 'c0 1.9 1.3 3.7 3.6 5l12.1 7c2.3 1.3 5.5 2.1 8.7 2.1c3.2 0 6.4-.8 8.7-2.1l12.1-7c2.3-1.3 3.6-3.1 3.6-5';
+      hull += `M${left}${far}v${tall + 4}${near}z`;
+      glass.innerHTML += `<path d="M${left}${lip}v${tall + 4}${near}z" fill="url(#order-columns-gw)"/><use href="#order-columns-lid" x="${x}" y="${y - tall - 4}"/>`;
+    }
+    row.querySelector('i').style.setProperty('--m', `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-248 -106 280 254'%3E%3Cpath d='${hull}'/%3E%3C/svg%3E")`);
+  });
+  const lifts = all('lift'), places = all('row').flatMap((_, item) => [5, 4, 3, 2, 1, 0].map(day => cells[item * 6 + day]));
+
+  let undo = null;
+  const show = () => {
+    const now = { item: picked('item'), day: picked('day'), way: picked('way') }, found = count(now);
+    number.textContent = found;
+    sum.querySelector('span').textContent = 'of ' + total;
+    lifts.forEach((lift, i) => { const n = size(places[i], now); lift.style.transform = `translateY(${-n * TALL}px)`; lift.style.opacity = n ? 1 : 0; });
+    // Every choice shows what it would give, with the other filters left on.
+    boxes.forEach(box => {
+      const n = count({ ...now, [box.name]: [+box.value] });
+      box.parentNode.querySelector('b').textContent = n;
+      box.disabled = !n && !box.checked;
+    });
+    const active = boxes.some(box => box.checked);
+    clear.hidden = !active && !undo;
+    clear.textContent = active ? 'Clear filters' : 'Undo clear';
+  };
+  root.addEventListener('change', () => { undo = null; show(); });
+  clear.addEventListener('click', () => {
+    const was = undo;
+    undo = was ? null : boxes.filter(box => box.checked);
+    boxes.forEach(box => { box.checked = !!was && was.includes(box); });
+    show();
+  });
+  show();
+});
+</script>

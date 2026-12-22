@@ -1,0 +1,202 @@
+<!--
+{
+  "name": "Color cubes",
+  "about": "A color filter for a pottery shop. Four swatches lie on a glass tray, and each has a cube standing on one slab for every mug in that color.",
+  "motion": "Cubes you did not choose ride down as their slabs drop into the floor, and climb back up slab by slab when you clear.",
+  "notes": [
+    "The slabs under each cube and every number are counted from the mugs array in the script.",
+    "With nothing chosen, everything shows. Each choice adds its color."
+  ],
+  "tags": [
+    "color",
+    "swatch",
+    "filter",
+    "shop",
+    "glass",
+    "isometric",
+    "checkbox"
+  ],
+  "size": "s",
+  "frame": [
+    257,
+    224
+  ],
+  "ground": "fog",
+  "controls": [
+    {
+      "var": "--c1",
+      "label": "Cobalt",
+      "type": "color",
+      "role": "main"
+    },
+    {
+      "var": "--c2",
+      "label": "Ember",
+      "type": "color",
+      "role": "accent"
+    },
+    {
+      "var": "--c3",
+      "label": "Pine",
+      "type": "color"
+    },
+    {
+      "var": "--c4",
+      "label": "Honey",
+      "type": "color"
+    },
+    {
+      "var": "--frost",
+      "label": "Frost",
+      "type": "range",
+      "min": 0,
+      "max": 8,
+      "step": 0.5,
+      "unit": "px"
+    },
+    {
+      "key": "noun",
+      "label": "Item name",
+      "type": "text",
+      "max": 9
+    }
+  ],
+  "demo": {
+    "click": ".color-cubes-pick[value=\"cobalt\"], .color-cubes-pick[value=\"pine\"], .color-cubes-clear",
+    "every": 2300
+  }
+}
+-->
+<style>
+.color-cubes {
+  --c1: #2034cb;
+  --c2: #ff5a36;
+  --c3: #1b7a55;
+  --c4: #e8a917;
+  --frost: 1px;
+  --ink: #121a2c;
+  position: relative;
+  width: 257px;
+  height: 224px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.color-cubes-layer { position: absolute; }
+.color-cubes-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.color-cubes-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
+.color-cubes-shadow { left: -17px; top: 63px; width: 291px; height: 184px; }
+.color-cubes-tray { left: 0px; top: 55px; width: 257px; height: 159px; }
+.color-cubes-tray i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 257 159'%3E%3Cpath d='M1.5 53C1.5 50 3.6 47.1 7.2 45L76.5 5C80.2 2.9 85.2 1.7 90.4 1.7L90.4 1.7C95.6 1.7 100.6 2.9 104.2 5L249.7 89C253.4 91.1 255.5 94 255.5 97L255.5 106C255.5 109 253.4 111.9 249.7 114L180.4 154C176.8 156.1 171.8 157.3 166.6 157.3L166.6 157.3C161.4 157.3 156.4 156.1 152.7 154L7.2 70C3.6 67.9 1.5 65 1.5 62Z'/%3E%3C/svg%3E"); }
+.color-cubes-cube { position: absolute; left: 0; top: 0; cursor: pointer; }
+.color-cubes-tile, .color-cubes-pick { position: absolute; left: var(--x); top: var(--y); width: 100px; height: 44px; box-sizing: border-box; margin: 0; border-radius: 10px; transform-origin: 0 0; transform: matrix(.8660254, -.5, .8660254, .5, 0, 0); cursor: pointer; }
+.color-cubes-tile { padding: 4px 0 4px 8px; background: color-mix(in oklab, #fff 58%, transparent); transition: background-color .15s, color .15s; }
+.color-cubes-pick { opacity: 0; }
+.color-cubes-cube:hover .color-cubes-tile { background: color-mix(in oklab, #fff 84%, transparent); }
+.color-cubes-pick:checked ~ .color-cubes-tile { background: var(--ink); color: #fff; }
+.color-cubes-pick:focus-visible ~ .color-cubes-tile { outline: 3px solid var(--ink); outline-offset: 1.5px; }
+.color-cubes-art { position: absolute; left: var(--u); top: var(--v); }
+.color-cubes-art svg, .color-cubes-art i { position: absolute; left: 0; top: 0; width: 66px; height: 110px; overflow: visible; }
+.color-cubes-tile svg { position: absolute; left: 8px; top: 23px; width: 16px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.color-cubes-pick:checked ~ .color-cubes-tile svg { opacity: 1; }
+.color-cubes-pick:checked ~ .color-cubes-tile b { opacity: 0; }
+.color-cubes-ride, .color-cubes-ride g { transition: transform .6s cubic-bezier(.3, 1.3, .5, 1) var(--d, 0s); }
+.color-cubes-ride { position: absolute; left: 0; top: 0; transform: translateY(calc(var(--n) * -6px)); }
+.color-cubes-ride i { -webkit-backdrop-filter: blur(var(--frost)) saturate(1.5); backdrop-filter: blur(var(--frost)) saturate(1.5); -webkit-mask: var(--m); mask: var(--m); --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 66 110'%3E%3Cpath d='M6.4 60C6.4 58.3 7.6 56.7 9.6 55.5L25.2 46.5C27.3 45.3 30.1 44.6 33 44.6L33 44.6C35.9 44.6 38.7 45.3 40.8 46.5L56.4 55.5C58.4 56.7 59.6 58.3 59.6 60L59.6 88C59.6 89.7 58.4 91.3 56.4 92.5L40.8 101.5C38.7 102.7 35.9 103.4 33 103.4L33 103.4C30.1 103.4 27.3 102.7 25.2 101.5L9.6 92.5C7.6 91.3 6.4 89.7 6.4 88Z'/%3E%3C/svg%3E"); }
+.color-cubes-pile { transition: transform .6s cubic-bezier(.3, 1.3, .5, 1) var(--d, 0s); }
+.color-cubes-cube[data-off] .color-cubes-ride { transform: none; }
+.color-cubes-cube[data-off] .color-cubes-pile { transform: translateY(calc(var(--n) * 6px)); }
+.color-cubes-cube[data-off] .color-cubes-ride, .color-cubes-cube[data-off] .color-cubes-pile { transition: transform .5s cubic-bezier(.65, 0, .35, 1) var(--d, 0s); }
+.color-cubes-name { display: block; font-size: 15px; line-height: 18px; font-weight: 600; }
+.color-cubes-tile b { display: block; font-size: 14px; line-height: 18px; font-weight: 400; }
+.color-cubes-count { position: absolute; left: 0; bottom: 0; line-height: 28px; font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.color-cubes-clear { position: absolute; right: 0; top: 0; width: 80px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 14px; background: color-mix(in oklab, var(--ink) 12%, transparent); color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: background-color .15s, transform .15s; }
+.color-cubes-clear:hover { background: color-mix(in oklab, var(--ink) 18%, transparent); }
+.color-cubes-clear:active { transform: scale(.96); }
+.color-cubes-clear:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.color-cubes-clear[aria-disabled="true"] { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 24%, transparent); font-weight: 400; cursor: default; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .color-cubes * { transition: none !important; }
+}
+</style>
+
+<fieldset class="color-cubes" aria-label="Filter by glaze">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="color-cubes-g5" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.08"/><stop offset="0.42" stop-color="#000" stop-opacity="0"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.26"/><stop offset="0.6" stop-color="#000" stop-opacity="0.2"/><stop offset="1" stop-color="#000" stop-opacity="0.36"/></linearGradient><linearGradient id="color-cubes-g6" x1="0.1" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.46"/><stop offset="1" stop-color="#fff" stop-opacity="0.14"/></linearGradient><linearGradient id="color-cubes-g1" x1="0.12" y1="0" x2="0.82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.45" stop-color="color-mix(in oklab, var(--c1) 22%, #fff)" stop-opacity="0.28"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 70%, #fff)" stop-opacity="0.22"/></linearGradient><linearGradient id="color-cubes-g2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 46%, #fff)" stop-opacity="0.6"/><stop offset="0.4" stop-color="color-mix(in oklab, var(--c1) 58%, #fff)" stop-opacity="0.66"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.58" stop-color="color-mix(in oklab, var(--c1) 92%, #fff)" stop-opacity="0.6"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 84%, #000)" stop-opacity="0.55"/></linearGradient><linearGradient id="color-cubes-g3" x1="0" y1="0" x2="1" y2="0.7"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.4"/><stop offset="1" stop-color="#fff" stop-opacity="0.95"/></linearGradient><linearGradient id="color-cubes-g4" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="var(--c1)" stop-opacity="0.15"/><stop offset="0.5" stop-color="color-mix(in oklab, var(--c1) 78%, #000)" stop-opacity="0.5"/><stop offset="1" stop-color="var(--c1)" stop-opacity="0.2"/></linearGradient>
+    <clipPath id="color-cubes-floor"><path d="M59.6 88C59.6 89.7 58.4 91.3 56.4 92.5L40.8 101.5C38.7 102.7 35.9 103.4 33 103.4L33 103.4C30.1 103.4 27.3 102.7 25.2 101.5L9.6 92.5C7.6 91.3 6.4 89.7 6.4 88V-20H59.6Z"/></clipPath>
+    <filter id="color-cubes-soft"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <g id="color-cubes-well"><path d="M25.2 78.5C27.3 77.3 30.1 76.6 33 76.6L33 76.6C35.9 76.6 38.7 77.3 40.8 78.5L58.1 88.5C60.2 89.7 61.3 91.3 61.3 93L61.3 93C61.3 94.7 60.2 96.3 58.1 97.5L42.5 106.5C40.5 107.7 37.7 108.4 34.7 108.4L34.7 108.4C31.8 108.4 29 107.7 26.9 106.5L9.6 96.5C7.6 95.3 6.4 93.7 6.4 92L6.4 92C6.4 90.3 7.6 88.7 9.6 87.5Z" fill="var(--ink)" fill-opacity=".34" filter="url(#color-cubes-soft)"/><path fill="color-mix(in oklab, var(--k) 60%, #000)" d="M25.2 74.5C27.3 73.3 30.1 72.6 33 72.6L33 72.6C35.9 72.6 38.7 73.3 40.8 74.5L56.4 83.5C58.4 84.7 59.6 86.3 59.6 88L59.6 88C59.6 89.7 58.4 91.3 56.4 92.5L40.8 101.5C38.7 102.7 35.9 103.4 33 103.4L33 103.4C30.1 103.4 27.3 102.7 25.2 101.5L9.6 92.5C7.6 91.3 6.4 89.7 6.4 88L6.4 88C6.4 86.3 7.6 84.7 9.6 83.5Z"/></g>
+    <g id="color-cubes-slab"><path fill="var(--k)" d="M6.4 83.2C6.4 81.5 7.6 79.9 9.6 78.7L25.2 69.7C27.3 68.5 30.1 67.8 33 67.8L33 67.8C35.9 67.8 38.7 68.5 40.8 69.7L56.4 78.7C58.4 79.9 59.6 81.5 59.6 83.2L59.6 88C59.6 89.7 58.4 91.3 56.4 92.5L40.8 101.5C38.7 102.7 35.9 103.4 33 103.4L33 103.4C30.1 103.4 27.3 102.7 25.2 101.5L9.6 92.5C7.6 91.3 6.4 89.7 6.4 88Z"/><path fill="url(#color-cubes-g5)" d="M6.4 83.2C6.4 81.5 7.6 79.9 9.6 78.7L25.2 69.7C27.3 68.5 30.1 67.8 33 67.8L33 67.8C35.9 67.8 38.7 68.5 40.8 69.7L56.4 78.7C58.4 79.9 59.6 81.5 59.6 83.2L59.6 88C59.6 89.7 58.4 91.3 56.4 92.5L40.8 101.5C38.7 102.7 35.9 103.4 33 103.4L33 103.4C30.1 103.4 27.3 102.7 25.2 101.5L9.6 92.5C7.6 91.3 6.4 89.7 6.4 88Z"/><path fill="var(--k)" d="M25.2 69.7C27.3 68.5 30.1 67.8 33 67.8L33 67.8C35.9 67.8 38.7 68.5 40.8 69.7L56.4 78.7C58.4 79.9 59.6 81.5 59.6 83.2L59.6 83.2C59.6 84.9 58.4 86.5 56.4 87.7L40.8 96.7C38.7 97.9 35.9 98.6 33 98.6L33 98.6C30.1 98.6 27.3 97.9 25.2 96.7L9.6 87.7C7.6 86.5 6.4 84.9 6.4 83.2L6.4 83.2C6.4 81.5 7.6 79.9 9.6 78.7Z"/><path fill="url(#color-cubes-g6)" stroke="#fff" stroke-opacity="0.5" stroke-width=".9" d="M25.2 69.7C27.3 68.5 30.1 67.8 33 67.8L33 67.8C35.9 67.8 38.7 68.5 40.8 69.7L56.4 78.7C58.4 79.9 59.6 81.5 59.6 83.2L59.6 83.2C59.6 84.9 58.4 86.5 56.4 87.7L40.8 96.7C38.7 97.9 35.9 98.6 33 98.6L33 98.6C30.1 98.6 27.3 97.9 25.2 96.7L9.6 87.7C7.6 86.5 6.4 84.9 6.4 83.2L6.4 83.2C6.4 81.5 7.6 79.9 9.6 78.7Z"/></g><g id="color-cubes-core"><path d="M42 73Q51 71 50 78Q49 85 41 84" fill="none" stroke="var(--k)" stroke-width="4.5"/><path fill="var(--k)" d="M22 70C22 68.3 23.1 66.7 25.2 65.5L25.2 65.5C27.3 64.3 30.1 63.6 33 63.6L33 63.6C35.9 63.6 38.7 64.3 40.8 65.5L40.8 65.5C42.9 66.7 44 68.3 44 70L44 86C44 87.7 42.9 89.3 40.8 90.5L40.8 90.5C38.7 91.7 35.9 92.4 33 92.4L33 92.4C30.1 92.4 27.3 91.7 25.2 90.5L25.2 90.5C23.1 89.3 22 87.7 22 86Z"/><path fill="url(#color-cubes-g5)" d="M22 70C22 68.3 23.1 66.7 25.2 65.5L25.2 65.5C27.3 64.3 30.1 63.6 33 63.6L33 63.6C35.9 63.6 38.7 64.3 40.8 65.5L40.8 65.5C42.9 66.7 44 68.3 44 70L44 86C44 87.7 42.9 89.3 40.8 90.5L40.8 90.5C38.7 91.7 35.9 92.4 33 92.4L33 92.4C30.1 92.4 27.3 91.7 25.2 90.5L25.2 90.5C23.1 89.3 22 87.7 22 86Z"/><path fill="var(--k)" d="M25.2 65.5C27.3 64.3 30.1 63.6 33 63.6L33 63.6C35.9 63.6 38.7 64.3 40.8 65.5L40.8 65.5C42.9 66.7 44 68.3 44 70L44 70C44 71.7 42.9 73.3 40.8 74.5L40.8 74.5C38.7 75.7 35.9 76.4 33 76.4L33 76.4C30.1 76.4 27.3 75.7 25.2 74.5L25.2 74.5C23.1 73.3 22 71.7 22 70L22 70C22 68.3 23.1 66.7 25.2 65.5Z"/><path fill="url(#color-cubes-g6)" stroke="#fff" stroke-opacity="0.5" stroke-width=".9" d="M25.2 65.5C27.3 64.3 30.1 63.6 33 63.6L33 63.6C35.9 63.6 38.7 64.3 40.8 65.5L40.8 65.5C42.9 66.7 44 68.3 44 70L44 70C44 71.7 42.9 73.3 40.8 74.5L40.8 74.5C38.7 75.7 35.9 76.4 33 76.4L33 76.4C30.1 76.4 27.3 75.7 25.2 74.5L25.2 74.5C23.1 73.3 22 71.7 22 70L22 70C22 68.3 23.1 66.7 25.2 65.5Z"/><path fill="color-mix(in oklab, var(--k) 45%, #000)" d="M27.1 66.6C28.7 65.7 30.8 65.2 33 65.2L33 65.2C35.2 65.2 37.3 65.7 38.9 66.6L38.9 66.6C40.5 67.5 41.3 68.7 41.3 70L41.3 70C41.3 71.3 40.5 72.5 38.9 73.4L38.9 73.4C37.3 74.3 35.2 74.8 33 74.8L33 74.8C30.8 74.8 28.7 74.3 27.1 73.4L27.1 73.4C25.5 72.5 24.7 71.3 24.7 70L24.7 70C24.7 68.7 25.5 67.5 27.1 66.6Z"/></g>
+    <g id="color-cubes-glass"><path fill="var(--k)" fill-opacity=".16" d="M6.4 60C6.4 58.3 7.6 56.7 9.6 55.5L25.2 46.5C27.3 45.3 30.1 44.6 33 44.6L33 44.6C35.9 44.6 38.7 45.3 40.8 46.5L56.4 55.5C58.4 56.7 59.6 58.3 59.6 60L59.6 88C59.6 89.7 58.4 91.3 56.4 92.5L40.8 101.5C38.7 102.7 35.9 103.4 33 103.4L33 103.4C30.1 103.4 27.3 102.7 25.2 101.5L9.6 92.5C7.6 91.3 6.4 89.7 6.4 88Z"/><path fill="url(#color-cubes-g2)" fill-opacity=".42" d="M59.6 60C59.6 61.7 58.4 63.3 56.4 64.5L40.8 73.5C38.7 74.7 35.9 75.4 33 75.4L33 75.4C30.1 75.4 27.3 74.7 25.2 73.5L9.6 64.5C7.6 63.3 6.4 61.7 6.4 60L6.4 88C6.4 89.7 7.6 91.3 9.6 92.5L25.2 101.5C27.3 102.7 30.1 103.4 33 103.4L33 103.4C35.9 103.4 38.7 102.7 40.8 101.5L56.4 92.5C58.4 91.3 59.6 89.7 59.6 88Z"/><path fill="url(#color-cubes-g1)" stroke="url(#color-cubes-g3)" stroke-width="1.4" d="M25.2 46.5C27.3 45.3 30.1 44.6 33 44.6L33 44.6C35.9 44.6 38.7 45.3 40.8 46.5L56.4 55.5C58.4 56.7 59.6 58.3 59.6 60L59.6 60C59.6 61.7 58.4 63.3 56.4 64.5L40.8 73.5C38.7 74.7 35.9 75.4 33 75.4L33 75.4C30.1 75.4 27.3 74.7 25.2 73.5L9.6 64.5C7.6 63.3 6.4 61.7 6.4 60L6.4 60C6.4 58.3 7.6 56.7 9.6 55.5Z"/><path fill="none" stroke="#fff" stroke-opacity=".7" d="M59.6 88C59.6 89.7 58.4 91.3 56.4 92.5L40.8 101.5C38.7 102.7 35.9 103.4 33 103.4L33 103.4C30.1 103.4 27.3 102.7 25.2 101.5L9.6 92.5C7.6 91.3 6.4 89.7 6.4 88"/></g>
+  </defs></svg>
+  <div class="color-cubes-layer color-cubes-shadow"><svg viewBox="-17 63 291 184" aria-hidden="true"><defs><filter id="color-cubes-g51" x="-30%" y="-40%" width="160%" height="180%"><feGaussianBlur stdDeviation="6"/></filter></defs><path d="M76.5 85C80.2 82.9 85.2 81.7 90.4 81.7L90.4 81.7C95.6 81.7 100.6 82.9 104.2 85L249.7 169C253.4 171.1 255.5 174 255.5 177L255.5 177C255.5 180 253.4 182.9 249.7 185L180.4 225C176.8 227.1 171.8 228.3 166.6 228.3L166.6 228.3C161.4 228.3 156.4 227.1 152.7 225L7.2 141C3.6 138.9 1.5 136 1.5 133L1.5 133C1.5 130 3.6 127.1 7.2 125Z" fill="var(--ink)" fill-opacity="0.16" filter="url(#color-cubes-g51)"/></svg></div>
+  <div class="color-cubes-layer color-cubes-tray"><i></i><svg viewBox="0 55 257 159" aria-hidden="true"><defs><linearGradient id="color-cubes-g53" x1="0.12" y1="0" x2="0.82" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.45" stop-color="color-mix(in oklab, #7f9ab4 22%, #fff)" stop-opacity="0.28"/><stop offset="1" stop-color="color-mix(in oklab, #7f9ab4 70%, #fff)" stop-opacity="0.3"/></linearGradient><linearGradient id="color-cubes-g54" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="color-mix(in oklab, #7f9ab4 46%, #fff)" stop-opacity="0.6"/><stop offset="0.54" stop-color="color-mix(in oklab, #7f9ab4 58%, #fff)" stop-opacity="0.66"/><stop offset="0.64" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.72" stop-color="color-mix(in oklab, #7f9ab4 92%, #fff)" stop-opacity="0.6"/><stop offset="1" stop-color="color-mix(in oklab, #7f9ab4 84%, #000)" stop-opacity="0.55"/></linearGradient><linearGradient id="color-cubes-g55" x1="0" y1="0" x2="1" y2="0.7"><stop offset="0" stop-color="#fff"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.4"/><stop offset="1" stop-color="#fff" stop-opacity="0.95"/></linearGradient><linearGradient id="color-cubes-g56" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7f9ab4" stop-opacity="0.15"/><stop offset="0.64" stop-color="color-mix(in oklab, #7f9ab4 78%, #000)" stop-opacity="0.5"/><stop offset="1" stop-color="#7f9ab4" stop-opacity="0.2"/></linearGradient></defs><path d="M255.5 152C255.5 155 253.4 157.9 249.7 160L180.4 200C176.8 202.1 171.8 203.3 166.6 203.3L166.6 203.3C161.4 203.3 156.4 202.1 152.7 200L7.2 116C3.6 113.9 1.5 111 1.5 108L1.5 117C1.5 120 3.6 122.9 7.2 125L152.7 209C156.4 211.1 161.4 212.3 166.6 212.3L166.6 212.3C171.8 212.3 176.8 211.1 180.4 209L249.7 169C253.4 166.9 255.5 164 255.5 161Z" fill="url(#color-cubes-g54)"/><path d="M76.5 60C80.2 57.9 85.2 56.7 90.4 56.7L90.4 56.7C95.6 56.7 100.6 57.9 104.2 60L249.7 144C253.4 146.1 255.5 149 255.5 152L255.5 152C255.5 155 253.4 157.9 249.7 160L180.4 200C176.8 202.1 171.8 203.3 166.6 203.3L166.6 203.3C161.4 203.3 156.4 202.1 152.7 200L7.2 116C3.6 113.9 1.5 111 1.5 108L1.5 108C1.5 105 3.6 102.1 7.2 100Z" fill="url(#color-cubes-g53)"/><g fill="none"><path d="M255.5 161C255.5 164 253.4 166.9 249.7 169L180.4 209C176.8 211.1 171.8 212.3 166.6 212.3L166.6 212.3C161.4 212.3 156.4 211.1 152.7 209L7.2 125C3.6 122.9 1.5 120 1.5 117" stroke="url(#color-cubes-g56)"/><path d="M255.5 152C255.5 155 253.4 157.9 249.7 160L180.4 200C176.8 202.1 171.8 203.3 166.6 203.3L166.6 203.3C161.4 203.3 156.4 202.1 152.7 200L7.2 116C3.6 113.9 1.5 111 1.5 108" stroke="#fff" stroke-opacity=".8"/><path d="M76.5 60C80.2 57.9 85.2 56.7 90.4 56.7L90.4 56.7C95.6 56.7 100.6 57.9 104.2 60L249.7 144C253.4 146.1 255.5 149 255.5 152L255.5 152C255.5 155 253.4 157.9 249.7 160L180.4 200C176.8 202.1 171.8 203.3 166.6 203.3L166.6 203.3C161.4 203.3 156.4 202.1 152.7 200L7.2 116C3.6 113.9 1.5 111 1.5 108L1.5 108C1.5 105 3.6 102.1 7.2 100Z" stroke="url(#color-cubes-g55)" stroke-width="1.3"/></g></svg></div>
+  <label class="color-cubes-cube" style="--k:var(--c1);--x:3.8px;--y:108px;--u:57.4px;--v:-8px">
+      <input class="color-cubes-pick" type="checkbox" value="cobalt">
+      <span class="color-cubes-tile"><span class="color-cubes-name">Cobalt</span><b></b><svg viewBox="0 0 16 14" aria-hidden="true"><path d="M2 7.5 6 11.5 14 2.5"/></svg></span>
+      <span class="color-cubes-art"><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-well"/><g clip-path="url(#color-cubes-floor)"><g class="color-cubes-pile"></g></g></svg>
+        <span class="color-cubes-ride"><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-core"/></svg><i></i><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-glass"/></svg></span></span>
+    </label>
+  <label class="color-cubes-cube" style="--k:var(--c2);--x:45.3px;--y:132px;--u:98.9px;--v:16px">
+      <input class="color-cubes-pick" type="checkbox" value="ember">
+      <span class="color-cubes-tile"><span class="color-cubes-name">Ember</span><b></b><svg viewBox="0 0 16 14" aria-hidden="true"><path d="M2 7.5 6 11.5 14 2.5"/></svg></span>
+      <span class="color-cubes-art"><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-well"/><g clip-path="url(#color-cubes-floor)"><g class="color-cubes-pile"></g></g></svg>
+        <span class="color-cubes-ride"><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-core"/></svg><i></i><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-glass"/></svg></span></span>
+    </label>
+  <label class="color-cubes-cube" style="--k:var(--c3);--x:86.9px;--y:156px;--u:140.5px;--v:40px">
+      <input class="color-cubes-pick" type="checkbox" value="pine">
+      <span class="color-cubes-tile"><span class="color-cubes-name">Pine</span><b></b><svg viewBox="0 0 16 14" aria-hidden="true"><path d="M2 7.5 6 11.5 14 2.5"/></svg></span>
+      <span class="color-cubes-art"><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-well"/><g clip-path="url(#color-cubes-floor)"><g class="color-cubes-pile"></g></g></svg>
+        <span class="color-cubes-ride"><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-core"/></svg><i></i><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-glass"/></svg></span></span>
+    </label>
+  <label class="color-cubes-cube" style="--k:var(--c4);--x:128.5px;--y:180px;--u:182.1px;--v:64px">
+      <input class="color-cubes-pick" type="checkbox" value="honey">
+      <span class="color-cubes-tile"><span class="color-cubes-name">Honey</span><b></b><svg viewBox="0 0 16 14" aria-hidden="true"><path d="M2 7.5 6 11.5 14 2.5"/></svg></span>
+      <span class="color-cubes-art"><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-well"/><g clip-path="url(#color-cubes-floor)"><g class="color-cubes-pile"></g></g></svg>
+        <span class="color-cubes-ride"><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-core"/></svg><i></i><svg viewBox="0 0 66 110" aria-hidden="true"><use href="#color-cubes-glass"/></svg></span></span>
+    </label>
+  <div class="color-cubes-count"><span class="color-cubes-number">16</span> <span data-edit="noun">mugs</span></div>
+  <button class="color-cubes-clear" type="button" aria-disabled="true">Clear</button>
+</fieldset>
+
+<script>
+document.querySelectorAll('.color-cubes').forEach(root => {
+  const mugs = ['cobalt', 'honey', 'ember', 'cobalt', 'pine', 'cobalt', 'ember', 'honey', 'pine', 'cobalt', 'ember', 'cobalt', 'honey', 'ember', 'cobalt', 'pine'];
+  const cubes = [...root.querySelectorAll('.color-cubes-cube')], picks = cubes.map(cube => cube.querySelector('input'));
+  const clear = root.querySelector('.color-cubes-clear'), number = root.querySelector('.color-cubes-number');
+  root.addEventListener('click', event => event.isTrusted && number.parentNode.setAttribute('role', 'status'), true); // speak only to someone using it
+  const stock = picks.map(pick => mugs.filter(glaze => glaze === pick.value).length);
+  cubes.forEach((cube, i) => {
+    cube.style.setProperty('--n', stock[i]);
+    cube.querySelector('b').textContent = stock[i];
+    cube.querySelector('.color-cubes-pile').innerHTML = Array.from({ length: stock[i] }, (_, k) => `<use href="#color-cubes-slab" y="${-k * 6}"/>`).join('');
+  });
+  let before = null;
+  const show = from => {
+    const on = picks.filter(pick => pick.checked).map(pick => pick.value);
+    cubes.forEach((cube, i) => {
+      cube.style.setProperty('--d', Math.abs(i - (from ?? 0)) * .045 + 's');
+      cube.toggleAttribute('data-off', on.length > 0 && !picks[i].checked);
+    });
+    number.textContent = mugs.filter(glaze => !on.length || on.includes(glaze)).length;
+    clear.textContent = !on.length && before ? 'Undo' : 'Clear';
+    clear.setAttribute('aria-disabled', !on.length && !before);
+  };
+  picks.forEach((pick, i) => pick.addEventListener('change', () => { before = null; show(i); }));
+  // Clear turns into Undo until the next choice.
+  clear.addEventListener('click', () => {
+    const on = picks.map(pick => pick.checked);
+    if (on.includes(true)) { before = on; picks.forEach(pick => { pick.checked = false; }); }
+    else if (before) { picks.forEach((pick, i) => { pick.checked = before[i]; }); before = null; }
+    show();
+  });
+  // Arrow keys walk through the choices.
+  root.addEventListener('keydown', event => {
+    const i = picks.indexOf(event.target), by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (i >= 0 && by) { event.preventDefault(); picks[i + by]?.focus(); }
+  });
+  show();
+});
+</script>
