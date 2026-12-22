@@ -230,7 +230,8 @@ function licenses(library) {
     'These pieces are adapted from open-source work and keep its license:\n\n' +
     borrowed.map(p => `- ${p.name} (${BASE}/${p.id}): ${p.credit.by}, ${p.credit.url}, ${p.credit.license || 'MIT'} License${p.credit.copyright ? ', ' + p.credit.copyright : ''}`).join('\n') +
     '\n\n' + fs.readFileSync(path.join(__dirname, 'MIT.txt'), 'utf8') +
-    '\n\nThe two typefaces on the page keep their own license:\n\n' + fs.readFileSync(path.join(SITE, 'OFL.txt'), 'utf8');
+    '\n\nISC License\n\nCopyright (c) 2026 Lucide Icons and Contributors\n\n' + words.NOTICE.ISC +
+    '\n\nThe three typefaces on the page keep their own license:\n\n' + fs.readFileSync(path.join(SITE, 'OFL.txt'), 'utf8');
 }
 
 const HEADERS = {

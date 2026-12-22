@@ -144,6 +144,32 @@ the pattern: copy its shell exactly, because the test compares it.
   `pointerdown` and `pointerup`). The list repeats, so the last step must lead back to the
   first. `:active` rules show while the finger is down.
 
+## Icons
+
+Two shelves share one family. `moving-icons` play a short move and rest.
+`switch-icons` are buttons with two states. The patterns are
+`pieces/moving-icons/icon-bell.html` and `pieces/switch-icons/icon-menu.html`.
+
+- **One rule for color.** The part that moves is the part in `--c2`. Everything else is
+  `--c1`. The two must both be easy to see on near-white, on near-black, and on each other.
+- **Drawing.** One svg on a 24 by 24 grid, `--weight` 2.5, round ends and joins. Start from
+  the Lucide drawing (ISC) and fill in `credit`: Lucide's own icons are ISC, "Copyright (c)
+  2026 Lucide Icons and Contributors". Those it took from Feather (listed in its license) are
+  MIT, "Copyright (c) 2013-present Cole Bemis". Closed bodies take
+  `fill: currentColor; fill-opacity: var(--fill)`, so one slider goes from line to solid.
+  Check it at Fill 0, .5 and 1: a detail that would vanish in a solid body belongs in `--c2`.
+  Icons with no closed body leave out the Fill control.
+- **Shape of the file.** `"frame": [120, 120]`, `"size": "s"`, `"ground": "mist"`, id and class
+  `icon-<name>`, under 6 KB. The test compares the shell.
+- **Moving.** The move is one keyframe run of 600 to 1100 ms on `.is-on`, divided by
+  `--speed`, that starts and ends at rest. The script is the one in `icon-bell.html`,
+  unchanged but for the name. No `demo`: the icon plays itself.
+- **What moves.** One part moves against another that holds still, about its real pivot. If the
+  same keyframes would look fine on another icon, it is decoration: do it again.
+- **Switching.** A `<button aria-pressed>` driven by transitions, so it can turn back half
+  way. `"demo": { "click": ".icon-<name>", "every": 2200 }`. The label names the thing, not
+  the state. No cross-fade between two drawings when one can become the other.
+
 ## For AI tools
 
 | Address | What it gives |

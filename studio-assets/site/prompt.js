@@ -101,6 +101,8 @@
   const SCALES = [
     [/frost|fog|blur|soft|haze/i, ['clear', 'light', 'soft', 'heavy', 'thick']],
     [/corner|rounding/i, ['square', 'slightly round', 'rounded', 'round', 'fully round']],
+    [/^fill$/i, ['very light', 'light', 'half', 'strong', 'solid']],
+    [/^line$/i, ['very thin', 'thin', 'medium', 'thick', 'very thick']],
     [/size|scale|width|length|spacing|height|weight|thickness|ripple|drop|lift|line|cord|rim|rise|shape/i, ['very small', 'small', 'medium', 'large', 'very large']],
     [/wind|rain|sun|bright|gloss|bend|sway|swing|grain|thump|shudder|swell|comb|tight|magnify/i, ['very gentle', 'gentle', 'medium', 'strong', 'very strong']],
     [/./, ['very low', 'low', 'medium', 'high', 'very high']]
@@ -211,9 +213,19 @@
     const c = piece.credit;
     return from + ' Based on work by ' + c.by + ' (' + c.url + '), ' + (c.license || 'MIT') + ' License' + (c.copyright ? ', ' + c.copyright : '') + '.';
   }
+  // Open licenses ask for their notice in every copy, so borrowed pieces carry it at the end of the code.
+  const NOTICE = {
+    MIT: 'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.',
+    ISC: 'Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.'
+  };
+  /** The license a borrowed piece keeps, with its copyright line first, or nothing. */
+  function notice(piece) {
+    const c = piece.credit, text = c && NOTICE[c.license || 'MIT'];
+    return text ? (c.license || 'MIT') + ' License. ' + (c.copyright || 'Copyright (c) ' + c.by) + '. ' + text : '';
+  }
   function code(piece, values) {
     return '<!-- ' + credit(piece) + ' -->\n<style>\n' + cssFor(piece, values) + '\n</style>\n\n' + htmlFor(piece, values) +
-      (piece.js ? '\n\n<script>\n' + jsFor(piece) + '\n</script>' : '');
+      (piece.js ? '\n\n<script>\n' + jsFor(piece) + '\n</script>' : '') + (notice(piece) ? '\n\n<!-- ' + notice(piece) + ' -->' : '');
   }
   /** Each copy on a page is set up once, however often the script runs: two copies pasted in, or React running effects twice. */
   const jsFor = piece => piece.js.replace(/^(document\.querySelectorAll\('\.[\w-]+)('\)\.forEach\((\w+) => \{)/, (_, a, b, root) => `${a}:not([data-ready])${b}\n  ${root}.dataset.ready = '';`);
@@ -295,7 +307,7 @@
     return '/* eslint-disable */\n// @ts-nocheck\n// ' + credit(piece) + '\n' + (piece.js ? '"use client";\n\n' : '') + (piece.js ? 'import { useEffect } from "react";\n\n' : '\n') +
       'const css = `\n' + tick(cssFor(piece, values)) + '\n`;\n\nexport default function ' + nameFor(piece) + '() {\n' +
       (piece.js ? '  useEffect(() => {\n' + jsFor(piece).split('\n').map(l => l ? '    ' + l : l).join('\n') + '\n  }, []);\n\n' : '') +
-      '  return (\n    <>\n      <style>{css}</style>\n' + roots + '    </>\n  );\n}\n';
+      '  return (\n    <>\n      <style>{css}</style>\n' + roots + '    </>\n  );\n}\n' + (notice(piece) ? '\n// ' + notice(piece) + '\n' : '');
   }
   // How the wall is laid out. Here because the browser needs it too: search results are packed again.
   // Dense grid packing leaves holes when the sizes do not add up. Simulate it for
@@ -347,5 +359,5 @@
     return out;
   }
 
-  return { holes, fitSizes, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, htmlFor, jsFor, nameFor, credit, code, prompt, react, keyOf, valueOf, cssValue, show };
+  return { holes, fitSizes, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, htmlFor, jsFor, nameFor, credit, notice, NOTICE, code, prompt, react, keyOf, valueOf, cssValue, show };
 });

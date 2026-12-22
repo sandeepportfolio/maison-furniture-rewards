@@ -40,7 +40,7 @@ function check(shelf, id) {
   need(piece.tags.length >= 3, 'needs at least 3 tags');
   need(piece.fill || (Array.isArray(piece.frame) && piece.frame.length === 2 && piece.frame.every(n => n >= 40 && n <= 700)), 'frame must be [width, height], or use fill');
   need(/^#[0-9a-f]{6}$/i.test(piece.ground), 'ground must be a known name or a hex');
-  need(piece.controls.length >= 2 && piece.controls.length <= 6, 'needs 2 to 6 controls');
+  need(piece.controls.length >= 2 && piece.controls.length <= (plan[shelf] && plan[shelf].layout === 'icons' ? 7 : 6), 'needs 2 to 6 controls, 7 for an icon');
   need(piece.controls.some(c => c.type === 'color' && c.role === 'main'), 'needs one color control with role main');
   for (const c of piece.controls) {
     need(c.label && c.label.length <= 16, `control ${c.var || c.key}: label must be 1 to 16 characters`);
@@ -80,6 +80,15 @@ function check(shelf, id) {
     const shell = [...rules(css)].filter(([head]) => head === '.' + id).map(([, body]) => body).join(';');
     for (const line of ['--size: 252px', '--u: calc(var(--size) / 378)', 'width: var(--size)', 'height: calc(var(--u) * 451)', 'border-radius: calc(var(--u) * 98)', 'background: var(--card)', '"Plus Jakarta Sans"']) need(shell.includes(line), `the card shell needs "${line}"`);
     need(piece.demo && Array.isArray(piece.demo.play), 'a flat card shows itself being used: demo.play');
+  }
+  if (flat && plan[shelf].layout === 'icons') {
+    // One family: the same grid, size, thickness and ends, and the same few lines that play a moving one.
+    need(id.startsWith('icon-') && piece.frame && piece.frame.join() === '120,120', 'an icon id starts with icon- and its frame is [120, 120]');
+    need(/<svg viewBox="0 0 24 24" aria-hidden="true">/.test(piece.html), 'the drawing is one svg on a 24 by 24 grid, hidden from screen readers');
+    need(/aria-label="[^"]+"/.test(piece.html), 'an icon needs an aria-label');
+    for (const line of ['--size: 96px', '--weight: 2.5', 'width: var(--size)', 'height: var(--size)', 'stroke-width: var(--weight)', 'stroke-linecap: round', 'stroke: currentColor', 'color: var(--c1)']) need(css.includes(line), `the icon shell needs "${line}"`);
+    if (shelf === 'moving-icons') need(piece.js === fs.readFileSync(path.join(root, shelf, 'icon-bell.html'), 'utf8').match(/<script>\n([\s\S]*?)\n?<\/script>/)[1].trim().replaceAll('icon-bell', id), 'a moving icon uses the script in icon-bell.html, unchanged but for the name');
+    if (shelf === 'switch-icons') need(/^<button[^>]*aria-pressed="false"/.test(piece.html) && piece.demo && piece.demo.click === '.' + id, 'a switching icon is a button with aria-pressed="false" and demo.click on itself');
   }
   if (piece.demo && piece.demo.play) for (const step of piece.demo.play) need(step && ['press', 'slide', 'hold'].filter(k => typeof step[k] === 'string').length === 1 && (!step.slide || typeof step.to === 'number'), 'each demo.play step is {press}, {slide, to} or {hold}');
   const limit = flat ? (plan[shelf].layout === 'icons' ? 6000 : 16000) : shelf === 'isometric-glass' ? 26000 : shelf.endsWith('-filters') ? 32000 : 12000; // a filter is a scene and its controls
@@ -168,6 +177,9 @@ if (want.length) process.exit(failed ? 1 : 0);
   assert.ok(/text\/markdown/.test(asked.headers['content-type']) && /^Accept,/.test(asked.headers.vary) && asked.body.startsWith('# ' + one.name));
   assert.match((await get('/studio/assets/flat', { accept: 'text/markdown' })).body, /^# Regent Studio Assets/);
   assert.match((await get('/studio/assets/' + one.id, { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' })).headers['content-type'], /text\/html/);
+  const lent = all.find(p => p.credit && p.js) || all.find(p => p.credit);
+  for (const text of [words.code(lent, {}), words.react(lent, {})]) assert.ok(text.includes(words.notice(lent)) && /WITHOUT WARRANTY|DISCLAIMS ALL/.test(text), 'a borrowed piece carries its license in every copy');
+  for (const piece of all) if (piece.credit) assert.ok(words.notice(piece), `${piece.id}: no license text for ${piece.credit.license}`);
   assert.match((await get('/studio/assets/SKILL.md')).body, /^---\nname: regent-studio-assets\n/);
   const registry = JSON.parse((await get('/studio/assets/r/registry.json')).body);
   assert.equal(registry.items.length, library.count);
