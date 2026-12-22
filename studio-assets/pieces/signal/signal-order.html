@@ -90,6 +90,9 @@
 .signal-order-row.is-calling .signal-order-more { opacity: 0; }
 .signal-order-row button:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
 .signal-order-row button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+@container (max-width: 319px) {
+  .signal-order-row button { font-size: 15px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .signal-order *, .signal-order *::before { transition: none !important; animation: none !important; }
 }
@@ -113,7 +116,7 @@
 document.querySelectorAll('.signal-order').forEach(root => {
   // Each stage and the minute it begins. It all began at 6:02, and the last stage is the arrival.
   const stages = [['Baked', 0], ['Packed', 11], ['On the way', 16], ['Here', 45]], began = 6 * 60 + 2, who = 'Sam', ask = 5;
-  let gone = 28, extra = 0, calling = false, seconds = 0;
+  let gone = 28, extra = 0, calling = false, since = 0, seconds = 0;
 
   const find = name => root.querySelector('.signal-order-' + name);
   const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-order-' + name; parent.append(el); return el; };
@@ -147,7 +150,7 @@ document.querySelectorAll('.signal-order').forEach(root => {
     const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
     let moving = false;
     for (const s of springs) if (s.step(dt * speed)) moving = true;
-    if (draw(dt)) moving = true; // draw can ask for another frame
+    if (draw()) moving = true; // draw can ask for another frame
     last = moving ? now : 0;
     if (moving) wake();
   }
@@ -216,7 +219,7 @@ document.querySelectorAll('.signal-order').forEach(root => {
   }
   const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
   more.addEventListener('click', () => { extra = extra ? 0 : ask; write(); tell(extra ? 'more' : 'undo', { left: left(), arrives: clock() }); });
-  call.addEventListener('click', () => { const spent = Math.floor(seconds); calling = !calling; seconds = 0; ring.go(+calling); write(); tell(calling ? 'call' : 'hangup', { seconds: calling ? 0 : spent }); });
+  call.addEventListener('click', () => { const spent = Math.floor(seconds); calling = !calling; since = performance.now(); seconds = 0; ring.go(+calling); write(); tell(calling ? 'call' : 'hangup', { seconds: calling ? 0 : spent }); });
   root.addEventListener('left', e => { gone = keep(all() - Math.round(e.detail.left), 0, all()); write(); });
 
   // The way: up the left edge, around the corner, along the top and down the right edge. Returns the point and the turn of a stroke there.
@@ -225,8 +228,8 @@ document.querySelectorAll('.signal-order').forEach(root => {
     const along = keep(s - side - bend, 0, top), climb = keep(s, 0, side), fall = keep(s - side - 2 * bend - top, 0, side);
     return `translate(${r + along + r * Math.sin(a)}px,${r + side - climb * (s <= side) - side * (s > side) + fall - r * Math.cos(a)}px) rotate(${turn}deg)`;
   }
-  function draw(dt = 0) {
-    if (calling) { const was = Math.floor(seconds); seconds += dt; if (Math.floor(seconds) !== was) words(); }
+  function draw() {
+    if (calling) { const was = Math.floor(seconds); seconds = (performance.now() - since) / 1000; if (Math.floor(seconds) !== was) words(); }
     const wide = card.clientWidth, pitch = (2 * (240 - 68) + 32 * Math.PI + wide - 64) / whole.x, wave = calm.matches ? 0 : ring.x;
     const aside = i => Math.sign(i - at.x) * 3 * Math.exp(-Math.abs(i - at.x) / 1.4) / pitch; // the needle has a little room
     const put = (el, i, long) => { el.style.transform = point(i * pitch, wide); el.style.clipPath = `inset(0 0 ${40 - long}px round 2.5px)`; };

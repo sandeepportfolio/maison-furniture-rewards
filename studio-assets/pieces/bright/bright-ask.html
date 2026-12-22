@@ -51,7 +51,7 @@
 
   /* A fill is the card itself, one step darker or lighter. */
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
-  --soft: oklab(from var(--surface) calc(l + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
+  --soft: oklab(from var(--surface) calc(max(l, .15) + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
 
   container-type: inline-size;
   width: 100%;
@@ -142,7 +142,11 @@
   .bright-ask-asked { left: 23px; right: 23px; top: 22px; font-size: 16px; }
   .bright-ask-asked + .bright-ask-words { top: 46px; height: 134px; }
   .bright-ask-depth { right: 80px; }
-  .bright-ask-depth label, .bright-ask-depth span { padding: 0 14px; }
+  .bright-ask-depth label, .bright-ask-depth span { padding: 0 8px; }
+}
+@container (max-width: 349px) {
+  .bright-ask-step { font-size: 15px; }
+  .bright-ask-step p:nth-child(2) { padding-left: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .bright-ask button { transition: none; } }
 </style>
@@ -244,7 +248,7 @@ document.querySelectorAll('.bright-ask').forEach((root, copy) => {
   }
   /** The step at work takes the room and the others give way. */
   function arrange(now, move = go) {
-    const small = W < 480, dot = small ? 40 : 56, gap = small ? 6 : 8, wide = W - 96 - (pills.length - 1) * (dot + gap);
+    const small = W < 480, dot = W < 350 ? 32 : small ? 40 : 56, gap = small ? 6 : 8, wide = W - 96 - (pills.length - 1) * (dot + gap);
     card.style.setProperty('--dot', dot + 'px');
     pills.forEach((each, i) => {
       move(each.x, i * (dot + gap) + (i > now ? wide - dot : 0), .42, .1); move(each.w, i === now ? wide : dot, .42, .1);
@@ -255,7 +259,7 @@ document.querySelectorAll('.bright-ask').forEach((root, copy) => {
 
   /** The largest size at which the words fit in their place. */
   function fit(el) {
-    for (const size of W < 480 ? [34, 28, 22, 19] : [44, 34, 26, 22]) { el.style.fontSize = size + 'px'; if (el.scrollHeight <= el.clientHeight + 4) break; }
+    for (const size of W < 480 ? [34, 28, 22, 19, 16] : [44, 34, 26, 22]) { el.style.fontSize = size + 'px'; if (el.scrollHeight <= el.clientHeight + 4) break; }
   }
   function become(next, words = '') {
     const here = root.matches(':focus-within');
@@ -286,7 +290,7 @@ document.querySelectorAll('.bright-ask').forEach((root, copy) => {
   }
   button.addEventListener('click', () => {
     if (state === 'asking') { send(); return; }
-    if (state === 'working') { run++; go(stop, 0, .22, 0); go(cover, 0, .5, 0); } // stop, and give the question back
+    if (state === 'working') { run++; go(stop, 0, .22, 0); go(cover, 0, .5, 0); go(at, 0, .5, 0); } // stop, and give the question back
     else { go(page, 0, .44, .06); go(icon, 0, .4, .1); go(at, 0, .6, 0); }
     become('asking');
   });
@@ -295,6 +299,7 @@ document.querySelectorAll('.bright-ask').forEach((root, copy) => {
   });
   card.addEventListener('submit', event => event.preventDefault());
   field.addEventListener('input', () => fit(field));
+  field.addEventListener('change', event => event.stopPropagation()); // only the card's own `change` gets out
   field.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(); } });
 
   function paint() {

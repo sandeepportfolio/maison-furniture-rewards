@@ -75,7 +75,8 @@
 }
 @media (hover: hover) { .slab-inbox button:hover { --slab-inbox-open: 16px; } }
 .slab-inbox button:is(:active, :focus-visible, .is-on) { --slab-inbox-open: 32px; }
-.slab-inbox button:focus-visible { outline: 3px solid; outline-offset: -7px; }
+.slab-inbox button:focus-visible, .slab-inbox-row:focus-visible .slab-inbox-face { outline: 3px solid; outline-offset: -7px; }
+.slab-inbox-row:focus-visible .slab-inbox-face { border-radius: 32px; }
 
 /* Inbox at the top and Cleared at the foot. The one you are in is loose. */
 .slab-inbox .slab-inbox-bar { display: flex; justify-content: space-between; align-items: center; height: 64px; padding: 0 24px; font-size: 25px; letter-spacing: -.035em; touch-action: manipulation; }
@@ -93,7 +94,7 @@
 .slab-inbox-done, .slab-inbox-row.is-on .slab-inbox-done { --fill: var(--c2); }
 .slab-inbox-text { position: absolute; left: 24px; right: 24px; top: 0; }
 .slab-inbox-from { display: flex; justify-content: space-between; line-height: 18px; }
-.slab-inbox-title { display: block; margin-top: 1px; font-size: 25px; line-height: 30px; letter-spacing: -.035em; white-space: nowrap; }
+.slab-inbox-title { display: block; margin-top: 1px; font-size: 25px; line-height: 30px; letter-spacing: -.035em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slab-inbox-body { display: -webkit-box; -webkit-box-orient: vertical; margin-top: 7px; font-weight: 540; line-height: 24px; letter-spacing: -.015em; overflow: clip; }
 
 /* The two answers are cut from the foot of the open message. */
@@ -285,8 +286,7 @@ document.querySelectorAll('.slab-inbox').forEach(root => {
     foot.disabled = !done.length;
     words(head.lastElementChild, `${left.length}`);
     words(foot.lastElementChild, `${done.length}`);
-    head.setAttribute('aria-label', `Inbox, ${left.length} messages`);
-    foot.setAttribute('aria-label', `Cleared, ${done.length} messages`);
+    for (const [el, name, { length }] of [[head, 'Inbox', left], [foot, 'Cleared', done]]) el.setAttribute('aria-label', `${name}, ${length} ${length === 1 ? 'message' : 'messages'}`);
     wake(now);
   }
   const focus = el => el?.focus({ preventScroll: true });
@@ -298,7 +298,7 @@ document.querySelectorAll('.slab-inbox').forEach(root => {
     [view, open] = [to, message];
     if (message) { closing = null; jump(bar, 0); }
     show();
-    if (had && was && !message) focus(was.el);
+    if (had && !message && (was || had.closest('[inert]'))) focus(was ? was.el : foot);
   }
   /** Clears a message, or takes it back */
   function put(r, cleared) {
@@ -307,7 +307,7 @@ document.querySelectorAll('.slab-inbox').forEach(root => {
     r.cleared = cleared ? ++order : 0;
     if (open) [closing, open] = [open, null];
     show();
-    if (had) focus(next ? next.el : view === 'inbox' ? foot : head);
+    if (had) focus(next ? next.el : view === 'inbox' && !foot.disabled ? foot : head);
     root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { id: r.id, cleared, left: rows.filter(r => !r.cleared).length } }));
   }
 
@@ -349,6 +349,7 @@ document.querySelectorAll('.slab-inbox').forEach(root => {
     const y = e.clientY - block.getBoundingClientRect().top, r = !e.target.closest('button') && rows.find(r => y >= r.y && y < r.y + r.high + SEAM);
     if (r) go(r.cleared ? 'cleared' : 'inbox', open && !r.cleared ? r : null);
   });
+  on(block, 'mouseup', e => e.target.closest('button')?.focus({ preventScroll: true, focusVisible: false })); // Safari does not do this by itself, and the keys need it
   on(head, 'click', () => go('inbox'));
   on(foot, 'click', () => go(view === 'cleared' ? 'inbox' : 'cleared'));
   on($('back'), 'click', () => go('inbox'));
@@ -360,7 +361,7 @@ document.querySelectorAll('.slab-inbox').forEach(root => {
       const stops = [head, ...rows.filter(r => !r.el.inert).sort((a, b) => a.y - b.y).map(r => r.el), foot].filter(el => !el.disabled);
       focus(stops[stops.indexOf(document.activeElement) + by]);
     } else if (['Delete', 'Backspace'].includes(e.key) && (open || at && !at.cleared)) { (open || at).side = 1; put(open || at, true); }
-    else if (e.key === 'z' && last) put(last, false);
+    else if (e.key.toLowerCase() === 'z' && last) put(last, false);
     else if (e.key === 'Escape' && (open || view === 'cleared')) go('inbox');
     else return;
     e.preventDefault();

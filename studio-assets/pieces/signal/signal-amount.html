@@ -63,9 +63,9 @@
 .signal-amount-most { position: absolute; left: 24px; bottom: 20px; font-size: 15px; line-height: 20px; color: var(--quiet); }
 .signal-amount-line b { font-weight: 600; color: var(--ink); }
 
-/* The field is laid over the figures and is not seen itself. It takes the typing, and what is pulled passes through it. */
-.signal-amount-field { position: absolute; left: 24px; right: 24px; top: 45px; bottom: 0; }
-.signal-amount-in { position: absolute; inset: 0 -20px; z-index: 1; width: calc(100% + 40px); height: 100%; padding: 0; border: 0; outline: 0; background: none; opacity: 0; font-size: 17px; cursor: ns-resize; touch-action: none; -webkit-user-select: none; user-select: none; }
+/* The field is laid over the figures and is not seen itself. It takes the typing, and what is pulled passes through it. A finger on the strokes scrolls the page. */
+.signal-amount-field { position: absolute; left: 24px; right: 24px; top: 45px; bottom: 0; cursor: ns-resize; -webkit-user-select: none; user-select: none; }
+.signal-amount-in { position: absolute; left: -20px; top: 0; z-index: 1; width: calc(100% + 40px); height: calc((100cqi - 48px) / 2.5); padding: 0; border: 0; outline: 0; background: none; opacity: 0; font-size: 17px; cursor: inherit; touch-action: none; }
 .signal-amount-row { display: flex; height: 100%; font-size: calc((100cqi - 48px) / 2.5); font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; }
 .signal-amount-sign { flex: none; width: .67em; margin-left: -.078em; font: inherit; }
 .signal-amount-drum { flex: 1; position: relative; min-width: 0; }
@@ -172,8 +172,9 @@ document.querySelectorAll('.signal-amount').forEach(root => {
     n = keep(n, 0, most);
     const same = n === amount;
     amount = n; write();
+    if (same) return;
     find('live').textContent = amount === most ? `$${most} is ${words.all}` : '';
-    if (!same) root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { amount, most } }));
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { amount, most } }));
   }
   function choose(i) { i = keep(i, 0, places - 1); if (i !== chosen) { chosen = i; write(); } }
 
@@ -206,11 +207,18 @@ document.querySelectorAll('.signal-amount').forEach(root => {
     if (Math.abs(by) > .15) held.moved = true;
     set(by > held.high + .5 ? most : by < held.low - .5 ? 0 : held.amount + Math.round(by) * held.d.one);
   });
-  for (const name of ['pointerup', 'pointercancel']) box.addEventListener(name, () => { if (held) { held = null; write(); again(); } });
-  field.addEventListener('click', again);
+  for (const name of ['pointerup', 'pointercancel']) box.addEventListener(name, () => {
+    if (!held) return;
+    const before = held.amount; held = null;
+    if (name === 'pointerup') write(); else set(before); // the finger was scrolling the page
+    again();
+  });
+  box.addEventListener('mousedown', e => { if (document.activeElement === field) e.preventDefault(); }); // or Safari sets a caret after the click
+  box.addEventListener('click', () => { field.focus({ preventScroll: true }); again(); });
 
   // ── Typing.
   field.addEventListener('input', () => { chosen = places - 1; set(+field.value.replace(/\D/g, '')); });
+  field.addEventListener('change', e => e.stopPropagation()); // the browser's own, without a detail
   field.addEventListener('keydown', e => {
     const by = { ArrowUp: 1, ArrowDown: -1 }[e.key], side = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (by) set(amount + by * drums[chosen].one); else if (side) choose(chosen + side); else return;

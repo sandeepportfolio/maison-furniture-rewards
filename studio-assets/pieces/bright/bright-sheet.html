@@ -8,7 +8,7 @@
     "Drag or flick the sheet, press the grip for the next height, or use the arrow keys, Home, End and Escape on the grip.",
     "It sends `change` with { height } when it settles on another height: `peek`, `half` or `full`."
   ],
-  "tags": ["bottom sheet", "drawer", "sheet", "trip summary", "order summary", "pull up", "snap points"],
+  "tags": ["bottom sheet", "drawer", "sheet", "trip summary", "order summary", "pull up", "snap points", "modal", "dialog"],
   "size": "t",
   "frame": [340, 580],
   "phone": [358, 620],
@@ -76,7 +76,7 @@
 .bright-sheet-head p { position: absolute; left: 28px; top: 33px; }
 .bright-sheet-head strong { position: absolute; left: 25px; top: 52px; font-size: 80px; font-weight: 700; line-height: 1; letter-spacing: -.04em; }
 .bright-sheet-grip { position: absolute; left: 50%; top: 0; width: 96px; height: 44px; margin: 0 0 0 -48px; padding: 0; border: 0; border-radius: 22px; background: none; color: inherit; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }
-.bright-sheet-grip:focus-visible { outline: 3px solid currentColor; outline-offset: -7px; }
+.bright-sheet-grip:focus-visible { height: 40px; outline: 3px solid currentColor; outline-offset: -7px; }
 .bright-sheet-grip i { position: absolute; top: 13px; width: 24px; height: 6px; border-radius: 3px; background: currentColor; }
 .bright-sheet-grip i:first-child { left: 27px; transform-origin: 21px 50%; }
 .bright-sheet-grip i:last-child { right: 27px; transform-origin: 3px 50%; }
@@ -126,7 +126,7 @@ document.querySelectorAll('.bright-sheet').forEach(root => {
     ],
     paid: 900, due: '2 January'
   };
-  const total = trip.lines.reduce((sum, line) => sum + line.price, 0), days = Math.round((trip.from - trip.today) / 864e5);
+  const total = trip.lines.reduce((sum, line) => sum + line.price, 0), days = Math.round((trip.from - new Date(trip.today).setHours(0, 0, 0, 0)) / 864e5);
   const money = n => '$' + n.toLocaleString('en-US'), px = n => n.toFixed(2) + 'px';
   const part = n => Math.min(1, Math.max(0, n)); // kept between 0 and 1
   const between = (a, b, n) => a + (b - a) * n;
@@ -162,7 +162,7 @@ document.querySelectorAll('.bright-sheet').forEach(root => {
   const card = $('card'), flood = $('flood'), head = $('head'), list = $('list'), paid = $('paid'), grip = $('grip');
   const [when, title] = [$('when'), $('title')], day = date => date.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + date.getDate();
   when.textContent = `${day(trip.from)} to ${day(trip.to)} ${trip.to.toLocaleDateString('en-US', { month: 'long' })}`;
-  title.firstChild.textContent = trip.place; title.lastChild.textContent = `in ${days} days`;
+  title.firstChild.textContent = trip.place; title.lastChild.textContent = days > 1 ? `in ${days} days` : days === 1 ? 'tomorrow' : 'today';
   const twins = [when, title].map(el => { const twin = el.cloneNode(true); twin.setAttribute('aria-hidden', 'true'); twin.style.pointerEvents = 'none'; flood.append(twin); return twin; });
   const titles = [title, twins[1]], [note, sum] = head.children;
   note.textContent = `${trip.lines.length} things booked ${trip.people}`; sum.textContent = money(total);

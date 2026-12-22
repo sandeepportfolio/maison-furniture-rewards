@@ -46,7 +46,7 @@
 
   /* A fill is the card itself, one step darker or lighter. */
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
-  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+  --bar: oklab(from var(--surface) calc(max(l, .15) + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
 
   container-type: inline-size;
   width: 100%;
@@ -215,12 +215,15 @@ document.querySelectorAll('.bright-player').forEach(root => {
     if (move) move(at, now / length, .5, 0); else if (at.x === at.to && !at.v) put(at, now / length);
     dial(say(now), move === put ? put : go);
   }
+  function mark() {
+    const { length } = songs[song], time = clock.time;
+    seek.ariaValueMax = length; seek.ariaValueNow = Math.floor(time); seek.ariaValueText = `${say(time)} of ${say(length)}`;
+  }
   function tell() {
-    const { name, by, length } = songs[song], time = clock.time;
+    const { name, by } = songs[song], time = clock.time;
     play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
     [...$('list').children].forEach((button, i) => button.setAttribute('aria-current', i === song));
-    seek.setAttribute('aria-valuemax', length); seek.setAttribute('aria-valuenow', Math.floor(time)); seek.setAttribute('aria-valuetext', `${say(time)} of ${say(length)}`);
-    $('heard').textContent = `${playing ? 'Playing' : 'Paused'}, ${name} by ${by}`;
+    mark(); $('heard').textContent = `${playing ? 'Playing' : 'Paused'}, ${name} by ${by}`;
     root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { song: name, playing, time } }));
   }
   function sound(on) { clock.run(on); go(beat, on ? 1 : 0, .3, .1); tell(); }
@@ -252,6 +255,7 @@ document.querySelectorAll('.bright-player').forEach(root => {
   });
   seek.addEventListener('pointerup', event => { if (held) { if (!held.moved) jump(to(event)); held = false; tell(); } });
   seek.addEventListener('pointercancel', () => { held = false; });
+  seek.addEventListener('focus', mark); // the song has gone on since
   seek.addEventListener('keydown', event => {
     const { length } = songs[song], now = clock.time;
     const next = { ArrowLeft: now - 5, ArrowDown: now - 5, ArrowRight: now + 5, ArrowUp: now + 5, PageDown: now - 30, PageUp: now + 30, Home: 0, End: length }[event.key];

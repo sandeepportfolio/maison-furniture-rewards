@@ -94,9 +94,9 @@
 .signal-timer .signal-timer-go.is-run { --surface: var(--soft); }
 .signal-timer .signal-timer-less, .signal-timer .signal-timer-more { --surface: var(--soft); left: 20px; bottom: 20px; width: 84px; height: 44px; border-radius: 22px; }
 .signal-timer .signal-timer-more { left: auto; right: 20px; }
-.signal-timer button:disabled { color: var(--quiet); cursor: default; }
+.signal-timer button[aria-disabled=true] { color: var(--quiet); cursor: default; }
 .signal-timer button span { display: block; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); }
-.signal-timer button:active span { transform: scale(.92); transition-duration: calc(.08s / var(--speed)); }
+.signal-timer button:not([aria-disabled=true]):active span { transform: scale(.92); transition-duration: calc(.08s / var(--speed)); }
 .signal-timer-go span { font-size: 27px; letter-spacing: -.035em; }
 .signal-timer-card.is-done .signal-timer-go span { font-size: 19px; letter-spacing: -.02em; }
 .signal-timer button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
@@ -128,6 +128,7 @@ document.querySelectorAll('.signal-timer').forEach(root => {
   const find = name => root.querySelector('.signal-timer-' + name);
   const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-timer-' + name; parent.append(el); return el; };
   const keep = (n, low, high) => Math.max(low, Math.min(high, n)), mix = (a, b, t) => a + (b - a) * t, sum = list => list.reduce((a, b) => a + b, 0);
+  const many = n => `${n} minute${n === 1 ? '' : 's'}`;
   const clock = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
 
   // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
@@ -231,12 +232,13 @@ document.querySelectorAll('.signal-timer').forEach(root => {
     say.firstChild.textContent = { set: 'Focus for', run: `Until ${clock(end)}`, rest: 'Paused', done: spent ? `${spent} min done` : 'Under a minute, not counted' }[state];
     say.lastChild.textContent = done ? spent ? early ? 'stopped early' : 'as planned' : '' : all ? `${all} min today` : '';
     const size = total.show(done ? String(all) : `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, jump);
-    if (done) unit.style.transform = `translateX(${24 + size + 8}px)`;
+    if (done) { unit.style.transform = `translateX(${24 + size + 8}px)`; unit.firstChild.data = all === 1 ? 'minute' : 'minutes'; }
     go.firstChild.textContent = { set: 'Start', run: 'Pause', rest: 'Resume', done: 'New session' }[state]; go.classList.toggle('is-run', run);
     less.firstChild.textContent = set ? '−5 min' : 'Finish'; more.firstChild.textContent = '+5 min';
-    less.disabled = set && minutes <= 5; more.disabled = set ? minutes >= 60 : left > 55 * 60; less.inert = more.inert = done;
+    less.setAttribute('aria-disabled', set && minutes <= 5); more.setAttribute('aria-disabled', set ? minutes >= 60 : left > 55 * 60); // not disabled, which would lose the focus
+    less.inert = more.inert = done;
     less.setAttribute('aria-label', set ? '5 minutes less' : 'Finish early'); more.setAttribute('aria-label', '5 minutes more');
-    dial.setAttribute('aria-disabled', !set); dial.setAttribute('aria-valuenow', Math.round(open)); dial.setAttribute('aria-valuetext', `${Math.round(open)} minutes`); dial.tabIndex = set ? 0 : -1;
+    dial.setAttribute('aria-disabled', !set); dial.setAttribute('aria-valuenow', Math.round(open)); dial.setAttribute('aria-valuetext', many(Math.round(open))); dial.tabIndex = set ? 0 : -1;
     at[how](open); near[how]({ set: 1, run: .75, rest: .2, done: 0 }[state]); flat[how](done ? 1 : 0);
     if (!done) strokes.forEach((s, i) => {
       const on = s.minute - 1 < open, mark = s.minute % 5 ? 14 : 28, away = Math.abs(s.minute - open);
@@ -248,7 +250,7 @@ document.querySelectorAll('.signal-timer').forEach(root => {
 
   /** Unroll the ring into the day: a row for each session, a stroke for each minute. */
   function unroll(jump) {
-    const show = today.slice(-4), step = Math.min(146, 294 / show.length), pitch = (wide - 51) / 59;
+    const show = today.slice(-4), step = Math.min(146, 294 / show.length), pitch = (wide - 51) / Math.max(59, ...show.map(s => s.minutes - 1)); // an hour across, or the longest of them
     pool(sum(show.map(s => s.minutes)));
     let n = 0; rows.textContent = '';
     show.forEach((s, r) => {
@@ -293,7 +295,7 @@ document.querySelectorAll('.signal-timer').forEach(root => {
   }
   function start() {
     if (state === 'set') { begun = Date.now(); left = minutes * 60; }
-    end = Date.now() + left * 1000; state = 'run'; live.textContent = `${Math.ceil(left / 60)} minutes, until ${clock(end)}`;
+    end = Date.now() + left * 1000; state = 'run'; live.textContent = `${many(Math.ceil(left / 60))}, until ${clock(end)}`;
     beat(); tell('start', { minutes: Math.ceil(left / 60) });
   }
   function pause() { beat(); if (state !== 'run') return; clearTimeout(timer); state = 'rest'; live.textContent = 'Paused'; write(); tell('pause', { left: Math.ceil(left) }); }
@@ -304,7 +306,7 @@ document.querySelectorAll('.signal-timer').forEach(root => {
     if (spent) today.push({ from: clock(begun), minutes: spent });
     const all = sum(today.map(s => s.minutes));
     write(); unroll();
-    live.textContent = `${say.firstChild.textContent}. ${all} minutes today`;
+    live.textContent = `${say.firstChild.textContent}. ${many(all)} today`;
     if (document.activeElement !== go && card.contains(document.activeElement)) go.focus({ preventScroll: true });
     tell('finish', { minutes: spent, early, today: all });
   }
@@ -318,26 +320,27 @@ document.querySelectorAll('.signal-timer').forEach(root => {
   less.addEventListener('click', () => { if (state === 'set') set(minutes - 5); else if (state !== 'done') finish(); });
   more.addEventListener('click', () => {
     if (state === 'set') return set(minutes + 5);
+    if (more.getAttribute('aria-disabled') === 'true') return;
     if (state === 'run') left = (end - Date.now()) / 1000;
     left += 300; minutes += 5; end += 300000;
     state === 'run' ? beat() : write();
   });
 
   // ── The ring. Press anywhere on it, then turn. It stops at 5 and at 60 and never jumps across the top.
-  let grip = null, turned = 0;
+  let grip = null, finger = 0, turned = 0; // finger is the one that turns it
   function spot(e) { const box = dial.getBoundingClientRect(); return (Math.atan2(e.clientX - box.left - box.width / 2, box.top + box.height / 2 - e.clientY) / Math.PI * 30 + 60) % 60; }
   dial.addEventListener('pointerdown', e => {
-    if (e.button > 0 || state !== 'set') return;
+    if (e.button > 0 || state !== 'set' || grip !== null && finger !== e.pointerId) return;
     try { dial.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
-    grip = spot(e); const near = grip - minutes % 60;
+    grip = spot(e); finger = e.pointerId; const near = grip - minutes % 60;
     if (Math.abs(near) > 2 && Math.abs(near) < 58) set(grip < .5 ? 60 : grip); // a press on another stroke goes there
     turned = minutes;
   });
   dial.addEventListener('pointermove', e => {
-    if (grip === null) return;
+    if (grip === null || finger !== e.pointerId) return;
     const now = spot(e); turned = keep(turned + ((now - grip + 90) % 60) - 30, 5, 60); grip = now; set(turned);
   });
-  for (const name of ['pointerup', 'pointercancel']) dial.addEventListener(name, () => { grip = null; });
+  for (const name of ['pointerup', 'pointercancel']) dial.addEventListener(name, e => { if (finger === e.pointerId) grip = null; });
   dial.addEventListener('keydown', e => {
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -99, End: 99 }[e.key];
     if (by) { e.preventDefault(); set(minutes + by); }

@@ -22,12 +22,12 @@
   "demo": {
     "play": [
       { "wait": 1200 },
-      { "press": ".signal-note-move", "then": 2600 },
-      { "press": ".signal-note-move", "then": 1100 },
-      { "press": ".signal-note-keep", "then": 2600 },
-      { "press": ".signal-note-keep", "then": 1100 },
-      { "press": ".signal-note-move", "then": 7800 },
-      { "press": ".signal-note-move", "then": 1200 }
+      { "press": ".signal-note-move:not(.is-chosen)", "then": 2600 },
+      { "press": ".signal-note-move.is-chosen", "then": 1100 },
+      { "press": ".signal-note-keep:not(.is-chosen)", "then": 2600 },
+      { "press": ".signal-note-keep.is-chosen", "then": 1100 },
+      { "press": ".signal-note-move:not(.is-chosen)", "then": 7800 },
+      { "press": ".signal-note-move.is-chosen", "then": 1200 }
     ]
   }
 }
@@ -60,7 +60,7 @@
   color: var(--ink);
 }
 .signal-note *, .signal-note *::before { box-sizing: border-box; margin: 0; }
-.signal-note-card { position: relative; height: 240px; border-radius: 32px; overflow: clip; background: var(--surface); }
+.signal-note-card { position: relative; height: 240px; border-radius: 32px; overflow: clip; background: var(--surface); -webkit-user-select: none; user-select: none; }
 
 /* The ruler hangs from the top edge. One stroke is one minute. */
 .signal-note-dial { position: absolute; inset: 0 0 auto; height: 54px; outline: 0; cursor: ew-resize; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -89,6 +89,9 @@
 .signal-note-row .is-done { --surface: var(--soft); }
 .signal-note-row button:active { transform: scale(.965); transition-duration: calc(.08s / var(--speed)); }
 .signal-note-row button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+@container (max-width: 315px) {
+  .signal-note-say { font-size: 15px; }
+}
 .signal-note-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (prefers-reduced-motion: reduce) {
   .signal-note * { transition: none !important; animation: none !important; }
@@ -220,7 +223,7 @@ document.querySelectorAll('.signal-note').forEach(root => {
     at[how](time - first); near[how](state === 'done' ? .45 : 1);
     total.show(clock(time), jump);
   }
-  const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { moved: !!pick, time: clock(pick ? offer : planned) + ' ' + half(offer) } }));
+  const tell = name => { const t = pick ? offer : planned; root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { moved: !!pick, time: `${clock(t)} ${half(t)}` } })); };
 
   buttons.forEach((b, i) => b.addEventListener('click', () => {
     if (state === 'ask') { state = 'wait'; pick = i; left = seconds; live.textContent = `${i ? 'Moved to' : 'Kept at'} ${clock(i ? offer : planned)}. You have ${seconds} seconds to undo`; tell('choose'); }
@@ -246,12 +249,13 @@ document.querySelectorAll('.signal-note').forEach(root => {
   }
 
   // ── The ruler. The picture may be shown scaled, so screen pixels are turned back into its own.
-  let held = false;
+  let held = false, before = offer;
   function move(t) { t = keep(t, planned + 5, first + count - 4); if (state === 'ask' && t !== offer) { offer = t; write(); } }
   function pull(e) { const box = dial.getBoundingClientRect(); move(first + Math.floor((e.clientX - box.left) / box.width * count)); }
-  dial.addEventListener('pointerdown', e => { if (e.button > 0) return; held = true; try { dial.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } pull(e); });
+  dial.addEventListener('pointerdown', e => { if (e.button > 0) return; held = true; before = offer; try { dial.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } pull(e); });
   dial.addEventListener('pointermove', e => { if (held) pull(e); });
-  for (const name of ['pointerup', 'pointercancel']) dial.addEventListener(name, () => { held = false; });
+  dial.addEventListener('pointerup', () => { held = false; });
+  dial.addEventListener('pointercancel', () => { if (held) move(before); held = false; }); // the finger was scrolling the page
   dial.addEventListener('keydown', e => {
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -99, End: 99 }[e.key];
     if (by) { e.preventDefault(); move(offer + by); }

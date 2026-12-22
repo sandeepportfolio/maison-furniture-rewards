@@ -62,12 +62,14 @@
 .signal-slots-card { position: relative; height: 580px; border-radius: 32px; overflow: clip; background: var(--surface); }
 
 /* The day hangs from the left edge. One stroke is ten minutes. */
-.signal-slots-day { position: absolute; inset: 0 auto 0 0; width: 118px; cursor: pointer; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.signal-slots-day { position: absolute; inset: 0 auto 0 0; width: 118px; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .signal-slots-day i { position: absolute; right: 100%; top: -2px; width: 160px; height: 4px; border-radius: 2px; background: var(--idle); pointer-events: none; }
 .signal-slots-day .is-mine { top: -2.5px; height: 5px; border-radius: 2.5px; background: var(--c2); }
 .signal-slots-day span { position: absolute; left: 0; top: -10px; font-size: 15px; line-height: 20px; letter-spacing: -.02em; color: var(--quiet); pointer-events: none; transition: opacity calc(.16s / var(--speed)); }
 .signal-slots-day .is-under, .signal-slots .is-booked .signal-slots-taken { opacity: 0; }
 .signal-slots-day .signal-slots-taken { left: 22px; }
+/* What a finger takes hold of. Beside it, a finger scrolls the page. */
+.signal-slots-hold { position: absolute; left: 0; top: 0; width: 118px; touch-action: none; }
 /* A pin is as easy to take hold of as it is thin. */
 .signal-slots-pin { position: absolute; left: 0; top: -22px; width: 118px; height: 44px; cursor: ns-resize; touch-action: none; }
 .signal-slots-pin::before { content: ""; position: absolute; left: -80px; right: 8px; top: 19.5px; height: 5px; border-radius: 2.5px; background: var(--c1); }
@@ -93,6 +95,7 @@
 .signal-slots-go.is-done { --surface: var(--c2); }
 .signal-slots-go:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
 .signal-slots-go:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.signal-slots-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (prefers-reduced-motion: reduce) {
   .signal-slots * { transition: none !important; animation: none !important; }
 }
@@ -108,8 +111,9 @@
       <h3 class="signal-slots-title"></h3>
       <div class="signal-slots-hour" aria-hidden="true"></div>
       <div class="signal-slots-minute" aria-hidden="true"></div>
-      <p class="signal-slots-line" aria-live="polite"></p>
+      <p class="signal-slots-line"></p>
       <button class="signal-slots-go" type="button"></button>
+      <p class="signal-slots-live" role="status"></p>
     </div>
   </section>
 </div>
@@ -210,6 +214,7 @@ document.querySelectorAll('.signal-slots').forEach(root => {
   const ends = [spring(0, .36, .1), spring(0, .36, .1)], room = () => find('side').clientWidth;
   const hour = counter(find('hour'), room), minute = counter(find('minute'), room);
   let pitch = 9.6, top = 31;
+  const hold = make('div', 'hold', rail);
   for (const pin of pins) rail.append(pin);
 
   function write(jump) {
@@ -253,6 +258,7 @@ document.querySelectorAll('.signal-slots').forEach(root => {
       m.el.style.transform = `translate(${86 * m.long.x + 60 * leap(m.at.x)}px,${y(m.at.x + .5)}px)`;
     });
     pins.forEach((pin, i) => { pin.style.transform = `translate(${60 * leap(ends[i].x)}px,${y(ends[i].x + .5)}px)`; });
+    hold.style.transform = `translateY(${y(ends[0].x)}px)`; hold.style.height = Math.max(0, ends[1].x - ends[0].x + 1) * pitch + 'px';
     hour.draw(); minute.draw();
   }
 
@@ -260,21 +266,26 @@ document.querySelectorAll('.signal-slots').forEach(root => {
   const at = e => { const box = rail.getBoundingClientRect(); return opens + ((e.clientY - box.top) * rail.clientHeight / box.height - top) / pitch * step; };
   let held = null;
   rail.addEventListener('pointerdown', e => {
-    if (e.button > 0) return;
+    if (e.button > 0 || held && held.id !== e.pointerId) return;
     const t = at(e), last = to - step / 2, end = Math.abs(t - last) < step * 1.8 && Math.abs(t - last) < Math.abs(t - from - step / 2), on = end || t > from - step * 2 && t < to;
-    held = { end, off: end ? to - t : on ? from - t : (from - to) / 2 };
+    // A finger beside the booking may only be scrolling the page, so it counts when it lifts.
+    held = { id: e.pointerId, end, off: end ? to - t : on ? from - t : (from - to) / 2, tap: e.pointerType === 'touch' && e.target === rail };
     try { rail.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
-    if (!on) place(t + held.off);
+    if (!on && !held.tap) place(t + held.off);
   });
-  rail.addEventListener('pointermove', e => { if (held) held.end ? stretch(at(e) + held.off) : place(at(e) + held.off); });
-  for (const type of ['pointerup', 'pointercancel']) rail.addEventListener(type, () => { held = null; });
+  rail.addEventListener('pointermove', e => { if (held && held.id === e.pointerId && !held.tap) held.end ? stretch(at(e) + held.off) : place(at(e) + held.off); });
+  for (const type of ['pointerup', 'pointercancel']) rail.addEventListener(type, e => {
+    if (!held || held.id !== e.pointerId) return;
+    if (type === 'pointerup' && held.tap) place(at(e) + held.off);
+    held = null;
+  });
   pins.forEach((pin, i) => pin.addEventListener('keydown', e => {
     const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, PageDown: 6, PageUp: -6 }[e.key];
     if (by) i ? stretch(to + by * step) : place(from + by * step, by);
     else if (e.key === 'Home') i ? stretch(0) : place(opens); else if (e.key === 'End') i ? stretch(closes) : place(closes); else return;
     e.preventDefault();
   }));
-  go.addEventListener('click', () => { booked = !booked; write(); if (booked) tell('book'); });
+  go.addEventListener('click', () => { booked = !booked; write(); find('live').textContent = booked ? `Booked for ${day}, ${clock(from)} to ${clock(to)} ${half(to)}` : ''; if (booked) tell('book'); });
 
   function size() {
     if (!rail.clientHeight) return;

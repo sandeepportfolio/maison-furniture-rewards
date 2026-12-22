@@ -53,26 +53,26 @@
 }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-stay, .signal-stay-night, .signal-stay-go {
-  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
-  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
-  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --flip: (.18 - y) * 99999; /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1); /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05); /* on a dark color, the gray that reads 5.6 to 1 */
   --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
   --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
   color: var(--ink);
 }
 .signal-stay *, .signal-stay *::before, .signal-stay *::after { box-sizing: border-box; margin: 0; }
 .signal-stay-turn, .signal-stay-day, .signal-stay-go { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.signal-stay-card { display: flex; flex-direction: column; height: 580px; padding: 24px 32px 30px; border-radius: 32px; background: var(--surface); }
+.signal-stay-card { display: flex; flex-direction: column; height: 580px; padding: 24px 32px 30px; border-radius: 32px; background: var(--surface); -webkit-user-select: none; user-select: none; }
 .signal-stay-top { display: flex; align-items: center; height: 48px; }
 .signal-stay-month { flex: 1; font-size: 42px; font-weight: 540; font-stretch: 108%; line-height: 1.1; letter-spacing: -.045em; white-space: nowrap; overflow: hidden; }
 .signal-stay-month span { color: var(--quiet); }
-.signal-stay-turn { display: grid; place-items: center; width: 44px; height: 44px; transition: opacity calc(.2s / var(--speed)); }
+.signal-stay-turn { display: grid; place-items: center; width: 44px; height: 44px; transition: color calc(.2s / var(--speed)); }
 .signal-stay-turn:last-child { margin-right: -14px; }
-.signal-stay-turn:disabled { opacity: .3; cursor: default; }
+.signal-stay-turn[aria-disabled=true] { color: var(--idle); cursor: default; }
 .signal-stay-week { position: relative; height: 20px; margin-top: 10px; font-size: 15px; line-height: 20px; text-align: center; color: var(--quiet); }
 .signal-stay-week span { position: absolute; }
 
-.signal-stay-grid { position: relative; flex: 1; margin-top: 6px; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.signal-stay-grid { position: relative; flex: 1; margin-top: 6px; touch-action: pan-y; }
 .signal-stay-day { position: absolute; left: 0; top: 0; }
 .signal-stay-day[hidden], .signal-stay-pin[hidden] { display: none; }
 /* A night is drawn twice, plain and chosen. Both are cut to the height of the price, and the chosen one rises over the other. */
@@ -87,7 +87,7 @@
 .signal-stay .is-taken .signal-stay-night { --surface: inherit; background: none; color: var(--quiet); }
 .signal-stay .is-reserved .is-taken .signal-stay-under { transform: scaleY(.3); }
 
-.signal-stay-pin { position: absolute; left: -22px; top: 0; width: 44px; cursor: ew-resize; touch-action: none; }
+.signal-stay-pin { position: absolute; z-index: 2; left: -22px; top: 0; width: 44px; cursor: ew-resize; touch-action: none; }
 .signal-stay-pin::before { content: ""; position: absolute; inset: 0 auto 0 19.5px; width: 5px; border-radius: 2.5px; background: var(--c1); }
 .signal-stay-pin::after { content: ""; position: absolute; left: 14px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--c1); }
 
@@ -105,7 +105,7 @@
 .signal-stay-go:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
 
 .signal-stay :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
-.signal-stay-day:focus-visible { border-radius: 12px; outline-offset: -1px; }
+.signal-stay-day:focus-visible { z-index: 1; border-radius: 12px; box-shadow: 0 0 0 2px var(--surface); }
 .signal-stay-pin:focus-visible { outline: 0; }
 .signal-stay-pin:focus-visible::after { box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--ring); }
 
@@ -164,7 +164,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
   const money = n => '$' + Math.round(n).toLocaleString('en-US');
   const keep = (n, low, high) => Math.max(low, Math.min(high, n));
 
-  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  // ── Springs. Each can be sent somewhere new at any moment.
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
   let frame = 0, last = 0;
   function spring(x, time = .4, bounce = .12) {
@@ -198,7 +198,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
     if (moving) wake();
   }
 
-  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  // ── A figure whose digits turn like a counter and shrink to fit.
   function counter(box, room) {
     const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
     let text = '', wide = {};
@@ -212,7 +212,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
       let place = next.replace(/\D/g, '').length, x = 0;
       text = next;
       [...next].forEach((c, i) => {
-        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right
         let p = parts.get(key);
         if (!p) {
           const el = make('span', digit ? 'part signal-stay-digit' : 'part', box);
@@ -245,7 +245,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
   const pad = n => String(n).padStart(2, '0');
   const nights = [...months, [0]].flatMap((prices, m) => prices.map((price, d) => ({ m, day: d + 1, price, date: new Date(year, m, d + 1), iso: `${year}-${pad(m + 1)}-${pad(d + 1)}` })));
   const say = (n, options) => nights[n].date.toLocaleDateString('en-US', options), brief = n => `${say(n, { weekday: 'short' })} ${nights[n].day}`, long = { weekday: 'long', month: 'long', day: 'numeric' };
-  let a = nights.findIndex(n => n.iso === stay.from), b = nights.findIndex(n => n.iso === stay.to), open = false, done = false, note = '';
+  let a = nights.findIndex(n => n.iso === stay.from), b = nights.findIndex(n => n.iso === stay.to), open = false, done = false, note = '', hold = null;
   const first = () => nights.findIndex(n => n.m === month), size = () => months[month].length, bill = () => nights.slice(a, b).reduce((sum, n) => sum + n.price, 0);
   const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { from: nights[a].iso, to: nights[b].iso, nights: b - a, total: bill() } }));
 
@@ -276,7 +276,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
     const el = make('button', 'day', grid), face = `<b>${i + 1}</b><span></span>`;
     el.type = 'button'; el.dataset.day = i + 1;
     el.innerHTML = `<i class="signal-stay-under"></i><span class="signal-stay-night">${face}</span><span class="signal-stay-night is-on">${face}</span>`;
-    el.addEventListener('click', () => { cursor = i; if (!swept) tap(first() + i); swept = false; });
+    el.addEventListener('click', e => { cursor = i; if (!swept || !e.detail) tap(first() + i); swept = false; }); // detail is 0 from the keyboard
     return { el, faces: el.querySelectorAll('.signal-stay-night'), x: spring(0, .42, .12), y: spring(0, .42, .12), tall: spring(0, .46, .14), on: spring(0, .3, .06) };
   });
   const pins = [...root.querySelectorAll('.signal-stay-pin')].map(el => ({ el, x: spring(0, .24, .1), y: spring(0, .24, .1) }));
@@ -303,7 +303,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
     });
     week.innerHTML = Array.from({ length: cols }, (_, c) => `<span style="width:${wide}px;left:${left(c)}px">${'MTWTFSS'[c % 7]}</span>`).join('');
     find('month').innerHTML = `${say(first(), { month: 'long' })} <span>${year}</span>`;
-    turns[0].disabled = done || !month; turns[1].disabled = done || month === months.length - 1;
+    turns.forEach((el, i) => el.setAttribute('aria-disabled', done || !months[month + i * 2 - 1])); // not disabled, which would lose the focus
     grid.classList.toggle('is-reserved', done);
   }
 
@@ -323,6 +323,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
       p.el.setAttribute('aria-valuemax', nights.length - 1); p.el.setAttribute('aria-valuenow', i ? b : a); p.el.setAttribute('aria-valuetext', say(i ? b : a, long));
     });
     total.show(money(bill()), jump);
+    find('sum').setAttribute('aria-live', hold ? 'off' : 'polite'); // not while you drag
     find('sum').innerHTML = `<b>${done ? 'Reserved' : count + (count > 1 ? ' nights' : ' night')}</b> ${note || `${brief(a)} to ${brief(b)}`}`;
     go.textContent = done ? 'Change' : 'Reserve'; go.classList.toggle('is-done', done);
   }
@@ -338,42 +339,44 @@ document.querySelectorAll('.signal-stay').forEach(root => {
     total.draw();
   }
 
-  // ── Hands. The picture may be shown scaled, so screen pixels are turned back into its own.
+  // ── Hands. The picture may be shown scaled.
   function spot(e) {
     const box = grid.getBoundingClientRect(), k = grid.clientWidth / box.width, x = (e.clientX - box.left) * k;
     let col = 0; while (col < cols - 1 && x >= left(col + 1)) col++;
     const cell = Math.max(0, Math.floor(((e.clientY - box.top) * k + 6) / step)) * cols + col - lead;
     return { night: first() + keep(cell, 0, size() - 1), day: first() + keep(cell + (x > left(col) + wide / 2), 0, size()) };
   }
-  let hold = null;
   grid.addEventListener('pointerdown', e => {
-    if (done || e.button > 0) return;
+    if (done || e.button > 0 || hold && hold.id !== e.pointerId) return;
     const pin = pins.findIndex(p => p.el === e.target);
-    hold = { pin, from: spot(e).night, moved: false }; swept = false;
+    hold = { id: e.pointerId, x: e.clientX, y: e.clientY, pin, from: spot(e).night, moved: false }; swept = false;
     if (pin >= 0) try { e.target.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
   });
   grid.addEventListener('pointermove', e => {
-    if (!hold) return;
+    if (!hold || hold.id !== e.pointerId) return;
     const at = spot(e);
     if (hold.pin >= 0) { if (at.day !== (hold.pin ? b : a)) { hold.moved = true; pull(hold.pin, at.day); } }
-    else if ((hold.moved || at.night !== hold.from) && nights[hold.from].price) { // sweeping across nights
+    else if ((hold.moved || at.night !== hold.from && (e.pointerType !== 'touch' || Math.abs(e.clientX - hold.x) > Math.abs(e.clientY - hold.y))) && nights[hold.from].price) { // sweeping, not scrolling the page
       const to = reach(hold.from, at.night);
       hold.moved = swept = true; open = false; set(Math.min(hold.from, to), Math.max(hold.from, to));
     }
   });
-  grid.addEventListener('pointerup', e => { if (hold && hold.pin >= 0 && !hold.moved) tap(spot(e).night); hold = null; }); // a pin lies over two nights, so a tap on it is meant for a night
-  grid.addEventListener('pointercancel', () => { hold = null; });
-  grid.addEventListener('pointerleave', () => { if (hold && hold.pin < 0) hold = null; });
+  grid.addEventListener('pointerup', e => { const was = hold; if (!was || was.id !== e.pointerId) return; hold = null; if (was.moved) write(); else if (was.pin >= 0) tap(spot(e).night); }); // a tap on a pin is meant for the night under it
+  for (const name of ['pointercancel', 'pointerleave']) grid.addEventListener(name, e => { if (hold && hold.id === e.pointerId && (hold.pin < 0 || name === 'pointercancel')) hold = null; });
   grid.addEventListener('keydown', e => {
     const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key], pin = pins.findIndex(p => p.el === e.target); if (!by) return;
     e.preventDefault();
-    if (pin >= 0) return pull(pin, keep((pin ? b : a) + (by % 7 || -by / 7), 0, nights.length - 1)); // up is later
+    if (pin >= 0) {
+      pull(pin, keep((pin ? b : a) + (by % 7 || -by / 7), 0, nights.length - 1)); // up is later
+      const m = nights[pin ? b - 1 : a].m; if (m !== month) { turn(m - month); e.target.focus(); } // the page follows the pin
+      return;
+    }
     const to = keep(first() + days.findIndex(d => d.el === e.target) + by, 0, nights.length - 2);
     if (nights[to].m !== month) turn(nights[to].m - month);
     cursor = nights[to].day - 1; write(); days[cursor].el.focus();
   });
   function turn(by) { month += by; cursor = 0; note = ''; lay(); write(); }
-  turns.forEach((el, i) => el.addEventListener('click', () => turn(i ? 1 : -1)));
+  turns.forEach((el, i) => el.addEventListener('click', () => { if (!done && months[month + i * 2 - 1]) turn(i * 2 - 1); }));
   go.addEventListener('click', () => { done = !done; open = false; note = ''; if (done) { month = nights[a].m; tell('reserve'); } lay(); write(); });
 
   function fit() { if (grid.clientWidth) { lay(true); write(true); draw(); } }

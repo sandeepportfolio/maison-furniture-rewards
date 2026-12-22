@@ -53,8 +53,8 @@
 
   /* Fills are the card itself, one step darker or lighter. */
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
-  --soft: oklab(from var(--surface) calc(l + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
-  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+  --soft: oklab(from var(--surface) calc(max(l, .15) + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
+  --bar: oklab(from var(--surface) calc(max(l, .15) + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
 
   container-type: inline-size;
   width: 100%;
@@ -379,7 +379,6 @@ document.querySelectorAll('.bright-sales').forEach((root, copy) => {
 
   /** Zoom through time. The shorter chart lives inside the last bar of the longer one. */
   function show(next) {
-    if (next === name) { choose(null); return; }
     const longer = names.indexOf(next) > names.indexOf(name), old = bars, last = old.at(-1);
     clear(); name = next; view = views[name]; pick = null;
     plot.classList.toggle('is-many', view.now.length > 7);
@@ -440,14 +439,16 @@ document.querySelectorAll('.bright-sales').forEach((root, copy) => {
     line.querySelector('b').textContent = Math.abs(change) + '%'; line.lastChild.textContent = `${way} ${than}`;
     const hot = pick ?? view.now.length - 1;
     plot.setAttribute('aria-valuemax', view.now.length); plot.setAttribute('aria-valuenow', hot + 1);
-    plot.setAttribute('aria-valuetext', `${view.short(hot)}, ${money(view.now[hot])}`);
+    const words = `${money(now)} ${when}, ${Math.abs(change)}% ${way} ${than}`;
+    plot.setAttribute('aria-valuetext', one ? words : `${view.short(hot)}, ${money(view.now[hot])}`);
     if (at) return;
-    $('heard').textContent = `${money(now)} ${when}, ${Math.abs(change)}% ${way} ${than}`;
+    if (!one) $('heard').textContent = words; // a bar is told by the slider itself
     root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { view: name, bar: one ? view.short(pick) : '', value: now } }));
   }
   function choose(i) { if (i !== pick) { pick = i; arrange(); read(); } }
 
   range.addEventListener('change', event => { event.stopPropagation(); show(event.target.value); });
+  range.addEventListener('click', event => { if (event.target.value === name) choose(null); });
   const under = event => {
     const box = plot.getBoundingClientRect(), x = (event.clientX - box.left) / box.width * W, i = bars.findIndex(bar => x < bar.x.to + bar.w.to + 2);
     return i < 0 ? bars.length - 1 : i;
@@ -459,7 +460,8 @@ document.querySelectorAll('.bright-sales').forEach((root, copy) => {
   });
   plot.addEventListener('pointermove', event => { if (event.pointerType === 'mouse' || held) choose(under(event)); });
   plot.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse' && !held) choose(null); });
-  for (const type of ['pointerup', 'pointercancel']) plot.addEventListener(type, () => { held = false; });
+  plot.addEventListener('pointerup', event => { held = false; if (event.pointerType !== 'mouse') plot.focus({ preventScroll: true, focusVisible: false }); });
+  plot.addEventListener('pointercancel', () => { held = false; choose(null); }); // this finger scrolls the page
   plot.addEventListener('blur', () => choose(null)); // press anywhere else for the total
   plot.addEventListener('keydown', event => {
     const end = bars.length - 1, now = pick ?? end;

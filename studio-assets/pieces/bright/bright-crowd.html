@@ -54,7 +54,7 @@
 
   /* A fill is the card itself, one step darker or lighter. */
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
-  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+  --bar: oklab(from var(--surface) calc(max(l, .15) + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
 
   container-type: inline-size;
   width: 100%;
@@ -65,7 +65,7 @@
 }
 .bright-crowd-card {
   --at: 0; /* 0 is the first group, 1 the last */
-  /* --x, --y and --r are the middle and the size of the disc, from the script. */
+  /* --x, --y and --r: the middle and size of the disc, from the script. */
   --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
   --on: color(from var(--accent) var(--words));
   position: relative;
@@ -79,7 +79,7 @@
 .bright-crowd-dots, .bright-crowd-hot, .bright-crowd-guest { position: absolute; inset: 0; pointer-events: none; }
 .bright-crowd-dots { width: 100%; height: 100%; fill: currentColor; }
 
-/* The other groups. Each button lies over a crowd and its count. */
+/* The other groups. A button lies over a crowd and its count. */
 .bright-crowd-rows button {
   position: absolute;
   inset: 0 auto auto 0;
@@ -102,7 +102,7 @@
 .bright-crowd-rows b { display: block; margin-left: -2px; font-size: 60px; font-weight: 700; line-height: 60px; letter-spacing: -.045em; }
 .bright-crowd-rows span { display: block; color: var(--mute); }
 
-/* The hot color lies over the card, cut to the disc and to whatever it reaches for. */
+/* The hot color, cut to the disc and to what it reaches for. */
 .bright-crowd-hot { background: var(--accent); color: var(--on); }
 .bright-crowd-total, .bright-crowd-name { position: absolute; left: 0; font-weight: 700; }
 .bright-crowd-total { top: 0; font-size: calc(var(--r) * .648); line-height: 1; letter-spacing: 0; }
@@ -117,7 +117,7 @@
 .bright-crowd-guest b { display: block; margin-bottom: 10px; font-size: 34px; font-weight: 700; line-height: 34px; letter-spacing: -.045em; }
 .bright-crowd-disc { position: absolute; left: calc(var(--x) - var(--r)); top: calc(var(--y) - var(--r)); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 
-/* The question. The words are drawn twice and the second set is cut to the pill. */
+/* The question. A second set of words is cut to the pill. */
 .bright-crowd-asks { position: absolute; left: 16px; bottom: 16px; display: flex; height: 56px; padding: 0 6px; border-radius: 28px; background: var(--bar); color: color(from var(--bar) var(--words)); font-weight: 700; }
 .bright-crowd-asks label, .bright-crowd-asks span { position: relative; flex: 1 0 auto; display: grid; place-items: center; padding: 0 18px; border-radius: 22px; }
 .bright-crowd-asks input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -134,6 +134,7 @@
   .bright-crowd-guest b { margin-bottom: 6px; font-size: 28px; line-height: 28px; }
   .bright-crowd-name { font-size: 24px; }
   .bright-crowd-asks { right: 16px; }
+  .bright-crowd-asks label, .bright-crowd-asks span { padding: 0 8px; }
   .bright-crowd .bright-crowd-sum { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .bright-crowd-rows div { transition: none; } }
@@ -158,7 +159,7 @@
 
 <script>
 document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
-  // Your guests. These are dealt out so that each group gets this size.
+  // Your guests. These are dealt out so each group gets this size.
   const first = 'Maya Tom Nadia Oscar Ines Leo Priya Hugo Clara Sam Rosa Theo Aiko Ben Lucia Omar Mei Felix Ruth'.split(' ');
   const family = 'Lindqvist Okafor Reyes Marsh Tanaka Doyle Novak Patel Vance Castillo Whitlock Haddad Moreau Kim Fischer Silva Hale Petrov Quinn Costa'.split(' ');
   const deal = (sizes, step) => { const all = Object.entries(sizes).flatMap(([name, n]) => Array(n).fill(name)); return i => all[i * step % all.length]; };
@@ -166,14 +167,14 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
   const room = deal({ Garden: 47, Suite: 30, Loft: 71, Cabin: 52 }, 43), nights = deal({ 1: 24, 2: 63, 3: 51, 4: 35, 5: 12, 7: 15 }, 91);
   const guests = Array.from({ length: 200 }, (_, i) => ({ name: `${first[i % 19]} ${family[i % 20]}`, town: town(i), room: room(i), nights: +nights(i) }));
   const stay = n => `${n} night${n > 1 ? 's' : ''}`;
-  // What can be asked. The groups are shown in this order.
+  // What can be asked, and the groups in their order.
   const asks = {
     'Home town': { of: guest => guest.town, groups: ['Austin', 'Denver', 'Chicago', 'Seattle', 'Miami'] },
     Room: { of: guest => guest.room, groups: ['Garden', 'Suite', 'Loft', 'Cabin'] },
     Nights: { of: guest => guest.nights < 5 ? stay(guest.nights) : '5 or more', groups: ['1 night', '2 nights', '3 nights', '4 nights', '5 or more'] }
   };
 
-  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  // Springs. x is where a value is, to is where it is heading.
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
   let frame = 0, last = 0, speed = 1;
   const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
@@ -206,10 +207,10 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
   const ball = () => ({ x: spring(0), y: spring(0), r: spring(0) });
   const send = (ball, [x, y, r], move = go, ...how) => { move(ball.x, x, ...how); move(ball.y, y, ...how); move(ball.r, r, ...how); };
   const dots = guests.map(guest => ({ guest, ...ball(), home: [0, 0, 0] })), tip = ball(), hub = ball(), at = spring(0), pillLeft = spring(0), pillRight = spring(0);
-  let ask = names[0], groups = [], chosen = 0, met = null, back = null, reach = false; // met is the dot of the guest on show, back is the one before
+  let held = null, ask = names[0], groups = [], chosen = 0, met = null, back = null, reach = false; // met is the dot of the guest on show, back is the one before
   let W = 0, small = false, R = 0, cx = 0, cy = 0, rows = [];
 
-  // A crowd that waits is packed like the seeds of a sunflower. The chosen one stands round its count.
+  // A crowd that waits is packed like sunflower seeds. The chosen one stands round its count.
   function packed(n) {
     const gap = small ? 4.4 : 6.2;
     return Array.from({ length: n }, (_, i) => { const far = gap * Math.sqrt(i + .5), turn = i * 2.39996; return [far * Math.cos(turn), far * Math.sin(turn), gap * .7]; });
@@ -256,7 +257,7 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
       move(room, char ? em[char] : 0, .34, .06);
     }
   }
-  // Words roll like wheels too, and can be changed half way through.
+  // Words roll like wheels too.
   const wheel = el => ({ faces: el.children, turn: spring(1) });
   function roll({ faces: [a, b], turn }, html, move = go) {
     if (turn.x >= .5) { a.innerHTML = b.innerHTML; turn.x--; }
@@ -264,7 +265,7 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
   }
   const title = wheel($('name')), person = wheel(face);
 
-  // The other groups: rows, or side by side on a phone. A row that is taken closes its room.
+  // The other groups: rows, or side by side on a phone.
   function makeRow(group) {
     const el = document.createElement('button');
     el.type = 'button'; el.dataset.group = group.name; el.innerHTML = `<div><b>${group.dots.length}</b><span>${group.name}</span></div>`;
@@ -288,10 +289,10 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
     const words = guest ? `${guest.name}, ${guest.town}, ${guest.room}, ${stay(guest.nights)}` : `${n} guests, ${group.name}`;
     disc.setAttribute('aria-label', `Guests, ${group.name}`); disc.setAttribute('aria-valuemax', n);
     disc.setAttribute('aria-valuenow', met ? group.order.indexOf(met) + 1 : 0); disc.setAttribute('aria-valuetext', words);
-    $('heard').textContent = words;
+    if (!held) $('heard').textContent = words;
     root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { ask, group: group.name, count: n, guest: guest || null } }));
   }
-  /** Bring this group into the disc. The disc goes to fetch it. */
+  /** The disc goes to fetch this group. */
   function take(i) {
     if (i < 0 || i === chosen) return;
     const here = root.matches(':focus-within');
@@ -299,7 +300,7 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
     seat(go, .54, .1, .16); arrange(); dial(groups[i].dots.length); roll(title, groups[i].name); go(at, i / (groups.length - 1), .5, 0); tell();
     if (here) disc.focus({ preventScroll: true });
   }
-  /** Ask another question. The guest on show stays, and their new group comes along. */
+  /** Ask another question. A guest on show stays. */
   function sort(next, move = go) {
     ask = next;
     const { of, groups: list } = asks[ask], old = rows;
@@ -332,7 +333,7 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
     let d = ''; const hole = groups[chosen].hole;
     for (const dot of dots) {
       const q = Math.max(0, dot.r.x), dx = dot.x.x - cx, dy = dot.y.x - cy, far = Math.hypot(dx, dy) || 1, r = q.toFixed(2), w = (2 * q).toFixed(2);
-      const push = dot === met || dot === back ? 1 : Math.max(1, (hole + q) / far); // people walk round the count, never over it
+      const push = dot === met || dot === back ? 1 : Math.max(1, (hole + q) / far); // round the count, never over it
       d += `M${(cx + dx * push - q).toFixed(1)} ${(cy + dy * push).toFixed(1)}a${r} ${r} 0 1 0 ${w} 0a${r} ${r} 0 1 0 -${w} 0`;
     }
     for (const path of paths) path.setAttribute('d', d);
@@ -365,18 +366,21 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
   }
 
   // The disc: press or drag over the dots, or use the arrow keys.
-  let held = false, dragged = false, before = null;
+  let dragged = false, before = null;
   const under = event => {
     const box = card.getBoundingClientRect(), k = box.width / W, x = (event.clientX - box.left) / k, y = (event.clientY - box.top) / k, far = dot => Math.hypot(dot.home[0] - x, dot.home[1] - y);
     return Math.hypot(x - cx, y - cy) < groups[chosen].hole ? null : groups[chosen].order.reduce((a, b) => far(b) < far(a) ? b : a);
   };
   disc.addEventListener('pointerdown', event => {
-    const dot = event.pointerType === 'mouse' && under(event); held = true; dragged = false; before = met; // a finger may be about to scroll
+    const dot = event.pointerType === 'mouse' && under(event); held = event; dragged = false; before = met; // a finger may be about to scroll
     if (dot) meet(dot);
     try { disc.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
   });
-  disc.addEventListener('pointermove', event => { const dot = held && under(event); if (dot && dot !== met) { dragged = true; meet(dot); } });
-  for (const type of ['pointerup', 'pointercancel']) disc.addEventListener(type, () => { held = false; });
+  disc.addEventListener('pointermove', event => {
+    if (!held || !dragged && event.pointerType === 'touch' && Math.abs(event.clientX - held.clientX) < Math.abs(event.clientY - held.clientY) + 6) return;
+    const dot = under(event); if (dot && dot !== met) { dragged = true; meet(dot); }
+  });
+  for (const type of ['pointerup', 'pointercancel']) disc.addEventListener(type, () => { if (held && met) $('heard').textContent = disc.ariaValueText; held = null; });
   disc.addEventListener('click', event => {
     const dot = event.detail && under(event);
     if (dot && (dragged || dot !== before)) meet(dot); else if (!dragged) leave(); // the same one again, or the middle
@@ -395,7 +399,6 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
   range.innerHTML = names.map(name => `<label data-ask="${name}"><input type="radio" name="bright-crowd-${copy}" value="${name}"${name === ask ? ' checked' : ''}>${name}</label>`).join('') +
     `<div class="bright-crowd-pill" aria-hidden="true">${names.map(name => `<span>${name}</span>`).join('')}</div>`;
   const pill = $('pill');
-  // The front edge is quicker than the back one.
   function slide(now) {
     const label = range.children[names.indexOf(ask)], left = label.offsetLeft, right = left + label.offsetWidth, on = left > pillLeft.to;
     if (now) { put(pillLeft, left); put(pillRight, right); return; }
@@ -403,10 +406,10 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
   }
   range.addEventListener('change', event => { event.stopPropagation(); sort(event.target.value); slide(); tell(); });
 
-  // Start, and measure again when the width or the font changes.
+  // Start, and measure again when the width or font changes.
   function measure() {
     W = card.clientWidth; small = W <= 560;
-    R = small ? 163 : Math.min(210, (W - 280) / 2); cx = small ? W / 2 : 16 + R; cy = small ? 16 + R : 254;
+    R = small ? Math.min(163, W / 2 - 16) : Math.min(210, (W - 280) / 2); cx = small ? W / 2 : 16 + R; cy = small ? 179 : 254;
     pen.font = '700 200px ' + getComputedStyle(total).fontFamily;
     for (let i = 0; i < 10; i++) em[i] = pen.measureText(i).width / 200 - .036;
     for (const [name, n] of [['x', cx], ['y', cy], ['r', R]]) card.style.setProperty('--' + name, px(n));
@@ -416,6 +419,6 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
   $('sum').textContent = `${guests.length} guests`;
   sort(ask, put); measure(); tell();
   new ResizeObserver(measure).observe(card);
-  new ResizeObserver(measure).observe(range.firstChild); // its width follows the typeface
+  new ResizeObserver(measure).observe(range.firstChild);
 });
 </script>

@@ -217,40 +217,42 @@ document.querySelectorAll('.signal-price').forEach(root => {
   // ── What fits. Prices are counted in columns of the scale, and a pin stands on the edge between two of them.
   const cols = (scale.to - scale.from) / scale.step, column = money => keep(Math.floor((money - scale.from) / scale.step), 0, cols - 1), money = n => '$' + (scale.from + n * scale.step);
   const ends = price.map(n => (n - scale.from) / scale.step);
-  const fits = (h, swim = pool) => column(h[0]) >= ends[0] && column(h[0]) < ends[1] && (!beds || h[1] === beds) && (!swim || !!h[2]);
+  const fits = (h, swim = pool) => (!ends[0] || h[0] >= scale.from + ends[0] * scale.step) && (ends[1] === cols || h[0] <= scale.from + ends[1] * scale.step) && (!beds || h[1] === beds) && (!swim || !!h[2]);
   const card = find('card'), field = find('field'), side = find('side'), unit = find('unit'), swim = find('pool'), go = find('go'), needles = root.querySelectorAll('.signal-price-needle');
-  const strokes = homes.map(h => ({ el: make('i', 'home', field), col: column(h[0]), up: false, y: spring(0, .46, .16), long: spring(1, .3, .06) }));
+  const strokes = homes.map(h => ({ el: make('i', 'home', field), col: column(h[0]), up: false, x: spring(column(h[0]), .3, .06), y: spring(0, .46, .16), long: spring(1, .3, .06) }));
   const pins = [...root.querySelectorAll('.signal-price-pin')].map(el => ({ el, x: spring(0, .2, .06) })), rest = spring(1, .3, .06), wave = spring(1, 1.1, .02), beside = spring(0, .4, .06);
   const total = counter(find('total'), () => card.clientWidth - 116);
   const floor = 130, rise = 16, drop = 8; // a home that fits takes 16px of a column, one that does not takes 8
   let pitch = 8, words = '';
 
+  const many = n => `${n} home${n === 1 ? '' : 's'}`;
   /** Put every home over or under the floor. from is the column where the change began. */
   function write(jump, from = -1) {
     const how = jump ? 'set' : 'go', over = Array(cols).fill(0), under = Array(cols).fill(0);
     let count = 0;
     homes.forEach((h, i) => {
-      const s = strokes[i], up = fits(h), wait = from < 0 ? 0 : Math.abs(s.col - from) * .008 + over[s.col] * .012;
-      s.y[how](up ? floor - over[s.col]++ * rise : floor + 11 + under[s.col]++ * drop, wait);
+      const s = strokes[i], up = fits(h), col = up ? Math.min(s.col, ends[1] - 1) : s.col, wait = from < 0 ? 0 : Math.abs(col - from) * .008 + over[col] * .012;
+      s.x[how](col); // a home at exactly the highest price still fits, and stands before the pin
+      s.y[how](up ? floor - over[col]++ * rise : floor + 11 + under[s.col]++ * drop, wait);
       s.long[how](up ? 1 : 0, wait); count += up;
     });
     pins.forEach((p, i) => {
       const n = ends[i];
       p.x[how](n); p.el.textContent = money(n);
-      p.el.setAttribute('aria-valuemin', scale.from); p.el.setAttribute('aria-valuemax', scale.to); p.el.setAttribute('aria-valuenow', scale.from + n * scale.step); p.el.setAttribute('aria-valuetext', `${money(n)}, ${count} homes`);
+      p.el.setAttribute('aria-valuemin', scale.from); p.el.setAttribute('aria-valuemax', scale.to); p.el.setAttribute('aria-valuenow', scale.from + n * scale.step); p.el.setAttribute('aria-valuetext', `${money(n)}, ${many(count)}`);
     });
     beside[how](30 + total.show(String(count), jump));
     side.innerHTML = `<b>${count === 1 ? 'home' : 'homes'}</b>${done ? 'shown' : 'of ' + homes.length}`;
     swim.innerHTML = `Pool <span>${homes.filter(h => fits(h, true)).length}</span>`; swim.setAttribute('aria-pressed', pool);
-    go.textContent = done ? 'Change' : count ? `Show ${count} home${count === 1 ? '' : 's'}` : 'No homes fit'; go.disabled = !count; go.classList.toggle('is-done', done);
+    go.textContent = done ? 'Change' : count ? `Show ${many(count)}` : 'No homes fit'; go.disabled = !count; go.classList.toggle('is-done', done);
     rest[how](done ? 0 : 1);
-    words = `${count} homes from ${money(ends[0])} to ${money(ends[1])} a night`;
+    words = `${many(count)} from ${money(ends[0])} to ${money(ends[1])} a night`;
   }
   const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { from: scale.from + ends[0] * scale.step, to: scale.from + ends[1] * scale.step, bedrooms: beds || null, pool, homes: homes.flatMap((h, i) => fits(h) ? i : []) } }));
-  function change(from) { done = false; write(false, from); find('live').textContent = words; tell('change'); }
+  function change(from, byHand) { done = false; write(false, from); find('live').setAttribute('aria-live', byHand ? 'off' : 'polite'); find('live').textContent = words; tell('change'); } // the pins speak for themselves
   function pull(i, n) { // the pins never cross and always leave one column between them
     n = i ? keep(n, ends[0] + 1, cols) : keep(n, 0, ends[1] - 1);
-    if (n !== ends[i]) { ends[i] = n; change(); }
+    if (n !== ends[i]) { ends[i] = n; change(-1, true); }
   }
 
   // ── Bedrooms. The two sides of the pill are springs, and the side in front leaves first.
@@ -278,9 +280,9 @@ document.querySelectorAll('.signal-price').forEach(root => {
   function draw() {
     const wide = card.clientWidth, at = pins.map(p => 24 + p.x.x * pitch), crest = ends[0] - 4 + wave.x * (ends[1] - ends[0] + 8);
     strokes.forEach(s => {
-      const x = 24 + (s.col + .5) * pitch, long = keep(s.long.x, 0, 1), up = s.y.x < floor + 5;
+      const x = 24 + (s.x.x + .5) * pitch, long = keep(s.long.x, 0, 1), up = s.y.x < floor + 5;
       let aside = 0; for (const n of at) aside += 2 * Math.sign(x - n) * Math.exp(-(((x - n) / 9) ** 2)); // strokes make room for a needle
-      const hop = up ? 9 * Math.exp(-(((s.col - crest) / 1.7) ** 2)) : (1 - rest.x) * -26;
+      const hop = up ? 9 * Math.exp(-(((s.x.x - crest) / 1.7) ** 2)) : (1 - rest.x) * -26;
       if (up !== s.up) { s.up = up; s.el.classList.toggle('is-up', up); }
       s.el.style.transform = `translate(${x + aside}px,${s.y.x - 13 - hop}px)`; s.el.style.clipPath = `inset(${8 - 8 * long}px 0 0 round 2.5px)`; s.el.style.opacity = up ? 1 : rest.x;
     });
@@ -300,27 +302,32 @@ document.querySelectorAll('.signal-price').forEach(root => {
   // ── Hands. The picture may be shown scaled, so screen pixels are turned back into its own.
   let held = null;
   const spot = e => { const box = card.getBoundingClientRect(); return ((e.clientX - box.left) * card.clientWidth / box.width - 24) / pitch; };
-  function grab(e, el, i) { held = { i, off: i < 2 ? ends[i] - spot(e) : 0, at: spot(e), ends: [...ends] }; try { el.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } }
+  // One finger at a time. On the scale it may only be scrolling the page, so nothing moves until it goes sideways or lifts.
+  function grab(e, el, i, off = 0) { held = { id: e.pointerId, i, off, at: spot(e), ends: [...ends], x: e.clientX, y: e.clientY, sure: el !== field || e.pointerType !== 'touch' }; try { el.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } }
   pins.forEach((p, i) => {
-    p.el.addEventListener('pointerdown', e => { if (e.button > 0) return; grab(e, p.el, i); });
+    p.el.addEventListener('pointerdown', e => { if (e.button > 0 || held && held.id !== e.pointerId) return; grab(e, p.el, i, ends[i] - spot(e)); });
     p.el.addEventListener('keydown', e => {
       const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -99, End: 99 }[e.key];
       if (by) { e.preventDefault(); pull(i, ends[i] + by); }
     });
   });
   field.addEventListener('pointerdown', e => {
-    if (e.button > 0) return;
+    if (e.button > 0 || held && held.id !== e.pointerId) return;
     const n = spot(e);
     if (n > ends[0] && n < ends[1]) return grab(e, field, 2); // between the pins, so it moves both
-    const i = n < ends[0] ? 0 : 1; pull(i, Math.round(n)); grab(e, field, i);
+    const i = n < ends[0] ? 0 : 1; grab(e, field, i); if (held.sure) pull(i, Math.round(n));
   });
   card.addEventListener('pointermove', e => {
-    if (!held) return;
+    if (!held || held.id !== e.pointerId || !(held.sure ||= Math.abs(e.clientX - held.x) > Math.abs(e.clientY - held.y))) return;
     if (held.i < 2) return pull(held.i, Math.round(spot(e) + held.off));
     const by = keep(Math.round(spot(e) - held.at), -held.ends[0], cols - held.ends[1]);
-    if (held.ends[0] + by !== ends[0]) { ends[0] = held.ends[0] + by; ends[1] = held.ends[1] + by; change(); }
+    if (held.ends[0] + by !== ends[0]) { ends[0] = held.ends[0] + by; ends[1] = held.ends[1] + by; change(-1, true); }
   });
-  for (const name of ['pointerup', 'pointercancel']) card.addEventListener(name, () => { held = null; });
+  for (const name of ['pointerup', 'pointercancel']) card.addEventListener(name, e => {
+    if (!held || held.id !== e.pointerId) return;
+    if (name === 'pointerup' && !held.sure && held.i < 2) pull(held.i, Math.round(spot(e))); // a tap
+    held = null;
+  });
 
   find('title').innerHTML = `<b>${where}</b> ${when}`;
   function size() { if (!card.clientWidth) return; pitch = (card.clientWidth - 48) / cols; slide(true); write(true); draw(); }

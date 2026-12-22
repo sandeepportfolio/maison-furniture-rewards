@@ -55,8 +55,8 @@
 
   /* Fills are the card itself, one step darker or lighter. */
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
-  --soft: oklab(from var(--surface) calc(l + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
-  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+  --soft: oklab(from var(--surface) calc(max(l, .15) + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
+  --bar: oklab(from var(--surface) calc(max(l, .15) + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
 
   container-type: inline-size;
   width: 100%;
@@ -82,7 +82,7 @@
 .bright-roles-line { position: absolute; left: 27px; right: 20px; height: 48px; overflow: hidden; font-size: 44px; font-weight: 700; line-height: 46px; letter-spacing: -.04em; }
 .bright-roles-who { top: 58px; }
 .bright-roles-may { top: 104px; }
-.bright-roles-line p { position: absolute; left: 0; top: 0; }
+.bright-roles-line p { position: absolute; left: 0; top: 0; transform-origin: 0 36px; }
 
 /* The people. Everything is written twice: the second set lies on the hot color, which is cut to one bar. */
 .bright-roles-list { position: absolute; left: 0; right: 0; top: 160px; height: 340px; overflow: hidden auto; scrollbar-width: none; }
@@ -91,7 +91,7 @@
 .bright-roles-row:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .bright-roles-cut { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: var(--soft); }
 .bright-roles-bar { position: absolute; inset: 0; background: var(--bar); }
-.bright-roles-cut b { position: absolute; left: 22px; top: 0; font-size: 30px; font-weight: 700; line-height: 40px; letter-spacing: -.04em; white-space: nowrap; }
+.bright-roles-cut b { position: absolute; left: 22px; top: 0; max-width: calc(100% - 147px); overflow: hidden; text-overflow: ellipsis; font-size: 30px; font-weight: 700; line-height: 40px; letter-spacing: -.04em; white-space: nowrap; }
 .bright-roles-cut small { position: absolute; right: 20px; top: 0; height: 40px; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 40px; }
 .bright-roles-cut small span { display: block; }
 .bright-roles-cut p { position: absolute; left: 0; right: 0; top: 0; display: flex; font-size: 15px; font-weight: 700; }
@@ -279,11 +279,11 @@ document.querySelectorAll('.bright-roles').forEach(root => {
     arrange(); if (here) out.focus({ preventScroll: true });
     tell(`${row.person.name} can ${may[0]}`);
   }
-  function restore(row) {
+  function restore(row, words = `${row.person.name} can ${may[row.person.role]} again`) {
     const { person } = row;
     room.insertBefore(row.els[0], rows.slice(rows.indexOf(row) + 1).find(next => next.els[0].isConnected)?.els[0] || hot);
     go(row.room, 1, .34, .06); go(row.reach, person.role * W / 4, .34, .1); choose(row);
-    tell(`${person.name} can ${may[person.role]} again`);
+    tell(words);
   }
   out.addEventListener('click', () => { if (chosen) remove(chosen); else if (gone) restore(gone); });
 
@@ -294,13 +294,14 @@ document.querySelectorAll('.bright-roles').forEach(root => {
     event.preventDefault();
     const email = field.value.trim().toLowerCase();
     if (!valid()) { $('heard').textContent = 'That is not an email address yet'; field.focus({ preventScroll: true }); return; }
-    const first = email.split(/[@.+_-]/)[0], known = rows.find(row => row.room.to && row.person.email === email);
+    const first = email.split(/[@.+_-]/).find(Boolean), known = rows.find(row => row.person.email === email);
     field.value = ''; go(ready, 0, .26, 0);
-    if (known) { choose(known); return; }
-    const row = makeRow({ name: first[0].toUpperCase() + first.slice(1), email, role: 1, joined: false });
-    label(row); put(row.room, 0); go(row.room, 1, .34, .06); go(row.reach, W / 4, .4, .1, .06); choose(row);
-    list.scrollTo({ top: 9999, behavior: calm.matches ? 'auto' : 'smooth' });
-    tell(`${row.person.name} can look, once they join`);
+    if (known?.room.to) { choose(known); return; }
+    const row = known || makeRow({ name: first[0].toUpperCase() + first.slice(1), email }); // somebody who was taken out gets the old row
+    Object.assign(row.person, { role: 1, joined: false }); label(row);
+    if (!known) put(row.room, 0);
+    restore(row, `${row.person.name} can look, once they join`);
+    if (!known) list.scrollTo({ top: 9999, behavior: calm.matches ? 'auto' : 'smooth' });
   });
 
   function paint() {
@@ -328,8 +329,10 @@ document.querySelectorAll('.bright-roles').forEach(root => {
     const name = rows[Math.round(upper.x)].els[1].querySelector('b');
     grip.style.transform = `translate(${px(wide)}, ${px(top + 23)}) scaleY(${part((wide - name.offsetWidth - 42) / 20).toFixed(3)})`;
     card.style.setProperty('--at', part((wide / W - .25) / .75).toFixed(3));
-    [...$('who').children].forEach((line, i) => { line.style.transform = `translateY(${px(60 * (i - who.x))})`; });
-    [...$('may').children].forEach((line, i) => { line.style.transform = `translateY(${px(60 * (i - verb.x))})`; });
+    // A long name makes its line smaller, so it is never cut.
+    for (const [box, turn] of [[$('who'), who], [$('may'), verb]]) [...box.children].forEach((line, i) => {
+      line.style.transform = `translateY(${px(60 * (i - turn.x))}) scale(${Math.min(1, box.clientWidth / line.offsetWidth).toFixed(4)})`;
+    });
     for (const line of $('label').children) line.style.transform = `translateY(${px(-20 * late.x)})`;
     for (const line of out.children) line.style.transform = `translateY(${px(-44 * undo.x)})`;
     out.style.width = px(44 + 36 * undo.x);

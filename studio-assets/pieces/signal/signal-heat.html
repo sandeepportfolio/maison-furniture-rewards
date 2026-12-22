@@ -39,6 +39,7 @@
   --surface: #efe6d6;
   --speed: 1;
   --ring: var(--ink);
+  --gap: var(--surface);
   container-type: inline-size;
   width: 100%;
   max-width: 358px;
@@ -88,7 +89,9 @@
 .signal-heat button:active { flex-grow: 1.22; transition-duration: calc(.1s / var(--speed)); }
 .signal-heat button::before, .signal-heat-more::after { content: ""; position: absolute; left: calc(50% - 12px); top: calc(50% - 2px); width: 24px; height: 4px; border-radius: 2px; background: var(--ink); }
 .signal-heat-more::after { transform: rotate(90deg); }
-.signal-heat button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+/* Two rings, ink and panel, so that one of them shows on the level too. */
+.signal-heat button:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; box-shadow: 0 0 0 3px var(--gap); }
+.signal-heat-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @container (max-width: 334px) {
   .signal-heat-row { left: 62px; }
@@ -116,6 +119,7 @@
       <button class="signal-heat-more" type="button" aria-label="Warmer"></button>
       <button class="signal-heat-less" type="button" aria-label="Cooler"></button>
     </div>
+    <p class="signal-heat-live" role="status"></p>
   </section>
 </div>
 
@@ -240,7 +244,10 @@ document.querySelectorAll('.signal-heat').forEach(root => {
     if (t === wish) return;
     wish = t; later.show(wish); tell(); place();
     clearTimeout(quiet);
-    quiet = setTimeout(() => root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { degrees: wish, minutes: minutes() } })), 500);
+    quiet = setTimeout(() => {
+      if (document.activeElement !== dial) find('live').textContent = dial.getAttribute('aria-valuetext'); // the dial says it itself
+      root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { degrees: wish, minutes: minutes() } }));
+    }, 500);
   }
   root.addEventListener('room', e => { if (!e.detail || !isFinite(e.detail.now)) return; room.now = keep(Math.round(e.detail.now), room.lowest, room.highest); here.show(room.now); tell(); place(); });
 
@@ -266,7 +273,7 @@ document.querySelectorAll('.signal-heat').forEach(root => {
     const run = () => { if (!root.isConnected) return; ran = true; ask(wish + step); timer = setTimeout(run, 110); };
     button.addEventListener('pointerdown', e => { ran = false; if (!e.button) { stop(); timer = setTimeout(run, 420); } });
     for (const end of ['pointerup', 'pointercancel', 'pointerleave']) button.addEventListener(end, stop);
-    button.addEventListener('click', () => { if (ran) ran = false; else ask(wish + step); });
+    button.addEventListener('click', e => { if (!ran || !e.detail) ask(wish + step); ran = false; }); // a key has no detail
   }
 
   later.show(wish, true); here.show(room.now, true); tell(); place(true); draw();

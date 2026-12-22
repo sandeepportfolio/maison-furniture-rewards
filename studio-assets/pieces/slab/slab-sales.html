@@ -83,7 +83,7 @@
 .slab-sales-compare { position: absolute; left: 30px; bottom: 27px; display: flex; align-items: center; gap: 10px; }
 .slab-sales-arrow { width: 14px; height: 14px; fill: currentColor; transition: transform calc(.4s / var(--speed)) var(--spring); }
 
-/* The ranges. Each is a slab whose edges the script moves; ::before is the sheet it is cut from. */
+/* The ranges. The script moves their edges; ::before is the sheet they are cut from. */
 .slab-sales-range {
   position: absolute; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation;
   transition: color calc(.09s / var(--speed)), --slab-sales-open calc(.4s / var(--speed)) var(--spring);
@@ -97,23 +97,22 @@
 .slab-sales-range[aria-checked=true] b { transform: translateY(-10px); }
 .slab-sales-range[aria-checked=true] i { opacity: 1; transition-delay: calc(.1s / var(--speed)); }
 
-/* Corners open under the pointer, and all the way when pressed. */
+/* Corners open under the pointer, and fully when pressed. */
 @property --slab-sales-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @media (hover: hover) { .slab-sales-range:hover { --slab-sales-open: 16px; } }
 .slab-sales-range:active { --slab-sales-open: 32px; }
 .slab-sales-range:focus-visible, .slab-sales-plot:focus-visible .slab-sales-marker { outline: 3px solid; outline-offset: -7px; }
 
-/* The columns are drawn twice, in the slab color and in the chosen color. The second drawing shows
-   only between the edges of the marker, so the color changes exactly at the cut. */
+/* The columns are drawn twice, in the slab color and in the chosen one. The second drawing shows only
+   between the marker's edges. */
 .slab-sales-plot { position: absolute; left: 0; right: 0; bottom: 0; height: 337px; background: none; touch-action: pan-y; cursor: ew-resize; outline: 0; }
 .slab-sales-plot svg, .slab-sales-over { position: absolute; inset: 0; width: 100%; height: 100%; }
 .slab-sales-top { fill: var(--surface); }
 .slab-sales-bar { fill: oklch(from color-mix(in oklab, currentColor 27%, var(--surface)) l calc(c * 1.12) h); }
 .slab-sales-over .slab-sales-top { fill: var(--c2); }
 .slab-sales-over .slab-sales-bar { fill: var(--c1); }
-.slab-sales-tick, .slab-sales-marker, .slab-sales-value { position: absolute; left: 0; bottom: 0; line-height: 54px; white-space: nowrap; background: none; }
+.slab-sales-tick, .slab-sales-marker, .slab-sales-value { position: absolute; left: 0; bottom: 0; line-height: 54px; text-align: center; white-space: nowrap; background: none; }
 .slab-sales-tick { translate: -50%; }
-.slab-sales-marker, .slab-sales-value { text-align: center; }
 .slab-sales-marker { --fill: var(--c1); border-radius: 27px; }
 .slab-sales-value { --fill: var(--c2); top: 0; }
 
@@ -121,14 +120,14 @@
   .slab-sales-block { height: 600px; }
   .slab-sales-total { width: 100%; height: 186px; padding: 22px 24px; border-radius: 32px 32px 6px 6px; }
   .slab-sales-figure { left: 24px; right: 24px; top: 43px; font-size: 84px; }
-  .slab-sales-compare { left: 24px; bottom: 22px; }
+  .slab-sales-compare { left: 24px; bottom: 22px; font-size: min(17px, 5cqw); }
   .slab-sales-plot { height: 345px; }
   .slab-sales-range span { display: grid; justify-items: center; }
   .slab-sales-range b, .slab-sales-range i { left: auto; top: calc(50% + 5px); }
   .slab-sales-range b { top: calc(50% - 17px); font-size: 23px; transform: scale(.74); transform-origin: 50%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .slab-sales *, .slab-sales *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+  .slab-sales *, .slab-sales *::before { transition: none !important; }
 }
 </style>
 
@@ -157,7 +156,7 @@
 
 <script>
 document.querySelectorAll('.slab-sales').forEach(root => {
-  // Replace these with your own figures. Everything else is worked out from them.
+  // Your own figures. The rest is worked out from them.
   const data = {
     today: '2026-12-21',
     days: [ // 60 days, the last one is today
@@ -165,7 +164,7 @@ document.querySelectorAll('.slab-sales').forEach(root => {
       961, 1221, 1401, 1256, 710, 586, 690, 1011, 1326, 1602, 1026, 708, 636, 688, 840, 1139, 1649, 1397, 824, 895,
       874, 1156, 1613, 1666, 1461, 787, 847, 1012, 1303, 1759, 1668, 1217, 836, 920, 1027, 1165, 1781, 1925, 1511, 747
     ],
-    opens: 7, // the first hour below is 7 in the morning
+    opens: 7, // the first hour below is 7 am
     hours: [8, 15, 36, 55, 31, 57, 51, 57, 46, 25, 49, 46, 93, 110, 43, 25],
     months: [27906, 26886, 33133, 36621, 41597, 42108, 44640, 43140, 36788, 36781, 30402], // finished months
     monthsBefore: [24016, 23729, 29738, 31420, 37731, 37608, 40305, 38273, 33563, 30086, 27453, 24388] // last year, up to this date
@@ -219,10 +218,10 @@ document.querySelectorAll('.slab-sales').forEach(root => {
     r.best = r.columns.findIndex(c => c.value === r.most);
   }
 
-  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed. ----
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
-  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  const jump = s => { s.x = s.to; s.v = 0; };
   function step(s, dt) {
     if (s.x === s.to && !s.v) return false;
     for (let left = dt; left > 0; left -= .004) {
@@ -236,7 +235,7 @@ document.querySelectorAll('.slab-sales').forEach(root => {
   let frame = 0, last = 0, speed = 1;
   function wake(now) {
     speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
-    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    if (now || calm.matches) { springs().forEach(jump); draw(); }
     else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
   }
   function run(now) {
@@ -262,7 +261,7 @@ document.querySelectorAll('.slab-sales').forEach(root => {
   function count(text) {
     for (const i of probe.children) widths[i.textContent] = i.offsetWidth / 200 - .028;
     let x = 0;
-    const place = new Map([...text].map((c, i) => [i ? text.length - i : '$', c])); // counted from the right, so thousands stay thousands
+    const place = new Map([...text].map((c, i) => [i ? text.length - i : '$', c])); // from the right, so thousands stay thousands
     for (const [key, slot] of slots) if (!place.has(key)) {
       slots.delete(key);
       slot.style.opacity = 0;
@@ -273,7 +272,7 @@ document.querySelectorAll('.slab-sales').forEach(root => {
       if (!slots.has(key)) {
         const slot = add(figure, 'i', digit ? 'slab-sales-slot is-digit' : 'slab-sales-slot', digit ? '' : c);
         slot.style.cssText = `${at}; opacity: 0`;
-        slot.offsetWidth; // draw it here once, so that it moves from here
+        slot.offsetWidth; // drawn here once, it moves from here
         slots.set(key, slot);
       }
       slots.get(key).style.cssText = `${at}; --digit: ${c}`;
@@ -283,12 +282,15 @@ document.querySelectorAll('.slab-sales').forEach(root => {
     if (x) figure.style.transform = `scale(${Math.min(1.08, figure.clientWidth / x / parseFloat(getComputedStyle(figure).fontSize))})`;
   }
 
+  /** Sends change if there was one */
+  const sending = act => () => { const was = [range, pick] + ''; act(); if (was !== [range, pick] + '') send(); };
+
   // ---- The range buttons. A slab is four edges and four corners, each on a spring. ----
   const buttons = ranges.map((r, i) => {
     const el = add($('ranges'), 'button', 'slab-sales-range slab-sales-paint'), inner = add(el, 'span');
     el.type = 'button';
     el.setAttribute('role', 'radio');
-    el.addEventListener('click', () => { show(i); send(); });
+    el.addEventListener('click', sending(() => show(i)));
     add(inner, 'b', '', r.name);
     add(inner, 'i', 'slab-sales-quiet', r.period);
     return { el, inner, edges: [0, 0, 0, 0].map(() => spring()), corners: [0, 0, 0, 0].map(() => spring(INNER, 420, 1)) };
@@ -299,17 +301,18 @@ document.querySelectorAll('.slab-sales').forEach(root => {
     slab.corners.forEach((s, i) => { s.to = corners[i]; });
     slab.el.style.cssText = `left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px; border-radius: ${corners.join('px ')}px`;
   }
-  /** The element already sits where it will end up. The clip shows where its edges are now, and its words follow. */
+  /** It sits where it will end up. The clip shows where its edges are now. */
   function drawSlab({ el, inner, edges, corners, box }) {
     const [l, t, r, b] = edges.map((s, i) => s.x - box[i]);
     el.style.clipPath = `inset(${t}px ${-r}px ${-b}px ${l}px round ${corners.map(c => `max(${c.x}px, var(--slab-sales-open))`).join(' ')})`;
     inner.style.transform = `translate(${(l + r) / 2}px, ${(t + b) / 2}px)`;
   }
   function placeRanges() {
+    const big = Math.min(146, W * .44);
     let at = 0;
     buttons.forEach((slab, i) => {
       const on = i === range, corners = on ? even(OUTER) : [INNER, i || narrow() ? INNER : OUTER, INNER, INNER];
-      const size = narrow() ? on ? 146 : (W - 146 - 3 * SEAM) / 3 : on ? 93 : 46;
+      const size = narrow() ? on ? big : (W - big - 3 * SEAM) / 3 : on ? 93 : 46;
       if (narrow()) cut(slab, at, 189, size, 63, corners); else cut(slab, W - 172, at, 172, size, corners);
       at += size + SEAM;
       slab.el.setAttribute('aria-checked', on);
@@ -319,8 +322,8 @@ document.querySelectorAll('.slab-sales').forEach(root => {
 
   // ---- The columns ----
   const plot = $('plot'), over = $('over'), ticks = $('ticks'), marker = $('marker'), value = $('value'), paths = plot.querySelectorAll('path');
-  const from = spring(0, 430, .84), to = spring(0, 430, .84), high = spring(0, 300, .84); // the marker's two edges, and the top of its column
-  let range = 1, pick = ranges[1].best, reading = false, pieces = [], places = [], W = 0, H = 0;
+  const from = spring(0, 430, .84), to = spring(0, 430, .84), high = spring(0, 300, .84); // the marker's edges, and the top of its column
+  let range = 1, pick = ranges[1].best, reading = false, before, pieces = [], places = [], W = 0, H = 0;
   const narrow = () => W <= 560, even = n => [n, n, n, n];
   const springs = () => [from, to, high, ...buttons.flatMap(b => [...b.edges, ...b.corners]), ...pieces.flat()];
 
@@ -341,7 +344,7 @@ document.querySelectorAll('.slab-sales').forEach(root => {
     const home = i => Math.floor((i + .5) / n * m), mine = [...Array(n).keys()].filter(j => home(j) === home(i)), k = i - mine[0];
     return [home(i), k / mine.length, (k + 1) / mine.length];
   }
-  /** Send every piece to its column. One column can be cut into many, and many can close up into one. */
+  /** Send every piece to its column. */
   function aim(now) {
     places = plan();
     const n = places.length, old = pieces;
@@ -384,9 +387,9 @@ document.querySelectorAll('.slab-sales').forEach(root => {
     marker.style.cssText = `width: ${b - a}px; transform: translateX(${a}px)`;
     value.style.cssText = `width: ${b - a}px; transform: translate(${a}px, ${high.x - 56}px)`;
     for (const t of ticks.children) {
-      const [l, r] = places[t.at], x = Math.max(24, Math.min(W - 24, (l + r) / 2));
+      const [l, r] = places[t.at], edge = Math.min(24, W / 22), x = Math.max(edge, Math.min(W - edge, (l + r) / 2));
       t.style.left = `${x}px`;
-      t.style.opacity = Math.max(0, Math.min(1, (Math.abs(x - (a + b) / 2) - (b - a) / 2 - 12) / 8)); // gone before the knife is there
+      t.style.opacity = Math.max(0, Math.min(1, (Math.abs(x - (a + b) / 2) - (b - a) / 2 - t.half) / 2)); // gone at the knife
     }
   }
 
@@ -415,10 +418,12 @@ document.querySelectorAll('.slab-sales').forEach(root => {
     ticks.textContent = '';
     const every = n > 20 ? narrow() ? 7 : 4 : n > 12 || n > 7 && narrow() ? 3 : 1;
     r.columns.forEach((c, at) => {
-      if (every === 1 || at % every === 1) add(ticks, 'span', 'slab-sales-tick slab-sales-quiet', c.tick).at = at;
+      if (every > 1 && at % every !== 1) return;
+      const t = add(ticks, 'span', 'slab-sales-tick slab-sales-quiet', c.tick);
+      [t.at, t.half] = [at, t.offsetWidth / 2];
     });
     marker.style.width = '';
-    r.label = Math.max(...r.columns.map(c => { marker.textContent = label(c); return marker.offsetWidth; })) + (narrow() ? 26 : 38); // room for the longest one
+    r.label = Math.max(...r.columns.map(c => { marker.textContent = label(c); return marker.offsetWidth; })) + (narrow() ? 26 : 38); // room for the longest
     placeRanges();
     tell();
     aim(now);
@@ -441,8 +446,10 @@ document.querySelectorAll('.slab-sales').forEach(root => {
   const at = e => { const b = plot.getBoundingClientRect(); return Math.floor((e.clientX - b.left) / b.width * ranges[range].columns.length); };
   plot.addEventListener('pointerdown', e => {
     try { plot.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
+    before = [pick, reading];
     read(at(e));
   });
+  plot.addEventListener('pointercancel', sending(() => { [pick, reading] = before; tell(); aim(); })); // the page scrolls
   plot.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) read(at(e)); });
   plot.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') total(); });
   plot.addEventListener('blur', total);
@@ -458,7 +465,7 @@ document.querySelectorAll('.slab-sales').forEach(root => {
     next.click();
   });
 
-  // Lay it out again when the width changes, and when the typeface arrives and every word has a new width.
+  // Lay it out again when the width changes or the typeface arrives.
   const lay = () => {
     const held = [pick, reading];
     W = plot.clientWidth;

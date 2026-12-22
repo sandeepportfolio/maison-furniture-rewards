@@ -8,7 +8,7 @@
     "Arrow keys move, Enter chooses, Escape goes back. Typing at the top searches everything, inside a group it searches that group.",
     "It sends `change` with { path } when somebody chooses a row that goes no further, for example Orders, New."
   ],
-  "tags": ["menu", "command menu", "navigation", "search", "palette", "submenu", "list"],
+  "tags": ["menu", "command menu", "navigation", "search", "palette", "submenu", "list", "dropdown"],
   "size": "t",
   "frame": [340, 580],
   "phone": [358, 580],
@@ -54,7 +54,7 @@
 
   /* A fill is the card itself, one step darker or lighter. */
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
-  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+  --bar: oklab(from var(--surface) calc(max(l, .15) + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
 
   container-type: inline-size;
   width: 100%;
@@ -87,6 +87,7 @@
 /* The rows are drawn twice. The second set lies on the hot color, which is cut to the chosen row. */
 .bright-menu-row { position: absolute; left: 16px; right: 16px; top: 0; height: 56px; overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .bright-menu-row div { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 20px 0 22px; white-space: nowrap; }
+.bright-menu-row b { font-weight: inherit; }
 .bright-menu-row small { height: 24px; overflow: hidden; color: var(--mute); font-size: 17px; font-weight: 600; line-height: 24px; letter-spacing: -.02em; text-align: right; }
 .bright-menu-row small > * { display: block; min-height: 24px; margin-left: auto; transition: translate calc(.26s / var(--speed)) cubic-bezier(.3, 1.3, .5, 1); }
 .bright-menu-row.is-done small > * { translate: 0 -24px; }
@@ -264,6 +265,7 @@ document.querySelectorAll('.bright-menu').forEach((root, copy) => {
 
   field.setAttribute('aria-controls', list.id = `bright-menu-list-${copy}`);
   field.addEventListener('input', search);
+  field.addEventListener('change', event => event.stopPropagation()); // only the card's own `change` gets out
   field.addEventListener('keydown', event => {
     if (event.isComposing) return;
     const key = event.key, free = !field.value;

@@ -44,7 +44,7 @@
 
   /* A fill is the card itself, one step darker or lighter. */
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
-  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+  --bar: oklab(from var(--surface) calc(max(l, .15) + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
 
   container-type: inline-size;
   width: 100%;
@@ -66,7 +66,7 @@
 .bright-rating-side { --back: var(--surface); position: absolute; inset: 0; background: var(--back); color: color(from var(--back) var(--words)); }
 .bright-rating-side.is-hot { --back: var(--accent); pointer-events: none; }
 .bright-rating p { position: absolute; left: 24px; top: 20px; margin: 0; line-height: 24px; white-space: nowrap; }
-.bright-rating p.is-asked { font-size: 19px; font-weight: 700; letter-spacing: -.03em; }
+.bright-rating p.is-asked { max-width: calc(100% - 48px); overflow: hidden; text-overflow: ellipsis; font-size: 19px; font-weight: 700; letter-spacing: -.03em; }
 .bright-rating button { position: absolute; margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
 .bright-rating svg { display: block; width: 24px; height: 24px; margin: 16px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -201,12 +201,17 @@ document.querySelectorAll('.bright-rating').forEach(root => {
   let pull = null;
   const far = event => { const box = card.getBoundingClientRect(), k = W / box.width; return Math.hypot((event.clientX - box.left) * k, (box.bottom - event.clientY) * k); };
   const near = r => Math.min(5, Math.max(1, Math.ceil((r - 26) / gap - .1)));
-  dial.addEventListener('pointerdown', event => { if (!event.button) pull = { x: event.clientX, y: event.clientY, on: false }; });
+  dial.addEventListener('pointerdown', event => {
+    if (event.button) return;
+    pull = { x: event.clientX, y: event.clientY, on: false };
+    try { dial.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+  });
   dial.addEventListener('pointermove', event => {
     if (!pull) return;
     if (!pull.on) {
-      if (Math.hypot(event.clientX - pull.x, event.clientY - pull.y) < 5) return;
-      pull.on = true; try { dial.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+      const dx = Math.abs(event.clientX - pull.x), dy = Math.abs(event.clientY - pull.y);
+      if (Math.hypot(dx, dy) < 5 || event.pointerType === 'touch' && dy > dx) return; // a finger that goes up or down scrolls the page
+      pull.on = true;
     }
     const r = far(event), low = reach(1) - 14, high = reach(5) + 14, next = near(r);
     go(size, Math.min(high, Math.max(low, r)), .12, 0);

@@ -13,8 +13,8 @@ The hot color is for the one thing to press or the one thing chosen. It runs bet
   --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
   --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
-  --soft: oklab(from var(--surface) calc(l + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
-  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+  --soft: oklab(from var(--surface) calc(max(l, .15) + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
+  --bar: oklab(from var(--surface) calc(max(l, .15) + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
   --ink: color(from var(--surface) var(--words));
   background: var(--surface); color: var(--ink);
 }

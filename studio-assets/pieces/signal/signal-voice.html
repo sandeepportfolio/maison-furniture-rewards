@@ -165,7 +165,7 @@ document.querySelectorAll('.signal-voice').forEach(root => {
   function wake() { if (!frame) frame = requestAnimationFrame(tick); }
   function tick(now) {
     frame = 0;
-    if (!root.isConnected) return;
+    if (!root.isConnected) { if (state === 'listen') { state = 'ready'; voice.stop(); } return; } // the page took it away, so let go of the microphone
     const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
     let moving = false;
     for (const s of springs) if (s.step(dt * speed)) moving = true;
@@ -221,7 +221,7 @@ document.querySelectorAll('.signal-voice').forEach(root => {
   const card = find('card'), field = find('field'), copy = find('copy'), go = find('go'), again = find('again'), unit = find('unit'), live = find('live');
   const strokes = [], needle = make('i', 'needle', card), pin = { x: spring(28, .2, .06), y: spring(120, .3, .08), tall: spring(40, .22, .1) }, near = spring(0, .3, .1), size = spring(112, .42, .14), pill = spring(1, .34, .14);
   const total = counter(find('total'), () => at.room);
-  const at = {}; // where the voice stands at this width
+  const at = { room: 1 }; // where the voice stands at this width
   let state = 'text', words = [], heard = [], begun = 0, seconds = 0, turn = 0, since = 0, empty = 'Press and talk, or type';
   function stroke(i) {
     while (strokes.length <= i) { const p = strokes[strokes.length - 1]; const el = document.createElement('i'); card.insertBefore(el, needle); strokes.push({ el, x: spring(p ? p.x.x : 28, .5, .1), y: spring(p ? p.y.x : 120, .5, .1), tall: spring(0, .34, .2), lit: false }); }
@@ -345,6 +345,7 @@ document.querySelectorAll('.signal-voice').forEach(root => {
   // ── Hands. A press starts and another stops. Held down, it listens until you let go.
   let held = 0;
   go.addEventListener('pointerdown', e => { held = 0; if (e.button > 0 || state !== 'ready') return; try { go.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } held = performance.now(); listen(); });
+  go.addEventListener('keydown', e => { if (e.repeat) e.preventDefault(); }); // Enter held down is one press, not many
   // Safari does not focus a button you press, and Escape needs it.
   for (const name of ['pointerup', 'pointercancel']) go.addEventListener(name, () => { go.focus({ preventScroll: true }); if (held && performance.now() - held > 450 && state === 'listen') stop(); });
   go.addEventListener('click', e => {

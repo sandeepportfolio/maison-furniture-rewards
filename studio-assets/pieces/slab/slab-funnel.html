@@ -84,6 +84,7 @@
 .slab-funnel-worst { position: absolute; right: 28px; top: 24px; }
 .slab-funnel-number { font-size: 52px; font-weight: 720; font-stretch: 112%; line-height: 1.12; letter-spacing: -.04em; }
 .slab-funnel-say.is-tall { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 0; padding: 14px 24px 18px; }
+.slab-funnel-say.is-tall:not(.is-large) .slab-funnel-worst { display: none; }
 .slab-funnel-say.is-large { padding: 13px 24px 20px; }
 .slab-funnel-say.is-large .slab-funnel-number { margin-left: -3px; font-size: 72px; line-height: .9; }
 
@@ -91,10 +92,11 @@
 .slab-funnel-gap { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; outline: 0; }
 .slab-funnel-gaps:has(:focus-visible) ~ .slab-funnel-loose { outline: 3px solid; outline-offset: -7px; }
 
-@container (max-width: 560px) {
+@container (max-width: 610px) {
   .slab-funnel-block { height: 450px; }
   .slab-funnel-step { padding: 0 0 13px 22px; }
   .slab-funnel-title { display: none; }
+  .slab-funnel-step span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .slab-funnel-lost { flex-direction: column; flex-wrap: nowrap; align-items: center; padding: 15px 0 0; }
   .slab-funnel-lost.is-on { --fill: var(--c2); border-radius: 32px; }
   .slab-funnel-lost i { display: none; }
@@ -178,10 +180,11 @@ document.querySelectorAll('.slab-funnel').forEach(root => {
   });
   // The worst step is the one that loses the largest share of the people who reach it.
   const worst = gaps.reduce((a, b) => b.lost / b.from.people > a.lost / a.from.people ? b : a);
+  const most = Math.max(...gaps.map(g => g.lost));
   for (const g of gaps) {
     const { band, button, say, from, to, lost } = g;
     add(band, 'span', '', number(lost));
-    add(add(band, 'span', 'quiet', 'left'), 'i', '', g === worst ? ', the most' : '').style.fontStyle = 'normal';
+    add(add(band, 'span', 'quiet', 'left'), 'i', '', g === worst && lost === most ? ', the most' : '').style.fontStyle = 'normal';
     add(add(say, 'p', 'number'), 'span', '', number(lost));
     const words = add(say, 'div');
     for (const line of [to.left, to.why]) add(add(words, 'p'), 'span', '', line);
@@ -195,6 +198,7 @@ document.querySelectorAll('.slab-funnel').forEach(root => {
     });
     on(button, 'pointerenter', e => { if (e.pointerType === 'mouse') show(g); });
     on(button, 'focus', () => { if (button.matches(':focus-visible')) show(g); });
+    on(button, 'blur', () => show(kept));
   }
   on(block, 'pointerleave', () => show(kept));
   let chosen, kept = worst; // what shows now, and what it goes back to
@@ -206,7 +210,7 @@ document.querySelectorAll('.slab-funnel').forEach(root => {
 
   function layout() {
     [W, H] = [block.clientWidth, block.clientHeight];
-    narrow = W <= 560;
+    narrow = W <= 610;
     const top = narrow ? 153 : 0, n = data.length, size = ((narrow ? H - top : W) + SEAM) / n;
     const start = i => Math.round(top + i * size), end = i => start(i + 1) - SEAM;
     const share = i => Math.round((narrow ? W : H) * data[i].people / all);
@@ -217,9 +221,9 @@ document.querySelectorAll('.slab-funnel').forEach(root => {
       place(g.button, narrow ? [0, start(i + 1), W, end(i + 1)] : [start(i + 1), 0, end(i + 1), H]);
       g.box = narrow ? [0, 0, W, 150] : [start(i + 1), 0, W, H - is];
       place(g.say, g.box);
-      const [l, t, r, b] = g.box;
-      g.say.classList.toggle('is-tall', b - t > 100);
-      g.say.classList.toggle('is-large', b - t > 100 && r - l > 250);
+      const [l, t, r, b] = g.box, large = r - l > 250, tall = b - t > (large ? 135 : 100); // the largest number needs the most room
+      g.say.classList.toggle('is-tall', tall);
+      g.say.classList.toggle('is-large', tall && large);
     });
     place(sheet, [0, 0, W, H]);
     show(chosen || worst, true);

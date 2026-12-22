@@ -26,9 +26,9 @@
       { "wait": 1200 },
       { "drag": ".signal-forecast-pull", "by": [0, -24], "ms": 1100, "then": 2400 },
       { "drag": ".signal-forecast-pull", "by": [0, -80], "ms": 1000, "then": 1800 },
-      { "press": ".signal-forecast-back", "then": 1800 },
-      { "press": ".signal-forecast-back", "then": 2200 },
-      { "press": ".signal-forecast-back", "then": 1400 }
+      { "press": ".signal-forecast-back:not(.is-last)", "then": 1800 },
+      { "press": ".signal-forecast-back.is-last", "then": 2200 },
+      { "press": ".signal-forecast-back:not(.is-last)", "then": 1400 }
     ]
   }
 }
@@ -61,7 +61,7 @@
   color: var(--ink);
 }
 .signal-forecast *, .signal-forecast *::before { box-sizing: border-box; margin: 0; }
-.signal-forecast-card { position: relative; height: 580px; padding: 28px 32px; border-radius: 32px; overflow: clip; background: var(--surface); }
+.signal-forecast-card { position: relative; height: 580px; padding: 28px 32px; border-radius: 32px; overflow: clip; background: var(--surface); -webkit-user-select: none; user-select: none; }
 .signal-forecast-title { font: inherit; font-size: 19px; line-height: 26px; letter-spacing: -.02em; color: var(--quiet); }
 
 .signal-forecast-total { position: relative; width: max-content; height: 1em; margin: 6px 0 0 -.078em; font-size: 152px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
@@ -226,6 +226,7 @@ document.querySelectorAll('.signal-forecast').forEach(root => {
     const list = weeks(goal), full = goal === high, need = add(ahead.map(m => month(list, m))) / ahead.length, before = add(ahead.map(m => month(then, m))) / ahead.length;
     const k = n => '$' + (Math.round(n) ? Math.round(n) + 'k' : 0), change = Math.round((goal / old - 1) * 100);
     find('title').textContent = (goal === forecast ? 'Forecast for ' : 'Your goal for ') + year;
+    line.setAttribute('aria-live', held || picked || document.activeElement === pull ? 'off' : 'polite'); // the slider says it itself
     if (picked) line.innerHTML = `<b>${picked.name} ${picked.from < today ? picked.from + picked.size > today ? 'would end at' : 'made' : 'would need'} ${k(month(list, picked))}.</b> Last year it made ${k(month(then, picked))}.`;
     else if (full) line.innerHTML = `<b>As far as it goes.</b> ${ahead.reduce((a, b) => month(list, b) > month(list, a) ? b : a).name} would need ${k(most)}, the most a month can bring.`;
     else if (goal === low) line.innerHTML = `<b>This is what you have made so far.</b> The rest of last year brought ${k(before)} a month.`;
@@ -240,9 +241,9 @@ document.querySelectorAll('.signal-forecast').forEach(root => {
   }
   function aim(to) {
     to = keep(Math.round(to), low, high);
-    if (to === goal && !picked) return;
+    const same = to === goal; if (same && !picked) return;
     goal = to; picked = null; if (!held) { end.go(goal); lag.go(goal); } write();
-    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { total: goal, months: months.map(m => ({ name: m.name, need: Math.round(month(weeks(goal), m) * 10) / 10 })) } }));
+    if (!same) root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { total: goal, months: months.map(m => ({ name: m.name, need: Math.round(month(weeks(goal), m) * 10) / 10 })) } }));
   }
   function read(m) { if (m !== picked) { picked = m; write(); } }
 
@@ -282,9 +283,9 @@ document.querySelectorAll('.signal-forecast').forEach(root => {
   pull.addEventListener('blur', () => read(null));
   back.addEventListener('click', () => aim(goal === forecast ? old : forecast));
 
-  // ── Point at a month to read it.
+  // ── Point at a month to read it, or tap it.
   const card = find('card');
-  card.addEventListener('pointermove', e => {
+  for (const name of ['pointermove', 'click']) card.addEventListener(name, e => {
     if (held) return;
     const box = plot.getBoundingClientRect(), x = (e.clientX - box.left) * scale(), y = (e.clientY - box.top) * scale(), i = Math.round((x - first) / pitch);
     read(i >= 0 && i < count - 1 && height - y < tall[i] + 54 && e.target !== back ? months.find(m => i < m.from + m.size) : null);

@@ -21,6 +21,7 @@
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": { "play": [
+    { "press": ".slab-hours-close[aria-label^='Open']", "then": 1 },
     { "drag": ".slab-hours-end:nth-child(4)", "by": [72, 0], "ms": 1000, "then": 700 },
     { "press": ".slab-hours-same", "then": 2600 },
     { "press": ".slab-hours-same", "then": 1300 },
@@ -126,7 +127,7 @@
 <div class="slab-hours">
   <div class="slab-hours-block">
     <div class="slab-hours-week"><div class="slab-hours-days" role="radiogroup" aria-label="Day"></div><div class="slab-hours-ends"></div></div>
-    <div class="slab-hours-total slab-hours-paint" aria-live="polite"><p class="slab-hours-sum slab-hours-words"></p><p class="slab-hours-quiet">hours open a week</p></div>
+    <div class="slab-hours-total slab-hours-paint" aria-live="polite"><p class="slab-hours-sum slab-hours-words"></p><p class="slab-hours-unit slab-hours-quiet"></p></div>
     <button class="slab-hours-break slab-hours-paint" type="button"><span class="slab-hours-words"></span></button>
     <button class="slab-hours-close slab-hours-paint" type="button"><span class="slab-hours-words"></span></button>
     <button class="slab-hours-same slab-hours-paint" type="button"><span class="slab-hours-words"></span></button>
@@ -190,9 +191,9 @@ document.querySelectorAll('.slab-hours').forEach(root => {
     if (now?.textContent === text) return;
     const next = add(el, 'span', '', text), duration = 440 / speed;
     if (!now || calm.matches) return now?.remove();
-    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    next.animate({ transform: ['translateY(165%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
     now.inert = true;
-    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+    now.animate({ transform: ['none', 'translateY(-165%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
   }
 
   const n = week.length, ends = $('ends');
@@ -290,7 +291,7 @@ document.querySelectorAll('.slab-hours').forEach(root => {
           style.width = out + into + 'px';
           style.transform = `translateX(${x - (k % 2 ? into : out)}px)`;
           style.setProperty('--at', (k % 2 ? into - at - 3 : out + at) + 'px');
-          style.setProperty('--grip', grips[k].x / 100 * big);
+          style.setProperty('--grip', r.gone.x / 100 * W > x ? 0 : grips[k].x / 100 * big); // no grip where the day is still cut away
         });
       }
       y += h + SEAM;
@@ -315,6 +316,7 @@ document.querySelectorAll('.slab-hours').forEach(root => {
     const sum = $('sum').lastElementChild;
     if (pulling && sum) sum.textContent = total;
     else words($('sum'), `${total}`);
+    $('unit').textContent = `${total === 1 ? 'hour' : 'hours'} open a week`;
     words($('break').firstElementChild, d.open && d.pause ? 'No break' : 'Break');
     words($('close').firstElementChild, d.open ? 'Day off' : 'Open');
     words($('same').firstElementChild, before ? 'Undo' : 'Same all week');
@@ -398,6 +400,7 @@ document.querySelectorAll('.slab-hours').forEach(root => {
     if (k % 3) for (const type of ['focus', 'blur']) on(el, type, () => { grips[k].to = type === 'focus' ? 100 : 0; wake(); });
     on(el, 'pointerdown', e => {
       drag = [e.clientX, edges(week[chosen])[k]];
+      $('total').ariaLive = 'off'; // the slider speaks while it is pulled
       try { el.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
     });
     on(el, 'pointermove', e => {
@@ -406,7 +409,7 @@ document.querySelectorAll('.slab-hours').forEach(root => {
       move(k, drag[1] + (e.clientX - drag[0]) / W * (LAST - FIRST));
       pulling = false;
     });
-    for (const type of ['pointerup', 'pointercancel']) on(el, type, () => { drag = null; });
+    for (const type of ['pointerup', 'pointercancel']) on(el, type, () => { drag = null; $('total').ariaLive = 'polite'; });
     on(el, 'keydown', e => {
       const now = edges(week[chosen])[k], to = { ArrowLeft: now - .5, ArrowDown: now - .5, ArrowRight: now + .5, ArrowUp: now + .5, Home: FIRST, End: LAST }[e.key];
       if (to !== undefined) { e.preventDefault(); move(k, to); }
@@ -421,7 +424,7 @@ document.querySelectorAll('.slab-hours').forEach(root => {
   });
   on($('break'), 'click', () => edit(d => {
     // The break you had comes back. Without one, it is the hour in the middle.
-    const r = rows[chosen], mid = Math.floor((d.from + d.to) / 2), [a, b] = r.last || [mid, mid + 1];
+    const r = rows[chosen], mid = Math.min(Math.floor((d.from + d.to) / 2), d.to - 1.5), [a, b] = r.last || [mid, mid + 1];
     if (d.pause) [r.last, d.pause] = [d.pause, null];
     else d.pause = a > d.from && b < d.to ? [a, b] : [mid, mid + 1];
   }));

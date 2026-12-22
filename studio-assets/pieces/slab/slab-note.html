@@ -99,6 +99,7 @@
 .slab-note .slab-note-said { position: relative; overflow: clip; background: none; text-align: left; }
 .slab-note-said > span { position: absolute; inset: 0; padding: 23px 20px 21px 24px; display: flex; flex-direction: column; justify-content: space-between; }
 .slab-note-say { font-size: 34px; line-height: 1.08; letter-spacing: -.04em; text-wrap: balance; }
+.slab-note-page.is-long .slab-note-say { font-size: 25px; line-height: 1.14; letter-spacing: -.035em; }
 .slab-note-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
 .slab-note-words span { grid-area: 1 / 1; white-space: nowrap; }
 
@@ -257,8 +258,7 @@ document.querySelectorAll('.slab-note').forEach(root => {
     wake(now);
   }
   /** Shows what is there now, and moves the focus along if it was here */
-  function turn(next, focus) {
-    const had = root.contains(document.activeElement);
+  function turn(next, focus, had = root.contains(document.activeElement)) {
     state = next;
     show();
     for (const el of [view, page, end]) if (!el.inert) el.style.visibility = '';
@@ -266,17 +266,19 @@ document.querySelectorAll('.slab-note').forEach(root => {
   }
 
   // ---- Answer, undo, send ----
-  function say(which) {
+  function say(which, pressed) {
     const button = $(which);
     if (cover) { jump(wipe, 0); draw(); }
     answer = which;
     from = [button.offsetLeft, button.offsetTop, button.offsetLeft + button.offsetWidth, button.offsetTop + button.offsetHeight];
     page.classList.toggle('is-no', which === 'no');
-    for (const el of page.querySelectorAll('.slab-note-say')) el.textContent = data.notes[at][which][1];
+    const [, message] = data.notes[at][which];
+    page.classList.toggle('is-long', message.length > 36);
+    for (const el of page.querySelectorAll('.slab-note-say')) el.textContent = message;
     left = data.seconds * 1000;
     held = false;
     grow.to = 100;
-    turn('said', () => $('said'));
+    turn('said', () => $('said'), pressed || undefined); // Safari does not focus what a mouse presses, and Escape needs it
   }
   function undo() {
     grow.to = 0;
@@ -305,9 +307,9 @@ document.querySelectorAll('.slab-note').forEach(root => {
   }
 
   // ---- Mouse, touch and keyboard ----
-  for (const which of ['yes', 'no']) on($(which), 'click', () => say(which));
+  for (const which of ['yes', 'no']) on($(which), 'click', e => say(which, e.detail > 0));
   on($('undo'), 'click', undo);
-  on($('said'), 'click', send);
+  on($('said'), 'click', () => { if (left < data.seconds * 1000 - 400) send(); }); // not the second half of a double press
   on($('again'), 'click', () => { at = 0; cut(end); turn('note', () => $('yes')); });
   on(root, 'keydown', e => { if (e.key === 'Escape' && state === 'said') undo(); });
   const hold = on => { held = on; wake(); };

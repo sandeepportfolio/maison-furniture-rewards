@@ -25,8 +25,8 @@
       { "wait": 900 },
       { "drag": ".signal-feed-head", "by": [-110, 0], "ms": 2400, "then": 1200 },
       { "press": ".signal-feed-now", "then": 1900 },
-      { "press": ".signal-feed-row.is-first .signal-feed-line", "then": 2400 },
-      { "press": ".signal-feed-row.is-first .signal-feed-line", "then": 1400 }
+      { "press": ".signal-feed-row.is-first .signal-feed-line[aria-expanded=false]", "then": 2400 },
+      { "press": ".signal-feed-row.is-first .signal-feed-line[aria-expanded=true]", "then": 1400 }
     ]
   }
 }
@@ -72,6 +72,7 @@
 .signal-feed-now { --surface: var(--c1); position: absolute; right: 16px; top: 14px; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--surface); font: inherit; font-weight: 600; letter-spacing: inherit; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), opacity calc(.16s / var(--speed)), visibility calc(.16s / var(--speed)); -webkit-tap-highlight-color: transparent; }
 .signal-feed-now.is-off { visibility: hidden; opacity: 0; transform: scale(.8); }
 .signal-feed-now:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-feed-now:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 
 /* The hours, and the head of the needle that runs along them. */
 .signal-feed-hours span { position: absolute; left: 0; top: 173px; width: 40px; margin-left: -20px; font-size: 15px; line-height: 22px; text-align: center; color: var(--quiet); }
@@ -85,9 +86,9 @@
 .signal-feed-line { position: relative; display: flex; justify-content: space-between; gap: 12px; width: 100%; height: 64px; padding: 0; border: 0; background: none; color: var(--quiet); font: inherit; line-height: 24px; letter-spacing: inherit; text-align: left; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .signal-feed-line:disabled { cursor: default; }
 .signal-feed-line b { font-weight: 600; color: var(--ink); }
-.signal-feed-line span { color: var(--ink); }
+.signal-feed-line span { position: relative; color: var(--ink); }
 .signal-feed-line:focus-visible { outline: 0; }
-.signal-feed-line:focus-visible b { outline: 3px solid var(--ring); outline-offset: 1px; border-radius: 4px; }
+.signal-feed-line:focus-visible span::before { content: ""; position: absolute; inset: 0 -8px auto; height: 26px; border: 3px solid var(--ring); border-radius: 9px; }
 /* One dot is ten minutes in which nothing happened. */
 .signal-feed-dots { position: absolute; left: 24px; right: 24px; top: 56px; height: 4px; background: var(--idle); -webkit-mask: radial-gradient(circle, #000 1.5px, transparent 1.9px) 0 0 / calc(100% / var(--slots)) 100%; mask: radial-gradient(circle, #000 1.5px, transparent 1.9px) 0 0 / calc(100% / var(--slots)) 100%; pointer-events: none; }
 .signal-feed-row i { position: absolute; left: 22px; top: 0; width: 4px; height: 60px; border-radius: 2px; background: var(--c2); pointer-events: none; }
@@ -223,7 +224,7 @@ document.querySelectorAll('.signal-feed').forEach(root => {
     if (!g) {
       const el = make('div', 'row', rows); el.innerHTML = '<button class="signal-feed-line" type="button"></button><div class="signal-feed-dots"></div><i class="signal-feed-needle"></i>';
       g = { ...thing, el, line: el.firstChild, dots: el.children[1], needle: el.lastChild, things: [], open: false, rank: 99, y: spring(0, .46, .1), deep: spring(tall, .42, .1), shut: spring(1, .3, .06), seen: spring(0, .2, .02) };
-      g.line.addEventListener('click', () => { if (dragged) return; g.open = !g.open; write(); root.dispatchEvent(new CustomEvent('open', { bubbles: true, detail: { who: g.who, did: g.did, open: g.open } })); });
+      g.line.addEventListener('click', e => { if (dragged && e.detail) return; /* a key has no detail */ g.open = !g.open; write(); root.dispatchEvent(new CustomEvent('open', { bubbles: true, detail: { who: g.who, did: g.did, open: g.open } })); });
       groups.set(key, g);
     }
     const item = make('p', 'item', g.el), stroke = make('i', 'stroke', g.el);
@@ -253,15 +254,19 @@ document.querySelectorAll('.signal-feed').forEach(root => {
       g.things.forEach(t => { // on the lane, or beside their own line
         const i = g.past.indexOf(t), here = i >= 0, line = open && here, wait = jump ? 0 : Math.max(0, i) * .018;
         t.x[how](line ? 0 : t.slot * pitch - 2, wait); t.y[how](line ? 28 + i * 30 + 21 : base, wait);
-        t.long[how](line ? 18 : here ? 28 : 4, wait); t.seen[how](line ? 1 : 0, line ? .08 + wait : 0);
-        t.item.style.top = 28 + i * 30 + 'px'; t.item.setAttribute('aria-hidden', !line); t.stroke.style.background = here ? '' : 'var(--idle)';
+        t.long[how](line ? 18 : here ? 28 : open ? 0 : 4, wait); t.seen[here ? how : 'set'](line ? 1 : 0, line ? .08 + wait : 0);
+        if (here) t.item.style.top = 28 + i * 30 + 'px'; t.item.setAttribute('aria-hidden', !line); t.stroke.style.background = here ? '' : 'var(--idle)';
       });
+    }
+    if (!held && order.some((g, i) => rows.children[i] !== g.el)) { // Tab and a screen reader go through them as you see them
+      const on = document.activeElement; rows.append(...order.map(g => g.el)); if (rows.contains(on)) on.focus({ preventScroll: true });
     }
     rows.style.height = y + 'px';
     needle[how](at - opens); beside[how](30 + total.show(String(count), jump));
-    side.innerHTML = `<b>${count === 1 ? 'thing' : 'things'} done</b>by ${clock(at)} ${half(at)}`;
+    const done = count === 1 ? 'thing done' : 'things done';
+    side.innerHTML = `<b>${done}</b>by ${clock(at)} ${half(at)}`;
     back.classList.toggle('is-off', at === now);
-    head.setAttribute('aria-valuemin', opens); head.setAttribute('aria-valuemax', now); head.setAttribute('aria-valuenow', at); head.setAttribute('aria-valuetext', `${clock(at)} ${half(at)}, ${count} things done`);
+    head.setAttribute('aria-valuemin', opens); head.setAttribute('aria-valuemax', now); head.setAttribute('aria-valuenow', at); head.setAttribute('aria-valuetext', `${clock(at)} ${half(at)}, ${count} ${done}`);
     return count;
   }
   function move(t) {
@@ -301,7 +306,7 @@ document.querySelectorAll('.signal-feed').forEach(root => {
     if (!held.on && Math.abs(by) > 6 && Math.abs(by) > Math.abs(e.clientY - held.y)) { held.on = dragged = true; try { list.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } }
     if (held.on) move(held.at + by / wide * (closes - opens));
   });
-  for (const name of ['pointerup', 'pointercancel', 'pointerleave']) card.addEventListener(name, () => { held = null; });
+  for (const name of ['pointerup', 'pointercancel', 'pointerleave']) card.addEventListener(name, () => { if (held) { held = null; write(); } });
   head.addEventListener('keydown', e => {
     const by = { ArrowRight: 10, ArrowUp: 10, ArrowLeft: -10, ArrowDown: -10, PageUp: 60, PageDown: -60, Home: -999, End: 999 }[e.key];
     if (by) { e.preventDefault(); move(at + by); }
@@ -315,7 +320,7 @@ document.querySelectorAll('.signal-feed').forEach(root => {
   find('title').innerHTML = `<b>${shop}</b> today`;
   day.forEach(add);
   function size(jump = true) { if (!card.clientWidth) return; wide = card.clientWidth - 48; if (jump) { write(true); draw(); } }
-  new ResizeObserver(() => size()).observe(card);
+  for (const el of [card, find('probe')]) new ResizeObserver(() => size()).observe(el); // the room changed, or the typeface arrived
   size();
 });
 </script>

@@ -25,8 +25,8 @@
       { "wait": 3200 },
       { "drag": ".signal-live-plot", "by": [-130, 0], "ms": 1700, "then": 2600 },
       { "key": "Escape", "on": ".signal-live-plot", "then": 2800 },
-      { "press": ".signal-live-go", "then": 4200 },
-      { "press": ".signal-live-go", "then": 2600 }
+      { "press": ".signal-live-go:not(.is-held)", "then": 4200 },
+      { "press": ".signal-live-go.is-held", "then": 2600 }
     ]
   }
 }
@@ -67,7 +67,7 @@
 .signal-live-plot .signal-live-needle { left: -2.5px; width: 5px; border-radius: 2.5px; background: var(--c1); }
 .signal-live-plot .signal-live-stem { left: -1px; width: 2px; border-radius: 0; background: var(--c1); }
 .signal-live-tag { --surface: var(--c1); position: absolute; left: 0; top: 24px; height: 34px; padding: 0 13px; border-radius: 17px; background: var(--surface); font-size: 15px; font-weight: 600; line-height: 34px; white-space: nowrap; pointer-events: none; }
-.signal-live-plot:focus-visible .signal-live-tag { outline: 3px solid var(--ring); outline-offset: 2px; }
+.signal-live-plot:focus-visible .signal-live-tag, .signal-live-plot:focus-visible .signal-live-needle { outline: 3px solid var(--ring); outline-offset: 2px; }
 
 .signal-live-side { position: absolute; left: calc(100% - 302px); right: 24px; top: 20px; bottom: 22px; }
 .signal-live-top { display: flex; align-items: center; justify-content: space-between; height: 44px; }
@@ -76,7 +76,7 @@
 .signal-live-total.is-past { color: var(--quiet); }
 .signal-live-part, .signal-live-probe { position: absolute; left: 0; top: 0; font: inherit; }
 .signal-live-probe { visibility: hidden; }
-.signal-live-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-live-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent .055em, #000 .1em, #000 .875em, transparent .945em); mask: linear-gradient(transparent .055em, #000 .1em, #000 .875em, transparent .945em); }
 .signal-live-digit span { display: block; }
 .signal-live-digit span span { height: 1em; }
 .signal-live-line { position: absolute; left: 0; bottom: 0; line-height: 22px; white-space: nowrap; color: var(--quiet); }
@@ -115,7 +115,7 @@
 document.querySelectorAll('.signal-live').forEach(root => {
   // Kilowatts, one number a second. The last one is now.
   const past = [2.1,2.3,2.2,2.6,3.1,3.6,4,4.3,4.5,4.6,4.6,4.7,4.8,4.8,4.7,4.8,4.9,4.9,4.8,4.6,4.1,3.4,2.7,2.2,1.9,1.8,1.7,1.8,1.8,2,2.4,3,3.7,4.3,4.6,4.8,4.9,5,5,5.1,5.1,5,5.1,5.2,5.2,5.1,5.2,5.3,5.3,5.2,5.1,4.9,4.4,3.8,3.5,3.7,4.2,4.7,4.9,5];
-  const unit = 'kW', most = 6;
+  const unit = 'kW', most = 6; // no stroke grows taller than most
 
   const find = name => root.querySelector('.signal-live-' + name);
   const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-live-' + name; parent.append(el); return el; };
@@ -209,7 +209,7 @@ document.querySelectorAll('.signal-live').forEach(root => {
   const stem = make('i', 'stem', plot), needle = make('i', 'needle', plot), at = spring(0, .2, .06), rise = spring(0, .34, .14), show = spring(0, .2, .04);
   const total = counter(find('total'), () => find('side').clientWidth);
   let paused = false, picked = null, pitch = 9, height = 0, room = 0, tagWide = 0, head = 70, timer = 0, own = false; // picked is a stroke, or null while the needle is on now
-  const tall = n => Math.max(6, n / most * (height - head)), k = n => n.toFixed(1), held = () => paused || picked;
+  const tall = n => keep(n / most * (height - head), 6, height - head), k = n => n.toFixed(1), held = () => paused || picked;
 
   /** Put new seconds in. Each is born under the needle, and the older they are the sooner they leave it. */
   function add(values) {
@@ -222,7 +222,7 @@ document.querySelectorAll('.signal-live').forEach(root => {
     const late = Math.min(.06, .9 / values.length);
     strokes.forEach((s, i) => s.age.go(i, i < values.length ? (values.length - 1 - i) * late : (i - values.length) * .004));
   }
-  function write(jump) {
+  function write(jump, say = jump) {
     const how = jump ? 'set' : 'go', i = picked ? strokes.indexOf(picked) : 0, s = strokes[i], ago = i + waiting.length, before = strokes[Math.min(i + 10, strokes.length - 1)].value, change = Math.round((s.value - before) * 10) / 10;
     at[how](i); rise[how](s.value); show[how](held() ? 1 : 0);
     if (held()) { tag.textContent = ago ? `${ago} s ago` : 'Now'; tagWide = tag.offsetWidth; }
@@ -230,12 +230,12 @@ document.querySelectorAll('.signal-live').forEach(root => {
     line.innerHTML = `<b>${unit}</b>${change ? `, ${change > 0 ? 'up' : 'down'} ${k(Math.abs(change))} in 10 s` : ', the same as 10 s ago'}`;
     go.textContent = paused ? waiting.length ? `Catch up ${waiting.length} s` : 'Resume' : 'Pause'; go.classList.toggle('is-held', paused);
     find('total').classList.toggle('is-past', !!(held() && ago));
-    if (jump || held()) for (const [a, v] of [['min', 0], ['max', strokes.length - 1], ['now', i], ['text', `${k(s.value)} ${unit}, ${ago ? ago + ' seconds ago' : 'now'}`]]) plot.setAttribute('aria-value' + a, v); // not every second, or a screen reader would never stop
+    if (say || held() || document.activeElement !== plot) for (const [a, v] of [['min', 0], ['max', strokes.length - 1], ['now', i], ['text', `${k(s.value)} ${unit}, ${ago ? ago + ' seconds ago' : 'now'}`]]) plot.setAttribute('aria-value' + a, v); // not every second while it has the focus, or a screen reader would never stop
     total.show(k(s.value), jump);
   }
   function arrive(value) { if (held()) waiting.push(value); else add([value]); write(); }
   /** Let the missed seconds in. */
-  function release() { if (held()) return; if (waiting.length) add(waiting.splice(0)); write(); }
+  function release() { if (held()) return; if (waiting.length) add(waiting.splice(0)); write(false, true); }
   function second() { if (!root.isConnected || own) return; arrive(next()); timer = setTimeout(second, 1000); }
   function pick(s) { if (s === picked) return; picked = s; if (s) { write(); root.dispatchEvent(new CustomEvent('read', { bubbles: true, detail: { value: s.value, ago: strokes.indexOf(s) + waiting.length } })); } else if (paused) write(); else release(); }
 

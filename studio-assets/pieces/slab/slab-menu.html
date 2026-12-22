@@ -8,7 +8,7 @@
     "It sends choose with the path, for example Move a guest, Theo Lind, Room 208.",
     "Type to search, use the arrow keys and Enter, and Escape to go back."
   ],
-  "tags": ["command menu", "command palette", "quick actions", "search menu", "nested menu", "launcher"],
+  "tags": ["command menu", "command palette", "quick actions", "search menu", "nested menu", "launcher", "dropdown"],
   "size": "t",
   "frame": [340, 580],
   "phone": [358, 580],
@@ -62,6 +62,9 @@
   font-size: 14px;
   font-weight: 540;
   letter-spacing: -.012em;
+}
+.slab-menu-quiet, .slab-menu-name.is-found, .slab-menu-input::placeholder {
+  opacity: 1;
   color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
 }
 .slab-menu-paint { border-radius: 6px; }
@@ -81,8 +84,7 @@
 .slab-menu-back svg { position: absolute; top: 26px; right: 26px; }
 .slab-menu-find { display: block; height: 76px; margin-left: calc(var(--back) + min(3px, var(--back))); border-radius: 32px 32px 6px 6px; }
 .slab-menu-find.is-in { border-radius: 6px 32px 6px 6px; }
-.slab-menu-input { display: block; width: 100%; height: 100%; padding: 0 28px; border: 0; border-radius: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 25px; letter-spacing: -.03em; appearance: none; }
-.slab-menu-input::placeholder { color: inherit; opacity: .62; }
+.slab-menu-input { display: block; width: 100%; height: 100%; padding: 0 12px 0 28px; border: 0; border-radius: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 25px; letter-spacing: -.03em; appearance: none; }
 .slab-menu-find:has(:focus-visible), .slab-menu-back:focus-visible { outline: 3px solid; outline-offset: -7px; }
 
 /* A list is drawn twice, in the color of the slabs and in the color of the highlight.
@@ -100,12 +102,11 @@
 .slab-menu-row > * { position: absolute; top: calc(50% + var(--big) * (32px - 50%)); translate: 0 -50%; white-space: nowrap; }
 .slab-menu-label { left: 28px; }
 .slab-menu-hint { right: 28px; }
-.slab-menu-row > .slab-menu-name { left: calc(100px - 72px * var(--big)); top: calc(50% + var(--big) * (50% - 34px)); font-size: 19px; letter-spacing: -.025em; scale: calc(1 + .79 * var(--big)); transform-origin: 0 50%; }
-.slab-menu-name.is-found { color: color-mix(in srgb, currentColor 62%, var(--fill)); }
+.slab-menu-row > .slab-menu-name { left: calc(100px - 72px * var(--big)); top: calc(50% + var(--big) * (50% - 34px)); font-size: 19px; letter-spacing: -.025em; scale: calc(1 + .79 * var(--big)); transform-origin: 0 50%; max-width: calc((100% - 128px + 72px * var(--big)) / (1 + .79 * var(--big))); overflow: hidden; text-overflow: ellipsis; }
 .slab-menu-name b { color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); font-weight: inherit; }
 
 /* What is said when nothing is found, and when the path has come to its end */
-.slab-menu-say { display: flex; flex-direction: column; justify-content: space-between; padding: 28px 28px 24px; font-size: 34px; line-height: 1.12; letter-spacing: -.035em; text-wrap: balance; }
+.slab-menu-say { display: flex; flex-direction: column; justify-content: space-between; padding: 28px 28px 24px; font-size: 34px; line-height: 1.12; letter-spacing: -.035em; overflow-wrap: anywhere; text-wrap: balance; }
 .slab-menu-say[hidden] { display: none; }
 .slab-menu-done { font-size: 52px; line-height: 1.04; letter-spacing: -.045em; transition: background-color calc(.09s / var(--speed)); }
 .slab-menu-done.is-on { --fill: var(--c2); }
@@ -172,7 +173,7 @@ document.querySelectorAll('.slab-menu').forEach(root => {
   function wake(now) {
     speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
     if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
-    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+    else if (!frame && root.isConnected) { last = performance.now(); frame = requestAnimationFrame(run); }
   }
   function run(now) {
     const dt = Math.min(.034, (now - last) / 1000) * speed;
@@ -203,6 +204,7 @@ document.querySelectorAll('.slab-menu').forEach(root => {
       return p;
     }
     p.base = add(el, 'div');
+    p.base.id = `${key}-${path.length}`;
     p.base.setAttribute('role', 'listbox');
     p.base.setAttribute('aria-label', list.ask);
     p.pick = add(el, 'div', 'pick paint');
@@ -247,6 +249,7 @@ document.querySelectorAll('.slab-menu').forEach(root => {
       drawings.forEach(el => { el.classList.toggle('is-in', !!first); el.classList.toggle('is-first', first === p.shown[0]); });
       for (const row of rows) {
         row.high.to = p.shown.includes(row) ? high : 0;
+        row.els[0].setAttribute('aria-hidden', !row.high.to);
         for (const el of row.els) {
           el.firstElementChild.hidden = row !== first;
           mark(el.children[1], row.name, query && row.high.to ? starts(row) : -1, query.length);
@@ -370,14 +373,17 @@ document.querySelectorAll('.slab-menu').forEach(root => {
     $('find').classList.toggle('is-in', p !== pages[0]);
     input.placeholder = p.say ? 'Done' : p.list.ask;
     input.setAttribute('aria-label', input.placeholder);
+    input.setAttribute('aria-expanded', !p.say);
+    input.setAttribute('aria-controls', p.say ? '' : p.base.id);
+    if (p.say) input.removeAttribute('aria-activedescendant');
     wake(now);
   }
 
   // ---- Mouse, touch and keyboard ----
   on(input, 'input', () => {
-    const p = open();
-    if (p.say) return home();
-    layout(p);
+    const typed = input.value;
+    if (open().say) { home(); input.value = typed; } // at the end of a path it begins the next search
+    layout(open());
     wake();
   });
   on(input, 'keydown', e => {
@@ -404,7 +410,12 @@ document.querySelectorAll('.slab-menu').forEach(root => {
     if (open().say) home();
     else if (point(e)) pick();
   });
-  on($('back'), 'click', () => { open().say ? home() : close(); });
+  on($('back'), 'mousedown', e => e.preventDefault());
+  on($('back'), 'click', () => {
+    const had = document.activeElement === $('back');
+    open().say ? home() : close();
+    if (had && $('back').disabled) input.focus({ preventScroll: true });
+  });
 
   const lay = () => {
     [W, H] = [lists.clientWidth, lists.clientHeight];

@@ -105,12 +105,14 @@
 @container (max-width: 560px) {
   .slab-board-block { height: 640px; }
   .slab-board-head b, .slab-board-head > span { left: 16px; }
-  .slab-board-head b { top: 14px; }
+  .slab-board-head b { top: 14px; right: 6px; line-height: 1.1; white-space: normal; }
   .slab-board-head > span { bottom: 10px; gap: 5px; }
   .slab-board-head small { font-size: 14px; }
   .slab-board-card span, .slab-board-card small { left: 18px; }
-  .slab-board-card span { top: 14px; font-size: 17px; }
+  .slab-board-card span { top: 14px; overflow: hidden; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
   .slab-board-card small { bottom: 13px; }
+  .slab-board-card.is-low span { top: calc(50% - 19px); }
+  .slab-board-card.is-low small { left: 18px; right: auto; bottom: calc(50% - 18px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .slab-board * { transition-duration: 0s !important; }
@@ -197,7 +199,13 @@ document.querySelectorAll('.slab-board').forEach(root => {
     c.steps = limit ? [['more', 1, 'M12 4v16M4 12h16'], ['less', -1, 'M4 12h16']].map(([way, by, d]) => {
       const s = slab('limit ' + way, icon(d));
       s.el.setAttribute('aria-label', `One ${way} in ${name}`);
-      on(s.el, 'click', () => { c.limit += by; update(); send(); });
+      on(s.el, 'click', () => {
+        const had = document.activeElement === s.el;
+        c.limit += by;
+        update();
+        if (had && s.el.disabled) c.steps.find(o => o !== s).el.focus({ preventScroll: true });
+        send();
+      });
       return s;
     }) : [];
     c.none = add(block, 'p', 'none', 'Nothing');
@@ -300,9 +308,9 @@ document.querySelectorAll('.slab-board').forEach(root => {
     if (now?.textContent === text) return;
     const next = add(el, 'i', '', text), duration = 440 / speed;
     if (!now || calm.matches) return now?.remove();
-    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    next.animate({ transform: ['translateY(140%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
     now.inert = true;
-    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+    now.animate({ transform: ['none', 'translateY(-140%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
   }
 
   // ---- Show the state ----
@@ -372,13 +380,14 @@ document.querySelectorAll('.slab-board').forEach(root => {
   on(block, 'pointerdown', e => {
     const card = under(e);
     dropped = false;
-    if (!card || e.button || held) return;
+    if (!card || e.button || press) return;
     const [x, y] = spot(e);
     press = { card, id: e.pointerId, x, y, touch: e.pointerType === 'touch' };
     if (press.touch) press.timer = setTimeout(lift, 220); // a finger that moves at once scrolls the page
   });
   on(block, 'pointermove', e => {
-    if (!press) return;
+    if (e.pointerId !== press?.id) return;
+    if (!e.buttons) return drop(); // it was let go outside the block
     const [x, y] = spot(e);
     if (!held) {
       if (Math.hypot(x - press.x, y - press.y) < 5) return;
@@ -396,7 +405,7 @@ document.querySelectorAll('.slab-board').forEach(root => {
     clearTimeout(press?.timer);
     press = null;
   }
-  on(block, 'pointerup', () => {
+  function drop() {
     const was = held;
     release();
     if (!was) return;
@@ -405,8 +414,9 @@ document.querySelectorAll('.slab-board').forEach(root => {
     if (String(find(loose)) !== String(home)) settle();
     home = find(loose);
     update();
-  });
-  on(block, 'pointercancel', () => { release(); if (held) back(); });
+  }
+  on(block, 'pointerup', e => { if (e.pointerId === press?.id) drop(); });
+  on(block, 'pointercancel', e => { if (e.pointerId === press?.id) { release(); if (held) back(); } });
   on(block, 'touchmove', e => { if (held) e.preventDefault(); }, { passive: false });
   on(block, 'contextmenu', e => { if (held) e.preventDefault(); });
   on(block, 'mouseup', e => under(e)?.el.focus({ preventScroll: true, focusVisible: false })); // Safari does not do this by itself
@@ -419,10 +429,12 @@ document.querySelectorAll('.slab-board').forEach(root => {
 
   // ---- Keyboard ----
   function back() {
+    const had = document.activeElement, { el } = loose;
     held = null;
     if (put(loose, ...home)) settle();
     choose(null);
     update();
+    if (had?.disabled) el.focus({ preventScroll: true }); // the name of a column cannot be pressed any more
   }
   on(block, 'keydown', e => {
     if (e.key === 'Escape' && loose) return back();

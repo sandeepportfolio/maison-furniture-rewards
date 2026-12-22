@@ -25,8 +25,8 @@
       { "wait": 900 },
       { "press": ".signal-limit-more", "then": 700 },
       { "drag": ".signal-limit-needle", "by": [66, 0], "ms": 1500, "then": 1500 },
-      { "press": ".signal-limit-raise", "then": 2000 },
-      { "press": ".signal-limit-raise", "then": 1500 },
+      { "press": ".signal-limit-raise:not(.is-raised)", "then": 2000 },
+      { "press": ".signal-limit-raise.is-raised", "then": 1500 },
       { "drag": ".signal-limit-needle", "by": [-64, 0], "ms": 900, "then": 900 },
       { "press": ".signal-limit-less", "then": 1200 }
     ]
@@ -75,7 +75,7 @@
 .signal-limit-row { position: absolute; right: 20px; top: 18px; display: flex; gap: 6px; }
 .signal-limit-row button { --surface: var(--soft); width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: var(--surface); font: inherit; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; cursor: pointer; touch-action: manipulation; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.15s / var(--speed)); -webkit-tap-highlight-color: transparent; }
 .signal-limit-row button svg { display: block; margin: auto; }
-.signal-limit-row button:disabled { background: none; color: var(--quiet); cursor: default; }
+.signal-limit-row button[aria-disabled=true] { background: none; color: var(--quiet); cursor: default; }
 .signal-limit-row .signal-limit-raise { --surface: var(--c1); width: 152px; }
 .signal-limit-row .is-raised { --surface: var(--c2); }
 .signal-limit-row button:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
@@ -217,34 +217,36 @@ document.querySelectorAll('.signal-limit').forEach(root => {
   const at = spring(used / step, .3, .1), end = spring(plans[0] / step, .5, .1), lean = spring(0, .55, .34), beside = spring(0, .4, .06);
   const stacked = () => card.clientWidth <= 560, total = counter(figure, () => card.clientWidth - (stacked() ? 40 : 320));
   const limit = () => plans[plan], over = () => Math.max(0, used - limit());
-  let wide = 588, foot = 28;
+  const many = n => n === 1 ? 'message' : 'messages', cents = +(each * 100).toFixed(2);
+  let wide = 588, foot = 28, quiet = 0;
 
   function write(jump) {
     const how = jump ? 'set' : 'go', extra = over(), left = limit() - used, full = extra === most;
     at[how](used / step); end[how](limit() / step); lean[how](extra ? 7 + 30 * (1 - Math.exp(-extra / step / 5)) : 0); // degrees
     figure.style.marginLeft = extra ? '-.078em' : ''; // a dollar sign has air on its left
     beside[how](28 + 16 + total.show(extra ? money(extra * each) : plain(left), jump));
-    side.innerHTML = extra ? `<b>for ${plain(extra)} messages over</b>${full ? 'and sending stops here' : 'on your next bill, ' + renews}` : `<b>messages left</b>then ${each * 100}¢ each until ${renews}`;
-    find('live').textContent = `${extra ? money(extra * each) : plain(left)} ${side.firstChild.textContent}, ${side.lastChild.textContent}`;
+    side.innerHTML = extra ? `<b>for ${plain(extra)} ${many(extra)} over</b>${full ? 'and sending stops here' : 'on your next bill, ' + renews}` : `<b>${many(left)} left</b>then ${cents}¢ each until ${renews}`;
+    const say = () => { find('live').textContent = `${extra ? money(extra * each) : plain(left)} ${side.firstChild.textContent}, ${side.lastChild.textContent}`; };
+    clearTimeout(quiet); if (jump) say(); else quiet = setTimeout(say, 500); // once, when it has come to rest
     raise.textContent = plan ? `Back to ${plain(plans[0])}` : `Raise to ${plain(plans[1])}`; raise.classList.toggle('is-raised', !!plan);
-    more.disabled = full; less.disabled = !used; mark.textContent = plain(limit());
+    more.setAttribute('aria-disabled', full); less.setAttribute('aria-disabled', !used); mark.textContent = plain(limit());
     field.setAttribute('aria-valuemin', 0); field.setAttribute('aria-valuemax', limit() + most); field.setAttribute('aria-valuenow', used); field.setAttribute('aria-valuetext', `${plain(used)} of ${plain(limit())} used`);
   }
   const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { used, limit: limit(), left: Math.max(0, limit() - used), over: over(), cost: +(over() * each).toFixed(2) } }));
-  function use(n) { n = keep(Math.round(n / step) * step, 0, limit() + most); if (n !== used) { used = n; write(); tell('change'); } }
+  function use(n, by = step) { n = keep(Math.round(n / by) * by, 0, limit() + most); if (n !== used) { used = n; write(); tell('change'); } }
   raise.addEventListener('click', () => { plan = 1 - plan; used = Math.min(used, limit() + most); write(); tell('raise'); });
-  root.addEventListener('use', e => use(e.detail.used));
+  root.addEventListener('use', e => use(e.detail.used, 1));
 
   // ── Plus and minus. Hold one and it goes on.
   let hold = null, ran = false;
   [[more, 1], [less, -1]].forEach(([el, by]) => {
     el.addEventListener('pointerdown', e => { if (e.button > 0) return; ran = false; hold = { by, wait: .4 }; wake(); });
     for (const name of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(name, () => { hold = null; });
-    el.addEventListener('click', () => { if (!ran) use(used + by * step); ran = false; });
+    el.addEventListener('click', e => { if (!ran || !e.detail) use(used + by * step); ran = false; }); // a key has no detail
   });
 
   function draw(dt = 0) {
-    if (hold && (hold.wait -= dt) <= 0) { hold.wait = .07; ran = true; use(used + hold.by * step); if (more.disabled || less.disabled) hold = null; }
+    if (hold && (hold.wait -= dt) <= 0) { const was = used; hold.wait = .07; ran = true; use(used + hold.by * step); if (used === was) hold = null; }
     const n = at.x, N = end.x, pitch = wide / N, extra = Math.max(0, n - N), crowd = 9 + 1.8 * extra, tall = 96, slim = Math.min(5, pitch * .52);
     // Past the limit the strokes have no room left, so they close up toward the post and lean on it.
     const still = Math.exp(-n / crowd), spot = i => foot + pitch * (i - (extra && extra * (Math.exp(-Math.max(0, n - i) / crowd) - still) / (1 - still))), tilt = i => lean.x * Math.exp(-Math.max(0, n - i) / (4 + extra * 1.2));
@@ -266,25 +268,27 @@ document.querySelectorAll('.signal-limit').forEach(root => {
   }
 
   // ── The strokes. Past the post every 6px is one stroke more. The picture may be shown scaled, so screen pixels are turned back into its own.
-  let held = null;
+  let held = null, before = 0;
   const px = e => { const box = field.getBoundingClientRect(); return (e.clientX - box.left) * field.clientWidth / box.width - foot; };
   const place = () => over() ? wide + over() / step * 6 : used / limit() * wide;
   field.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
+    before = used;
     held = Math.abs(px(e) - place()) < 26 || over() && px(e) > wide - 30 ? place() - px(e) : 0; // the needle by where you took it, or to where you pressed
     try { field.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
     pull(e);
   });
   function pull(e) { const x = px(e) + held; use(x > wide ? limit() + (x - wide) / 6 * step : x / wide * limit()); }
   field.addEventListener('pointermove', e => { if (held !== null) pull(e); });
-  for (const name of ['pointerup', 'pointercancel']) field.addEventListener(name, () => { held = null; });
+  field.addEventListener('pointerup', () => { held = null; });
+  field.addEventListener('pointercancel', () => { if (held !== null) use(before, 1); held = null; }); // the finger was scrolling the page
   field.addEventListener('keydown', e => {
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -999, End: 999 }[e.key];
     if (by) { e.preventDefault(); use(used + by * step); }
   });
 
   function size() { if (!card.clientWidth) return; foot = stacked() ? 24 : 30; wide = card.clientWidth - foot - (stacked() ? 78 : 92); write(true); draw(); }
-  new ResizeObserver(size).observe(card);
+  for (const el of [card, find('probe')]) new ResizeObserver(size).observe(el); // the room changed, or the typeface arrived
   size();
 });
 </script>

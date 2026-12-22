@@ -54,7 +54,7 @@
 
   /* A fill is the card itself, one step darker or lighter. */
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
-  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+  --bar: oklab(from var(--surface) calc(max(l, .15) + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
 
   container-type: inline-size;
   width: 100%;
@@ -98,7 +98,7 @@
 .bright-sidebar-sum { position: absolute; left: 0; bottom: 280px; width: 100%; height: 126px; transform-origin: 0 100%; }
 .bright-sidebar-sum div { position: absolute; left: 0; overflow: hidden; }
 .bright-sidebar-sum div:first-child { left: -2px; top: 0; width: 110px; height: 80px; font-size: 80px; font-weight: 700; line-height: 80px; letter-spacing: -.045em; }
-.bright-sidebar-sum div:last-child { top: 84px; width: 140px; height: 42px; font-weight: 700; line-height: 21px; }
+.bright-sidebar-sum div:last-child { transform-origin: 0 100%; top: 84px; width: 140px; height: 42px; font-weight: 700; line-height: 21px; }
 .bright-sidebar-list div { position: absolute; left: 84px; right: 16px; height: 56px; overflow: hidden; background: var(--well); color: color(from var(--well) var(--words)); }
 .bright-sidebar-list p { display: flex; justify-content: space-between; height: 56px; padding: 0 22px; line-height: 56px; }
 .bright-sidebar-list b { font-weight: 700; }
@@ -112,6 +112,10 @@
 .bright-sidebar .bright-sidebar-knob { left: calc(var(--wall) - 12px); top: 16px; width: 56px; height: 56px; border-radius: 28px; cursor: ew-resize; touch-action: none; }
 .bright-sidebar-knob svg { display: block; width: 24px; height: 24px; margin: 0 auto; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
 .bright-sidebar-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@container (max-width: 320px) {
+  .bright-sidebar-list div { right: 8px; }
+  .bright-sidebar-list p { padding: 0 10px; font-size: 15px; }
+}
 @media (prefers-reduced-motion: reduce) { .bright-sidebar-knob { transition: none; } }
 </style>
 
@@ -242,7 +246,9 @@ document.querySelectorAll('.bright-sidebar').forEach(root => {
     for (const el of marks) el.style.transform = `translate(${px(w - 14 + 9 * shut - el.offsetWidth)}, ${px(-15 * part((shut - .7) / .3))})`;
     for (const el of names) { const mark = el.nextElementSibling; el.style.clipPath = `inset(0 ${px(el.offsetWidth + 72 - w + (mark ? mark.offsetWidth + 20 : 0))} 0 0)`; }
     const near = (W - OPEN - 28) / 88; // the page starts at the size that fits and grows with its room
-    sum.style.transform = `translateX(${px(w + 16)}) scale(${(near + (1.75 - near) * shut).toFixed(4)})`;
+    const size = near + (1.75 - near) * shut;
+    sum.style.transform = `translateX(${px(w + 16)}) scale(${size.toFixed(4)})`;
+    sum.lastChild.style.scale = Math.max(1, .77 / size); // small words stay readable
     for (const { el, turn, pitch } of wheels) for (const line of el.children) line.style.transform = `translateY(${px(-turn.x * pitch)})`;
     for (const el of list.children) el.style.clipPath = `inset(0 0 0 ${px(w - SHUT)} round 28px)`;
     knob.firstChild.style.rotate = `${180 * shut}deg`;

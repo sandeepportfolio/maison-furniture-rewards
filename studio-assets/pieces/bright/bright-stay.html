@@ -56,7 +56,7 @@
 
   /* A fill is the card itself, one step darker or lighter. */
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
-  --soft: oklab(from var(--surface) calc(l + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
+  --soft: oklab(from var(--surface) calc(max(l, .15) + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
 
   container-type: inline-size;
   width: 100%;
@@ -90,7 +90,7 @@
 }
 .bright-stay button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 
-/* The month. Its name is a wheel: the old one rolls out as the new one rolls in. */
+/* The month's name is a wheel: the old one rolls out as the new one rolls in. */
 .bright-stay-head { position: absolute; left: 30px; right: 152px; top: 18px; display: flex; align-items: baseline; gap: 14px; }
 .bright-stay-title { position: relative; height: 68px; overflow: clip; font-size: min(60px, 9cqw); font-weight: 700; line-height: 64px; letter-spacing: -.045em; }
 .bright-stay-title span { display: block; width: max-content; padding-right: 4px; }
@@ -113,11 +113,11 @@
 .bright-stay-names, .bright-stay-week > div { display: grid; grid-template-columns: repeat(7, 1fr); }
 .bright-stay-names { position: absolute; left: 16px; right: 16px; top: 98px; color: var(--mute); font-size: 15px; text-align: center; }
 
-/* The nights. Each week is drawn twice, and the hot copy is cut to the strip. */
+/* Each week is drawn twice, and the hot copy is cut to the strip. */
 .bright-stay-grid { position: absolute; left: 16px; right: 16px; top: 126px; height: 284px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.bright-stay-page { position: absolute; inset: 0; display: grid; grid-auto-rows: 1fr; }
+.bright-stay-page, .bright-stay-week > div, .bright-stay-sum, .bright-stay-booked { position: absolute; inset: 0; }
+.bright-stay-page { display: grid; grid-auto-rows: 1fr; }
 .bright-stay-week { position: relative; }
-.bright-stay-week > div { position: absolute; inset: 0; }
 .bright-stay-hot { background: var(--accent); color: var(--on); pointer-events: none; }
 .bright-stay .bright-stay-day { display: grid; align-content: center; justify-items: center; font-size: 24px; font-weight: 700; line-height: 26px; letter-spacing: -.03em; }
 .bright-stay-day small { font-size: 15px; font-weight: 600; line-height: 18px; letter-spacing: -.02em; }
@@ -127,16 +127,14 @@
 .bright-stay-day small, .bright-stay .is-taken { color: var(--mute); }
 .bright-stay .bright-stay-day.is-taken { font-weight: 600; }
 .bright-stay-day.is-low small { color: var(--ink); font-weight: 700; }
-.bright-stay-hot .bright-stay-day, .bright-stay-hot .bright-stay-day small { color: inherit; font-weight: 700; }
+.bright-stay-hot :is(.bright-stay-day, small) { color: inherit; font-weight: 700; }
 
-/* What it comes to. The booked panel lies on top, cut to a circle that grows from the button. */
+/* The booked panel lies on top, cut to a circle that grows from the button. */
 .bright-stay-foot { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 140px; clip-path: inset(0 round 28px); background: var(--ink); color: var(--surface); }
-.bright-stay-sum, .bright-stay-booked { position: absolute; inset: 0; }
 .bright-stay-booked { background: var(--accent); color: var(--on); }
 .bright-stay-foot p { position: absolute; left: 24px; top: 20px; }
-.bright-stay-total, .bright-stay-booked strong { position: absolute; left: 22px; bottom: 14px; height: 1em; font-size: 76px; font-weight: 700; line-height: 1; }
-.bright-stay-booked strong { letter-spacing: -.05em; }
-.bright-stay-total { right: 200px; letter-spacing: 0; transform-origin: 0 86%; }
+.bright-stay-total, .bright-stay-booked strong { position: absolute; left: 22px; bottom: 14px; height: 1em; font-size: 76px; font-weight: 700; line-height: 1; letter-spacing: -.05em; transform-origin: 0 86%; }
+.bright-stay-total { letter-spacing: 0; }
 .bright-stay-total i { position: absolute; left: 0; top: 0; width: 1em; height: 1em; font-style: normal; }
 .bright-stay-total b { display: block; font-weight: inherit; }
 .bright-stay .bright-stay-main {
@@ -163,7 +161,7 @@
 
 @container (max-width: 560px) {
   .bright-stay-card { height: 600px; border-radius: 40px; }
-  .bright-stay-head { left: 24px; right: 140px; top: 18px; display: block; }
+  .bright-stay-head { left: 24px; right: 140px; display: block; }
   .bright-stay-title { height: 50px; font-size: min(44px, 23cqw - 38px); line-height: 48px; }
   .bright-stay-note { font-size: 15px; }
   .bright-stay-names { top: 104px; font-size: 13px; }
@@ -173,7 +171,6 @@
   .bright-stay-foot p { left: 20px; }
   .bright-stay-total, .bright-stay-booked strong { left: 18px; font-size: 62px; }
   .bright-stay .bright-stay-booked strong { bottom: 20px; font-size: 48px; }
-  .bright-stay-total { right: 160px; }
   .bright-stay .bright-stay-main { padding: 0 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -226,6 +223,7 @@ document.querySelectorAll('.bright-stay').forEach(root => {
   const money = n => '$' + n.toLocaleString('en-US'), px = n => n.toFixed(2) + 'px';
   const keep = (n, low, high) => Math.min(high, Math.max(low, n));
   const say = (n, how) => days[n].date.toLocaleDateString('en-US', how);
+  const price = n => days[n].price ? money(days[n].price) : '\u2014';
   const short = n => say(n, { weekday: 'short' }) + ' ' + days[n].date.getDate();
 
   // Springs. x is where a value is, to is where it is heading.
@@ -255,7 +253,7 @@ document.querySelectorAll('.bright-stay').forEach(root => {
     if (moving && !frame) frame = requestAnimationFrame(tick);
   }
 
-  // The total. Places are counted from the right. One that is not needed closes up.
+  // Places are counted from the right. One that is not needed closes up.
   const $ = name => root.querySelector('.bright-stay-' + name);
   const total = $('total'), cells = new Map(), em = {}, fit = spring(1);
   let order = [], figure = '';
@@ -264,13 +262,13 @@ document.querySelectorAll('.bright-stay').forEach(root => {
     let place = text.replace(/\D/g, '').length, length = 0;
     const seen = new Set();
     for (const char of text) {
-      const digit = char >= '0' && char <= '9';
+      const digit = /\d/.test(char);
       if (digit) place--;
       const key = digit ? place * 2 : char === '$' ? 99 : place * 2 - 1;
       let cell = cells.get(key);
       if (!cell) {
         const el = document.createElement('i');
-        el.innerHTML = digit ? '<b>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>0</b>' : char;
+        el.innerHTML = digit ? `<b>${[...'01234567890'].join('<br>')}</b>` : char;
         cells.set(key, cell = { el, strip: digit && el.firstChild, room: spring(0), turn: spring(0) });
         total.append(el);
         order = [...cells].sort((a, b) => b[0] - a[0]).map(entry => entry[1]);
@@ -283,7 +281,7 @@ document.querySelectorAll('.bright-stay').forEach(root => {
       seen.add(key); length += em[char];
     }
     for (const [key, cell] of cells) if (!seen.has(key)) at(cell.room, 0, .26, 0);
-    at(fit, Math.min(1, total.clientWidth / (length * parseFloat(getComputedStyle(total).fontSize))), .4, 0);
+    at(fit, Math.min(1, (reserve.offsetLeft - 46) / (length * parseFloat(getComputedStyle(total).fontSize))), .4, 0); // clear of the button
   }
   function paintTotal() {
     let x = 0;
@@ -298,10 +296,10 @@ document.querySelectorAll('.bright-stay').forEach(root => {
   }
 
   // The calendar.
-  const card = $('card'), grid = $('grid'), note = $('note'), line = $('line'), reserve = $('go'), undo = $('undo');
+  const card = $('card'), grid = $('grid'), note = $('note'), line = $('line'), reserve = $('go'), undo = $('undo'), box = $('booked');
   const [now, old] = $('title').children, [before, after] = $('nav').children;
   const left = spring(0), right = spring(0), at = spring(0), turn = spring(0), room = spring(0), flood = spring(0);
-  let page, gone = null, m = 0, from, to, open = false, booked = false, way = 1; // open: waiting for the last day
+  let page, gone, m, from, to, open = false, booked = false, way = 1; // open: waiting for the last day
 
   function makePage(m) {
     const el = document.createElement('div'), count = months[m].nights.length, n = Math.ceil((lead[m] + count) / 7), high = grid.clientHeight / n;
@@ -309,7 +307,7 @@ document.querySelectorAll('.bright-stay').forEach(root => {
     const draw = (row, hot) => Array.from({ length: 7 }, (_, i) => {
       const d = first[m] + row * 7 + i - lead[m], day = days[d];
       if (!day || day.m !== m) return '<i></i>';
-      const words = `${day.date.getDate()}<small>${day.price ? money(day.price) : '&mdash;'}</small>`, kind = day.price ? day.price <= low ? ' is-low' : '' : ' is-taken';
+      const words = `${day.date.getDate()}<small>${price(d)}</small>`, kind = day.price ? day.price <= low ? ' is-low' : '' : ' is-taken';
       return hot ? `<span class="bright-stay-day" data-n="${d}">${words}</span>`
         : `<button type="button" class="bright-stay-day${kind}" data-n="${d}" data-day="${day.key}" tabindex="-1" aria-label="${say(d, { weekday: 'long', month: 'long', day: 'numeric' })}, ${day.price ? money(day.price) : 'taken'}">${words}</button>`;
     }).join('');
@@ -318,10 +316,10 @@ document.querySelectorAll('.bright-stay').forEach(root => {
     grid.append(el);
     return { el, m, high, hot: [...el.querySelectorAll('.bright-stay-hot')] };
   }
-  /** Go to another month: the pages push each other along, side by side. */
+  /** Go to another month: the pages push each other along. */
   function flip(next, focus) {
     if (!months[next] || next === m) return;
-    if (gone) gone.el.remove();
+    gone?.el.remove();
     way = next > m ? 1 : -1; gone = page; gone.el.inert = true;
     old.textContent = now.textContent; m = next; page = makePage(m);
     put(turn, 1); go(turn, 0, .44, .06); write(focus);
@@ -331,15 +329,15 @@ document.querySelectorAll('.bright-stay').forEach(root => {
     const nights = to - from, hold = focus ?? (days[from].m === m ? from : first[m]);
     for (const cell of grid.querySelectorAll('[data-n]')) {
       const n = +cell.dataset.n, inside = n >= from && n <= to;
-      if (cell.tagName === 'SPAN') { cell.lastChild.textContent = nights && n === to ? 'Out' : !nights && n === from ? 'In' : money(days[n].price); continue; }
+      if (cell.tagName === 'SPAN') { cell.lastChild.textContent = nights && n === to ? 'Out' : !nights && n === from ? 'In' : price(n); continue; }
       cell.setAttribute('aria-pressed', inside); cell.tabIndex = n === hold ? 0 : -1;
       cell.style.setProperty('--far', Math.min(14, Math.abs(n - (from + to) / 2)));
     }
     now.textContent = say(first[m], { month: 'long' }); go(room, now.offsetWidth, .4, 0);
     note.textContent = `From ${money(Math.min(...months[m].nights.filter(Boolean)))} a night`;
     line.textContent = nights ? `${short(from)} to ${short(to)}, ${nights} night${nights > 1 ? 's' : ''}` : `From ${short(from)}. Until?`;
-    $('booked').firstElementChild.textContent = `See you on ${say(from, { weekday: 'long' })}, ${say(from, { month: 'short', day: 'numeric' })}`;
-    reserve.disabled = !nights; before.disabled = !m; after.disabled = m === months.length - 1;
+    box.firstElementChild.textContent = `See you on ${say(from, { weekday: 'long', month: 'short', day: 'numeric' })}`;
+    reserve.disabled = !nights; before.disabled = !m; after.disabled = !months[m + 1];
     dial(money(cost()));
   }
   const cost = () => days.slice(from, to).reduce((sum, day) => sum + day.price, 0);
@@ -372,15 +370,21 @@ document.querySelectorAll('.bright-stay').forEach(root => {
     const box = grid.getBoundingClientRect(), row = Math.floor((event.clientY - box.top) / box.height * page.hot.length), col = Math.floor((event.clientX - box.left) / box.width * 7);
     return keep(first[m] - lead[m] + keep(row, 0, page.hot.length - 1) * 7 + keep(col, 0, 6), first[m], first[m] + months[m].nights.length - 1);
   };
-  grid.addEventListener('pointerdown', event => { const n = under(event); held = { n, last: n, moved: false, anchor: open || n !== from && n !== to ? n : n === to ? from : to }; });
+  grid.addEventListener('pointerdown', event => { const n = under(event); held = { x: event.clientX, y: event.clientY, from, to, last: n, anchor: open || n !== from && n !== to ? n : n === to ? from : to }; });
   grid.addEventListener('pointermove', event => {
-    if (!held || !event.buttons) return;
-    const n = under(event); if (n === held.last) return;
-    if (!held.moved) { held.moved = true; open = false; try { grid.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } }
+    const n = under(event); if (!held || !event.buttons || n === held.last) return;
+    if (!held.moved) {
+      if (event.pointerType === 'touch' && Math.abs(event.clientY - held.y) > Math.abs(event.clientX - held.x)) return; // the page scrolls
+      held.moved = true; line.ariaLive = 'off'; try { grid.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+    }
     held.last = n;
-    if (days[held.anchor].price || n < held.anchor) stretch(held.anchor, n);
+    if ((days[held.anchor].price || n < held.anchor) && stretch(held.anchor, n)) open = false;
   });
-  for (const type of ['pointerup', 'pointercancel']) grid.addEventListener(type, () => { if (held?.moved) tell(); else held = null; });
+  for (const type of ['pointerup', 'pointercancel']) grid.addEventListener(type, () => {
+    if (!held?.moved) return held = null;
+    line.ariaLive = 'polite'; // told once, at the end
+    if (held.from !== from || held.to !== to) { line.firstChild.replaceWith(line.textContent); tell(); }
+  });
   grid.addEventListener('click', event => {
     const cell = event.target.closest('[data-day]'), dragged = held?.moved && event.detail; held = null; // a drag ends in a click too
     if (cell && !dragged) press(+cell.dataset.n);
@@ -391,17 +395,18 @@ document.querySelectorAll('.bright-stay').forEach(root => {
     event.preventDefault();
     const n = keep(+cell.dataset.n + step, 0, days.length - 1);
     if (days[n].m !== m) flip(days[n].m, n);
-    for (const other of page.el.querySelectorAll('[data-day]')) other.tabIndex = +other.dataset.n === n ? 0 : -1;
-    page.el.querySelector(`[data-n="${n}"]`).focus({ preventScroll: true });
+    page.el.querySelector('[tabindex="0"]').tabIndex = -1;
+    const next = page.el.querySelector(`[data-n="${n}"]`); next.tabIndex = 0; next.focus({ preventScroll: true });
   });
-  before.addEventListener('click', () => flip(m - 1));
-  after.addEventListener('click', () => flip(m + 1));
+  for (const [button, other, by] of [[before, after, -1], [after, before, 1]]) button.addEventListener('click', () => {
+    flip(m + by); if (button.disabled) other.focus();
+  });
 
   function book(yes) {
-    const here = root.matches(':focus-within'); // only move the focus if it is in here
+    const here = root.matches(':focus-within'); // move the focus only if it is here
     booked = yes; card.classList.toggle('is-booked', yes);
-    grid.inert = $('nav').inert = $('sum').inert = yes; $('booked').inert = !yes;
-    $('booked').style.visibility = ''; // a hidden button can not take the focus
+    grid.inert = $('nav').inert = $('sum').inert = yes; box.inert = !yes;
+    box.style.visibility = ''; // a hidden button can not take the focus
     go(flood, yes ? 1 : -.04, yes ? .62 : .46, 0);
     if (yes) note.textContent = `${line.textContent.split(', ')[1]}, ${figure}`; else write();
     if (here) (yes ? undo : reserve).focus({ preventScroll: true });
@@ -421,31 +426,30 @@ document.querySelectorAll('.bright-stay').forEach(root => {
       each.el.style.transform = slide ? `translateX(${px((each === page ? slide : slide - 1) * way * (grid.clientWidth + 32))})` : '';
       const shift = first[each.m] - lead[each.m], tall = Math.min(60, each.high - 4), edge = (each.high - tall) / 2;
       each.hot.forEach((hot, row) => {
-        const start = Math.max(left.x - shift - row * 7, 0), end = Math.min(right.x - shift - row * 7, 7), w = (end - start) * wide;
+        const base = shift + row * 7, start = Math.max(left.x - base, 0), end = Math.min(right.x - base, 7), w = (end - start) * wide;
         hot.style.visibility = w < 1 ? 'hidden' : '';
         // A round end is a true end. A square one goes on in the next row.
-        const a = Math.min(start > 0 || left.x - shift >= row * 7 - .01 ? tall / 2 : 14, w / 2), b = Math.min(end < 7 || right.x - shift <= row * 7 + 7.01 ? tall / 2 : 14, w / 2);
+        const a = Math.min(start > 0 || left.x >= base - .01 ? tall / 2 : 14, w / 2), b = Math.min(end < 7 || right.x <= base + 7.01 ? tall / 2 : 14, w / 2);
         hot.style.clipPath = `inset(${px(edge)} ${px((7 - end) * wide)} ${px(edge)} ${px(start * wide)} round ${px(a)} ${px(b)} ${px(b)} ${px(a)})`;
       });
     }
-    const box = $('booked'), x = box.clientWidth - 16 - reserve.offsetWidth / 2, y = box.clientHeight - 44;
-    box.style.visibility = flood.x > .001 ? '' : 'hidden';
+    const x = box.clientWidth - 16 - reserve.offsetWidth / 2, y = box.clientHeight - 44;
+    box.style.visibility = booked || flood.x > .001 ? '' : 'hidden';
     box.style.clipPath = `circle(${px(Math.max(0, flood.x) * (Math.hypot(x, y) + 4))} at ${px(x)} ${px(y)})`;
   }
 
-  // Start, and measure again when the width or the typeface changes.
+  // Measure again when the width or the typeface changes.
   function measure() {
     const pen = document.createElement('canvas').getContext('2d');
     pen.font = '700 200px ' + getComputedStyle(total).fontFamily;
     for (const char of '0123456789$,') em[char] = pen.measureText(char).width / 200 - (char === ',' ? .015 : .036);
-    if (gone) { gone.el.remove(); gone = null; put(turn, 0); }
+    gone?.el.remove(); gone = null; put(turn, 0);
     page?.el.remove(); page = makePage(m); write(); put(room, room.to); dial(figure, put); paint();
+    const word = box.children[1]; word.style.scale = Math.min(1, (undo.offsetLeft - 36) / word.offsetWidth);
   }
   [from, to] = start.map(key => days.findIndex(day => day.key === key)); m = days[from].m;
   put(left, from); put(right, to + 1); put(at, Math.max(0, to - from - 1) / 13);
   measure();
-  let size = grid.clientWidth + grid.clientHeight;
-  new ResizeObserver(() => { if (size !== (size = grid.clientWidth + grid.clientHeight)) measure(); }).observe(grid);
-  new ResizeObserver(() => measure()).observe(undo); // its width follows the typeface
+  for (const el of [grid, undo]) new ResizeObserver(measure).observe(el); // the button follows the typeface
 });
 </script>

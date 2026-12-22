@@ -245,7 +245,7 @@ document.querySelectorAll('.signal-overlap').forEach(root => {
   let pitch = 10, high = 26;
 
   const who = () => { const i = (start - opens) / step; return people.filter((_, p) => free[p].slice(i, i + size).every(Boolean)).map(p => p.name); };
-  function write(jump) {
+  function write(jump, byHand) {
     const how = jump ? 'set' : 'go', first = (start - opens) / step, can = who(), not = people.map(p => p.name).filter(n => !can.includes(n)), fits = !not.length, end = start + length, booked = state === 'booked';
     // Looking, everyone has a lane. Found, only what all three share stands, joined. Booked, only the meeting does.
     for (const s of strokes) {
@@ -259,6 +259,7 @@ document.querySelectorAll('.signal-overlap').forEach(root => {
     const place = offers.findIndex(o => o.at === start), rank = ['the best', 'second', 'third', 'fourth', 'fifth'][place];
     side.innerHTML = booked ? `<b>Booked</b>${clock(start)} to ${clock(end)}` : fits ? `<b>All ${['', '', 'two', 'three', 'four', 'five'][people.length] || people.length} are free</b>${state === 'found' ? `${rank} of ${offers.length}` : `until ${clock(end)}`}`
       : can.length ? `<b>${list(can)} ${can.length > 1 ? 'are' : 'is'} free</b>${list(not)} ${not.length > 1 ? 'are' : 'is'} busy` : '<b>Nobody is free</b>at this time';
+    find('live').setAttribute('aria-live', byHand ? 'off' : 'polite'); // the slider speaks for itself
     find('live').textContent = `${clock(start)}. ${side.firstChild.textContent}, ${side.lastChild.textContent}`;
     go.textContent = booked ? 'Undo' : fits ? 'Book it' : 'Find a time'; go.classList.toggle('is-done', booked);
     win.setAttribute('aria-valuemin', opens); win.setAttribute('aria-valuemax', closes - length); win.setAttribute('aria-valuenow', start); win.setAttribute('aria-valuetext', `${clock(start)} to ${clock(end)}. ${fits ? 'All are free' : can.length ? list(can) + ' free' : 'Nobody is free'}`); win.setAttribute('aria-disabled', booked);
@@ -266,7 +267,7 @@ document.querySelectorAll('.signal-overlap').forEach(root => {
   const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { start: clock(start), end: clock(start + length), free: who() } }));
   function move(t) { // by hand, so the lanes come apart again
     t = keep(Math.round(t / step) * step, opens, closes - length); if (state === 'booked' || t === start) return;
-    start = t; state = 'look'; write(); tell('change');
+    start = t; state = 'look'; write(false, true); tell('change');
   }
   function show(i) { offer = i; state = 'found'; start = offers[i].at; write(); tell('change'); }
   go.addEventListener('click', () => {
@@ -297,16 +298,24 @@ document.querySelectorAll('.signal-overlap').forEach(root => {
   }
 
   // ── Hands. The picture may be shown scaled, so screen pixels are turned back into its own.
-  let held = null;
+  let held = null; // which finger, how far the start is from it, where it came down, and if it is sure to be a drag
   const spot = e => { const box = field.getBoundingClientRect(); return (e.clientX - box.left) * field.clientWidth / box.width / pitch * step + opens; };
   field.addEventListener('pointerdown', e => {
-    if (e.button > 0 || state === 'booked') return;
-    held = e.target === win ? start - spot(e) : -length / 2; // the window by where you took it, or its middle to where you pressed
+    if (e.button > 0 || state === 'booked' || held && held.id !== e.pointerId) return;
+    // Take the window where you hold it, or bring its middle to where you press. A finger beside it may only be scrolling the page, so wait and see.
+    held = { id: e.pointerId, off: e.target === win ? start - spot(e) : -length / 2, x: e.clientX, y: e.clientY, sure: e.target === win || e.pointerType !== 'touch' };
     try { field.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
-    move(spot(e) + held);
+    if (held.sure) move(spot(e) + held.off);
   });
-  field.addEventListener('pointermove', e => { if (held !== null) move(spot(e) + held); });
-  for (const name of ['pointerup', 'pointercancel']) field.addEventListener(name, () => { held = null; });
+  field.addEventListener('pointermove', e => {
+    if (!held || held.id !== e.pointerId) return;
+    if (held.sure ||= Math.abs(e.clientX - held.x) > Math.abs(e.clientY - held.y)) move(spot(e) + held.off);
+  });
+  for (const name of ['pointerup', 'pointercancel']) field.addEventListener(name, e => {
+    if (!held || held.id !== e.pointerId) return;
+    if (name === 'pointerup') move(spot(e) + held.off);
+    held = null;
+  });
   win.addEventListener('keydown', e => {
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 6, PageDown: -6, Home: -999, End: 999 }[e.key];
     if (by) { e.preventDefault(); move(start + by * step); }

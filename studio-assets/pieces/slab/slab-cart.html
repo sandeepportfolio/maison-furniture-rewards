@@ -91,6 +91,7 @@
 .slab-cart-n.is-long { font-size: 34px; }
 .slab-cart-what { grid-area: what; display: flex; flex-direction: column; align-items: flex-start; padding: 17px 18px 16px; font-size: 19px; line-height: 24px; white-space: nowrap; }
 .slab-cart-what small { line-height: 19px; }
+.slab-cart-what > :not(.slab-cart-sum) { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .slab-cart-sum { margin-top: auto; }
 
 /* What was taken out leaves a hole for a while, where it can be put back. */
@@ -209,9 +210,9 @@ document.querySelectorAll('.slab-cart').forEach(root => {
     if (now?.textContent === text) return;
     const next = add(el, 'span', '', text), duration = 440 / speed;
     if (!now || calm.matches) return now?.remove();
-    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    next.animate({ transform: ['translateY(140%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
     now.inert = true;
-    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+    now.animate({ transform: ['none', 'translateY(-140%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
   }
   const figure = $('figure'), probe = $('probe'), widths = {}, slots = new Map();
   for (const c of '0123456789$,.') add(probe, 'i', '', c);
@@ -249,7 +250,7 @@ document.querySelectorAll('.slab-cart').forEach(root => {
     on(el, 'click', press);
     return el;
   };
-  let hole = null, paid = false, held = false; // the item taken out last, whether the receipt shows, and whether the focus was on Pay
+  let hole = null, paid = false, busy = false, held = false; // the item taken out last, whether the receipt shows, whether you take the payment now, and whether the focus was on Pay
   const rows = data.items.flatMap(item => {
     const row = add($('rows'), 'div', 'row'), what = [add(row, 'p', 'n paint'), add(row, 'div', 'what paint')][1];
     row.setAttribute('role', 'group');
@@ -328,12 +329,12 @@ document.querySelectorAll('.slab-cart').forEach(root => {
     const missing = data.freeFrom - got;
     for (const el of [far, near]) words(el.firstElementChild, missing > 0 ? `${money(missing)} to go` : `${money(data.delivery)} saved`);
     have.to = missing > 0 ? got / data.freeFrom * (goal.offsetLeft - SEAM) : W;
-    if (!paid || now) words($('verb'), paid ? 'Paid' : 'Pay');
+    words($('verb'), paid ? 'Paid' : busy ? 'Paying' : 'Pay');
     words($('fee'), fee() ? `With ${money(data.delivery)} delivery` : got ? 'Delivery is free' : 'Nothing yet');
     count(money(got + fee()));
     $('pay').disabled = !got;
     $('pay').classList.toggle('is-paid', paid);
-    $('view').inert = $('pay').inert = paid;
+    $('view').inert = $('pay').inert = paid || busy;
     $('page').inert = !paid;
     grow.to = paid ? 100 : 0;
     wake(now);
@@ -345,8 +346,8 @@ document.querySelectorAll('.slab-cart').forEach(root => {
     item.n = Math.min(n, data.most);
     hole = n ? null : item;
     update();
-    const next = !n ? item.back : !was ? item.more : null;
-    if (next && (had === item.less || had === item.back)) { item.back.style.visibility = item.more.parentElement.style.visibility = ''; next.focus({ preventScroll: true }); }
+    const next = !n ? item.back : !was ? item.more : item.more.disabled ? item.less : null;
+    if (next && [item.less, item.more, item.back].includes(had)) { item.back.style.visibility = item.more.parentElement.style.visibility = ''; next.focus({ preventScroll: true }); }
     root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: detail() }));
   }
 
@@ -356,7 +357,7 @@ document.querySelectorAll('.slab-cart').forEach(root => {
     held = document.activeElement === $('pay');
     const show = () => { if (!done) { done = true; turn(true); } };
     if (root.dispatchEvent(new CustomEvent('pay', { bubbles: true, cancelable: true, detail: { ...detail(), paid: show } }))) show();
-    else { words($('verb'), 'Paying'); $('view').inert = $('pay').inert = true; }
+    else { busy = true; update(); }
   }
   function turn(on) {
     const had = held || document.activeElement === $('close');
@@ -373,7 +374,7 @@ document.querySelectorAll('.slab-cart').forEach(root => {
       $('when').textContent = `Here on ${when.toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long' })}`;
     } else { hole = null; for (const item of data.items) item.n = item.start; } // the sample basket is back
     paid = on;
-    words($('verb'), on ? 'Paid' : 'Pay');
+    busy = false;
     update();
     $('page').style.visibility = '';
     if (had) $(on ? 'close' : 'pay').focus({ preventScroll: true });

@@ -53,7 +53,7 @@
 
   /* A fill is the card itself, one step darker or lighter. */
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
-  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+  --bar: oklab(from var(--surface) calc(max(l, .15) + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
 
   container-type: inline-size;
   width: 100%;
@@ -74,11 +74,11 @@
 }
 .bright-chat p, .bright-chat h2 { margin: 0; }
 .bright-chat-head { position: absolute; left: 27px; right: 28px; top: 20px; display: flex; align-items: baseline; justify-content: space-between; gap: 16px; white-space: nowrap; }
-.bright-chat-head h2 { font-size: 44px; font-weight: 700; line-height: 44px; letter-spacing: -.045em; }
+.bright-chat-head h2 { flex: none; max-width: 100%; margin: 0 -4px -8px 0; padding: 0 4px 8px 0; overflow: hidden; text-overflow: ellipsis; font-size: 44px; font-weight: 700; line-height: 44px; letter-spacing: -.045em; }
 .bright-chat-head p { overflow: hidden; color: var(--mute); text-overflow: ellipsis; }
 
 /* The thread scrolls, and the box stays on its lower edge. */
-.bright-chat-thread { position: absolute; inset: 80px 0 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 22px); }
+.bright-chat-thread { position: absolute; inset: 80px 0 0; overflow: hidden auto; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 22px); }
 .bright-chat-flow { position: relative; overflow-x: clip; }
 
 /* A message is as wide as the card and is cut to its own shape. Its words are drawn again on the hot color. */
@@ -300,6 +300,7 @@ document.querySelectorAll('.bright-chat').forEach(root => {
     let start = null, far = 0;
     button.addEventListener('pointerdown', event => { start = { x: event.clientX, k: card.getBoundingClientRect().width / W }; far = 0; });
     button.addEventListener('pointermove', event => {
+      if (!far && !event.buttons) start = null; // let go somewhere else
       if (!start) return;
       const to = (event.clientX - start.x) / start.k;
       if (!far && to < 6) return;
@@ -349,6 +350,7 @@ document.querySelectorAll('.bright-chat').forEach(root => {
   }
   drop.addEventListener('click', () => { if (peeled) settle(); reply = null; drop.inert = true; strip.style.visibility = ''; go(lift, 0); lay(); field.focus({ preventScroll: true }); });
   root.addEventListener('keydown', event => { if (event.key === 'Escape' && reply) drop.click(); });
+  field.addEventListener('change', event => event.stopPropagation()); // only the card's own `change` gets out
   $('send').addEventListener('click', post);
   $('box').addEventListener('submit', event => { event.preventDefault(); post(); });
 

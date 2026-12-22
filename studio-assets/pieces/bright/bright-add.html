@@ -47,7 +47,7 @@
 
   /* A fill is the card itself, one step darker or lighter. */
   --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
-  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+  --bar: oklab(from var(--surface) calc(max(l, .15) + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
 
   container-type: inline-size;
   width: 100%;
@@ -59,7 +59,7 @@
 .bright-add-card { position: relative; height: 240px; border-radius: 44px; clip-path: inset(0 round 44px); background: var(--surface); color: var(--ink); }
 
 /* The words. Every digit and the line under the price are strips behind a window. */
-.bright-add-title { position: absolute; left: 28px; top: 22px; margin: 0; font-size: 17px; font-weight: 600; line-height: 20px; letter-spacing: -.02em; white-space: nowrap; }
+.bright-add-title { position: absolute; left: 28px; right: 108px; top: 22px; margin: 0; overflow: hidden; text-overflow: ellipsis; font-size: 17px; font-weight: 600; line-height: 20px; letter-spacing: -.02em; white-space: nowrap; }
 .bright-add-price { position: absolute; left: 25px; top: 38px; font-size: 94px; line-height: 1; letter-spacing: 0; }
 .bright-add-price i { position: absolute; left: 0; top: 0; width: 1em; height: 1em; font-style: normal; }
 .bright-add-price b { display: block; font-weight: inherit; }
@@ -177,10 +177,12 @@ document.querySelectorAll('.bright-add').forEach(root => {
       move(room, used ? em[digit] : 0, .34, .06);
     });
   }
+  let quiet = 0;
   function say() {
     less.disabled = !count; more.setAttribute('aria-disabled', count === most);
     more.setAttribute('aria-label', count ? count === most ? 'The pack is full' : 'One more' : 'Add');
-    $('heard').textContent = count ? `${count} in the basket, $${count * each}` : 'Nothing in the basket';
+    clearTimeout(quiet); // while it is held, only the last count is said
+    quiet = setTimeout(() => { $('heard').textContent = count ? `${count} in the basket, $${count * each}` : 'Nothing in the basket'; }, 300);
   }
   function change(by) {
     const next = Math.min(most, Math.max(0, count + by));

@@ -23,12 +23,12 @@
   "demo": {
     "play": [
       { "wait": 900 },
-      { "press": ".signal-ask-go", "then": 6200 },
-      { "press": ".signal-ask-go", "then": 700 },
+      { "press": ".signal-ask-card:not(.is-asked) .signal-ask-go", "then": 6200 },
+      { "press": ".is-asked .signal-ask-go", "then": 700 },
       { "type": ".signal-ask-field", "text": "When do tulips sell best?", "ms": 1300, "then": 300 },
       { "slide": ".signal-ask-dial", "to": 2, "ms": 700, "then": 500 },
-      { "press": ".signal-ask-go", "then": 5200 },
-      { "press": ".signal-ask-go", "then": 700 },
+      { "press": ".signal-ask-card:not(.is-asked) .signal-ask-go", "then": 5200 },
+      { "press": ".is-asked .signal-ask-go", "then": 700 },
       { "type": ".signal-ask-field", "text": "Which flowers sold best in June, and by how much?", "ms": 1600, "then": 200 },
       { "slide": ".signal-ask-dial", "to": 4, "ms": 700, "then": 900 }
     ]
@@ -94,9 +94,9 @@
 .signal-ask-dial { position: absolute; z-index: 1; top: 0; height: 56px; margin: 0; opacity: 0; cursor: ew-resize; -webkit-appearance: none; appearance: none; touch-action: pan-y; }
 .signal-ask-dial::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 56px; }
 .signal-ask-dial::-moz-range-thumb { width: 16px; height: 56px; border: 0; }
-.signal-ask-mode { position: absolute; left: 0; bottom: 34px; font-size: 16px; line-height: 21px; white-space: nowrap; color: var(--quiet); transition: opacity calc(.2s / var(--speed)); }
+.signal-ask-mode { position: absolute; left: 0; bottom: 34px; font-size: 16px; line-height: 21px; white-space: nowrap; color: var(--quiet); transition: opacity calc(.2s / var(--speed)) calc(.2s / var(--speed)); }
 .signal-ask-mode b { display: block; font-weight: 600; color: var(--ink); }
-.signal-ask-card.is-asked .signal-ask-mode { opacity: 0; }
+.signal-ask-card.is-asked .signal-ask-mode { opacity: 0; transition-delay: 0s; } /* it comes back when the strokes have cleared its place */
 .signal-ask-tally span { position: absolute; left: 0; top: 0; font-size: 15px; line-height: 18px; white-space: nowrap; color: var(--quiet); animation: signal-ask-in calc(.35s / var(--speed)) calc(.25s / var(--speed)) backwards; }
 .signal-ask-tally b { font-weight: 600; color: var(--ink); }
 @keyframes signal-ask-in { from { opacity: 0; } }
@@ -350,7 +350,8 @@ document.querySelectorAll('.signal-ask').forEach(root => {
   function edit() { turn++; set('ask'); live.textContent = ''; }
   field.addEventListener('input', () => write());
   field.addEventListener('focus', () => { if (state === 'answer') edit(); }); // the small question is still the field: step into it and it grows back
-  field.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (state === 'ask') ask(); } else if (e.key === 'Escape' && state === 'think') edit(); });
+  field.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (state === 'ask') ask(); } });
+  card.addEventListener('keydown', e => { if (e.key === 'Escape' && state === 'think') edit(); });
   dial.addEventListener('input', () => write());
   go.addEventListener('click', () => {
     if (state === 'ask') return ask();
@@ -369,7 +370,7 @@ document.querySelectorAll('.signal-ask').forEach(root => {
     draw(0);
   }
   total.show('0', true);
-  new ResizeObserver(lay).observe(rule);
+  for (const el of [rule, find('probe')]) new ResizeObserver(lay).observe(el); // the room changed, or the typeface arrived
   lay();
 });
 </script>

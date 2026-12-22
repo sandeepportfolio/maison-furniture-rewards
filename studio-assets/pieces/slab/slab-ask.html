@@ -116,6 +116,7 @@
 .slab-ask-said .slab-ask-words { display: grid; font-size: 17px; line-height: 1.35; }
 .slab-ask-said .slab-ask-words:first-child { margin-bottom: .06em; font-size: 34px; line-height: 1.18; letter-spacing: -.035em; text-wrap: balance; }
 .slab-ask-said span { white-space: pre-wrap; }
+.slab-ask-said [inert] { position: absolute; } /* a line that leaves takes no room from the next */
 .slab-ask .slab-ask-copy { position: absolute; right: 0; bottom: 0; width: var(--cut); height: 173px; overflow: clip; }
 
 @container (max-width: 560px) {
@@ -171,7 +172,7 @@ document.querySelectorAll('.slab-ask').forEach(root => {
   // The sample question and its answer. The more effort, the more steps, and the more of the answer.
   const data = {
     question: 'Which day sells best, and by how much?',
-    file: 'December sales.csv',
+    file: 'Daily sales.csv',
     efforts: ['Quick', 'Steady', 'Deep'],
     effort: 1,
     steps: ['Reading the file', 'Comparing 60 days', 'Checking every week'],
@@ -208,7 +209,7 @@ document.querySelectorAll('.slab-ask').forEach(root => {
   function wake(now) {
     speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
     if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
-    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+    else if (!frame && root.isConnected) { last = performance.now(); frame = requestAnimationFrame(run); }
   }
   function run(now) {
     const dt = Math.min(.034, (now - last) / 1000) * speed;
@@ -265,7 +266,7 @@ document.querySelectorAll('.slab-ask').forEach(root => {
 
     // The window opens from Ask to the whole block, with a seam around it.
     const g = grow.x / 100, x = narrow ? 0 : (W - 186) * (1 - g), y = (H - 64) * (1 - g), round = INNER + (OUTER - INNER) * clamp(g * 4, 0, 1);
-    $('page').style.visibility = g > 0 ? '' : 'hidden';
+    $('page').style.visibility = g > 0 || state !== 'write' ? '' : 'hidden'; // hidden, it could not keep the focus
     clip($('page'), `inset(${y}px 0 0 ${x}px round ${round}px ${narrow ? round : INNER}px 0 0)`);
     clip($('view'), g > 0 ? `path("M0 0H${W}V${y - SEAM}H${x - SEAM}V${H}H0Z")` : 'none');
   }
@@ -378,13 +379,17 @@ document.querySelectorAll('.slab-ask').forEach(root => {
   });
   on($('send'), 'click', ask);
   on($('again'), 'click', back);
-  on($('file'), 'click', () => { file = ''; $('pick').value = ''; update(); });
+  on($('file'), 'click', () => {
+    const had = document.activeElement === $('file');
+    file = $('pick').value = '';
+    update();
+    if (had) $('add').focus({ preventScroll: true });
+  });
   on($('add'), 'click', () => $('pick').click());
   on($('pick'), 'change', () => { file = $('pick').files[0]?.name || file; update(); });
-  on($('copy'), 'click', () => {
-    const label = $('copy').firstElementChild;
-    navigator.clipboard?.writeText(answer).catch(() => {});
-    words(label, 'Copied');
+  on($('copy'), 'click', async () => {
+    const label = $('copy').firstElementChild, done = await navigator.clipboard?.writeText(answer).then(() => true, () => false);
+    words(label, done ? 'Copied' : 'Not copied');
     setTimeout(() => words(label, 'Copy'), 1600);
   });
 
