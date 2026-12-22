@@ -1,0 +1,475 @@
+<!--
+{
+  "name": "Slab sales chart",
+  "about": "A sales chart cut out of one solid block, with a big total, four ranges and a column you can run along.",
+  "motion": "A marker cuts through the columns like a knife, the digits turn, and a new range splits the columns it has into more or closes them into fewer.",
+  "notes": [
+    "The figures are in the data object at the top of the script. Every total, percentage and date is worked out from them.",
+    "It sends a change event with the range, label, value and total when the range or the chosen column changes.",
+    "Run the mouse or a finger along the columns, or use the arrow keys. Pressing the range again goes back to its total."
+  ],
+  "tags": ["sales chart", "bar chart", "column chart", "analytics", "dashboard", "revenue", "date range"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 600],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Chosen", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Value", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "drag": ".slab-sales-plot", "by": [-330, 0], "ms": 1700, "then": 900 },
+    { "press": ".slab-sales-range:nth-child(3)", "then": 1900 },
+    { "drag": ".slab-sales-plot", "by": [-120, 0], "ms": 1400, "then": 800 },
+    { "press": ".slab-sales-range:nth-child(4)", "then": 2000 },
+    { "press": ".slab-sales-range:nth-child(1)", "then": 1900 },
+    { "press": ".slab-sales-range:nth-child(2)", "then": 1700 }
+  ] }
+}
+-->
+<style>
+.slab-sales {
+  --c1: #130D0B;
+  --c2: #FFFFFF;
+  --surface: #FF4C1F;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-sales *, .slab-sales *::before { box-sizing: border-box; margin: 0; }
+.slab-sales-block { position: relative; height: 580px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-sales-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-sales-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+
+/* The total */
+.slab-sales-total { position: absolute; left: 0; top: 0; width: calc(100% - 175px); height: 240px; padding: 27px 30px; border-radius: 32px 6px 6px 6px; overflow: clip; }
+.slab-sales-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-sales-words span { grid-area: 1 / 1; white-space: nowrap; }
+.slab-sales-figure {
+  position: absolute; left: 30px; right: 30px; top: 53px; height: 1.1em; margin-left: -.035em;
+  font-size: 118px; font-weight: 720; font-stretch: 112%; line-height: 1.1; letter-spacing: 0;
+  transform-origin: 0 50%; transition: transform calc(.5s / var(--speed)) var(--spring);
+}
+.slab-sales-slot { position: absolute; left: 0; top: 0; height: 1.1em; font-style: normal; transition: transform calc(.44s / var(--speed)) var(--spring), opacity calc(.2s / var(--speed)); }
+.slab-sales-slot.is-digit { clip-path: inset(0 -.1em); }
+.slab-sales-slot.is-digit::before { content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; display: block; white-space: pre; transform: translateY(calc(var(--digit, 0) * -1.1em)); transition: transform calc(.56s / var(--speed)) var(--spring); }
+.slab-sales-probe { position: absolute; width: max-content; visibility: hidden; font-size: 200px; }
+.slab-sales-probe i { display: inline-block; font-style: normal; }
+.slab-sales-compare { position: absolute; left: 30px; bottom: 27px; display: flex; align-items: center; gap: 10px; }
+.slab-sales-arrow { width: 14px; height: 14px; fill: currentColor; transition: transform calc(.4s / var(--speed)) var(--spring); }
+
+/* The ranges. Each is a slab whose edges the script moves; ::before is the sheet it is cut from. */
+.slab-sales-range {
+  position: absolute; padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation;
+  transition: color calc(.09s / var(--speed)), --slab-sales-open calc(.4s / var(--speed)) var(--spring);
+}
+.slab-sales-range::before { content: ""; position: absolute; inset: -200px; z-index: -1; background: var(--fill); transition: background-color calc(.09s / var(--speed)); }
+.slab-sales-range[aria-checked=true] { --fill: var(--c1); }
+.slab-sales-range span { position: absolute; inset: 0; }
+.slab-sales-range b, .slab-sales-range i { position: absolute; left: 22px; top: calc(50% + 10px); font-style: normal; white-space: nowrap; }
+.slab-sales-range b { top: calc(50% - 17px); font-size: 30px; font-weight: 650; line-height: 34px; letter-spacing: -.034em; transform: scale(.567); transform-origin: 0 50%; transition: transform calc(.4s / var(--speed)) var(--spring); }
+.slab-sales-range i { opacity: 0; transition: opacity calc(.1s / var(--speed)); }
+.slab-sales-range[aria-checked=true] b { transform: translateY(-10px); }
+.slab-sales-range[aria-checked=true] i { opacity: 1; transition-delay: calc(.1s / var(--speed)); }
+
+/* Corners open under the pointer, and all the way when pressed. */
+@property --slab-sales-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@media (hover: hover) { .slab-sales-range:hover { --slab-sales-open: 16px; } }
+.slab-sales-range:active { --slab-sales-open: 32px; }
+.slab-sales-range:focus-visible, .slab-sales-plot:focus-visible .slab-sales-marker { outline: 3px solid; outline-offset: -7px; }
+
+/* The columns are drawn twice, in the slab color and in the chosen color. The second drawing shows
+   only between the edges of the marker, so the color changes exactly at the cut. */
+.slab-sales-plot { position: absolute; left: 0; right: 0; bottom: 0; height: 337px; background: none; touch-action: pan-y; cursor: ew-resize; outline: 0; }
+.slab-sales-plot svg, .slab-sales-over { position: absolute; inset: 0; width: 100%; height: 100%; }
+.slab-sales-top { fill: var(--surface); }
+.slab-sales-bar { fill: oklch(from color-mix(in oklab, currentColor 27%, var(--surface)) l calc(c * 1.12) h); }
+.slab-sales-over .slab-sales-top { fill: var(--c2); }
+.slab-sales-over .slab-sales-bar { fill: var(--c1); }
+.slab-sales-tick, .slab-sales-marker, .slab-sales-value { position: absolute; left: 0; bottom: 0; line-height: 54px; white-space: nowrap; background: none; }
+.slab-sales-tick { translate: -50%; }
+.slab-sales-marker, .slab-sales-value { text-align: center; }
+.slab-sales-marker { --fill: var(--c1); border-radius: 27px; }
+.slab-sales-value { --fill: var(--c2); top: 0; }
+
+@container (max-width: 560px) {
+  .slab-sales-block { height: 600px; }
+  .slab-sales-total { width: 100%; height: 186px; padding: 22px 24px; border-radius: 32px 32px 6px 6px; }
+  .slab-sales-figure { left: 24px; right: 24px; top: 43px; font-size: 84px; }
+  .slab-sales-compare { left: 24px; bottom: 22px; }
+  .slab-sales-plot { height: 345px; }
+  .slab-sales-range span { display: grid; justify-items: center; }
+  .slab-sales-range b, .slab-sales-range i { left: auto; top: calc(50% + 5px); }
+  .slab-sales-range b { top: calc(50% - 17px); font-size: 23px; transform: scale(.74); transform-origin: 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slab-sales *, .slab-sales *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-sales">
+  <div class="slab-sales-block">
+    <div class="slab-sales-total slab-sales-paint">
+      <p class="slab-sales-quiet"><span class="slab-sales-words slab-sales-title"></span></p>
+      <p class="slab-sales-figure" role="img"><span class="slab-sales-probe"></span></p>
+      <p class="slab-sales-compare">
+        <svg class="slab-sales-arrow" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1 14 13H0z"/></svg>
+        <span class="slab-sales-words slab-sales-than"></span>
+      </p>
+    </div>
+    <div class="slab-sales-ranges" role="radiogroup" aria-label="Range"></div>
+    <div class="slab-sales-plot slab-sales-paint" role="slider" tabindex="0" aria-label="Sales by date">
+      <svg aria-hidden="true"><path class="slab-sales-top"/><path class="slab-sales-bar"/></svg>
+      <div class="slab-sales-ticks" aria-hidden="true"></div>
+      <div class="slab-sales-over" aria-hidden="true">
+        <svg><path class="slab-sales-top"/><path class="slab-sales-bar"/></svg>
+        <span class="slab-sales-value slab-sales-paint"></span>
+        <span class="slab-sales-marker slab-sales-paint"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-sales').forEach(root => {
+  // Replace these with your own figures. Everything else is worked out from them.
+  const data = {
+    today: '2026-12-21',
+    days: [ // 60 days, the last one is today
+      1583, 1586, 1386, 646, 723, 817, 977, 1565, 1545, 1093, 654, 615, 873, 963, 1478, 1538, 1289, 708, 662, 858,
+      961, 1221, 1401, 1256, 710, 586, 690, 1011, 1326, 1602, 1026, 708, 636, 688, 840, 1139, 1649, 1397, 824, 895,
+      874, 1156, 1613, 1666, 1461, 787, 847, 1012, 1303, 1759, 1668, 1217, 836, 920, 1027, 1165, 1781, 1925, 1511, 747
+    ],
+    opens: 7, // the first hour below is 7 in the morning
+    hours: [8, 15, 36, 55, 31, 57, 51, 57, 46, 25, 49, 46, 93, 110, 43, 25],
+    months: [27906, 26886, 33133, 36621, 41597, 42108, 44640, 43140, 36788, 36781, 30402], // finished months
+    monthsBefore: [24016, 23729, 29738, 31420, 37731, 37608, 40305, 38273, 33563, 30086, 27453, 24388] // last year, up to this date
+  };
+
+  const SEAM = 3, OUTER = 32, INNER = 6, AXIS = 54;
+  const $ = name => root.querySelector('.slab-sales-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name;
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const sum = list => list.reduce((a, b) => a + b, 0);
+  const money = n => '$' + Math.round(n).toLocaleString('en-US');
+
+  // ---- The four ranges ----
+  const today = new Date(data.today), year = today.getUTCFullYear();
+  const ago = n => new Date(today - n * 864e5);
+  const say = (date, options) => date.toLocaleDateString('en-GB', { timeZone: 'UTC', ...options }).replace(',', '');
+  const names = date => ({
+    short: say(date, { weekday: 'short', day: 'numeric', month: 'short' }), // Sat 19 Dec
+    long: say(date, { weekday: 'long', day: 'numeric', month: 'long' })
+  });
+  const thisMonth = names(today).short.split(' ')[2];
+  const hour = h => (h % 12 || 12) + (h % 24 < 12 ? ' am' : ' pm');
+  const lastDays = (name, n) => ({
+    name, title: `Sales, last ${n} days`, than: `the ${n} days before`, before: sum(data.days.slice(-2 * n, -n)),
+    period: `${names(ago(n - 1)).short.slice(4).replace(thisMonth, '')} to ${names(today).short.slice(4)}`,
+    columns: data.days.slice(-n).map((value, i) => {
+      const name = names(ago(n - 1 - i)), [weekday, date] = name.long.split(' ');
+      return { ...name, value, before: data.days.at(i - n - 7), than: `the ${weekday} before`, tick: n > 7 ? date : weekday.slice(0, 3) };
+    })
+  });
+  const ranges = [{
+    name: 'Day', title: 'Sales today', than: `last ${names(today).long.split(' ')[0]}`, before: data.days.at(-8), period: names(today).short,
+    columns: data.hours.map((value, i) => {
+      const short = hour(data.opens + i);
+      return { value, tick: short, short, long: `Today, ${short} to ${hour(data.opens + i + 1)}` };
+    })
+  }, lastDays('Week', 7), lastDays('Month', 30), {
+    name: 'Year', title: `Sales in ${year}`, than: `${year - 1} by now`, before: sum(data.monthsBefore), period: `${year} so far`,
+    columns: [...data.months, sum(data.days.slice(-today.getUTCDate()))].map((value, m) => {
+      const short = say(new Date(Date.UTC(year, m)), { month: 'long' });
+      return { value, before: data.monthsBefore[m], than: `${short} ${year - 1}`, tick: short.slice(0, 3), short, long: `${short} ${year}` };
+    })
+  }];
+  for (const r of ranges) {
+    r.total = sum(r.columns.map(c => c.value));
+    r.most = Math.max(...r.columns.map(c => c.value));
+    r.best = r.columns.findIndex(c => c.value === r.most);
+  }
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  // ---- Words that roll up one line, and a figure whose digits turn ----
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+  const figure = $('figure'), probe = $('probe'), widths = {}, slots = new Map();
+  for (const c of '0123456789$,') add(probe, 'i', '', c);
+  function count(text) {
+    for (const i of probe.children) widths[i.textContent] = i.offsetWidth / 200 - .028;
+    let x = 0;
+    const place = new Map([...text].map((c, i) => [i ? text.length - i : '$', c])); // counted from the right, so thousands stay thousands
+    for (const [key, slot] of slots) if (!place.has(key)) {
+      slots.delete(key);
+      slot.style.opacity = 0;
+      setTimeout(() => slot.remove(), 300 / speed);
+    }
+    for (const [key, c] of place) {
+      const digit = c >= '0', at = `transform: translateX(${x}em)`;
+      if (!slots.has(key)) {
+        const slot = add(figure, 'i', digit ? 'slab-sales-slot is-digit' : 'slab-sales-slot', digit ? '' : c);
+        slot.style.cssText = `${at}; opacity: 0`;
+        slot.offsetWidth; // draw it here once, so that it moves from here
+        slots.set(key, slot);
+      }
+      slots.get(key).style.cssText = `${at}; --digit: ${c}`;
+      x += widths[c];
+    }
+    figure.setAttribute('aria-label', text);
+    if (x) figure.style.transform = `scale(${Math.min(1.08, figure.clientWidth / x / parseFloat(getComputedStyle(figure).fontSize))})`;
+  }
+
+  // ---- The range buttons. A slab is four edges and four corners, each on a spring. ----
+  const buttons = ranges.map((r, i) => {
+    const el = add($('ranges'), 'button', 'slab-sales-range slab-sales-paint'), inner = add(el, 'span');
+    el.type = 'button';
+    el.setAttribute('role', 'radio');
+    el.addEventListener('click', () => { show(i); send(); });
+    add(inner, 'b', '', r.name);
+    add(inner, 'i', 'slab-sales-quiet', r.period);
+    return { el, inner, edges: [0, 0, 0, 0].map(() => spring()), corners: [0, 0, 0, 0].map(() => spring(INNER, 420, 1)) };
+  });
+  function cut(slab, x, y, w, h, corners) {
+    slab.box = [x, y, x + w, y + h];
+    slab.edges.forEach((s, i) => { s.to = slab.box[i]; });
+    slab.corners.forEach((s, i) => { s.to = corners[i]; });
+    slab.el.style.cssText = `left: ${x}px; top: ${y}px; width: ${w}px; height: ${h}px; border-radius: ${corners.join('px ')}px`;
+  }
+  /** The element already sits where it will end up. The clip shows where its edges are now, and its words follow. */
+  function drawSlab({ el, inner, edges, corners, box }) {
+    const [l, t, r, b] = edges.map((s, i) => s.x - box[i]);
+    el.style.clipPath = `inset(${t}px ${-r}px ${-b}px ${l}px round ${corners.map(c => `max(${c.x}px, var(--slab-sales-open))`).join(' ')})`;
+    inner.style.transform = `translate(${(l + r) / 2}px, ${(t + b) / 2}px)`;
+  }
+  function placeRanges() {
+    let at = 0;
+    buttons.forEach((slab, i) => {
+      const on = i === range, corners = on ? even(OUTER) : [INNER, i || narrow() ? INNER : OUTER, INNER, INNER];
+      const size = narrow() ? on ? 146 : (W - 146 - 3 * SEAM) / 3 : on ? 93 : 46;
+      if (narrow()) cut(slab, at, 189, size, 63, corners); else cut(slab, W - 172, at, 172, size, corners);
+      at += size + SEAM;
+      slab.el.setAttribute('aria-checked', on);
+      slab.el.tabIndex = on ? 0 : -1;
+    });
+  }
+
+  // ---- The columns ----
+  const plot = $('plot'), over = $('over'), ticks = $('ticks'), marker = $('marker'), value = $('value'), paths = plot.querySelectorAll('path');
+  const from = spring(0, 430, .84), to = spring(0, 430, .84), high = spring(0, 300, .84); // the marker's two edges, and the top of its column
+  let range = 1, pick = ranges[1].best, reading = false, pieces = [], places = [], W = 0, H = 0;
+  const narrow = () => W <= 560, even = n => [n, n, n, n];
+  const springs = () => [from, to, high, ...buttons.flatMap(b => [...b.edges, ...b.corners]), ...pieces.flat()];
+
+  /** Left, right and top of every column. The chosen one is as wide as the marker under it. */
+  function plan() {
+    const { columns, most, label } = ranges[range], n = columns.length, seam = narrow() && n > 20 ? 2 : SEAM;
+    const free = W - (n - 1) * seam, wide = Math.max(label, free / n * 1.42), other = (free - wide) / (n - 1);
+    let x = 0;
+    return columns.map((c, i) => {
+      const w = i === pick ? wide : other;
+      x += w + seam;
+      return [x - w - seam, x - seam, H - Math.max(12, c.value / most * H * .8)];
+    });
+  }
+  const pieceAt = ([l, r, y]) => [spring(l, 380, .84), spring(r, 380, .84), spring(y, 240, .74)];
+  /** Piece i of n belongs to one of m columns: which one, and from where to where in it. */
+  function share(i, n, m) {
+    const home = i => Math.floor((i + .5) / n * m), mine = [...Array(n).keys()].filter(j => home(j) === home(i)), k = i - mine[0];
+    return [home(i), k / mine.length, (k + 1) / mine.length];
+  }
+  /** Send every piece to its column. One column can be cut into many, and many can close up into one. */
+  function aim(now) {
+    places = plan();
+    const n = places.length, old = pieces;
+    if (!old.length) pieces = places.map(pieceAt);
+    else if (old.length < n) pieces = places.map((_, i) => {
+      const [home, p, q] = share(i, n, old.length), [l, r, y] = old[home], w = r.x - l.x;
+      return pieceAt([l.x + p * w, l.x + q * w, y.x]);
+    });
+    pieces.forEach(([l, r, y], i) => {
+      const [home, p, q] = share(i, pieces.length, n), [a, b, top] = places[home];
+      l.to = a + p * (b - a);
+      r.to = a + q * (b - a);
+      y.to = top;
+    });
+    const forward = places[pick][0] > from.x;
+    [from.to, to.to, high.to] = places[pick];
+    [from.k, to.k] = forward ? [430, 820] : [820, 430]; // the edge in front is the quick one
+    wake(now);
+  }
+  /** A rectangle with four corners, as a path. */
+  function rect(l, t, r, b, corners) {
+    if (r - l < 1 || b - t < 1) return '';
+    const [p, q, s, u] = corners.map(c => Math.min(c, (r - l) / 2, (b - t) / 2));
+    return `M${l + p} ${t}H${r - q}a${q} ${q} 0 0 1 ${q} ${q}V${b - s}a${s} ${s} 0 0 1 ${-s} ${s}H${l + u}a${u} ${u} 0 0 1 ${-u} ${-u}V${t + p}a${p} ${p} 0 0 1 ${p} ${-p}Z`;
+  }
+  function draw() {
+    buttons.forEach(drawSlab);
+    const closed = pieces.length > places.length && pieces.every(([l, , y]) => Math.abs(l.x - l.to) + Math.abs(y.x - y.to) < 1);
+    if (closed) pieces = places.map(pieceAt);
+    let tops = '', bars = '';
+    for (const [l, r, y] of pieces) {
+      const round = even(Math.min(INNER, (r.x - l.x) / 3));
+      tops += rect(l.x, 0, r.x, y.x - SEAM, round);
+      bars += rect(l.x, y.x, r.x, H, round);
+    }
+    const a = from.x, b = to.x, y0 = H + SEAM, y1 = y0 + AXIS;
+    const axis = rect(0, y0, a - SEAM, y1, [INNER, INNER, INNER, OUTER]) + rect(b + SEAM, y0, W, y1, [INNER, INNER, OUTER, INNER]);
+    [tops + axis, bars, tops, bars + rect(a, y0, b, y1, even(OUTER))].forEach((d, i) => paths[i].setAttribute('d', d));
+    over.style.clipPath = `inset(0 ${W - b}px 0 ${a}px)`;
+    marker.style.cssText = `width: ${b - a}px; transform: translateX(${a}px)`;
+    value.style.cssText = `width: ${b - a}px; transform: translate(${a}px, ${high.x - 56}px)`;
+    for (const t of ticks.children) {
+      const [l, r] = places[t.at], x = Math.max(24, Math.min(W - 24, (l + r) / 2));
+      t.style.left = `${x}px`;
+      t.style.opacity = Math.max(0, Math.min(1, (Math.abs(x - (a + b) / 2) - (b - a) / 2 - 12) / 8)); // gone before the knife is there
+    }
+  }
+
+  // ---- What it says ----
+  const label = c => narrow() && range === 2 ? c.short.slice(4) : c.short;
+  function tell() {
+    const r = ranges[range], c = r.columns[pick], now = reading ? c : { ...r, value: r.total };
+    const change = Math.round((now.value / now.before - 1) * 100) || 0, more = change > 0 ? 'more' : 'less';
+    words($('title'), reading ? c.long : r.title);
+    count(money(now.value));
+    words($('than'), change ? `${Math.abs(change)}% ${more} than ${now.than}` : now.before ? `The same as ${now.than}` : `${Math.round(now.value / r.total * 100)}% of the day`);
+    $('arrow').style.cssText = change ? `transform: rotate(${change < 0 ? 180 : 0}deg)` : 'display: none';
+    marker.textContent = label(c);
+    value.textContent = money(c.value);
+    const aria = { min: 1, max: r.columns.length, now: pick + 1, text: `${c.long}, ${money(c.value)}` };
+    for (const key in aria) plot.setAttribute('aria-value' + key, aria[key]);
+  }
+  function send() {
+    const r = ranges[range], c = r.columns[pick];
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { range: r.name, label: c.long, value: c.value, total: r.total } }));
+  }
+  function show(i, now) {
+    const r = ranges[range = i], n = r.columns.length;
+    pick = r.best;
+    reading = false;
+    ticks.textContent = '';
+    const every = n > 20 ? narrow() ? 7 : 4 : n > 12 || n > 7 && narrow() ? 3 : 1;
+    r.columns.forEach((c, at) => {
+      if (every === 1 || at % every === 1) add(ticks, 'span', 'slab-sales-tick slab-sales-quiet', c.tick).at = at;
+    });
+    marker.style.width = '';
+    r.label = Math.max(...r.columns.map(c => { marker.textContent = label(c); return marker.offsetWidth; })) + (narrow() ? 26 : 38); // room for the longest one
+    placeRanges();
+    tell();
+    aim(now);
+  }
+  function read(i) {
+    i = Math.max(0, Math.min(ranges[range].columns.length - 1, i));
+    if (reading && i === pick) return;
+    pick = i;
+    reading = true;
+    tell();
+    aim();
+    send();
+  }
+  function total() {
+    reading = false;
+    tell();
+  }
+
+  // ---- Mouse, touch and keyboard ----
+  const at = e => { const b = plot.getBoundingClientRect(); return Math.floor((e.clientX - b.left) / b.width * ranges[range].columns.length); };
+  plot.addEventListener('pointerdown', e => {
+    try { plot.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
+    read(at(e));
+  });
+  plot.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) read(at(e)); });
+  plot.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') total(); });
+  plot.addEventListener('blur', total);
+  plot.addEventListener('keydown', e => {
+    const go = { ArrowLeft: pick - 1, ArrowDown: pick - 1, ArrowRight: pick + 1, ArrowUp: pick + 1, Home: 0, End: 99 }[e.key];
+    if (go !== undefined) { e.preventDefault(); read(go); }
+  });
+  $('ranges').addEventListener('keydown', e => {
+    const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: 3, ArrowLeft: 3 }[e.key], next = by && buttons[(range + by) % 4].el;
+    if (!next) return;
+    e.preventDefault();
+    next.focus();
+    next.click();
+  });
+
+  // Lay it out again when the width changes, and when the typeface arrives and every word has a new width.
+  const lay = () => {
+    const held = [pick, reading];
+    W = plot.clientWidth;
+    H = plot.clientHeight - AXIS - SEAM;
+    pieces = [];
+    show(range, true);
+    [pick, reading] = held;
+    tell();
+    aim(true);
+  };
+  lay();
+  for (const el of [plot, probe]) new ResizeObserver(lay).observe(el);
+});
+</script>

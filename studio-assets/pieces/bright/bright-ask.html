@@ -1,0 +1,326 @@
+<!--
+{
+  "name": "Bright ask box",
+  "about": "Type a question, choose how hard to think, and send. The card shows each step of the work and then the answer.",
+  "motion": "The send button floods the whole card and your words turn over at its edge, each step gives way to the next, and the color drains back into the button to uncover the answer.",
+  "notes": [
+    "Put your own model in `answer`, at the top of the script. It gets the question and the steps, calls `begin(i)` as each step starts, and returns the words to show.",
+    "Quick, Think and Deep run one, two or three steps. Name them in `steps`. The square stops the work and gives the question back.",
+    "It sends `change` with { question, depth, state, answer }. The state is `working`, `answered` or `asking`."
+  ],
+  "tags": ["ai", "prompt box", "chat input", "ask", "assistant", "search", "progress"],
+  "size": "w",
+  "frame": [700, 240],
+  "phone": [358, 280],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Start", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Last step", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-depth='3'] input", "then": 700 },
+      { "press": ".bright-ask-go", "then": 6400 },
+      { "press": ".bright-ask-go", "then": 900 },
+      { "press": "[data-depth='2'] input", "then": 1200 }
+    ]
+  }
+}
+-->
+<style>
+.bright-ask {
+  --c1: #1a2bff;
+  --c2: #8a12e8;
+  --surface: #ffb5d6;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --soft: oklab(from var(--surface) calc(l + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
+
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden; /* parts that wait outside the card add nothing to the page */
+  max-width: 700px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.bright-ask-card {
+  --at: 0; /* 0 is just sent, 1 is answered */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  --on: color(from var(--accent) var(--words));
+  /* A fill on the hot color steps away from its words: darker under white, lighter under black. */
+  --dim: calc(1.4 - .8 * var(--lit));
+  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim)) calc(y * var(--dim)) calc(z * var(--dim)));
+  position: relative;
+  height: 240px;
+  margin: 0;
+  border-radius: 44px;
+  clip-path: inset(0 round 44px);
+  background: var(--surface);
+  color: var(--ink);
+}
+.bright-ask-page, .bright-ask-flood { position: absolute; inset: 0; }
+.bright-ask-words {
+  display: block;
+  position: absolute;
+  box-sizing: border-box;
+  left: 30px;
+  right: 30px;
+  top: 24px;
+  width: calc(100% - 60px);
+  height: 100px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: none;
+  color: inherit;
+  font: 700 44px/1.08 "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.04em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  resize: none;
+  outline: 0;
+  caret-color: var(--c1);
+}
+.bright-ask-words::placeholder { color: var(--mute); opacity: 1; }
+.bright-ask-words::selection { background: var(--ink); color: var(--surface); }
+.bright-ask-card:has(textarea:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
+.bright-ask-asked { position: absolute; left: 31px; right: 31px; top: 26px; margin: 0; overflow: hidden; color: var(--mute); white-space: nowrap; text-overflow: ellipsis; }
+.bright-ask-asked + .bright-ask-words { top: 52px; height: 98px; }
+.bright-ask button { margin: 0; border: 0; padding: 0; font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+/* How hard to think. The words are drawn twice and the second set is cut to the pill. */
+.bright-ask-depth { position: absolute; left: 16px; bottom: 16px; display: flex; height: 56px; padding: 0 6px; border-radius: 28px; background: var(--soft); color: color(from var(--soft) var(--words)); font-weight: 700; }
+.bright-ask-depth label, .bright-ask-depth span { position: relative; flex: 1 0 auto; display: grid; place-items: center; padding: 0 18px; border-radius: 22px; }
+.bright-ask-depth label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-ask-depth input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bright-ask-pill { position: absolute; inset: 0; display: flex; padding: inherit; background: var(--ink); color: var(--surface); pointer-events: none; }
+.bright-ask .bright-ask-copy { position: absolute; left: 16px; bottom: 16px; height: 56px; padding: 0 26px; border-radius: 28px; background: var(--soft); color: color(from var(--soft) var(--words)); font-weight: 700; transition: scale calc(.18s / var(--speed)); }
+
+/* The flood lies over everything, cut to a circle. At rest that circle is the send button. */
+.bright-ask-flood { background: var(--accent); color: var(--on); }
+.bright-ask-step { position: absolute; left: 16px; bottom: 16px; width: calc(100% - 96px); height: 56px; overflow: hidden; background: var(--well); color: color(from var(--well) var(--words)); }
+.bright-ask-step div { position: absolute; inset: 0; }
+.bright-ask-done { background: var(--on); color: var(--accent); }
+.bright-ask-step p { margin: 0; height: 56px; display: flex; align-items: center; font-weight: 700; white-space: nowrap; }
+.bright-ask-step p + p { padding-left: 22px; }
+.bright-ask-step p:last-child { padding-left: 0; }
+.bright-ask-step p:not(:nth-child(2)) { width: var(--dot); justify-content: center; }
+.bright-ask-step i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.bright-ask svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.bright-ask .bright-ask-go { position: absolute; right: 16px; bottom: 16px; width: 56px; height: 56px; border-radius: 28px; background: none; color: inherit; transition: scale calc(.18s / var(--speed)); }
+.bright-ask-icons { position: absolute; inset: 0; overflow: hidden; }
+.bright-ask-icons svg { padding: 16px; }
+.bright-ask-stop { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 18px; background: var(--on); color: var(--accent); }
+.bright-ask-stop i { width: 18px; height: 18px; border-radius: 5px; background: currentColor; }
+.bright-ask-go:active, .bright-ask-copy:active { scale: .92; }
+.bright-ask button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-ask .bright-ask-go:focus-visible { outline-color: currentColor; outline-offset: -5px; }
+.bright-ask .bright-ask-go[aria-label="Stop"] { border-radius: 18px; outline-offset: 3px; }
+.bright-ask-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@container (max-width: 560px) {
+  .bright-ask-card { height: 280px; border-radius: 40px; clip-path: inset(0 round 40px); }
+  .bright-ask-words { left: 22px; right: 22px; top: 22px; width: calc(100% - 44px); height: 136px; font-size: 34px; }
+  .bright-ask-asked { left: 23px; right: 23px; top: 22px; font-size: 16px; }
+  .bright-ask-asked + .bright-ask-words { top: 46px; height: 134px; }
+  .bright-ask-depth { right: 80px; }
+  .bright-ask-depth label, .bright-ask-depth span { padding: 0 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .bright-ask button { transition: none; } }
+</style>
+
+<section class="bright-ask" aria-label="Ask a question">
+  <form class="bright-ask-card">
+    <div class="bright-ask-page">
+      <textarea class="bright-ask-words" maxlength="160" placeholder="Ask anything" aria-label="Your question">What sold out first last weekend, and when?</textarea>
+      <div class="bright-ask-depth" role="radiogroup" aria-label="How hard to think"></div>
+    </div>
+    <div class="bright-ask-page" inert>
+      <p class="bright-ask-asked"></p>
+      <div class="bright-ask-words"></div>
+      <button class="bright-ask-copy" type="button">Copy</button>
+    </div>
+    <div class="bright-ask-flood">
+      <div class="bright-ask-words" aria-hidden="true"></div>
+      <div class="bright-ask-steps" aria-hidden="true"></div>
+      <button class="bright-ask-go" type="button" aria-label="Send">
+        <span class="bright-ask-icons">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4.5M5 11.5l7-7 7 7"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15"/></svg>
+        </span>
+        <span class="bright-ask-stop"><i></i></span>
+      </button>
+    </div>
+    <output class="bright-ask-heard"></output>
+  </form>
+</section>
+
+<script>
+document.querySelectorAll('.bright-ask').forEach((root, copy) => {
+  // Your steps, and your model. Call begin(i) as each step starts and return the words to show.
+  const steps = ['Reading orders', 'Finding patterns', 'Checking dates'];
+  const known = { 'What sold out first last weekend, and when?': ['Sourdough,', 'gone by 9:40.', 'Bake 30 more this Saturday.'] };
+  async function answer(question, steps, begin) {
+    for (let i = 0; i < steps.length; i++) { begin(i); await new Promise(next => setTimeout(next, 1300 / speed)); }
+    const words = known[question]?.slice(0, steps.length).join(' ').replace(/,$/, '.');
+    return words || 'I only know the bakery so far. Connect your own model and I can answer this.';
+  }
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-ask-' + name), px = n => n.toFixed(2) + 'px';
+  const card = $('card'), flood = $('flood'), button = $('go'), copyButton = $('copy'), choice = $('depth');
+  const [asking, answered] = root.querySelectorAll('.bright-ask-page'), [field, reply, echo] = root.querySelectorAll('.bright-ask-words');
+  const cover = spring(0), stop = spring(0), page = spring(0), icon = spring(0), at = spring(0), pillLeft = spring(0), pillRight = spring(0);
+  let state = 'asking', depth = 2, run = 0, W = 0, H = 0;
+
+  // How hard to think.
+  const names = ['Quick', 'Think', 'Deep'];
+  choice.innerHTML = names.map((name, i) => `<label data-depth="${i + 1}"><input type="radio" name="bright-ask-${copy}" value="${i + 1}"${i + 1 === depth ? ' checked' : ''}>${name}</label>`).join('') +
+    `<div class="bright-ask-pill" aria-hidden="true">${names.map(name => `<span>${name}</span>`).join('')}</div>`;
+  const pill = $('pill');
+  // The front edge is quicker than the back one, so the pill stretches toward its goal.
+  function slide(now) {
+    const label = choice.children[depth - 1], left = label.offsetLeft, right = left + label.offsetWidth, on = left > pillLeft.to;
+    if (now) { put(pillLeft, left); put(pillRight, right); return; }
+    go(pillLeft, left, on ? .34 : .22, on ? .14 : .06); go(pillRight, right, on ? .22 : .34, on ? .06 : .14);
+  }
+  choice.addEventListener('change', event => { event.stopPropagation(); depth = +event.target.value; slide(); });
+
+  // The steps. Each one is a pill with three lines behind its window: a dot, its name, a tick.
+  let pills = [];
+  function makeSteps() {
+    pills.forEach(each => { each.el.remove(); for (const key of ['x', 'w', 'turn', 'fill']) springs.delete(each[key]); });
+    pills = steps.slice(0, depth).map((name, i) => {
+      const el = document.createElement('div'), lines = `<div><p><i></i></p><p>${name}</p><p><svg viewBox="0 0 24 24"><path d="M5.5 12.5l4.5 4.5L19 7.5"/></svg></p></div>`;
+      el.className = 'bright-ask-step';
+      el.innerHTML = `${lines}<div class="bright-ask-done">${lines}</div>`;
+      $('steps').append(el);
+      return { el, done: el.lastChild, lines: [el.firstChild, el.lastChild.firstChild], x: spring(0), w: spring(0), turn: spring(0), fill: spring(0) };
+    });
+  }
+  /** The step at work takes the room and the others give way. */
+  function arrange(now, move = go) {
+    const small = W < 480, dot = small ? 40 : 56, gap = small ? 6 : 8, wide = W - 96 - (pills.length - 1) * (dot + gap);
+    card.style.setProperty('--dot', dot + 'px');
+    pills.forEach((each, i) => {
+      move(each.x, i * (dot + gap) + (i > now ? wide - dot : 0), .42, .1); move(each.w, i === now ? wide : dot, .42, .1);
+      move(each.turn, i < now ? 2 : i === now ? 1 : 0, .4, .1);
+      move(each.fill, i < now ? 1 : i === now ? .94 : 0, i < now ? .2 : 1.9, 0, i === now && move === go ? .15 : 0);
+    });
+  }
+
+  /** The largest size at which the words fit in their place. */
+  function fit(el) {
+    for (const size of W < 480 ? [34, 28, 22, 19] : [44, 34, 26, 22]) { el.style.fontSize = size + 'px'; if (el.scrollHeight <= el.clientHeight + 4) break; }
+  }
+  function become(next, words = '') {
+    const here = root.matches(':focus-within');
+    state = next;
+    const busy = state === 'working', told = state === 'answered';
+    asking.inert = busy || told; answered.inert = !told;
+    button.setAttribute('aria-label', busy ? 'Stop' : told ? 'Ask something else' : 'Send');
+    $('heard').textContent = words;
+    if (here && state === 'asking') field.focus({ preventScroll: true }); else if (here) button.focus({ preventScroll: true });
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { question: field.value.trim(), depth, state, answer: told ? words : '' } }));
+  }
+  async function send() {
+    const question = field.value.trim(), mine = ++run;
+    if (!question) { field.focus(); return; }
+    echo.textContent = field.value; echo.style.fontSize = field.style.fontSize;
+    makeSteps(); arrange(0, put); pills[0].fill.x = 0;
+    put(at, 0); go(cover, 1, .7, 0); go(stop, 1, .34, .2, .16); become('working');
+    const words = await answer(question, steps.slice(0, depth), i => {
+      if (mine !== run) return;
+      arrange(i); go(at, i / depth, .8, 0); $('heard').textContent = steps[i];
+    });
+    if (mine !== run || !root.isConnected) return;
+    arrange(depth); go(at, 1, .5, 0);
+    $('asked').textContent = question; reply.textContent = words; fit(reply);
+    // Under the full cover the page has already changed. Then the color drains back into the button.
+    put(page, 1); put(icon, 1); copyButton.textContent = 'Copy';
+    go(stop, 0, .26, 0, .3); go(cover, 0, .72, 0, .34); become('answered', words);
+  }
+  button.addEventListener('click', () => {
+    if (state === 'asking') { send(); return; }
+    if (state === 'working') { run++; go(stop, 0, .22, 0); go(cover, 0, .5, 0); } // stop, and give the question back
+    else { go(page, 0, .44, .06); go(icon, 0, .4, .1); go(at, 0, .6, 0); }
+    become('asking');
+  });
+  copyButton.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(reply.textContent); copyButton.textContent = 'Copied'; } catch { copyButton.textContent = 'Press again'; }
+  });
+  card.addEventListener('submit', event => event.preventDefault());
+  field.addEventListener('input', () => fit(field));
+  field.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); send(); } });
+
+  function paint() {
+    card.style.setProperty('--at', Math.min(1, Math.max(0, at.x)).toFixed(3));
+    pill.style.clipPath = `inset(6px ${px(choice.clientWidth - pillRight.x)} 6px ${px(pillLeft.x)} round 22px)`;
+    asking.style.transform = `translateY(${px(-page.x * H)})`; answered.style.transform = `translateY(${px((1 - page.x) * H)})`;
+    flood.style.clipPath = `circle(${px(28 + Math.max(0, cover.x) * Math.hypot(W - 44, H - 44))} at ${px(W - 44)} ${px(H - 44)})`;
+    for (const svg of $('icons').children) svg.style.transform = `translateY(${px(-56 * icon.x)})`;
+    $('stop').style.scale = Math.max(0, stop.x).toFixed(3);
+    for (const { el, done, lines, x, w, turn, fill } of pills) {
+      const room = W - 96;
+      el.style.transform = `translateX(${px(x.x)})`; el.style.clipPath = `inset(0 ${px(room - w.x)} 0 0 round 28px)`;
+      done.style.clipPath = `inset(0 ${px(room - w.x * fill.x)} 0 0)`;
+      for (const line of lines) line.style.transform = `translateY(${px(-56 * turn.x)})`;
+    }
+  }
+
+  // Start, and measure again when the width or the typeface changes.
+  function measure() {
+    W = card.clientWidth; H = card.clientHeight;
+    slide(true); [field, reply].forEach(fit); echo.style.fontSize = field.style.fontSize;
+    if (pills.length) arrange(pills.findIndex(each => each.turn.to === 1), put);
+    paint();
+  }
+  measure();
+  new ResizeObserver(measure).observe(card);
+  new ResizeObserver(measure).observe(copyButton); // its width follows the typeface
+});
+</script>

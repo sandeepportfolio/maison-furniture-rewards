@@ -81,9 +81,11 @@ const partner = hex => { const [L, C, h] = P.toLch(hex); return P.toHex(L > .78 
 function shared(piece, tint = state.tint) {
   const out = {}, speed = piece.controls.find(P.isSpeed);
   if (tint) {
-    const main = P.mainOf(piece), accent = P.accentOf(piece);
+    const main = P.mainOf(piece), accent = P.accentOf(piece), base = P.baseOf(piece), far = hex => P.gap(tint, hex) >= .2;
     if (main) out[main.var] = tint;
     if (accent && accent !== main) out[accent.var] = partner(tint);
+    // Their color on a card of that same color would hide what is chosen, so the card takes the color that was there.
+    if (base && !far(base.value)) out[base.var] = [main.value, accent && accent.value, '#17171c', '#ffffff'].find(hex => hex && far(hex));
   }
   if (state.pace && speed) out[speed.var] = state.pace;
   return P.clean(piece, out);
@@ -91,6 +93,7 @@ function shared(piece, tint = state.tint) {
 const valuesOf = piece => ({ ...shared(piece), ...P.clean(piece, state.edits[piece.id]) });
 function groundOf(piece) {
   if (state.grounds[piece.id]) return state.grounds[piece.id];
+  if (P.baseOf(piece)) return piece.ground.toLowerCase(); // a kit piece is a card, so its color never touches the ground
   // A brand color the same as the ground would hide the piece, so move the ground. Light stays
   // light and dark stays dark, because the words in a piece were chosen for one or the other.
   if (state.tint && !piece.fill && P.gap(state.tint, piece.ground) < .2) {
@@ -717,7 +720,8 @@ function openPop(word) {
   const key = word.dataset.w, piece = open.piece, again = pop.word === word;
   if (again || pop.closed && pop.closed.word === word && performance.now() - pop.closed.at < 400) { pop.closed = null; return hidePop(); }
   kind = null;
-  const main = P.mainOf(piece), head = key === '@piece' ? '' : `<div class="ctl-head"><span>${key === '@ground' ? 'Background' : main && key === main.var ? 'Your color' : 'Speed'}</span>${key === '@ground' ? '' : '<span style="color:var(--s)">Every piece follows</span>'}</div>`;
+  const main = P.mainOf(piece), base = P.baseOf(piece), own = key === '@ground' || base && key === base.var;
+  const head = key === '@piece' ? '' : `<div class="ctl-head"><span>${key === '@ground' ? 'Background' : own ? esc(base.label) : main && key === main.var ? 'Your color' : 'Speed'}</span>${own ? '' : '<span style="color:var(--s)">Every piece follows</span>'}</div>`;
   pop.innerHTML = head + picker('wall', key) + '<button class="go" type="button" data-copy><span class="txt">Copy this sentence</span></button>';
   pop.classList.toggle('wide', key === '@piece');
   const r = word.getClientRects()[0] || word.getBoundingClientRect(), docked = !!word.closest('.dock'), text = word.closest('.say').getBoundingClientRect();
@@ -1017,7 +1021,7 @@ function step(by) {
 }
 function goTo(id) {
   if (!byId.has(id) || id === bench.piece.id) return;
-  history.replaceState({ ...(history.state || {}), piece: id }, '', `${BOOT.base}/${id}`); fillBench(byId.get(id)); syncBench(); $('.bench-in', bench.el).scrollTop = 0;
+  history.replaceState({ ...(history.state || {}), piece: id }, '', `${BOOT.base}/${id}`); fillBench(byId.get(id)); syncBench(); $('.bench-in', bench.el).scrollTop = bench.el.scrollTop = 0;
 }
 /** The frame is drawn once per visit, so going to the next piece keeps your place and focus. */
 function buildBench() {
@@ -1033,6 +1037,7 @@ function fillBench(piece) {
   if (bench.view) bench.view.end();
   bench.piece = piece; document.title = `${piece.name}: animated component by Regent Studio`;
   const stage = $('.bench-stage', bench.el), host = hostFor(piece); host.removeAttribute('aria-hidden');
+  bench.el.classList.toggle('real', !!piece.phone); bench.el.style.setProperty('--tall', piece.phone ? piece.phone[1] : 0);
   stage.textContent = ''; stage.append(host);
   if (bench.open) { stage.classList.remove('in'); void stage.offsetWidth; stage.classList.add('in'); }
   bench.view = new Preview(piece, host, true);

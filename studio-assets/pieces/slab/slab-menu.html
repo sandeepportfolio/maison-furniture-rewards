@@ -1,0 +1,419 @@
+<!--
+{
+  "name": "Slab quick menu",
+  "about": "A quick menu you search and go into, cut out of one solid block that is always full.",
+  "motion": "The highlight cuts its way from row to row, a chosen row grows into the next list, and what you search for takes the room of the rest.",
+  "notes": [
+    "The lists are in the data object at the top of the script. An item with a list opens it, any other item ends the path.",
+    "It sends choose with the path, for example Move a guest, Theo Lind, Room 208.",
+    "Type to search, use the arrow keys and Enter, and Escape to go back."
+  ],
+  "tags": ["command menu", "command palette", "quick actions", "search menu", "nested menu", "launcher"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Highlight", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Finished row", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "press": "[data-name='Move a guest']", "then": 1300 },
+    { "press": ".slab-menu-page:last-child [data-name='Theo Lind']", "then": 1200 },
+    { "press": "[data-name='Room 208']", "then": 3500 },
+    { "type": ".slab-menu-input", "text": "in", "ms": 500, "then": 1300 },
+    { "key": "ArrowDown", "on": ".slab-menu-input", "times": 2, "ms": 900, "then": 900 },
+    { "key": "Escape", "on": ".slab-menu-input", "then": 1500 }
+  ] }
+}
+-->
+<style>
+.slab-menu {
+  --c1: #D8FF3E;
+  --c2: #8FD3FF;
+  --surface: #100F14;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-menu *, .slab-menu *::before { box-sizing: border-box; margin: 0; }
+.slab-menu-block { display: grid; grid: 76px minmax(0, 1fr) / minmax(0, 1fr); gap: 3px; position: relative; height: 580px; border-radius: 32px; overflow: clip; -webkit-tap-highlight-color: transparent; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-menu-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-menu-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+.slab-menu-paint { border-radius: 6px; }
+
+/* The field gives way to the arrow back. --back is how much room the arrow has. */
+@property --slab-menu-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-menu-head { position: relative; }
+.slab-menu-back {
+  position: absolute; width: var(--back); height: 76px; padding: 0; border: 0; border-radius: max(6px, var(--slab-menu-open)); overflow: clip; cursor: pointer; touch-action: manipulation;
+  transition: --slab-menu-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-menu-back:hover { --slab-menu-open: 16px; } }
+.slab-menu-back:is(:active, :focus-visible) { --slab-menu-open: 32px; }
+.slab-menu svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.7; }
+/* The arrow in a row stands on the same edge as the words above it. */
+.slab-menu-hint svg { margin-right: -6px; }
+.slab-menu-back svg { position: absolute; top: 26px; right: 26px; }
+.slab-menu-find { display: block; height: 76px; margin-left: calc(var(--back) + min(3px, var(--back))); border-radius: 32px 32px 6px 6px; }
+.slab-menu-find.is-in { border-radius: 6px 32px 6px 6px; }
+.slab-menu-input { display: block; width: 100%; height: 100%; padding: 0 28px; border: 0; border-radius: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 25px; letter-spacing: -.03em; appearance: none; }
+.slab-menu-input::placeholder { color: inherit; opacity: .62; }
+.slab-menu-find:has(:focus-visible), .slab-menu-back:focus-visible { outline: 3px solid; outline-offset: -7px; }
+
+/* A list is drawn twice, in the color of the slabs and in the color of the highlight.
+   Clips decide where each drawing shows, so a word changes color exactly at the cut. */
+.slab-menu-lists { position: relative; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+.slab-menu-page, .slab-menu-page > * { position: absolute; inset: 0; }
+.slab-menu-page { --base: var(--surface); --pick: var(--c1); }
+.slab-menu-page.is-odd { --base: var(--c1); --pick: var(--surface); }
+.slab-menu-group { --fill: var(--base); }
+.slab-menu-group.is-in:not(.is-first) { margin-top: 3px; }
+.slab-menu-pick { --fill: var(--pick); }
+
+/* A row has its name in the middle. When there are few, the rows are high and the names large: --big runs from 0 to 1. */
+.slab-menu-row { position: relative; overflow: clip; }
+.slab-menu-row > * { position: absolute; top: calc(50% + var(--big) * (32px - 50%)); translate: 0 -50%; white-space: nowrap; }
+.slab-menu-label { left: 28px; }
+.slab-menu-hint { right: 28px; }
+.slab-menu-row > .slab-menu-name { left: calc(100px - 72px * var(--big)); top: calc(50% + var(--big) * (50% - 34px)); font-size: 19px; letter-spacing: -.025em; scale: calc(1 + .79 * var(--big)); transform-origin: 0 50%; }
+.slab-menu-name.is-found { color: color-mix(in srgb, currentColor 62%, var(--fill)); }
+.slab-menu-name b { color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); font-weight: inherit; }
+
+/* What is said when nothing is found, and when the path has come to its end */
+.slab-menu-say { display: flex; flex-direction: column; justify-content: space-between; padding: 28px 28px 24px; font-size: 34px; line-height: 1.12; letter-spacing: -.035em; text-wrap: balance; }
+.slab-menu-say[hidden] { display: none; }
+.slab-menu-done { font-size: 52px; line-height: 1.04; letter-spacing: -.045em; transition: background-color calc(.09s / var(--speed)); }
+.slab-menu-done.is-on { --fill: var(--c2); }
+.slab-menu-news { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) {
+  .slab-menu *, .slab-menu *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-menu">
+  <div class="slab-menu-block">
+    <div class="slab-menu-head">
+      <button class="slab-menu-back slab-menu-paint" type="button" aria-label="Back"><svg width="24" height="24" aria-hidden="true"><path d="M21 12H5M12 5l-7 7 7 7"/></svg></button>
+      <div class="slab-menu-find slab-menu-paint"><input class="slab-menu-input" type="text" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-label="Find or do anything" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></div>
+    </div>
+    <div class="slab-menu-lists"></div>
+    <p class="slab-menu-news" aria-live="polite"></p>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-menu').forEach(root => {
+  // Three of each group show at first, and a search finds the others too.
+  const rooms = { ask: 'To which room?', groups: { To: [['Room 102', 'Garden'], ['Room 208', 'Courtyard'], ['Room 301', 'Top floor'], ['Suite 1', 'Two rooms']] } };
+  const guests = [['Sofia Marin', 'Suite 3'], ['Theo Lind', 'Room 204'], ['Ines Duarte', 'Room 101'], ['Omar Haddad', 'Room 305']];
+  const data = {
+    ask: 'Find or do anything',
+    groups: {
+      'Go to': [['Arrivals', '6 today'], ['Calendar', 'December'], ['Messages', '3 new'], ['Invoices', '2 open'], ['Reports', 'Monthly']],
+      Do: [['New booking', ''], ['Move a guest', '', { ask: 'Move who?', groups: { Move: guests.map(guest => [...guest, rooms]) } }], ['Send an invoice', ''], ['Block a room', '']],
+      Guests: guests
+    },
+    start: 'Move a guest', // the row that is highlighted first
+    // What it says at the end of a path
+    done: path => path.length > 2 ? `${path[1]} moves to ${path[2]}` : `Opening ${path[0]}`
+  };
+
+  const SEAM = 3, OUTER = 32, INNER = 6, ROWS = 9;
+  const $ = name => root.querySelector('.slab-menu-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-menu-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  const lists = $('lists'), input = $('input'), key = 'slab-menu-' + Math.random().toString(36).slice(2, 8);
+  const back = spring(0, 300, .86);
+  const springs = () => [back, ...pages.flatMap(p => [p.grow, p.big, p.top, p.bottom, ...p.rows.map(row => row.high)])];
+  let pages = []; // the lists that are open, the first one at the bottom
+  let path = [], W = 0, H = 0, timer = 0;
+  const open = () => pages.filter(p => !p.leaving).at(-1);
+
+  // ---- A page is one list, or the last word. It grows out of the row that was chosen. ----
+  function page(list, say) {
+    const el = add(lists, 'div', 'page');
+    const p = { el, list, say, rows: [], grow: spring(0, 300, .9), big: spring(0, 300, .9), top: spring(0, 820, .84), bottom: spring(0, 430, .84) };
+    el.classList.toggle('is-odd', path.length % 2);
+    pages.push(p);
+    if (say) {
+      p.last = add(el, 'div', 'say done paint');
+      p.last.innerHTML = '<svg width="52" height="52" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 13 6 6L21 6"/></svg>';
+      p.last.style.setProperty('--fill', path.length % 2 ? 'var(--c1)' : 'var(--surface)');
+      add(p.last, 'p', '', say);
+      return p;
+    }
+    p.base = add(el, 'div');
+    p.base.setAttribute('role', 'listbox');
+    p.base.setAttribute('aria-label', list.ask);
+    p.pick = add(el, 'div', 'pick paint');
+    p.pick.setAttribute('aria-hidden', true);
+    p.groups = Object.entries(list.groups).map(([label, items]) => {
+      const drawings = [add(p.base, 'div', 'group paint'), add(p.pick, 'div')];
+      const rows = items.map(([name, hint, next], i) => {
+        const els = drawings.map(group => {
+          const row = add(group, 'div', 'row');
+          add(row, 'span', 'label quiet', label);
+          add(row, 'span', 'name', name);
+          add(row, 'span', 'hint quiet', hint);
+          if (next && !hint) row.lastElementChild.innerHTML = '<svg width="24" height="24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg>';
+          return row;
+        });
+        els[0].setAttribute('role', 'option');
+        els[0].id = `${key}-${path.length}-${p.rows.length + i}`;
+        els[0].dataset.name = name;
+        return { els, name, next, first: i < 3, high: spring(0, 360, .9) };
+      });
+      p.rows.push(...rows);
+      return { drawings, rows };
+    });
+    p.none = add(el, 'p', 'say paint');
+    return p;
+  }
+
+  // ---- What shows. The rows share the whole height, so fewer rows are higher. ----
+  function layout(p, now) {
+    if (p.say) return;
+    const query = p === open() ? input.value.trim().toLowerCase() : '', all = p !== pages[0];
+    const starts = row => ` ${row.name}`.toLowerCase().indexOf(' ' + query); // where a word begins with it
+    p.shown = p.rows.filter(row => query ? starts(row) >= 0 : all || row.first).slice(0, ROWS);
+    if (query && !p.query) p.before = p.row;
+    if (query !== p.query) p.row = query ? p.shown[0] : p.before || p.row;
+    if (!p.shown.includes(p.row)) p.row = p.shown[0];
+    p.query = query;
+    const groups = p.groups.filter(({ rows }) => rows.some(row => p.shown.includes(row)));
+    const high = (H - SEAM * (groups.length - 1)) / p.shown.length;
+    for (const { drawings, rows } of p.groups) {
+      const first = rows.find(row => p.shown.includes(row));
+      drawings.forEach(el => { el.classList.toggle('is-in', !!first); el.classList.toggle('is-first', first === p.shown[0]); });
+      for (const row of rows) {
+        row.high.to = p.shown.includes(row) ? high : 0;
+        for (const el of row.els) {
+          el.firstElementChild.hidden = row !== first;
+          mark(el.children[1], row.name, query && row.high.to ? starts(row) : -1, query.length);
+        }
+      }
+    }
+    p.big.to = p.shown.length > 4 ? 0 : 100;
+    p.none.hidden = p.shown.length > 0;
+    p.none.textContent = `Nothing called ${input.value.trim()}`;
+    $('news').textContent = !query ? '' : p.shown.length ? `${p.shown.length} found` : p.none.textContent;
+    aim(p);
+    if (now) for (const s of [p.big, p.top, p.bottom, ...p.rows.map(row => row.high)]) jump(s);
+  }
+  /** The letters you typed stay dark, the others step back. */
+  function mark(el, name, at, length) {
+    el.classList.toggle('is-found', at >= 0);
+    el.textContent = at < 0 ? name : name.slice(0, at);
+    if (at < 0) return;
+    add(el, 'b', '', name.slice(at, at + length));
+    el.append(name.slice(at + length));
+  }
+  /** Send the highlight to its row. The edge in front is the quick one. */
+  function aim(p) {
+    let y = 0, last;
+    for (const { rows } of p.groups) for (const row of rows) if (p.shown.includes(row)) {
+      if (last && last !== rows) y += SEAM;
+      last = rows;
+      const picked = row === p.row;
+      row.els[0].setAttribute('aria-selected', picked);
+      if (picked) {
+        [p.top.k, p.bottom.k] = y > p.top.x ? [430, 820] : [820, 430];
+        [p.top.to, p.bottom.to] = [y, y + row.high.to];
+      }
+      y += row.high.to;
+    }
+    input.setAttribute('aria-activedescendant', p.row?.els[0].id || '');
+  }
+
+  // ---- Drawing ----
+  const clip = (el, value) => { el.style.clipPath = value; };
+  const hole = (top, bottom) => `path("M0 0H${W}V${Math.max(0, top - SEAM)}H0ZM0 ${bottom + SEAM}H${W}V${Math.max(H, bottom + SEAM)}H0Z")`;
+
+  function draw() {
+    root.style.setProperty('--back', Math.max(0, back.x) + 'px');
+    pages.forEach((p, i) => {
+      const under = pages[i - 1], over = pages[i + 1];
+      p.window = [0, H];
+      if (under) {
+        const g = p.grow.x / 100, top = under.top.x * (1 - g), bottom = under.bottom.x + (H - under.bottom.x) * g;
+        const round = OUTER + (INNER - OUTER) * clamp(g * 4 - 3, 0, 1);
+        p.window = [top, bottom];
+        clip(p.el, g < 1 ? `inset(${top}px 0 ${H - bottom}px round ${round}px)` : 'none');
+        clip(under.el, hole(top, bottom));
+      }
+      if (!over) i || clip(p.el, 'none');
+      if (p.say) return;
+      p.el.style.setProperty('--big', clamp(p.big.x / 100, 0, 1));
+      const sum = p.rows.reduce((a, row) => a + Math.max(0, row.high.x), 0), seams = p.groups.filter(g => g.drawings[0].matches('.is-in:not(.is-first)')).length;
+      for (const row of p.rows) for (const el of row.els) el.style.height = Math.max(0, row.high.x) * (H - seams * SEAM) / sum + 'px';
+      const found = p.shown.length;
+      clip(p.pick, found ? `inset(${p.top.x}px 0 ${H - p.bottom.x}px round ${OUTER}px)` : 'inset(50%)');
+      clip(p.base, found ? hole(p.top.x, p.bottom.x) : 'none');
+    });
+    // A list that has closed is gone.
+    pages = pages.filter(p => {
+      if (!p.leaving || p.grow.x > 0) return true;
+      p.el.remove();
+      clip(pages[pages.indexOf(p) - 1].el, 'none');
+      return false;
+    });
+  }
+
+  // ---- In, and back ----
+  function pick() {
+    const p = open(), row = p.row;
+    if (!row) return;
+    for (const s of [p.top, p.bottom]) jump(s); // it grows from the row itself
+    for (const old of pages.filter(p => p.leaving)) old.el.remove();
+    pages = pages.filter(p => !p.leaving);
+    path.push(row.name);
+    input.value = '';
+    if (row.next) {
+      const next = page(row.next);
+      layout(next, true);
+      next.grow.to = 100;
+    } else {
+      const last = page(null, data.done(path));
+      $('news').textContent = last.say;
+      last.last.offsetWidth; // start in the color of the row, so that it can turn
+      last.last.classList.add('is-on');
+      last.last.style.removeProperty('--fill');
+      last.grow.to = 100;
+      root.dispatchEvent(new CustomEvent('choose', { bubbles: true, detail: { path: [...path] } }));
+      timer = setTimeout(home, 2300 / speed);
+    }
+    show();
+  }
+  function close() {
+    clearTimeout(timer);
+    const p = open();
+    input.value = '';
+    if (p === pages[0]) return layout(p), show();
+    p.leaving = true;
+    p.grow.to = 0;
+    path.pop();
+    layout(open());
+    show();
+  }
+  /** From the end of a path straight back to the first list */
+  function home() {
+    for (const p of pages.slice(1, -1)) p.el.remove();
+    pages = [pages[0], pages.at(-1)];
+    path = path.slice(0, 1);
+    close();
+  }
+  function show(now) {
+    const p = open();
+    for (const other of pages) other.el.inert = other !== p;
+    back.to = p === pages[0] ? 0 : 76;
+    $('back').disabled = p === pages[0];
+    $('find').classList.toggle('is-in', p !== pages[0]);
+    input.placeholder = p.say ? 'Done' : p.list.ask;
+    input.setAttribute('aria-label', input.placeholder);
+    wake(now);
+  }
+
+  // ---- Mouse, touch and keyboard ----
+  on(input, 'input', () => {
+    const p = open();
+    if (p.say) return home();
+    layout(p);
+    wake();
+  });
+  on(input, 'keydown', e => {
+    const p = open(), by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (by && p.row) {
+      p.row = p.shown.at((p.shown.indexOf(p.row) + by) % p.shown.length);
+      aim(p);
+      wake();
+    } else if (e.key === 'Enter' && !e.isComposing) p.say ? home() : pick();
+    else if (e.key === 'Escape' || e.key === 'Backspace' && !input.value) p.say ? home() : close();
+    else return;
+    e.preventDefault();
+  });
+  /** Highlights the row under the pointer, and says whether there is one. */
+  function point(e) {
+    const p = open(), row = p.rows.find(row => row.els.some(el => el.contains(e.target)));
+    if (row && row !== p.row) { p.row = row; aim(p); wake(); }
+    return row;
+  }
+  on(lists, 'pointermove', e => { if (e.pointerType === 'mouse') point(e); });
+  on(lists, 'pointerdown', point);
+  on(lists, 'mousedown', e => e.preventDefault()); // the field keeps the keyboard
+  on(lists, 'click', e => {
+    if (open().say) home();
+    else if (point(e)) pick();
+  });
+  on($('back'), 'click', () => { open().say ? home() : close(); });
+
+  const lay = () => {
+    [W, H] = [lists.clientWidth, lists.clientHeight];
+    for (const p of pages) layout(p, true);
+    show(true);
+  };
+  const first = page(data);
+  first.row = first.rows.find(row => row.name === data.start);
+  lay();
+  new ResizeObserver(lay).observe(lists);
+});
+</script>

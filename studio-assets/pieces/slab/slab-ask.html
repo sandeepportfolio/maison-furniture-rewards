@@ -1,0 +1,400 @@
+<!--
+{
+  "name": "Slab ask box",
+  "about": "A box to ask an AI something, with a file, three levels of effort, the steps it takes and the answer.",
+  "motion": "Ask grows until it fills the block, a cut runs through the steps and turns them pale, and the answer lies behind it.",
+  "notes": [
+    "It sends ask with question, effort, file and reply. Call event.preventDefault(), then reply(text) with your own answer.",
+    "Without that it plays the sample answer from the data object at the top of the script.",
+    "Enter asks, Shift and Enter starts a new line. The plus opens the file picker, and pressing the file removes it."
+  ],
+  "tags": ["ai prompt", "prompt box", "chat input", "ask ai", "ai answer", "assistant", "attachment"],
+  "size": "w",
+  "frame": [700, 240],
+  "phone": [358, 356],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Ask", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "File and answer", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "type": ".slab-ask-text", "text": "Which day sells best, and by how much?", "ms": 1700, "then": 600 },
+    { "press": ".slab-ask-effort:nth-child(3)", "then": 900 },
+    { "press": ".slab-ask-send", "then": 7600 },
+    { "press": ".slab-ask-again", "then": 1100 },
+    { "press": ".slab-ask-effort:nth-child(2)", "then": 1500 }
+  ] }
+}
+-->
+<style>
+.slab-ask {
+  --c1: #1F36FF;
+  --c2: #C3D1FF;
+  --surface: #FFFFFF;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-ask *, .slab-ask *::before { box-sizing: border-box; margin: 0; }
+.slab-ask-block { position: relative; height: 240px; border-radius: 32px; overflow: clip; -webkit-tap-highlight-color: transparent; }
+.slab-ask-view, .slab-ask-page { position: absolute; inset: 0; display: grid; gap: 3px; }
+.slab-ask-view { grid: "write write write" minmax(0, 1fr) "add efforts ." 64px / 64px minmax(0, 1fr) 186px; }
+.slab-ask-page { grid: "asked again" 64px "answer answer" minmax(0, 1fr) / minmax(0, 1fr) 186px; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-ask-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-ask-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+.slab-ask-paint { border-radius: 6px; }
+.slab-ask .slab-ask-send, .slab-ask-again.is-done { --fill: var(--c1); }
+.slab-ask .slab-ask-file, .slab-ask .slab-ask-chosen { --fill: var(--c2); }
+
+/* Every button is a slab. Its corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-ask-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-ask button {
+  padding: 0; border: 0; border-radius: max(6px, var(--slab-ask-open)); font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)), --slab-ask-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-ask button:hover { --slab-ask-open: 16px; } }
+.slab-ask button:is(:active, :focus-visible) { --slab-ask-open: 32px; }
+.slab-ask button:focus-visible, .slab-ask-efforts:has(:focus-visible) .is-on, .slab-ask-question:has(:focus-visible) { outline: 3px solid; outline-offset: -7px; }
+.slab-ask svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.7; }
+
+/* The question gives way to the file. --file is how much room the file has. */
+.slab-ask-write { grid-area: write; position: relative; }
+.slab-ask-question { position: absolute; inset: 0 calc(var(--file) + min(3px, var(--file))) 0 0; padding: 25px 30px; border-radius: 32px 6px 6px; }
+.slab-ask-question:has(+ :disabled) { border-radius: 32px 32px 6px 6px; }
+.slab-ask-text { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 34px; line-height: 1.18; letter-spacing: -.035em; resize: none; scrollbar-width: none; }
+.slab-ask-text::placeholder { color: inherit; opacity: .6; }
+.slab-ask .slab-ask-file { position: absolute; right: 0; top: 0; width: var(--file); height: 100%; overflow: clip; text-align: left; }
+.slab-ask-file span { position: absolute; right: 0; top: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-content: space-between; width: 186px; height: 100%; padding: 18px 20px 21px; }
+.slab-ask-kind { font-size: 34px; font-weight: 720; font-stretch: 112%; line-height: 1; letter-spacing: -.045em; }
+.slab-ask-name { flex: 0 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The effort is drawn twice, and a clip decides which drawing shows. */
+.slab-ask-add { grid-area: add; display: grid; place-items: center; }
+.slab-ask-efforts { grid-area: efforts; position: relative; }
+.slab-ask-efforts > div { position: absolute; inset: 0; display: grid; grid: minmax(0, 1fr) / repeat(3, minmax(0, 1fr)); gap: 3px; }
+.slab-ask-efforts .slab-ask-chosen { pointer-events: none; }
+.slab-ask-chosen span { display: grid; place-items: center; border-radius: 32px; }
+.slab-ask .slab-ask-send { position: absolute; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center; gap: 9px; width: 186px; height: 64px; }
+
+/* What cannot be had is a missing slab. */
+.slab-ask .slab-ask-send:disabled { background: none; color: inherit; opacity: .62; }
+.slab-ask .slab-ask-send[inert] { background: none; color: transparent; }
+
+/* The answer lies ready behind Ask, which opens over the block like a window. --cut makes room for Copy. */
+.slab-ask-asked { grid-area: asked; padding: 0 30px; font-size: 19px; line-height: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slab-ask-again { grid-area: again; }
+.slab-ask-answer { --gone: calc(var(--cut) + min(3px, var(--cut))); grid-area: answer; position: relative; margin-right: var(--gone); overflow: clip; }
+.slab-ask-answer > div { --fill: var(--c1); position: absolute; inset: 0 auto 0 0; width: 100cqw; }
+.slab-ask-answer > .slab-ask-pale { --fill: var(--c2); }
+.slab-ask-said { position: absolute; inset: 0 auto 0 0; width: calc(100cqw - 189px); padding: 23px 30px; overflow: hidden auto; scrollbar-width: none; }
+.slab-ask-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-ask-words span { grid-area: 1 / 1; white-space: nowrap; }
+.slab-ask-said .slab-ask-words { display: grid; font-size: 17px; line-height: 1.35; }
+.slab-ask-said .slab-ask-words:first-child { margin-bottom: .06em; font-size: 34px; line-height: 1.18; letter-spacing: -.035em; text-wrap: balance; }
+.slab-ask-said span { white-space: pre-wrap; }
+.slab-ask .slab-ask-copy { position: absolute; right: 0; bottom: 0; width: var(--cut); height: 173px; overflow: clip; }
+
+@container (max-width: 560px) {
+  .slab-ask-block { height: 356px; }
+  .slab-ask-view { grid: "write write" minmax(0, 1fr) "add efforts" 60px ". ." 64px / 60px minmax(0, 1fr); }
+  .slab-ask .slab-ask-send { width: 100%; }
+  .slab-ask-page { grid-template: "asked again" 60px "answer answer" minmax(0, 1fr) / minmax(0, 1fr) 112px; }
+  .slab-ask-question { inset: 0 0 calc(var(--file) + min(3px, var(--file))); padding: 20px 22px; border-radius: 32px 32px 6px 6px; }
+  .slab-ask-text, .slab-ask-said .slab-ask-words:first-child { font-size: 27px; }
+  .slab-ask .slab-ask-file { top: auto; bottom: 0; width: 100%; height: var(--file); }
+  .slab-ask-file span { flex-wrap: nowrap; justify-content: flex-start; align-items: center; align-content: center; gap: 12px; width: 100%; height: 60px; padding: 0 18px 0 22px; }
+  .slab-ask-kind { font-size: 25px; }
+  .slab-ask-name { flex: 1; order: 1; }
+  .slab-ask-file svg { order: 2; }
+  .slab-ask-asked { padding: 0 0 0 22px; font-size: 17px; line-height: 60px; }
+  .slab-ask-answer { margin: 0 0 var(--gone); }
+  .slab-ask-said { bottom: auto; width: 100cqw; height: 230px; padding: 20px 22px; }
+  .slab-ask .slab-ask-copy { width: 100%; height: var(--cut); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slab-ask *, .slab-ask *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-ask">
+  <div class="slab-ask-block">
+    <div class="slab-ask-view">
+      <div class="slab-ask-write">
+        <div class="slab-ask-question slab-ask-paint"><textarea class="slab-ask-text" aria-label="Your question" placeholder="Ask anything" enterkeyhint="send"></textarea></div>
+        <button class="slab-ask-file slab-ask-paint" type="button">
+          <span><b class="slab-ask-kind"></b><svg width="24" height="24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><small class="slab-ask-name"></small></span>
+        </button>
+      </div>
+      <button class="slab-ask-add slab-ask-paint" type="button" aria-label="Add a file"><svg width="24" height="24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+      <input class="slab-ask-pick" type="file" aria-label="File" hidden>
+      <div class="slab-ask-efforts"><div role="radiogroup" aria-label="Effort"></div><div class="slab-ask-chosen slab-ask-paint" aria-hidden="true"></div></div>
+    </div>
+    <div class="slab-ask-page">
+      <p class="slab-ask-asked slab-ask-paint"></p>
+      <button class="slab-ask-again slab-ask-paint" type="button"><span class="slab-ask-words"></span></button>
+      <div class="slab-ask-answer">
+        <div class="slab-ask-paint" aria-hidden="true"><div class="slab-ask-said"><p class="slab-ask-words"></p><p class="slab-ask-words"></p></div></div>
+        <div class="slab-ask-pale slab-ask-paint"><div class="slab-ask-said" aria-live="polite"><p class="slab-ask-words"></p><p class="slab-ask-words"></p></div></div>
+      </div>
+      <button class="slab-ask-copy slab-ask-paint" type="button"><span class="slab-ask-words"></span></button>
+    </div>
+    <button class="slab-ask-send slab-ask-paint" type="button">Ask <svg width="24" height="24" aria-hidden="true"><path d="M12 21V5M5 12l7-7 7 7"/></svg></button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-ask').forEach(root => {
+  // The sample question and its answer. The more effort, the more steps, and the more of the answer.
+  const data = {
+    question: 'Which day sells best, and by how much?',
+    file: 'December sales.csv',
+    efforts: ['Quick', 'Steady', 'Deep'],
+    effort: 1,
+    steps: ['Reading the file', 'Comparing 60 days', 'Checking every week'],
+    answer: ['Saturday, by 8%.', 'It brings in $1,620 on average, against $1,496 on a Friday.', 'It came first in seven of the last nine weeks.'],
+    other: 'This is where your own answer goes. The ask event brings the question and a reply function.'
+  };
+
+  const SEAM = 3, OUTER = 32, INNER = 6;
+  const $ = name => root.querySelector('.slab-ask-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-ask-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+
+  let file = data.file, effort = data.effort, state = 'write'; // or 'work', or 'done'
+  let answer = '', turn = 0, timer = 0;
+
+  // The chosen effort has two edges, and the one in front is quicker. They count in hundredths of a slab.
+  const start = spring(0, 430, .84), end = spring(0, 820, .84);
+  const room = spring(0, 300, .86), copy = spring(0, 300, .86); // the size of the file, and of Copy
+  const grow = spring(0, 300, .9), done = spring(0, 300, 1); // how far Ask has grown, and how far the work is
+  const springs = () => [start, end, room, copy, grow, done];
+
+  const block = root.firstElementChild, text = $('text'), [under, over] = $('answer').children;
+  const [efforts, chosen] = $('efforts').children;
+  let W = 0, H = 0, narrow = false;
+  data.efforts.forEach((name, i) => {
+    const el = add(efforts, 'button', 'effort paint', name);
+    el.type = 'button';
+    el.setAttribute('role', 'radio');
+    on(el, 'click', () => { effort = i; update(); });
+    add(chosen, 'span', '', name);
+  });
+
+  // ---- Drawing ----
+  const clip = (el, value) => { el.style.clipPath = value; };
+
+  function draw() {
+    const w = efforts.clientWidth, [l, r] = [start.x, end.x].map(x => x / 100 * (w + SEAM));
+    clip(chosen, `inset(0 ${w + SEAM - r}px 0 ${l}px round ${OUTER}px)`);
+    clip(efforts, `path("M0 0H${Math.max(0, l - SEAM)}V64H0ZM${r} 0H${w}V64H${r}Z")`);
+    block.style.setProperty('--file', Math.max(0, room.x) + 'px');
+    block.style.setProperty('--cut', Math.max(0, copy.x) + 'px');
+
+    // What is done turns pale, up to the cut.
+    const p = done.x / 100 * (W + SEAM);
+    clip(over, `inset(0 ${W + SEAM - p}px 0 0)`);
+    clip(under, `inset(0 0 0 ${p}px)`);
+
+    // The window opens from Ask to the whole block, with a seam around it.
+    const g = grow.x / 100, x = narrow ? 0 : (W - 186) * (1 - g), y = (H - 64) * (1 - g), round = INNER + (OUTER - INNER) * clamp(g * 4, 0, 1);
+    $('page').style.visibility = g > 0 ? '' : 'hidden';
+    clip($('page'), `inset(${y}px 0 0 ${x}px round ${round}px ${narrow ? round : INNER}px 0 0)`);
+    clip($('view'), g > 0 ? `path("M0 0H${W}V${y - SEAM}H${x - SEAM}V${H}H0Z")` : 'none');
+  }
+
+  // ---- Show the state ----
+  function update(now) {
+    [...efforts.children].forEach((el, i) => {
+      el.setAttribute('aria-checked', i === effort);
+      el.tabIndex = i === effort ? 0 : -1;
+      chosen.children[i].classList.toggle('is-on', i === effort);
+    });
+    [start.k, end.k] = effort * 100 / 3 > start.x ? [430, 820] : [820, 430];
+    [start.to, end.to] = [effort * 100 / 3, (effort + 1) * 100 / 3];
+
+    if (file) {
+      const dot = file.lastIndexOf('.');
+      $('kind').textContent = file.slice(dot + 1, dot + 5).toUpperCase();
+      $('name').textContent = file.slice(0, dot);
+      $('file').setAttribute('aria-label', `Remove ${file}`);
+    }
+    $('file').disabled = !file;
+    $('send').disabled = !text.value.trim();
+    $('view').inert = $('send').inert = state !== 'write';
+    $('page').inert = state === 'write';
+    $('again').classList.toggle('is-done', state !== 'work');
+    $('copy').inert = state !== 'done';
+    words($('again').firstElementChild, state === 'work' ? 'Stop' : 'Ask again');
+    room.to = !file ? 0 : narrow ? 60 : 186;
+    copy.to = state !== 'done' ? 0 : narrow ? 60 : 186;
+    grow.to = state === 'write' ? 0 : 100;
+    wake(now);
+    fit(text);
+  }
+  /** Long text gets smaller, step by step, until it fits its box. */
+  function fit(el, box = el, sizes = ['', '25px', '19px', '17px']) {
+    for (const size of sizes) {
+      el.style.fontSize = size;
+      if (box.scrollHeight <= box.clientHeight + 1) break;
+    }
+  }
+  function say(first, rest = '', sizes) {
+    for (const layer of [under, over]) {
+      const said = layer.firstElementChild, [a, b] = said.children;
+      words(a, first);
+      words(b, rest);
+      fit(a.lastElementChild, said, sizes);
+    }
+  }
+
+  // ---- Ask, wait and answer ----
+  function ask() {
+    const question = text.value.trim(), mine = ++turn, had = document.activeElement;
+    if (!question || state !== 'write') return;
+    state = 'work';
+    $('asked').textContent = question;
+    for (const label of [$('again'), $('copy')]) label.firstElementChild.textContent = ''; // so that they do not roll
+    words($('copy').firstElementChild, 'Copy');
+    jump(done, 0);
+    say('');
+    const steps = data.steps.slice(0, effort + 1);
+    if (!file) steps[0] = 'Reading the question';
+    const reply = words => { if (mine === turn) finish(String(words)); };
+    const detail = { question, effort: data.efforts[effort], file, reply };
+    const own = !root.dispatchEvent(new CustomEvent('ask', { bubbles: true, cancelable: true, detail }));
+    let at = 0;
+    (function next() {
+      if (mine !== turn || state !== 'work') return;
+      if (at < steps.length) {
+        say(steps[at++], `Step ${at} of ${steps.length}`);
+        [done.to, done.k] = [at / steps.length * 92, 9]; // slow, and never quite there: only the answer ends it
+        wake();
+        timer = setTimeout(next, 1500 / speed);
+      } else if (!own) reply(question === data.question && file ? data.answer.slice(0, effort + 1).join(' ') : data.other);
+    })();
+    update();
+    $('page').style.visibility = '';
+    if (had === text || had === $('send')) $('again').focus({ preventScroll: true });
+  }
+  function finish(words) {
+    [state, answer] = ['done', words];
+    const first = words.match(/^.*?[.?](?=\s|$)/s)?.[0] ?? words; // the first sentence is the large one
+    say(first, words.slice(first.length).trim(), ['52px', '34px', '25px', '19px']);
+    [done.to, done.k] = [100, 300];
+    update();
+  }
+  function back() {
+    const had = document.activeElement === $('again');
+    clearTimeout(timer);
+    turn++;
+    state = 'write';
+    [done.to, done.k] = [0, 300]; // the slab turns back into Ask
+    update();
+    if (had) { text.focus({ preventScroll: true }); text.select(); }
+  }
+
+  // ---- Mouse, touch and keyboard ----
+  on(text, 'input', () => update());
+  on(text, 'keydown', e => {
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    ask();
+  });
+  on(efforts, 'keydown', e => {
+    const by = { ArrowLeft: 2, ArrowUp: 2, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    effort = (effort + by) % 3;
+    update();
+    efforts.children[effort].focus({ preventScroll: true });
+  });
+  on($('send'), 'click', ask);
+  on($('again'), 'click', back);
+  on($('file'), 'click', () => { file = ''; $('pick').value = ''; update(); });
+  on($('add'), 'click', () => $('pick').click());
+  on($('pick'), 'change', () => { file = $('pick').files[0]?.name || file; update(); });
+  on($('copy'), 'click', () => {
+    const label = $('copy').firstElementChild;
+    navigator.clipboard?.writeText(answer).catch(() => {});
+    words(label, 'Copied');
+    setTimeout(() => words(label, 'Copy'), 1600);
+  });
+
+  const lay = () => {
+    [W, H] = [block.clientWidth, block.clientHeight];
+    narrow = W <= 560;
+    update(true);
+  };
+  text.value = data.question;
+  lay();
+  new ResizeObserver(lay).observe(block);
+});
+</script>

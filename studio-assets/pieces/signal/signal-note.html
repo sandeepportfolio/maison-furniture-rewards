@@ -1,0 +1,264 @@
+<!--
+{
+  "name": "Signal delay alert",
+  "about": "An alert that asks you to move a delivery. You can slide to another time, answer, and take it back within six seconds.",
+  "motion": "The strokes between the old time and the new one are the minutes in question. Once you answer they wind in toward your choice, and until they are gone you can undo.",
+  "notes": [
+    "The names, both times and the seconds you have to undo are in the first lines of the script.",
+    "It sends choose when a button is pressed, undo when it is taken back and done when the time is up, each with detail { moved, time }. Tell your server on done.",
+    "One stroke is one minute. The ruler works with the arrow keys, Page Up and Page Down."
+  ],
+  "tags": ["notification", "toast", "alert", "confirm", "undo", "snackbar", "message", "reschedule", "countdown"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Live", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Minutes", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 1200 },
+      { "press": ".signal-note-move", "then": 2600 },
+      { "press": ".signal-note-move", "then": 1100 },
+      { "press": ".signal-note-keep", "then": 2600 },
+      { "press": ".signal-note-keep", "then": 1100 },
+      { "press": ".signal-note-move", "then": 7800 },
+      { "press": ".signal-note-move", "then": 1200 }
+    ]
+  }
+}
+-->
+<style>
+.signal-note {
+  --c1: #ff4417;
+  --c2: #121014;
+  --surface: #bcd8ff;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 12%, var(--surface));
+  --idle: color-mix(in oklab, var(--ink) 34%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-note, .signal-note-row button {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-note *, .signal-note *::before { box-sizing: border-box; margin: 0; }
+.signal-note-card { position: relative; height: 240px; border-radius: 32px; overflow: clip; background: var(--surface); }
+
+/* The ruler hangs from the top edge. One stroke is one minute. */
+.signal-note-dial { position: absolute; inset: 0 0 auto; height: 54px; outline: 0; cursor: ew-resize; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.signal-note-dial[aria-disabled=true] { cursor: default; }
+.signal-note-dial i { position: absolute; left: -1.5px; top: -60px; width: 3px; height: 60px; border-radius: 1.5px; background: var(--idle); transition: background-color calc(.12s / var(--speed)); }
+.signal-note-dial .is-lit { background: var(--c2); }
+.signal-note-dial .signal-note-needle { left: -2.5px; width: 5px; border-radius: 2.5px; background: var(--c1); }
+.signal-note-dial:focus-visible .signal-note-needle { outline: 3px solid var(--ring); outline-offset: 2px; }
+
+.signal-note-say { position: absolute; left: 24px; top: 57px; line-height: 22px; white-space: nowrap; }
+.signal-note-say span { color: var(--quiet); }
+.signal-note-total { position: absolute; left: 24px; top: 73px; height: 1em; margin-left: -.035em; font-size: 98px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
+.signal-note-part, .signal-note-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-note-probe { visibility: hidden; }
+.signal-note-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-note-digit span { display: block; }
+.signal-note-digit span span { height: 1em; }
+.signal-note-side { position: absolute; right: 16px; top: 116px; width: 96px; font-size: 16px; line-height: 21px; letter-spacing: -.02em; color: var(--quiet); }
+.signal-note-side b { display: block; font-weight: 600; color: var(--ink); }
+
+/* The button you press takes over the row and turns into Undo. */
+.signal-note-row { position: absolute; left: 20px; right: 20px; bottom: 18px; height: 48px; }
+.signal-note-row button { --surface: var(--soft); position: absolute; left: 0; top: 0; height: 48px; padding: 0; border: 0; border-radius: 24px; background: var(--surface); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.15s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-note-row .signal-note-move { --surface: var(--c1); left: auto; right: 0; }
+.signal-note-row .is-chosen { --surface: var(--c2); z-index: 1; }
+.signal-note-row .is-done { --surface: var(--soft); }
+.signal-note-row button:active { transform: scale(.965); transition-duration: calc(.08s / var(--speed)); }
+.signal-note-row button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.signal-note-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) {
+  .signal-note * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-note">
+  <section class="signal-note-card" aria-label="Delivery running late">
+    <div class="signal-note-dial" role="slider" tabindex="0" aria-label="New time"></div>
+    <p class="signal-note-say"></p>
+    <div class="signal-note-total" aria-hidden="true"></div>
+    <p class="signal-note-side"></p>
+    <div class="signal-note-row">
+      <button class="signal-note-keep" type="button"></button>
+      <button class="signal-note-move" type="button"></button>
+    </div>
+    <p class="signal-note-live" role="status"></p>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-note').forEach(root => {
+  // Times are minutes since midnight.
+  const driver = 'Theo', guest = 'Ana', planned = 16 * 60 + 30, seconds = 6, first = planned - 5, count = 66;
+  let offer = 17 * 60 + 15;
+
+  const clock = t => `${Math.floor(t / 60 + 11) % 12 + 1}:${String(t % 60).padStart(2, '0')}`, half = t => t % 1440 < 720 ? 'am' : 'pm';
+  const find = name => root.querySelector('.signal-note-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-note-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-note-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      fit[jump ? 'set' : 'go'](Math.min(1, room() / (x * size)));
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+
+  const dial = find('dial'), say = find('say'), side = find('side'), row = find('row'), live = find('live'), buttons = [find('keep'), find('move')];
+  const strokes = Array.from({ length: count }, (_, i) => ({ el: make('i', 'stroke', dial), rest: spring((first + i) % 15 ? (first + i) % 5 ? 13 : 19 : 28, .4, .14) })), needle = make('i', 'needle', dial);
+  const at = spring(offer - first, .3, .1), near = spring(1, .4, .16), wide = buttons.map(() => spring(0, .4, .1));
+  const total = counter(find('total'), () => dial.clientWidth - 148);
+  let state = 'ask', pick = 1, left = 0, pitch = 5; // pick is 0 for keep and 1 for move
+
+  /** Say where things stand, and light the minutes that are still open. */
+  function write(jump) {
+    const how = jump ? 'set' : 'go', ask = state === 'ask', time = ask || pick ? offer : planned, later = offer - planned, who = pick ? guest : driver;
+    const open = ask ? later : Math.ceil(later * left / seconds);
+    say.innerHTML = ask ? `${driver} is late. Move ${guest}’s flowers to` : `${pick ? 'Moved' : 'Kept'}. <span>${state === 'done' ? who + ' knows' : `Telling ${who} in ${Math.ceil(left)} s`}</span>`;
+    side.innerHTML = `<b>${half(time)}</b>${time === planned ? 'as planned' : `${later} min later`}`;
+    buttons.forEach((b, i) => {
+      const chosen = !ask && i === pick;
+      b.textContent = chosen ? state === 'done' ? 'Change' : 'Undo' : i ? 'Move' : 'Keep ' + clock(planned);
+      b.classList.toggle('is-chosen', chosen); b.classList.toggle('is-done', chosen && state === 'done'); b.inert = !ask && !chosen;
+      wide[i][how](chosen ? 1 : 0);
+    });
+    strokes.forEach((s, i) => { const m = first + i - planned; s.el.classList.toggle('is-lit', ask || pick ? m >= later - open && m < later : m > 0 && m <= open); }); // they wind in toward the choice
+    dial.setAttribute('aria-disabled', !ask); dial.setAttribute('aria-valuemin', planned + 5); dial.setAttribute('aria-valuemax', first + count - 4); dial.setAttribute('aria-valuenow', offer); dial.setAttribute('aria-valuetext', `${clock(offer)} ${half(offer)}, ${later} minutes later`);
+    at[how](time - first); near[how](state === 'done' ? .45 : 1);
+    total.show(clock(time), jump);
+  }
+  const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { moved: !!pick, time: clock(pick ? offer : planned) + ' ' + half(offer) } }));
+
+  buttons.forEach((b, i) => b.addEventListener('click', () => {
+    if (state === 'ask') { state = 'wait'; pick = i; left = seconds; live.textContent = `${i ? 'Moved to' : 'Kept at'} ${clock(i ? offer : planned)}. You have ${seconds} seconds to undo`; tell('choose'); }
+    else { const over = state === 'done'; state = 'ask'; live.textContent = ''; if (!over) tell('undo'); }
+    write();
+  }));
+
+  function draw(dt) {
+    if (state === 'wait') { // a clock, not a movement: it keeps true time at any speed and with reduced motion
+      left = Math.max(0, left - dt);
+      if (!left) { state = 'done'; live.textContent = `${pick ? guest : driver} knows`; tell('done'); }
+      write();
+    }
+    const x = (at.x + .5) * pitch, room = row.clientWidth;
+    strokes.forEach((s, i) => {
+      const off = (i + .5) * pitch - x, long = s.rest.x + Math.max(0, 42 - s.rest.x) * near.x * Math.exp(-((off / (pitch * 3.4)) ** 2));
+      s.el.style.transform = `translate(${(i + .5) * pitch}px,${long}px)`;
+    });
+    needle.style.transform = `translate(${x}px,${30 + 18 * near.x}px)`;
+    buttons.forEach((b, i) => { const slim = (room - 6) / 2; b.style.width = slim + (room - slim) * keep(wide[i].x, 0, 1.02) + 'px'; });
+    total.draw();
+    return state === 'wait';
+  }
+
+  // ── The ruler. The picture may be shown scaled, so screen pixels are turned back into its own.
+  let held = false;
+  function move(t) { t = keep(t, planned + 5, first + count - 4); if (state === 'ask' && t !== offer) { offer = t; write(); } }
+  function pull(e) { const box = dial.getBoundingClientRect(); move(first + Math.floor((e.clientX - box.left) / box.width * count)); }
+  dial.addEventListener('pointerdown', e => { if (e.button > 0) return; held = true; try { dial.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } pull(e); });
+  dial.addEventListener('pointermove', e => { if (held) pull(e); });
+  for (const name of ['pointerup', 'pointercancel']) dial.addEventListener(name, () => { held = false; });
+  dial.addEventListener('keydown', e => {
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -99, End: 99 }[e.key];
+    if (by) { e.preventDefault(); move(offer + by); }
+  });
+
+  function size() { if (!dial.clientWidth) return; pitch = dial.clientWidth / count; write(true); draw(0); }
+  new ResizeObserver(size).observe(dial);
+  size();
+});
+</script>

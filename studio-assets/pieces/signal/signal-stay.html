@@ -1,0 +1,383 @@
+<!--
+{
+  "name": "Signal stay picker",
+  "about": "A date picker for a stay. Every night is as tall as its price, so the dark skyline between the two pins is the bill.",
+  "motion": "Nights fill from the pin outward as you drag it and the total turns like a counter. On reserve, every other night sinks.",
+  "notes": [
+    "The prices are in months at the top of the script, one number a night from the 1st. 0 means the night is taken.",
+    "Press a night to arrive, then another to stay through it, or drag across nights, or drag a pin. A stay stops at a taken night and may run into the next month.",
+    "It sends change and reserve events with detail { from, to, nights, total }, dates as YYYY-MM-DD.",
+    "Arrow keys move by day and week, Enter picks. The pins are sliders and take arrow keys too."
+  ],
+  "tags": ["date picker", "date range picker", "calendar", "booking calendar", "check in check out", "nightly price", "reservation", "hotel", "travel"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 660],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Pins", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Chosen nights", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 900 },
+      { "drag": ".signal-stay-pin.is-end", "onto": ".signal-stay-day[data-day='14']", "ms": 900, "then": 1100 },
+      { "drag": ".signal-stay-pin.is-start", "onto": ".signal-stay-day[data-day='7']", "ms": 1000, "then": 1300 },
+      { "press": ".signal-stay-go", "then": 2600 },
+      { "press": ".signal-stay-go", "then": 1000 },
+      { "drag": ".signal-stay-pin.is-start", "onto": ".signal-stay-day[data-day='10']", "ms": 900, "then": 500 },
+      { "drag": ".signal-stay-pin.is-end", "onto": ".signal-stay-day[data-day='16']", "ms": 900, "then": 1400 }
+    ]
+  }
+}
+-->
+<style>
+.signal-stay {
+  --c1: #ff4417;
+  --c2: #121014;
+  --surface: #ffbcd6;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 10%, var(--surface));
+  --idle: color-mix(in oklab, var(--ink) 30%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-stay, .signal-stay-night, .signal-stay-go {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-stay *, .signal-stay *::before, .signal-stay *::after { box-sizing: border-box; margin: 0; }
+.signal-stay-turn, .signal-stay-day, .signal-stay-go { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.signal-stay-card { display: flex; flex-direction: column; height: 580px; padding: 24px 32px 30px; border-radius: 32px; background: var(--surface); }
+.signal-stay-top { display: flex; align-items: center; height: 48px; }
+.signal-stay-month { flex: 1; font-size: 42px; font-weight: 540; font-stretch: 108%; line-height: 1.1; letter-spacing: -.045em; white-space: nowrap; overflow: hidden; }
+.signal-stay-month span { color: var(--quiet); }
+.signal-stay-turn { display: grid; place-items: center; width: 44px; height: 44px; transition: opacity calc(.2s / var(--speed)); }
+.signal-stay-turn:last-child { margin-right: -14px; }
+.signal-stay-turn:disabled { opacity: .3; cursor: default; }
+.signal-stay-week { position: relative; height: 20px; margin-top: 10px; font-size: 15px; line-height: 20px; text-align: center; color: var(--quiet); }
+.signal-stay-week span { position: absolute; }
+
+.signal-stay-grid { position: relative; flex: 1; margin-top: 6px; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.signal-stay-day { position: absolute; left: 0; top: 0; }
+.signal-stay-day[hidden], .signal-stay-pin[hidden] { display: none; }
+/* A night is drawn twice, plain and chosen. Both are cut to the height of the price, and the chosen one rises over the other. */
+.signal-stay-night { --surface: var(--soft); position: absolute; inset: 0; background: var(--surface); }
+.signal-stay-night.is-on { --surface: var(--c2); }
+.signal-stay-night b { position: absolute; inset: auto 0 27px; font-size: 21px; font-weight: 580; line-height: 24px; letter-spacing: -.035em; }
+.signal-stay-night span { position: absolute; inset: auto 0 11px; font-size: 13px; line-height: 15px; letter-spacing: -.02em; }
+.signal-stay-night:not(.is-on) span { color: var(--quiet); }
+/* What stands behind a night: a dot once the others have sunk, or a row of short strokes when it is taken. */
+.signal-stay-under { position: absolute; left: calc(50% - 2.5px); bottom: 0; width: 5px; height: 5px; border-radius: 50%; background: var(--idle); }
+.signal-stay .is-taken .signal-stay-under { left: 3px; right: 0; width: auto; height: 14px; border-radius: 0; transition: transform calc(.3s / var(--speed)); transform-origin: 0 100%; -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 7px); mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 7px); }
+.signal-stay .is-taken .signal-stay-night { --surface: inherit; background: none; color: var(--quiet); }
+.signal-stay .is-reserved .is-taken .signal-stay-under { transform: scaleY(.3); }
+
+.signal-stay-pin { position: absolute; left: -22px; top: 0; width: 44px; cursor: ew-resize; touch-action: none; }
+.signal-stay-pin::before { content: ""; position: absolute; inset: 0 auto 0 19.5px; width: 5px; border-radius: 2.5px; background: var(--c1); }
+.signal-stay-pin::after { content: ""; position: absolute; left: 14px; top: -8px; width: 16px; height: 16px; border-radius: 50%; background: var(--c1); }
+
+.signal-stay-bill { display: grid; grid-template: 1fr auto / minmax(0, 1fr) 164px; column-gap: 20px; height: 112px; margin-top: 22px; }
+.signal-stay-total { grid-area: 1 / 1 / 3 / 2; position: relative; align-self: end; height: 1em; margin: 0 0 -.14em -.078em; font-size: 140px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
+.signal-stay-part, .signal-stay-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-stay-probe { visibility: hidden; }
+.signal-stay-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-stay-digit span { display: block; }
+.signal-stay-digit span span { height: 1em; }
+.signal-stay-sum { font-size: 15px; line-height: 20px; color: var(--quiet); }
+.signal-stay-sum b { display: block; font-size: 19px; font-weight: 600; line-height: 24px; letter-spacing: -.02em; color: var(--ink); }
+.signal-stay-go { --surface: var(--c1); height: 56px; border-radius: 28px; background: var(--surface); color: var(--ink); font-size: 18px; font-weight: 600; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.2s / var(--speed)); }
+.signal-stay-go.is-done { --surface: var(--c2); }
+.signal-stay-go:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+
+.signal-stay :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+.signal-stay-day:focus-visible { border-radius: 12px; outline-offset: -1px; }
+.signal-stay-pin:focus-visible { outline: 0; }
+.signal-stay-pin:focus-visible::after { box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--ring); }
+
+@container (max-width: 680px) {
+  .signal-stay-bill { grid-template-columns: minmax(0, 1fr) 150px; }
+}
+@container (max-width: 480px) {
+  .signal-stay-card { height: 660px; padding: 16px 18px 20px; }
+  .signal-stay-month { font-size: min(34px, 9.5cqi); }
+  .signal-stay-week { margin-top: 4px; }
+  .signal-stay-night b { bottom: 24px; }
+  .signal-stay-night span { bottom: 9px; }
+  .signal-stay-bill { display: flex; flex-direction: column; height: auto; margin-top: 18px; }
+  .signal-stay-sum { order: -1; }
+  .signal-stay-sum b { display: inline; margin-right: 8px; font-size: 17px; }
+  .signal-stay-total { align-self: stretch; margin: 2px 0 12px -.078em; font-size: 98px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-stay * { transition: none !important; }
+}
+</style>
+
+<div class="signal-stay">
+  <section class="signal-stay-card" aria-label="Pick your stay">
+    <header class="signal-stay-top">
+      <h3 class="signal-stay-month" aria-live="polite"></h3>
+      <button class="signal-stay-turn" type="button" aria-label="Month before"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+      <button class="signal-stay-turn" type="button" aria-label="Month after"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
+    </header>
+    <div class="signal-stay-week" aria-hidden="true"></div>
+    <div class="signal-stay-grid">
+      <div class="signal-stay-pin is-start" role="slider" tabindex="0" aria-label="Arrive" aria-valuemin="0"></div>
+      <div class="signal-stay-pin is-end" role="slider" tabindex="0" aria-label="Leave" aria-valuemin="0"></div>
+    </div>
+    <div class="signal-stay-bill">
+      <div class="signal-stay-total" aria-hidden="true"></div>
+      <p class="signal-stay-sum" aria-live="polite"></p>
+      <button class="signal-stay-go" type="button"></button>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-stay').forEach(root => {
+  // What each night costs, from the 1st. 0 is a night that is taken.
+  const year = 2027, months = [
+    [420, 398, 312, 0, 0, 228, 232, 296, 318, 256, 224, 220, 0, 0, 0, 316, 262, 224, 228, 232, 236, 300, 0, 252, 228, 224, 232, 240, 304, 328, 260],
+    [244, 248, 0, 0, 308, 336, 268, 248, 252, 236, 324, 392, 412, 352, 244, 252, 256, 236, 312, 0, 0, 264, 252, 264, 244, 324, 332, 280],
+    [252, 248, 244, 0, 320, 344, 272, 252, 248, 252, 240, 308, 352, 264, 244, 236, 248, 0, 320, 344, 268, 240, 240, 252, 316, 364, 388, 340, 0, 0, 248],
+    [256, 324, 348, 276, 248, 0, 0, 252, 316, 340, 272, 244, 248, 252, 256, 320, 0, 0, 252, 256, 260, 264, 332, 356, 284, 256, 252, 260, 264, 328]
+  ];
+  let month = 1, stay = { from: '2027-02-11', to: '2027-02-17' }; // to is the day you leave
+
+  const find = name => root.querySelector('.signal-stay-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-stay-' + name; parent.append(el); return el; };
+  const money = n => '$' + Math.round(n).toLocaleString('en-US');
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-stay-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      fit[jump ? 'set' : 'go'](Math.min(1, room() / (x * size)));
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+
+  // ── One long list of nights, so a stay can run from one month into the next. It is nights a to b, and b is the day you leave.
+  const pad = n => String(n).padStart(2, '0');
+  const nights = [...months, [0]].flatMap((prices, m) => prices.map((price, d) => ({ m, day: d + 1, price, date: new Date(year, m, d + 1), iso: `${year}-${pad(m + 1)}-${pad(d + 1)}` })));
+  const say = (n, options) => nights[n].date.toLocaleDateString('en-US', options), brief = n => `${say(n, { weekday: 'short' })} ${nights[n].day}`, long = { weekday: 'long', month: 'long', day: 'numeric' };
+  let a = nights.findIndex(n => n.iso === stay.from), b = nights.findIndex(n => n.iso === stay.to), open = false, done = false, note = '';
+  const first = () => nights.findIndex(n => n.m === month), size = () => months[month].length, bill = () => nights.slice(a, b).reduce((sum, n) => sum + n.price, 0);
+  const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { from: nights[a].iso, to: nights[b].iso, nights: b - a, total: bill() } }));
+
+  /** As far as you can go from one night toward another before a taken one. */
+  function reach(from, to) {
+    const by = to < from ? -1 : 1;
+    let n = from; note = '';
+    while (n !== to && nights[n + by] && nights[n + by].price) n += by;
+    if (n !== to && nights[n + by] && nights[n + by].m < months.length) note = `${brief(n + by)} is taken`;
+    return n;
+  }
+  function set(from, to) { // the first and the last night slept
+    if (from !== a || to + 1 !== b) { a = from; b = to + 1; tell('change'); }
+    write();
+  }
+  const pull = (pin, day) => pin ? set(a, reach(a, Math.max(day - 1, a))) : set(reach(b - 1, Math.min(day, b - 1)), b - 1);
+  function tap(n) {
+    if (done) return;
+    if (!nights[n].price) { note = `${brief(n)} is taken`; write(); }
+    else if (open && n > a) { open = false; set(a, reach(a, n)); }
+    else { open = true; note = ''; set(n, n); }
+  }
+
+  // ── A page of the calendar: a fortnight to a row when there is room, a week when there is not.
+  const grid = find('grid'), week = find('week'), go = find('go'), sheet = find('bill'), turns = root.querySelectorAll('.signal-stay-turn');
+  const total = counter(find('total'), () => root.clientWidth > 480 ? sheet.clientWidth - 184 : sheet.clientWidth * 1.02);
+  const days = Array.from({ length: 31 }, (_, i) => {
+    const el = make('button', 'day', grid), face = `<b>${i + 1}</b><span></span>`;
+    el.type = 'button'; el.dataset.day = i + 1;
+    el.innerHTML = `<i class="signal-stay-under"></i><span class="signal-stay-night">${face}</span><span class="signal-stay-night is-on">${face}</span>`;
+    el.addEventListener('click', () => { cursor = i; if (!swept) tap(first() + i); swept = false; });
+    return { el, faces: el.querySelectorAll('.signal-stay-night'), x: spring(0, .42, .12), y: spring(0, .42, .12), tall: spring(0, .46, .14), on: spring(0, .3, .06) };
+  });
+  const pins = [...root.querySelectorAll('.signal-stay-pin')].map(el => ({ el, x: spring(0, .24, .1), y: spring(0, .24, .1) }));
+  grid.append(...pins.map(p => p.el)); // above the nights
+  let cols = 14, wide = 44, high = 100, step = 120, lead = 0, cursor = nights[a].day - 1, swept = false;
+  const left = col => col * wide + (cols === 14 && col > 6 ? 12 : 0), chosen = n => n >= a && n < b;
+
+  /** Put the month on the page. */
+  function lay(jump) {
+    const how = jump ? 'set' : 'go', prices = months[month].filter(Boolean), top = Math.max(...prices), low = Math.min(...prices), room = grid.clientWidth;
+    cols = room >= 600 ? 14 : 7; wide = (room - (cols === 14 ? 12 : 0)) / cols;
+    lead = (nights[first()].date.getDay() + 6) % 7; // the week begins on Monday
+    step = (grid.clientHeight + 12) / Math.ceil((lead + size()) / cols); high = step - 12;
+    const floor = Math.max(53, high * low / top); // true to the price, unless that leaves no room for the words
+    days.forEach((d, i) => {
+      const n = first() + i, night = nights[n], sunk = done && !chosen(n);
+      d.el.hidden = i >= size(); if (d.el.hidden) return;
+      d.el.style.width = wide + 'px'; d.el.style.height = high + 'px';
+      d.x[how](left((lead + i) % cols)); d.y[how](Math.floor((lead + i) / cols) * step);
+      d.tall[how](sunk ? 0 : night.price ? floor + (high - floor) * (night.price - low) / (top - low || 1) : 53, sunk ? Math.min(Math.abs(n - a), Math.abs(n - b)) * .012 : 0);
+      d.el.classList.toggle('is-taken', !night.price);
+      d.faces.forEach(face => { face.lastChild.textContent = night.price ? money(night.price) : ''; });
+      d.el.setAttribute('aria-label', `${say(n, long)}, ${night.price ? money(night.price) : 'taken'}`);
+    });
+    week.innerHTML = Array.from({ length: cols }, (_, c) => `<span style="width:${wide}px;left:${left(c)}px">${'MTWTFSS'[c % 7]}</span>`).join('');
+    find('month').innerHTML = `${say(first(), { month: 'long' })} <span>${year}</span>`;
+    turns[0].disabled = done || !month; turns[1].disabled = done || month === months.length - 1;
+    grid.classList.toggle('is-reserved', done);
+  }
+
+  /** Say which nights are chosen and what they cost. */
+  function write(jump) {
+    const how = jump ? 'set' : 'go', from = first(), count = b - a;
+    days.forEach((d, i) => {
+      const n = from + i, on = chosen(n);
+      if (on !== !!d.on.to) d.on[how](+on, on ? Math.min(n - a, b - 1 - n) * .03 : 0);
+      d.el.setAttribute('aria-pressed', on); d.el.tabIndex = i === cursor ? 0 : -1;
+    });
+    pins.forEach((p, i) => { // each stands at the outer side of its night
+      const n = i ? b - 1 : a, cell = lead + n - from, move = p.el.hidden ? 'set' : how;
+      p.el.hidden = done || n < from || n >= from + size();
+      p.x[move](left((cell + cols * 9) % cols) + i * wide); p.y[move](Math.floor(cell / cols) * step);
+      p.el.style.height = high + 'px';
+      p.el.setAttribute('aria-valuemax', nights.length - 1); p.el.setAttribute('aria-valuenow', i ? b : a); p.el.setAttribute('aria-valuetext', say(i ? b : a, long));
+    });
+    total.show(money(bill()), jump);
+    find('sum').innerHTML = `<b>${done ? 'Reserved' : count + (count > 1 ? ' nights' : ' night')}</b> ${note || `${brief(a)} to ${brief(b)}`}`;
+    go.textContent = done ? 'Change' : 'Reserve'; go.classList.toggle('is-done', done);
+  }
+
+  function draw() {
+    days.forEach((d, i) => {
+      const n = first() + i, tall = Math.max(0, d.tall.x), on = keep(d.on.x, 0, 1), l = n === a ? 17 : 5, r = n === b - 1 ? 17 : 5; // the ends of the stay are rounder
+      d.el.style.transform = `translate(${d.x.x}px,${d.y.x}px)`;
+      d.faces[0].style.clipPath = `inset(${high - tall}px 1px 0 round 12px)`; d.faces[0].style.visibility = on < 1 ? '' : 'hidden';
+      d.faces[1].style.clipPath = `inset(${high - tall * on}px 1px 0 round ${l}px ${r}px ${r}px ${l}px)`;
+    });
+    for (const p of pins) p.el.style.transform = `translate(${p.x.x}px,${p.y.x}px)`;
+    total.draw();
+  }
+
+  // ── Hands. The picture may be shown scaled, so screen pixels are turned back into its own.
+  function spot(e) {
+    const box = grid.getBoundingClientRect(), k = grid.clientWidth / box.width, x = (e.clientX - box.left) * k;
+    let col = 0; while (col < cols - 1 && x >= left(col + 1)) col++;
+    const cell = Math.max(0, Math.floor(((e.clientY - box.top) * k + 6) / step)) * cols + col - lead;
+    return { night: first() + keep(cell, 0, size() - 1), day: first() + keep(cell + (x > left(col) + wide / 2), 0, size()) };
+  }
+  let hold = null;
+  grid.addEventListener('pointerdown', e => {
+    if (done || e.button > 0) return;
+    const pin = pins.findIndex(p => p.el === e.target);
+    hold = { pin, from: spot(e).night, moved: false }; swept = false;
+    if (pin >= 0) try { e.target.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
+  });
+  grid.addEventListener('pointermove', e => {
+    if (!hold) return;
+    const at = spot(e);
+    if (hold.pin >= 0) { if (at.day !== (hold.pin ? b : a)) { hold.moved = true; pull(hold.pin, at.day); } }
+    else if ((hold.moved || at.night !== hold.from) && nights[hold.from].price) { // sweeping across nights
+      const to = reach(hold.from, at.night);
+      hold.moved = swept = true; open = false; set(Math.min(hold.from, to), Math.max(hold.from, to));
+    }
+  });
+  grid.addEventListener('pointerup', e => { if (hold && hold.pin >= 0 && !hold.moved) tap(spot(e).night); hold = null; }); // a pin lies over two nights, so a tap on it is meant for a night
+  grid.addEventListener('pointercancel', () => { hold = null; });
+  grid.addEventListener('pointerleave', () => { if (hold && hold.pin < 0) hold = null; });
+  grid.addEventListener('keydown', e => {
+    const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key], pin = pins.findIndex(p => p.el === e.target); if (!by) return;
+    e.preventDefault();
+    if (pin >= 0) return pull(pin, keep((pin ? b : a) + (by % 7 || -by / 7), 0, nights.length - 1)); // up is later
+    const to = keep(first() + days.findIndex(d => d.el === e.target) + by, 0, nights.length - 2);
+    if (nights[to].m !== month) turn(nights[to].m - month);
+    cursor = nights[to].day - 1; write(); days[cursor].el.focus();
+  });
+  function turn(by) { month += by; cursor = 0; note = ''; lay(); write(); }
+  turns.forEach((el, i) => el.addEventListener('click', () => turn(i ? 1 : -1)));
+  go.addEventListener('click', () => { done = !done; open = false; note = ''; if (done) { month = nights[a].m; tell('reserve'); } lay(); write(); });
+
+  function fit() { if (grid.clientWidth) { lay(true); write(true); draw(); } }
+  new ResizeObserver(fit).observe(grid);
+  fit();
+});
+</script>

@@ -1,0 +1,375 @@
+<!--
+{
+  "name": "Signal ask box",
+  "about": "A box where you ask an AI something, set how long it may think, and read the answer in the same place.",
+  "motion": "The 48 strokes are first the dial, then the clock that runs while it thinks, then the tally behind the answer.",
+  "notes": [
+    "The answers are worked out from the stems table at the top of the script. To use a real model, replace the function answer: return { figure, text, note, parts } or a promise of it.",
+    "It sends an ask event with detail { question, seconds } and an answer event with { question, figure, text, note, parts }.",
+    "Enter asks and Shift and Enter starts a new line. Each stroke on the dial is a sixth of a second.",
+    "An empty textarea is the empty state. Take its text out to start with the placeholder."
+  ],
+  "tags": ["ai chat input", "prompt box", "composer", "ask ai", "assistant", "search", "chatbot", "text field", "thinking time"],
+  "size": "w",
+  "frame": [700, 240],
+  "phone": [358, 384],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Live", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Counted lines", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 900 },
+      { "press": ".signal-ask-go", "then": 6200 },
+      { "press": ".signal-ask-go", "then": 700 },
+      { "type": ".signal-ask-field", "text": "When do tulips sell best?", "ms": 1300, "then": 300 },
+      { "slide": ".signal-ask-dial", "to": 2, "ms": 700, "then": 500 },
+      { "press": ".signal-ask-go", "then": 5200 },
+      { "press": ".signal-ask-go", "then": 700 },
+      { "type": ".signal-ask-field", "text": "Which flowers sold best in June, and by how much?", "ms": 1600, "then": 200 },
+      { "slide": ".signal-ask-dial", "to": 4, "ms": 700, "then": 900 }
+    ]
+  }
+}
+-->
+<style>
+.signal-ask {
+  --c1: #ff4417;
+  --c2: #ffbcd6;
+  --surface: #121014;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 12%, var(--surface));
+  --idle: color-mix(in oklab, var(--ink) 28%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-ask, .signal-ask-go {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-ask *, .signal-ask *::before { box-sizing: border-box; margin: 0; }
+.signal-ask-card { position: relative; height: 240px; border-radius: 32px; background: var(--surface); }
+
+/* The question. Once it is asked, the same field shrinks into the slot beside the answer. */
+.signal-ask-field { position: absolute; left: 28px; top: 23px; width: calc(100% - 56px); height: 98px; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--c1); font: inherit; font-size: 40px; line-height: 46px; letter-spacing: -.04em; resize: none; overflow: hidden; transform-origin: 0 0; transition: color calc(.25s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-ask-field.is-long { height: 102px; font-size: 28px; line-height: 34px; letter-spacing: -.03em; overflow: auto; }
+.signal-ask-field::placeholder { color: var(--quiet); opacity: 1; }
+.signal-ask-slot { position: absolute; left: 51%; right: 28px; top: 27px; visibility: hidden; font-size: 17px; }
+.signal-ask-card.is-asked .signal-ask-field { color: var(--quiet); cursor: pointer; }
+
+.signal-ask-total { position: absolute; left: 28px; top: 14px; height: 1em; margin-left: -.03em; font-size: 140px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; opacity: 0; transition: opacity calc(.08s / var(--speed)); }
+.signal-ask-card.is-asked .signal-ask-total { opacity: 1; transition-duration: calc(.2s / var(--speed)); }
+.signal-ask-part, .signal-ask-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-ask-probe { visibility: hidden; }
+.signal-ask-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-ask-digit span { display: block; }
+.signal-ask-digit span span { height: 1em; }
+.signal-ask-say { position: absolute; left: 51%; right: 20px; bottom: 102px; }
+.signal-ask-say p { overflow: hidden; margin-bottom: -4px; padding-bottom: 4px; }
+.signal-ask-say span { display: block; transform: translateY(115%); transition: transform calc(.42s / var(--speed)) cubic-bezier(.3, 1.12, .3, 1); }
+.signal-ask-say.is-in span { transform: none; }
+.signal-ask-text { font-size: 27px; font-weight: 560; line-height: 32px; letter-spacing: -.035em; }
+.signal-ask-note { line-height: 24px; color: var(--quiet); }
+
+.signal-ask-rule { position: absolute; left: 28px; right: 108px; bottom: 28px; height: 56px; }
+.signal-ask-rule i { position: absolute; left: 0; top: 0; width: 3px; height: 56px; border-radius: 1.5px; background: var(--idle); transition: background-color calc(.12s / var(--speed)); }
+.signal-ask-rule .is-lit { background: var(--ink); }
+.signal-ask-rule .is-counted { background: var(--c2); }
+.signal-ask-rule .signal-ask-needle { width: 5px; border-radius: 2.5px; background: var(--c1); }
+.signal-ask-dial { position: absolute; z-index: 1; top: 0; height: 56px; margin: 0; opacity: 0; cursor: ew-resize; -webkit-appearance: none; appearance: none; touch-action: pan-y; }
+.signal-ask-dial::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 56px; }
+.signal-ask-dial::-moz-range-thumb { width: 16px; height: 56px; border: 0; }
+.signal-ask-mode { position: absolute; left: 0; bottom: 34px; font-size: 16px; line-height: 21px; white-space: nowrap; color: var(--quiet); transition: opacity calc(.2s / var(--speed)); }
+.signal-ask-mode b { display: block; font-weight: 600; color: var(--ink); }
+.signal-ask-card.is-asked .signal-ask-mode { opacity: 0; }
+.signal-ask-tally span { position: absolute; left: 0; top: 0; font-size: 15px; line-height: 18px; white-space: nowrap; color: var(--quiet); animation: signal-ask-in calc(.35s / var(--speed)) calc(.25s / var(--speed)) backwards; }
+.signal-ask-tally b { font-weight: 600; color: var(--ink); }
+@keyframes signal-ask-in { from { opacity: 0; } }
+
+.signal-ask-go { --surface: var(--c1); position: absolute; right: 28px; bottom: 28px; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 28px; background: var(--surface); color: var(--ink); cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), border-radius calc(.3s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-ask-go:active { transform: scale(.94); transition-duration: calc(.08s / var(--speed)); }
+.signal-ask-go:disabled { --surface: var(--soft); cursor: default; }
+.signal-ask-go svg { position: absolute; inset: 0; margin: auto; transition: transform calc(.35s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); }
+.signal-ask-stop, .signal-ask-card.is-thinking .signal-ask-arrow { transform: scale(0); }
+.signal-ask-card.is-thinking .signal-ask-go { border-radius: 18px; }
+.signal-ask-card.is-thinking .signal-ask-stop { transform: none; }
+.signal-ask-card.is-answered .signal-ask-arrow { transform: rotate(-90deg); }
+.signal-ask-go:focus-visible, .signal-ask-dial:focus-visible ~ .signal-ask-needle { outline: 3px solid var(--ring); outline-offset: 3px; }
+.signal-ask-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@container (max-width: 620px) {
+  .signal-ask-text { font-size: 21px; line-height: 27px; }
+}
+@container (max-width: 480px) {
+  .signal-ask-card { height: 384px; }
+  .signal-ask-field { left: 22px; top: 20px; width: calc(100% - 44px); height: 168px; font-size: 36px; line-height: 42px; }
+  .signal-ask-field.is-long { height: 192px; font-size: 26px; line-height: 32px; }
+  .signal-ask-card.is-asked .signal-ask-field.is-long { clip-path: inset(0 0 50%); }
+  .signal-ask-slot { left: 22px; top: 22px; right: 22px; font-size: 16px; }
+  .signal-ask-total { left: 22px; top: 77px; font-size: 128px; }
+  .signal-ask-say { left: 22px; top: 205px; bottom: auto; }
+  .signal-ask-text { font-size: 25px; line-height: 30px; }
+  .signal-ask-rule { left: 22px; right: 96px; bottom: 22px; }
+  .signal-ask-mode { bottom: 88px; }
+  .signal-ask-mode b { display: inline; margin-right: 5px; }
+  .signal-ask-tally span { top: -17px; font-size: 14px; }
+  .signal-ask-tally b { display: block; }
+  .signal-ask-go { right: 22px; bottom: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-ask * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-ask">
+  <section class="signal-ask-card" aria-label="Ask about your sales">
+    <textarea class="signal-ask-field" rows="2" maxlength="120" placeholder="Ask about your sales" aria-label="Your question" spellcheck="false">Which flowers sold best in June, and by how much?</textarea>
+    <div class="signal-ask-slot"></div>
+    <div class="signal-ask-total" aria-hidden="true"></div>
+    <div class="signal-ask-say" aria-hidden="true"><p class="signal-ask-text"><span></span></p><p class="signal-ask-note"><span></span></p></div>
+    <div class="signal-ask-rule">
+      <input class="signal-ask-dial" type="range" min="1" max="8" value="4" aria-label="How long it may think">
+    </div>
+    <p class="signal-ask-mode" aria-hidden="true"><b></b><span></span></p>
+    <button class="signal-ask-go" type="button">
+      <svg class="signal-ask-arrow" width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 22V4.5M5.5 11.5 13 4l7.5 7.5"/></svg>
+      <svg class="signal-ask-stop" width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="1" y="1" width="16" height="16" rx="4.5"/></svg>
+    </button>
+    <p class="signal-ask-live" aria-live="polite"></p>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-ask').forEach(root => {
+  // What it knows: stems sold in 2026, January to December.
+  const stems = {
+    Peonies: [0, 0, 40, 260, 690, 600, 110, 0, 0, 0, 0, 0],
+    Roses: [420, 980, 310, 340, 460, 390, 280, 260, 300, 320, 350, 610],
+    Tulips: [310, 640, 720, 810, 360, 90, 0, 0, 0, 0, 60, 240],
+    Lilies: [120, 140, 210, 260, 240, 180, 220, 230, 190, 170, 160, 280]
+  };
+  const months = Array.from({ length: 12 }, (_, m) => new Date(2026, m, 1).toLocaleDateString('en-US', { month: 'long' }));
+
+  /** Answer a question. Give back the giant figure, a line of text, a quieter one, and what the strokes should count. */
+  function answer(question) {
+    const add = list => list.reduce((a, b) => a + b, 0), count = n => n.toLocaleString('en-US'), names = Object.keys(stems);
+    const month = months.findIndex(m => new RegExp(`\\b(${m}|${m.slice(0, 3)})\\b`, 'i').test(question)), flower = names.find(name => new RegExp('\\b' + name.slice(0, 3), 'i').test(question));
+    let parts = flower && month < 0 ? months.map((name, m) => ({ name, count: stems[flower][m] })) : names.map(name => ({ name, count: month < 0 ? add(stems[name]) : stems[name][month] }));
+    parts.sort((a, b) => b.count - a.count);
+    const all = add(parts.map(p => p.count)), place = parts.findIndex(p => p.name === flower), pick = parts[Math.max(0, place)], ahead = (parts[0].count - parts[1].count) / all;
+    const how = place > 0 ? ['', 'second', 'third', 'last'][place] : ahead > .12 ? 'by a long way' : ahead > .04 ? 'clearly ahead' : 'only just';
+    if (parts.length > 4) parts = [...parts.slice(0, 3), { name: 'Others', count: add(parts.slice(3).map(p => p.count)) }];
+    return { figure: Math.round(pick.count / all * 100) + '%', text: `${pick.name}, ${how}`, note: `${count(pick.count)} of ${count(all)} ${flower && month < 0 ? flower.toLowerCase() : 'stems'} in ${months[month] || '2026'}`, parts: parts.map(p => ({ ...p, chosen: p === pick })) };
+  }
+
+  const find = name => root.querySelector('.signal-ask-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-ask-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-ask-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      fit[jump ? 'set' : 'go'](Math.min(1, room() / (x * size)));
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+
+  // ── The strokes. Each is a sixth of a second on the dial and on the clock, and a share of the whole in the answer.
+  const count = 48, card = find('card'), field = find('field'), slot = find('slot'), rule = find('rule'), dial = find('dial'), mode = find('mode'), go = find('go'), say = find('say'), live = find('live');
+  const strokes = Array.from({ length: count }, (_, i) => ({ el: make('i', 'stroke', rule), x: spring(0, .5, .1), tall: spring(0, .4, .16) })), needle = make('i', 'needle', rule), tally = make('div', 'tally', rule);
+  const at = spring(0, .2, .1), near = spring(1, .3, .1), low = spring(0, .4, .1), small = spring(0, .46, .06); // the needle, its swell, how far strokes have sunk to the base line, and the question shrinking
+  const total = counter(find('total'), () => slot.offsetLeft > 100 ? slot.offsetLeft - 46 : card.clientWidth - 44);
+  let state = 'ask', limit = 0, spent = 0, reply = null, turn = 0, pitch = 9, wide = 432, size = 40;
+
+  function set(next, jump) {
+    const how = jump ? 'set' : 'go', asked = next !== 'ask';
+    state = next;
+    card.classList.toggle('is-asked', asked); card.classList.toggle('is-thinking', next === 'think'); card.classList.toggle('is-answered', next === 'answer');
+    say.classList.toggle('is-in', asked);
+    field.readOnly = dial.disabled = asked;
+    go.setAttribute('aria-label', { ask: 'Ask', think: 'Stop', answer: 'Ask something else' }[next]);
+    small[how](asked ? 1 : 0); near[how](next === 'answer' ? 0 : 1); low[how](next === 'answer' ? 1 : 0);
+    if (next !== 'answer') { tally.textContent = ''; strokes.forEach((s, i) => { s.x[how](i * pitch, jump ? 0 : Math.abs(i - limit) * .003); }); }
+    strokes.forEach((s, i) => { if (next === 'ask') s.tall[how]((i + 1) % 6 ? 16 : 28); if (next === 'think') s.tall[how](i < limit ? 30 : 3); });
+    write(jump);
+  }
+  /** The dial, and whether there is anything to ask. */
+  function write(jump) {
+    const seconds = +dial.value;
+    mode.firstChild.textContent = seconds < 3 ? 'Quick' : seconds < 6 ? 'Balanced' : 'Thorough';
+    mode.lastChild.textContent = `thinks for ${seconds} s`;
+    dial.setAttribute('aria-valuetext', `${mode.firstChild.textContent}, ${seconds} seconds`);
+    if (state !== 'think') { limit = seconds * 6; at[jump ? 'set' : 'go'](limit); }
+    go.disabled = !field.value.trim();
+    field.classList.remove('is-long'); field.classList.toggle('is-long', field.scrollHeight > field.clientHeight + 4);
+    size = parseFloat(getComputedStyle(field).fontSize);
+    paint();
+  }
+  function paint() {
+    let part = 0, left = reply ? reply.parts[0].strokes : 0;
+    strokes.forEach((s, i) => {
+      if (reply && state === 'answer') while (i >= left && part < 3) left += reply.parts[++part].strokes;
+      s.el.className = 'signal-ask-stroke ' + (state === 'answer' ? reply.parts[part].chosen ? 'is-counted' : '' : i < at.to ? state === 'think' ? 'is-counted' : 'is-lit' : '');
+    });
+  }
+
+  const tell = (text, note) => { say.firstChild.firstChild.textContent = text; say.lastChild.firstChild.textContent = note; };
+  function ask() {
+    const question = field.value.trim(), mine = ++turn; if (!question) return;
+    const seconds = +dial.value;
+    reply = null; spent = 0; at.set(0); total.show('0', true); tell('Thinking', 'stems counted'); live.textContent = 'Thinking';
+    field.scrollTop = 0; set('think'); if (document.activeElement === field) go.focus({ preventScroll: true });
+    root.dispatchEvent(new CustomEvent('ask', { bubbles: true, detail: { question, seconds } }));
+    Promise.resolve(answer(question)).then(result => { if (mine === turn) { reply = result; wake(); } });
+  }
+  /** Hand the 48 strokes out by share, largest remainders first, and stand them in groups. */
+  function show(jump) {
+    const all = reply.parts.reduce((sum, p) => sum + p.count, 0), exact = reply.parts.map(p => p.count / all * count);
+    reply.parts.forEach((p, i) => { p.strokes = Math.floor(exact[i]); });
+    exact.map((n, i) => [n % 1, i]).sort((a, b) => b[0] - a[0]).slice(0, count - reply.parts.reduce((sum, p) => sum + p.strokes, 0)).forEach(([, i]) => { reply.parts[i].strokes++; });
+    tally.innerHTML = '';
+    const labels = reply.parts.map(p => { const el = document.createElement('span'); el.innerHTML = '<b></b> ' + p.name; el.firstChild.textContent = p.count.toLocaleString('en-US'); tally.append(el); return el; });
+    const spans = labels.map(el => el.offsetWidth), gap = rule.clientWidth > 400 ? 24 : 12;
+    let step = 11, edges;
+    do { step -= .2; let x = 0; edges = reply.parts.map((p, i) => { const from = x; x += Math.max(p.strokes * step, spans[i] + 2) + gap; return from; }); edges.push(x - gap); } while (edges[edges.length - 1] > rule.clientWidth && step > 2.4);
+    let i = 0;
+    reply.parts.forEach((p, n) => {
+      labels[n].style.transform = `translateX(${edges[n]}px)`;
+      for (let k = 0; k < p.strokes; k++, i++) { const how = jump ? 'set' : 'go'; strokes[i].x[how](edges[n] + k * step, i * .005); strokes[i].tall[how](p.chosen ? 32 : 20, i * .005); }
+    });
+    tell(reply.text, reply.note);
+    total.show(reply.figure, jump);
+    set('answer', jump);
+  }
+
+  function draw(dt) {
+    if (state === 'think') { // a clock, not a movement: it keeps true time at any speed and with reduced motion
+      spent += dt;
+      const before = Math.ceil(at.to), all = reply ? reply.parts.reduce((sum, p) => sum + p.count, 0) : 0; // still 0 while a real model has not answered
+      at.set(Math.min(limit, spent * 6));
+      if (Math.ceil(at.to) !== before) { paint(); total.show(Math.round(all * at.to / limit).toLocaleString('en-US')); }
+      if (at.to >= limit && reply) { show(); live.textContent = `${reply.figure}. ${reply.text}. ${reply.note}`; root.dispatchEvent(new CustomEvent('answer', { bubbles: true, detail: { question: field.value.trim(), ...reply } })); }
+    }
+    const x = at.x * pitch;
+    strokes.forEach((s, i) => {
+      const swell = near.x * Math.exp(-(((i * pitch - x + pitch / 2) / (pitch * 3)) ** 2)), tall = keep(s.tall.x + (46 - s.tall.x) * swell * (i < limit || state !== 'think'), 3, 56), top = (56 - tall) * (.5 + low.x / 2);
+      s.el.style.transform = `translateX(${s.x.x}px)`;
+      s.el.style.clipPath = `inset(${top}px 0 ${56 - tall - top}px round 1.5px)`;
+    });
+    needle.style.transform = `translateX(${x - pitch / 2 - 1}px) scaleY(${keep(near.x, 0, 1)})`;
+    const k = 1 + (Math.min(parseFloat(getComputedStyle(slot).fontSize) / size, slot.clientWidth / field.clientWidth) - 1) * small.x;
+    field.style.transform = `translate(${(slot.offsetLeft - field.offsetLeft) * small.x}px,${(slot.offsetTop - field.offsetTop) * small.x}px) scale(${k})`;
+    total.draw();
+    return state === 'think';
+  }
+
+  function edit() { turn++; set('ask'); live.textContent = ''; }
+  field.addEventListener('input', () => write());
+  field.addEventListener('focus', () => { if (state === 'answer') edit(); }); // the small question is still the field: step into it and it grows back
+  field.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (state === 'ask') ask(); } else if (e.key === 'Escape' && state === 'think') edit(); });
+  dial.addEventListener('input', () => write());
+  go.addEventListener('click', () => {
+    if (state === 'ask') return ask();
+    const back = state === 'answer' && document.activeElement === go; edit();
+    if (back) field.focus({ preventScroll: true });
+  });
+
+  function lay() {
+    if (!rule.clientWidth) return;
+    const narrow = card.clientWidth <= 480;
+    wide = narrow ? rule.clientWidth : Math.min(432, rule.clientWidth - 132); pitch = wide / count;
+    dial.style.left = 6 * pitch - pitch / 2 - 7 + 'px'; dial.style.width = 42 * pitch + 16 + 'px';
+    mode.style.transform = `translateX(${narrow ? rule.offsetLeft : rule.offsetLeft + wide + 10}px)`;
+    set(state, true);
+    if (state === 'answer') show(true);
+    draw(0);
+  }
+  total.show('0', true);
+  new ResizeObserver(lay).observe(rule);
+  lay();
+});
+</script>

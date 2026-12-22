@@ -1,0 +1,472 @@
+<!--
+{
+  "name": "Slab stay picker",
+  "about": "A calendar cut out of one solid block, with a price on each night of the stay you pick.",
+  "motion": "The chosen nights are one cut that runs on through the weeks, and Reserve grows over the whole block to show the bill.",
+  "notes": [
+    "The prices are in the data object at the top of the script, one list per month. 0 is a night that is taken.",
+    "It sends change when the nights change and reserve when they are reserved, with from, to, nights and total.",
+    "Tap the first night and the day to leave, drag across, or use the arrow keys."
+  ],
+  "tags": ["date picker", "date range", "calendar", "booking", "check in", "availability"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 640],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Nights", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Leave day", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "drag": "[data-day='2027-01-14']", "onto": "[data-day='2027-01-17']", "ms": 1300, "then": 1300 },
+    { "press": ".slab-stay-reserve", "then": 2400 },
+    { "press": ".slab-stay-back", "then": 900 },
+    { "press": ".slab-stay-next", "then": 1200 },
+    { "press": ".slab-stay-prev", "then": 900 },
+    { "press": "[data-day='2027-01-07']", "then": 1000 },
+    { "press": "[data-day='2027-01-12']", "then": 1700 }
+  ] }
+}
+-->
+<style>
+.slab-stay {
+  --c1: #FFB4DF;
+  --c2: #D3FA5B;
+  --surface: #0A4F3D;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-stay *, .slab-stay *::before { box-sizing: border-box; margin: 0; }
+.slab-stay-block { position: relative; height: 580px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.slab-stay-view, .slab-stay-page { position: absolute; inset: 0; display: grid; gap: 3px; }
+.slab-stay-view { grid: "month arrive leave" 75px "letters arrive leave" 34px "weeks total total" minmax(0, 1fr) / 452fr 121fr 121fr; }
+.slab-stay-page { grid: "bill done" minmax(0, 1fr) "back done" 64px / 242fr 455fr; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-stay-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-stay-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+.slab-stay-paint { border-radius: 6px; }
+.slab-stay-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-stay-words span { grid-area: 1 / 1; white-space: nowrap; }
+.slab-stay .slab-stay-nights, .slab-stay-arrive.is-on, .slab-stay .slab-stay-reserve, .slab-stay-done { --fill: var(--c1); }
+.slab-stay .slab-stay-leaving, .slab-stay-leave.is-on, .slab-stay-bill li { --fill: var(--c2); }
+
+.slab-stay-day b, .slab-stay-end .slab-stay-words, .slab-stay-title, .slab-stay-all { font-size: 25px; letter-spacing: -.03em; }
+
+/* Every button is a slab. Its corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-stay-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-stay button {
+  padding: 0; border: 0; border-radius: max(6px, var(--slab-stay-open)); font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation;
+  transition: background-color calc(.09s / var(--speed)), color calc(.09s / var(--speed)), --slab-stay-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-stay button:hover { --slab-stay-open: 16px; } }
+.slab-stay button:is(:active, :focus-visible, .is-on) { --slab-stay-open: 32px; }
+.slab-stay button:focus-visible, .slab-stay-weeks:has(:focus-visible) .is-cursor { outline: 3px solid; outline-offset: -7px; }
+
+/* What cannot be had is a missing slab. */
+.slab-stay-day:not(.slab-stay-paint, span), .slab-stay-month :disabled { background: none; color: inherit; opacity: .62; }
+
+/* The month: its name, the weekdays, and a row of slabs for each week */
+.slab-stay-month { grid-area: month; display: grid; grid: minmax(0, 1fr) / 1fr 73px 73px; gap: 3px; }
+.slab-stay-month p { padding-left: 24px; font-size: 32px; line-height: 73px; letter-spacing: -.035em; }
+.slab-stay svg { display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.7; }
+.slab-stay-letters, .slab-stay-week > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.slab-stay-letters { grid-area: letters; place-items: center; }
+.slab-stay-weeks { grid-area: weeks; position: relative; cursor: pointer; touch-action: pan-y; }
+.slab-stay-sheet, .slab-stay-week > div { position: absolute; inset: 0; }
+.slab-stay-sheet { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 3px; }
+
+/* A week is drawn three times: plain, in the color of the nights, and in the color of the day you leave.
+   Clips decide where each drawing shows, so a number changes color exactly at the cut. */
+.slab-stay-week { position: relative; }
+.slab-stay-week > .slab-stay-paint { pointer-events: none; }
+.slab-stay-day { grid-row: 1; display: grid; place-content: center; justify-items: center; gap: 2px; border-radius: 32px; }
+.slab-stay-day b { font-weight: 650; line-height: 28px; }
+.slab-stay-blank { --fill: color-mix(in oklab, color(from var(--surface) srgb-linear var(--ink) var(--ink) var(--ink)) 14%, var(--surface)); grid-row: 1; align-content: end; padding: 12px 15px; }
+
+.slab-stay .slab-stay-end { display: grid; align-content: space-between; justify-items: start; padding: 19px 20px; }
+.slab-stay-arrive { grid-area: arrive; }
+.slab-stay-leave { grid-area: leave; }
+
+/* The total, and Reserve, which is cut out of it. --cut is how far. */
+.slab-stay-total { --gone: calc(var(--cut) + min(3px, var(--cut))); grid-area: total; display: flex; flex-direction: column; justify-content: space-between; padding: 24px 28px 18px; margin-bottom: var(--gone); overflow: clip; }
+.slab-stay-title span { white-space: normal; }
+.slab-stay-figure { display: flex; align-items: center; height: 80px; margin-left: -.035em; font-size: 72px; font-weight: 720; font-stretch: 112%; line-height: 1; }
+.slab-stay-figure [inert] { position: absolute; }
+.slab-stay .slab-stay-reserve { position: absolute; right: 0; bottom: 0; width: 35%; height: var(--cut); overflow: clip; }
+
+/* The bill lies ready behind Reserve, which opens over the block like a window. */
+.slab-stay-bill { display: flex; flex-direction: column; gap: 3px; padding: 0; }
+.slab-stay-bill li { display: flex; justify-content: space-between; align-items: center; padding: 0 20px 0 24px; }
+.slab-stay-back { grid-area: back; }
+.slab-stay-done { grid-area: done; min-width: 0; display: flex; flex-direction: column; padding: 27px 28px; }
+.slab-stay-dates { margin: 6px 0 0 -.05em; font-weight: 720; font-stretch: 112%; line-height: .98; letter-spacing: -.045em; }
+.slab-stay-dates span { display: block; width: max-content; }
+.slab-stay-all { margin-top: auto; }
+.slab-stay .slab-stay-reserve[inert] { background: none; color: transparent; }
+
+@container (max-width: 640px) {
+  .slab-stay-block { height: 640px; }
+  .slab-stay-view { grid: "month month" 60px "letters letters" 28px "weeks weeks" minmax(0, 1fr) "arrive leave" 63px "total total" 110px / 1fr 1fr; }
+  .slab-stay-page { grid: "back" 60px "bill" auto "done" minmax(0, 1fr) / 1fr; }
+  .slab-stay-month { grid-template-columns: 1fr 60px 60px; }
+  .slab-stay-month p { padding-left: 20px; font-size: 27px; line-height: 58px; }
+  .slab-stay-day b { font-size: 19px; line-height: 22px; }
+  .slab-stay-day small { font-size: 13px; }
+  .slab-stay .slab-stay-end { display: flex; justify-content: space-between; align-items: center; padding: 0 20px; }
+  .slab-stay-total { padding: 15px 20px 6px; margin: 0 var(--gone) 0 0; }
+  .slab-stay-title { font-size: 17px; letter-spacing: -.02em; }
+  .slab-stay-note { display: none; }
+  .slab-stay-figure { height: 66px; font-size: 54px; }
+  .slab-stay .slab-stay-reserve { width: var(--cut); height: 110px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slab-stay *, .slab-stay *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-stay">
+  <div class="slab-stay-block">
+    <div class="slab-stay-view">
+      <div class="slab-stay-month">
+        <p class="slab-stay-paint"><span class="slab-stay-name slab-stay-words"></span> <small class="slab-stay-year slab-stay-quiet"></small></p>
+        <button class="slab-stay-prev slab-stay-paint" type="button" aria-label="Month before"><svg width="24" height="24" aria-hidden="true"><path d="m14.5 5-7 7 7 7"/></svg></button>
+        <button class="slab-stay-next slab-stay-paint" type="button" aria-label="Month after"><svg width="24" height="24" aria-hidden="true"><path d="m9.5 5 7 7-7 7"/></svg></button>
+      </div>
+      <div class="slab-stay-letters slab-stay-paint" aria-hidden="true"></div>
+      <div class="slab-stay-weeks" role="group" aria-label="Nights"></div>
+      <button class="slab-stay-end slab-stay-arrive slab-stay-paint" type="button"><small class="slab-stay-quiet">Arrive</small> <span class="slab-stay-words"></span></button>
+      <button class="slab-stay-end slab-stay-leave slab-stay-paint" type="button"><small class="slab-stay-quiet">Leave</small> <span class="slab-stay-words"></span></button>
+      <div class="slab-stay-total slab-stay-paint">
+        <p class="slab-stay-words slab-stay-title"></p>
+        <div>
+          <p class="slab-stay-words slab-stay-note slab-stay-quiet"></p>
+          <p class="slab-stay-figure" role="img" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+    <div class="slab-stay-page">
+      <ul class="slab-stay-bill"></ul>
+      <button class="slab-stay-back slab-stay-paint" type="button">Change dates</button>
+      <div class="slab-stay-done slab-stay-paint" aria-live="polite">
+        <p class="slab-stay-quiet">Reserved</p>
+        <p class="slab-stay-dates"></p>
+        <p class="slab-stay-all"></p>
+      </div>
+    </div>
+    <button class="slab-stay-reserve slab-stay-paint" type="button">Reserve</button>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-stay').forEach(root => {
+  // Your own nights go here: one list per month, from the 1st on. 0 is a night that is taken.
+  const data = {
+    today: '2026-12-21', from: '2027-01-07', to: '2027-01-12',
+    prices: {
+      '2026-12': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 160, 172, 154, 0, 0, 0, 242, 224, 236, 218, 0],
+      '2027-01': [0, 0, 154, 166, 148, 160, 172, 198, 218, 148, 160, 172, 154, 166, 192, 212, 172, 154, 166, 0, 160, 216, 206, 166, 148, 160, 172, 154, 210, 200, 160],
+      '2027-02': [160, 172, 154, 166, 192, 212, 172, 154, 166, 148, 160, 216, 0, 0, 148, 160, 172, 154, 210, 200, 160, 172, 154, 166, 148, 204, 224, 154]
+    }
+  };
+
+  const SEAM = 3, OUTER = 32, INNER = 6;
+  const $ = name => root.querySelector('.slab-stay-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name && name.split(' ').map(n => 'slab-stay-' + n).join(' ');
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+  const money = n => '$' + Math.round(n).toLocaleString('en-US');
+
+  // ---- A day is a whole number: the days since 1970 ----
+  const num = iso => Date.parse(iso) / 864e5;
+  const iso = d => new Date(d * 864e5).toISOString().slice(0, 10);
+  const say = (d, month, weekday) => new Date(d * 864e5).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month, weekday }).replace(',', '');
+  const monthOf = d => say(d, 'long').split(' ')[1];
+  const price = d => data.prices[iso(d).slice(0, 7)]?.[iso(d).slice(8) - 1] || 0;
+  const nights = (a, b) => [...Array(b - a).keys()].map(i => price(a + i));
+  const sum = (a, b) => nights(a, b).reduce((x, y) => x + y, 0);
+  const long = n => n > 1 ? `${n} nights` : '1 night';
+  const free = (a, b) => b > a && nights(a, b).every(Boolean);
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    else if (!frame) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length;
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+  function count(text) {
+    const figure = $('figure');
+    while (figure.children.length < text.length) add(figure, 'span', 'words');
+    [...figure.children].forEach((el, i) => words(el, text[i] || '')); // only the digits that change roll
+    figure.style.fontSize = text.length > 4 ? 318 / text.length + 'px' : '';
+    figure.setAttribute('aria-label', text);
+  }
+
+  // ---- The choice ----
+  const months = Object.keys(data.prices), today = num(data.today);
+  let from = num(data.from), to = num(data.to);
+  let picking = ''; // the end that the next tap sets: 'from' or 'to'
+  let hover = 0; // a day to leave, only pointed at
+  let month = months.indexOf(data.from.slice(0, 7)), cursor = from, open = false;
+
+  // The knife counts in hundredths of a day, and runs on from one week, or month, to the next.
+  const start = spring(0, 430, .84), end = spring(0, 820, .84), leave = spring(0, 420, .9);
+  const page = spring(0, 300, .88); // which month shows, in hundredths of a month
+  const cut = spring(0, 300, .86), grow = spring(0, 300, .9); // how far Reserve is cut out, and how far it has grown
+  const springs = () => [start, end, leave, page, cut, grow];
+
+  // ---- The months ----
+  const block = root.firstElementChild, area = $('weeks');
+  let W = 0, H = 0, MW = 0, MH = 0, reserve = [0, 0];
+  for (const c of 'MTWTFSS') add($('letters'), 'span', 'quiet', c);
+
+  const sheets = months.map(key => {
+    const first = num(key + '-01'), length = data.prices[key].length, lead = (first + 3) % 7;
+    const el = add(area, 'div', 'sheet'), days = new Map(), weeks = [];
+    const low = Math.min(...nights(first, first + length).filter(Boolean));
+    for (let at = -lead; at < length; at += 7) {
+      const week = add(el, 'div', 'week'), a = Math.max(0, -at), b = Math.min(7, length - at); // its days are in columns a to b
+      const layers = ['', 'nights paint', 'leaving paint'].map(name => add(week, 'div', name));
+      for (const [l, r] of [[0, a], [b, 7]]) if (r > l) {
+        const blank = add(layers[0], 'p', 'blank paint');
+        blank.style.gridColumn = `${l + 1} / ${r + 1}`;
+        if (r - l > 2 && (at < 0 || lead < 3)) add(blank, 'span', 'quiet', `From ${money(low)} a night`);
+      }
+      for (let c = a; c < b; c++) {
+        const d = first + at + c, cost = price(d) ? money(price(d)) : 'Taken';
+        days.set(d, layers.map((layer, i) => {
+          const day = add(layer, i ? 'span' : 'button', i || !price(d) ? 'day' : 'day paint');
+          day.style.gridColumn = c + 1;
+          add(day, 'b', '', at + c + 1);
+          add(day, 'small', 'quiet', i > 1 ? 'Leave' : d < today ? '' : cost);
+          return day;
+        }));
+        const [button] = days.get(d);
+        button.type = 'button';
+        button.dataset.day = iso(d);
+        button.disabled = d < today;
+        button.setAttribute('aria-label', `${say(d, 'long', 'long')}, ${cost}`);
+      }
+      weeks.push({ layers, a, b });
+    }
+    return { el, days, weeks, first, last: first + length - 1, zero: first - lead };
+  });
+
+  // ---- Drawing ----
+  const clip = (el, value) => { el.style.clipPath = value; };
+  const loose = x => INNER + (OUTER - INNER) * clamp(x, 0, 1);
+
+  function draw() {
+    // The months lie on top of each other, and the cut between two of them runs across.
+    const side = i => (i - page.x / 100) * (MW + SEAM);
+    sheets.forEach(({ el, weeks, zero }, i) => {
+      const l = Math.max(0, side(i)), r = Math.min(MW, side(i + 1) - SEAM);
+      clip(el, `inset(0 ${MW - r}px 0 ${l}px round ${INNER}px)`);
+      if (r > l) weeks.forEach((week, row) => drawWeek(week, zero + row * 7, (MH + SEAM) / weeks.length - SEAM));
+    });
+    block.style.setProperty('--cut', Math.max(0, cut.x) + 'px');
+
+    // The window opens from Reserve to the whole block, with a seam around it.
+    const g = grow.x / 100, l = (W - reserve[0]) * (1 - g), t = (H - reserve[1]) * (1 - g), round = loose(g * 4);
+    $('page').style.visibility = g > 0 ? '' : 'hidden';
+    clip($('page'), `inset(${t}px 0 0 ${l}px round ${round}px ${round}px 0 ${round}px)`);
+    clip($('view'), g > 0 ? `path("M0 0H${W}V${t - SEAM}H${l + round}A${round} ${round} 0 0 0 ${l - SEAM} ${t + round}V${H}H0Z")` : 'none');
+  }
+  function drawWeek({ layers, a, b }, zero, h) {
+    const p = start.x / 100 - zero, q = Math.max(p, end.x / 100 - zero), w = leave.x / 100;
+    const [l, m, r] = [p, q, q + w].map(x => clamp(x, a, b) * (MW + SEAM) / 7);
+    const i = loose(1 + (p - a) * 2), j = q > b ? INNER : loose(1 - w); // loose at an end, not at a line break
+    clip(layers[1], `inset(0 ${MW - m + SEAM}px 0 ${l}px round ${i}px ${j}px ${j}px ${i}px)`);
+    clip(layers[2], `inset(0 ${MW - r + SEAM}px 0 ${m}px round ${INNER}px ${OUTER}px ${OUTER}px ${INNER}px)`);
+    clip(layers[0], `path("M0 0H${Math.max(0, l - SEAM)}V${h}H0ZM${r} 0H${MW}V${h}H${r}Z")`);
+  }
+
+  // ---- Show the state ----
+  function update(now) {
+    const { days, weeks, first } = sheets[month], last = to || hover, n = last - from;
+    if (!days.has(cursor)) cursor = days.has(from) ? from : Math.max(first, today);
+    for (const [d, cells] of days) {
+      for (const cell of cells) cell.classList.toggle('is-cursor', d === cursor);
+      cells[0].setAttribute('aria-pressed', d >= from && d <= (last || from));
+      cells[0].tabIndex = d === cursor ? 0 : -1;
+    }
+    sheets.forEach((s, i) => { s.el.inert = i !== month; });
+    words($('name'), monthOf(first));
+    $('year').textContent = iso(first).slice(0, 4);
+    $('prev').disabled = !month;
+    $('next').disabled = month === months.length - 1;
+
+    $('arrive').classList.toggle('is-on', picking === 'from');
+    $('leave').classList.toggle('is-on', picking === 'to');
+    words($('arrive').lastElementChild, say(from, 'short'));
+    words($('leave').lastElementChild, last ? say(last, 'short') : 'Choose');
+    words($('title'), last ? long(n) : 'Now the day you leave');
+    words($('note'), last ? `${money(sum(from, last) / n)} a night` : 'The first night');
+    count(money(last ? sum(from, last) : price(from)));
+
+    // Reserve is as high as the last week or two, so its seam runs on into the calendar.
+    const narrow = W <= 640, forward = from * 100 > start.x;
+    reserve = narrow ? [150, 110] : [W - MW - SEAM, (MH + SEAM) / weeks.length * (weeks.length < 5 ? 1 : 2) - SEAM];
+    [start.to, end.to, leave.to] = [from * 100, (last || from + 1) * 100, last ? 100 : 0];
+    [start.k, end.k] = forward ? [430, 820] : [820, 430]; // the edge in front is the quick one
+    [page.to, cut.to, grow.to] = [month * 100, to ? reserve[narrow ? 0 : 1] : 0, open ? 100 : 0];
+    $('reserve').disabled = !to;
+    $('view').inert = $('reserve').inert = open;
+    wake(now);
+  }
+  function send(name) {
+    root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { from: iso(from), to: iso(to), nights: to - from, total: sum(from, to) } }));
+  }
+  function choose(d) {
+    if (picking === 'to' && free(from, d)) [to, picking] = [d, ''];
+    else if (!price(d)) return;
+    else if (picking === 'from' && free(d, to)) [from, picking] = [d, ''];
+    else [from, to, picking] = [d, 0, 'to'];
+    [hover, cursor] = [0, d];
+    update();
+    if (to) send('change');
+  }
+
+  // ---- The bill ----
+  function bill() {
+    const n = to - from, step = n > 7 ? 7 * Math.ceil(n / 49) : 1; // long stays add up by weeks
+    const list = $('bill'), dates = $('dates'), month = monthOf(to);
+    list.textContent = dates.textContent = '';
+    for (let d = from; d < to; d += step) {
+      const end = Math.min(to, d + step), row = add(list, 'li', 'paint');
+      add(row, 'span', '', step > 1 ? `${say(d, 'short')} to ${say(end - 1, 'short')}` : say(d, 'short', 'short'));
+      add(row, 'span', '', money(sum(d, end)));
+      row.style.flex = `${sum(d, end)} 0 44px`; // the more it costs, the higher it is
+    }
+    $('all').textContent = `${long(n)}, ${money(sum(from, to))} in all`;
+    dates.style.fontSize = '100px'; // then as large as it fits
+    const lines = monthOf(from) === month ? [`${+iso(from).slice(8)} to ${+iso(to).slice(8)}`, month] : [say(from, 'short'), 'to ' + say(to, 'short')];
+    const widest = Math.max(...lines.map(line => add(dates, 'span', '', line).offsetWidth));
+    dates.style.fontSize = Math.min(($('done').clientHeight - 125) / 2, 100 * ($('done').clientWidth - 54) / widest) + 'px';
+  }
+  function turn(on) {
+    const [old, next] = on ? ['reserve', 'back'] : ['back', 'reserve'], had = document.activeElement === $(old);
+    [open, picking] = [on, ''];
+    if (on) bill();
+    update();
+    $('page').style.visibility = '';
+    if (had) $(next).focus({ preventScroll: true });
+  }
+
+  // ---- Mouse, touch and keyboard ----
+  on($('reserve'), 'click', () => { turn(true); send('reserve'); });
+  on($('back'), 'click', () => turn(false));
+  on($('prev'), 'click', () => { month--; update(); });
+  on($('next'), 'click', () => { month++; update(); });
+  on($('arrive'), 'click', () => { picking = to ? 'from' : 'to'; update(); });
+  on($('leave'), 'click', () => { [to, picking] = [0, 'to']; update(); });
+
+  let down = 0, dragged = false;
+  function dayAt(e) {
+    const b = area.getBoundingClientRect(), { zero, weeks, days } = sheets[month];
+    const d = zero + Math.floor((e.clientX - b.left) / b.width * 7) + 7 * Math.floor((e.clientY - b.top) / b.height * weeks.length);
+    return days.has(d) ? d : 0;
+  }
+  on(area, 'pointerdown', e => { [down, dragged] = [dayAt(e), false]; });
+  on(area, 'pointermove', e => {
+    const d = dayAt(e), [a, b] = down < d ? [down, d] : [d, down];
+    if (down && e.buttons) {
+      if (!d || !free(a, b)) return;
+      [dragged, from, to, hover, picking] = [true, a, 0, b, 'to'];
+      update();
+    } else if (e.pointerType === 'mouse') point(d);
+  });
+  function point(d) {
+    if (picking !== 'to' || !free(from, d)) d = 0;
+    if (d !== hover) { hover = d; update(); }
+  }
+  for (const type of ['pointerup', 'pointerleave']) on(area, type, () => {
+    if (down && dragged) choose(hover);
+    down = 0;
+    if (type === 'pointerleave') point(0);
+  });
+  on(area, 'click', e => {
+    const day = e.target.closest('button'), d = day ? num(day.dataset.day) : dayAt(e); // a chosen day is covered
+    if (d && !dragged) choose(d);
+    dragged = false;
+  });
+
+  on(area, 'keydown', e => {
+    const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, PageUp: -28, PageDown: 28 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    cursor = clamp(cursor + by, today, sheets.at(-1).last);
+    month = months.indexOf(iso(cursor).slice(0, 7));
+    update();
+    point(cursor);
+    sheets[month].days.get(cursor)[0].focus({ preventScroll: true });
+  });
+
+  const lay = () => {
+    [W, H, MW, MH] = [block.clientWidth, block.clientHeight, area.clientWidth, area.clientHeight];
+    if (open) bill();
+    update(true);
+  };
+  lay();
+  new ResizeObserver(lay).observe(block);
+});
+</script>

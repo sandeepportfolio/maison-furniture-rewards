@@ -182,7 +182,8 @@ Two shelves share one family. `moving-icons` play a short move and rest.
 | `/studio/assets/<id>.txt` | The same prompt the Copy button gives |
 | `/studio/assets/r/<id>.json` | A shadcn registry item, for `npx shadcn@latest add <address>` |
 | `/studio/assets/r/registry.json` | The registry's index |
-| `/studio/assets/mcp` | MCP server with `search_assets` and `get_asset` |
+| `/studio/assets/flat/<kit>.md` | A whole UI kit: its rules, then every piece in it |
+| `/studio/assets/mcp` | MCP server with `search_assets`, `get_asset` and `get_style` |
 | `/studio/assets/SKILL.md` | A skill file: `npx skills add <address>` |
 
 A page address also answers in markdown when the caller asks for `text/markdown` ahead of

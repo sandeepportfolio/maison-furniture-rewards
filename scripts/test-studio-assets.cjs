@@ -82,6 +82,7 @@ function check(shelf, id) {
     const shell = [...rules(css)].filter(([head]) => head === '.' + id).map(([, body]) => body).join(';').replace(/\s+/g, ' ');
     for (const line of ['container-type: inline-size', 'width: 100%', 'max-width: ', `"${kit.font}"`]) need(shell.includes(line), `.${id} needs "${line}"`);
     need(['--c1', '--c2', '--surface', '--speed'].every(v => piece.controls.some(c => c.var === v)), 'the controls are --c1, --c2, --surface, --speed and up to two texts');
+    need(piece.controls.find(c => c.var === '--surface')?.role === 'surface', '--surface needs "role": "surface", so the sentence can name the color of the card');
     const [w, h] = piece.frame || [], most = { s: [340, 240], w: [700, 240], t: [340, 580], l: [700, 580] }[piece.size];
     need(w <= most[0] && h <= most[1], `size ${piece.size} is shown in a frame of up to ${most.join(' by ')}, found ${piece.frame}`);
     need(Array.isArray(piece.phone) && piece.phone[0] === 358 && piece.phone[1] >= 60 && piece.phone[1] <= 660, '"phone" is [358, height], up to 660 high');

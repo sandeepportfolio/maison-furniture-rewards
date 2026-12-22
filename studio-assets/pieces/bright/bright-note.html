@@ -1,0 +1,235 @@
+<!--
+{
+  "name": "Bright note",
+  "about": "A message that asks for a yes or a no. The answer fills the card, and there are five seconds to take it back.",
+  "motion": "The button you press grows over the card and its word grows with it, Undo runs out from right to left, and then the color drains away to uncover the next message.",
+  "notes": [
+    "Your messages are at the top of the script. `yes` and `no` each hold the word on the button and the line that follows it.",
+    "The time stops while Undo has the keyboard focus. Change `5s` in the style to give people longer.",
+    "It sends `change` with { message, answer, undone } when somebody answers, and again if they take it back. Send the answer to your server when `next` is called."
+  ],
+  "tags": ["notification", "alert", "message", "toast", "undo", "confirm", "approve"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Yes", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "No button", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".bright-note-yes", "then": 1900 },
+      { "press": ".bright-note-undo", "then": 1100 },
+      { "press": ".bright-note-no", "then": 6600 },
+      { "press": ".bright-note-yes", "then": 6600 },
+      { "press": ".bright-note-yes", "then": 6600 }
+    ]
+  }
+}
+-->
+<style>
+.bright-note {
+  --c1: #c9f53a;
+  --c2: #ff6b3d;
+  --surface: #0e3d30;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden; /* parts that wait outside the card add nothing to the page */
+  max-width: 358px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.bright-note-card { position: relative; height: 240px; border-radius: 44px; clip-path: inset(0 round 44px); background: var(--surface); color: var(--ink); }
+.bright-note p { margin: 0; }
+.bright-note-page, .bright-note-flood { position: absolute; inset: 0; }
+.bright-note .bright-note-from { position: absolute; left: 28px; right: 72px; top: 26px; overflow: hidden; color: var(--mute); white-space: nowrap; text-overflow: ellipsis; }
+.bright-note .bright-note-text { position: absolute; left: 27px; right: 24px; top: 62px; font-size: 32px; font-weight: 700; line-height: 34px; letter-spacing: -.04em; text-wrap: balance; }
+
+.bright-note button {
+  position: absolute;
+  bottom: 16px;
+  height: 56px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: var(--bar);
+  color: color(from var(--bar) var(--words));
+  font: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -.04em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale calc(.18s / var(--speed));
+}
+.bright-note button:active { scale: .94; }
+.bright-note button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-note .bright-note-no { left: 16px; width: 112px; }
+.bright-note .bright-note-yes { left: 136px; right: 16px; background: var(--c1); color: color(from var(--c1) var(--words)); }
+.bright-note .bright-note-later { top: 16px; right: 16px; width: 44px; height: 44px; padding: 13px; }
+.bright-note svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+
+/* The answer. This lies over the message and is cut to a shape that grows out of the button. */
+.bright-note-flood { --accent: var(--c1); --on: color(from var(--accent) var(--words)); background: var(--accent); color: var(--on); }
+.bright-note-flood.is-no { --accent: var(--c2); }
+.bright-note-flood.is-later { --accent: var(--bar); }
+.bright-note .bright-note-word { position: absolute; left: 0; top: 0; font-size: 80px; font-weight: 700; line-height: 1; letter-spacing: -.05em; white-space: nowrap; transform-origin: 0 0; }
+.bright-note .bright-note-line { position: absolute; left: 28px; right: 28px; top: 118px; height: 24px; overflow: hidden; }
+.bright-note-line span { display: block; }
+/* A fill on the hot color steps away from its words: darker under white, lighter under black. */
+.bright-note .bright-note-undo {
+  --dim: calc(1.4 - .8 * var(--lit));
+  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim)) calc(y * var(--dim)) calc(z * var(--dim)));
+  left: 16px;
+  right: 16px;
+  overflow: hidden;
+  background: var(--well);
+  color: color(from var(--well) var(--words));
+}
+.bright-note .bright-note-undo:focus-visible { outline-color: currentColor; }
+.bright-note-undo span { position: absolute; inset: 0; background: var(--on); color: var(--accent); line-height: 56px; }
+.bright-note .is-asking button span { animation: bright-note-drain calc(5s / var(--speed)) linear forwards; }
+.bright-note .bright-note-undo:focus-visible span { animation-play-state: paused; }
+@keyframes bright-note-drain { from { clip-path: inset(0); } to { clip-path: inset(0 100% 0 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .bright-note button { transition: none; }
+  .bright-note .is-asking button span { animation-timing-function: steps(5); }
+}
+</style>
+
+<section class="bright-note" aria-label="Message">
+  <div class="bright-note-card">
+    <div class="bright-note-page">
+      <p class="bright-note-from"></p>
+      <p class="bright-note-text" aria-live="polite"></p>
+      <button class="bright-note-later" type="button" aria-label="Later"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3 3 15"/></svg></button>
+      <button class="bright-note-no" type="button"><b></b></button>
+      <button class="bright-note-yes" type="button"><b></b></button>
+    </div>
+    <div class="bright-note-flood" inert>
+      <p class="bright-note-word"></p>
+      <p class="bright-note-line" role="status"><span></span></p>
+      <button class="bright-note-undo" type="button">Undo<span aria-hidden="true">Undo</span></button>
+    </div>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-note').forEach(root => {
+  // Your messages. Each answer is the word on the button and the line that follows it.
+  const messages = [
+    { from: 'Nadia, front desk', text: 'Can room 12 stay until two?', yes: ['Yes', 'Nadia will let them know'], no: ['No', 'Nadia will say eleven'] },
+    { from: 'Tom, kitchen', text: 'Swap my Friday with Ana?', yes: ['Swap', 'Tom and Ana both know'], no: ['Keep', 'Friday stays with Tom'] },
+    { from: 'Stock room', text: 'Order forty more towels?', yes: ['Order', 'Here by Thursday'], no: ['Wait', 'We will ask on Monday'] }
+  ];
+  const later = ['Later', 'Back in an hour'];
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-note-' + name), px = n => n.toFixed(2) + 'px';
+  const card = $('card'), page = $('page'), flood = $('flood'), word = $('word'), undo = $('undo');
+  const cover = spring(0), ride = spring(1), rise = spring(1);
+  let at = 0, given = '', queued = '', from = { x: 0, y: 0, w: 0, h: 0 }, start = null; // where the color comes from, and where its word does
+
+  function write() {
+    const message = messages[at];
+    $('from').textContent = message.from; $('text').textContent = message.text;
+    for (const kind of ['yes', 'no']) $(kind).firstChild.textContent = message[kind][0];
+  }
+  function tell(undone) {
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { message: messages[at].text, answer: given, undone } }));
+  }
+  /** Swap which side can be used, and bring the focus along if it is in here. */
+  function turn(answered, target) {
+    const here = root.matches(':focus-within');
+    page.inert = answered; flood.inert = !answered; flood.style.visibility = '';
+    if (here) target.focus({ preventScroll: true });
+  }
+  function answer(kind) {
+    if (given) return;
+    if (cover.x > .04) { queued = kind; return; } // the last color is still on its way out
+    const button = $(kind), text = button.querySelector('b'), [say, line] = messages[at][kind] || later;
+    given = kind; word.textContent = say; $('line').firstChild.textContent = line;
+    flood.className = `bright-note-flood is-${kind} is-asking`;
+    from = { x: button.offsetLeft + button.offsetWidth / 2, y: button.offsetTop + button.offsetHeight / 2, w: 0, h: 0 };
+    if (kind === 'yes') { from.w = button.offsetWidth / 2; from.h = 28; } // this button has the color already, so it is the button that grows
+    // The word on the button is the start of the big one: the same word, 19px instead of 80.
+    start = text && { x: button.offsetLeft + text.offsetLeft, y: from.y - 9.5, size: 19 / 80 };
+    put(ride, start ? 0 : 1); go(ride, 1, .52, .1, .03); go(cover, 1, .46, 0); go(rise, 0, .42, .1, .16);
+    turn(true, undo); tell(false);
+  }
+  function leave(undone) {
+    if (!given) return;
+    flood.classList.remove('is-asking');
+    if (undone) { tell(true); go(ride, start ? 0 : 1, .4, 0); } else { at = (at + 1) % messages.length; write(); from.w = from.h = 0; }
+    const kind = given; given = '';
+    turn(false, $(undone ? kind : 'yes')); go(cover, -.04, .46, 0, .06); go(rise, 1, .24, 0); // a little past zero, so the end does not linger
+  }
+  /** The time is up. This is the moment to send the answer. */
+  const next = () => leave(false);
+  for (const kind of ['yes', 'no', 'later']) $(kind).addEventListener('click', () => answer(kind));
+  undo.addEventListener('click', () => leave(true));
+  undo.addEventListener('animationend', next);
+
+  function paint() {
+    const W = card.clientWidth, H = card.clientHeight, c = Math.min(1, Math.max(0, cover.x)), left = 1 - c;
+    flood.style.visibility = c || given ? '' : 'hidden';
+    card.style.background = c < 1 ? '' : 'transparent'; // fully covered, so no green shows around the corners
+    flood.style.clipPath = `inset(${px((from.y - from.h) * left)} ${px((W - from.x - from.w) * left)} ${px((H - from.y - from.h) * left)} ${px((from.x - from.w) * left)} round ${px(28 + 12 * c)})`;
+    const { x, y, size } = start || { x: 25, y: 28, size: 1 }, r = ride.x;
+    word.style.transform = `translate(${px(x + (25 - x) * r)}, ${px(y + (28 - y) * r)}) scale(${(size + (1 - size) * r).toFixed(4)})`;
+    undo.style.transform = `translateY(${px(76 * rise.x)})`; $('line').firstChild.style.transform = `translateY(${px(24 * rise.x)})`;
+    if (queued && cover.x <= .04 && !given) { const kind = queued; queued = ''; answer(kind); }
+  }
+  write(); paint();
+});
+</script>

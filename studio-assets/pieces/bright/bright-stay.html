@@ -1,0 +1,451 @@
+<!--
+{
+  "name": "Bright stay picker",
+  "about": "A month of nights with a price on each one. Pick the first and the last, see the total, and reserve.",
+  "motion": "A solid strip flows over the nights you pick and their numbers turn over at its edge, the total rolls like a counter, and the booking floods out of the button.",
+  "notes": [
+    "The nights are in `months` at the top of the script: one price per night, 0 where it is taken. A stay can end on a taken night but not pass one.",
+    "Press two days, or drag. Either end can be dragged again, and a stay can run on into the next month.",
+    "It sends `change` with { from, to, nights, total, booked } when the stay changes and when it is reserved. Dates look like 2027-02-12."
+  ],
+  "tags": ["date picker", "calendar", "date range", "booking", "hotel", "price calendar", "reservation"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 600],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Short stay", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Long stay", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "action", "label": "Button", "type": "text", "max": 12 },
+    { "key": "done", "label": "When done", "type": "text", "max": 8 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": "[data-day='2027-02-16']", "onto": "[data-day='2027-02-21']", "ms": 1100, "then": 900 },
+      { "press": "[data-day='2027-02-04']", "then": 500 },
+      { "press": "[data-day='2027-02-09']", "then": 1100 },
+      { "press": "[data-day='2027-02-12']", "then": 400 },
+      { "press": "[data-day='2027-02-16']", "then": 1000 },
+      { "press": ".bright-stay-go", "then": 2200 },
+      { "press": ".bright-stay-undo", "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.bright-stay {
+  --c1: #d81e2c;
+  --c2: #7a1fe0;
+  --surface: #ffd02b;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --soft: oklab(from var(--surface) calc(l + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.bright-stay-card {
+  --at: 0; /* 0 is one night, 1 is two weeks */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  --on: color(from var(--accent) var(--words));
+  position: relative;
+  height: 580px;
+  overflow: hidden;
+  border-radius: 44px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.bright-stay p, .bright-stay h3 { margin: 0; white-space: nowrap; }
+.bright-stay button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.bright-stay button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
+/* The month. Its name is a wheel: the old one rolls out as the new one rolls in. */
+.bright-stay-head { position: absolute; left: 30px; right: 152px; top: 18px; display: flex; align-items: baseline; gap: 14px; }
+.bright-stay-title { position: relative; height: 68px; overflow: clip; font-size: min(60px, 9cqw); font-weight: 700; line-height: 64px; letter-spacing: -.045em; }
+.bright-stay-title span { display: block; width: max-content; padding-right: 4px; }
+.bright-stay-title span + span { position: absolute; left: 0; top: 0; }
+.bright-stay-note { color: var(--mute); }
+.bright-stay-nav { position: absolute; right: 16px; top: 16px; display: flex; gap: 8px; }
+.bright-stay-nav button {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: color(from var(--soft) var(--words));
+  transition: scale calc(.2s / var(--speed));
+}
+.bright-stay-nav button:disabled { scale: .36; cursor: default; }
+.bright-stay-nav button:disabled svg { visibility: hidden; }
+.bright-stay svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.bright-stay-names, .bright-stay-week > div { display: grid; grid-template-columns: repeat(7, 1fr); }
+.bright-stay-names { position: absolute; left: 16px; right: 16px; top: 98px; color: var(--mute); font-size: 15px; text-align: center; }
+
+/* The nights. Each week is drawn twice, and the hot copy is cut to the strip. */
+.bright-stay-grid { position: absolute; left: 16px; right: 16px; top: 126px; height: 284px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.bright-stay-page { position: absolute; inset: 0; display: grid; grid-auto-rows: 1fr; }
+.bright-stay-week { position: relative; }
+.bright-stay-week > div { position: absolute; inset: 0; }
+.bright-stay-hot { background: var(--accent); color: var(--on); pointer-events: none; }
+.bright-stay .bright-stay-day { display: grid; align-content: center; justify-items: center; font-size: 24px; font-weight: 700; line-height: 26px; letter-spacing: -.03em; }
+.bright-stay-day small { font-size: 15px; font-weight: 600; line-height: 18px; letter-spacing: -.02em; }
+.bright-stay .is-tight .bright-stay-day { font-size: 21px; line-height: 22px; }
+.bright-stay .is-tight .bright-stay-day small { font-size: 13px; line-height: 16px; }
+.bright-stay button.bright-stay-day { border-radius: 28px; outline-offset: -3px; }
+.bright-stay-day small, .bright-stay .is-taken { color: var(--mute); }
+.bright-stay .bright-stay-day.is-taken { font-weight: 600; }
+.bright-stay-day.is-low small { color: var(--ink); font-weight: 700; }
+.bright-stay-hot .bright-stay-day, .bright-stay-hot .bright-stay-day small { color: inherit; font-weight: 700; }
+
+/* What it comes to. The booked panel lies on top, cut to a circle that grows from the button. */
+.bright-stay-foot { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 140px; clip-path: inset(0 round 28px); background: var(--ink); color: var(--surface); }
+.bright-stay-sum, .bright-stay-booked { position: absolute; inset: 0; }
+.bright-stay-booked { background: var(--accent); color: var(--on); }
+.bright-stay-foot p { position: absolute; left: 24px; top: 20px; }
+.bright-stay-total, .bright-stay-booked strong { position: absolute; left: 22px; bottom: 14px; height: 1em; font-size: 76px; font-weight: 700; line-height: 1; }
+.bright-stay-booked strong { letter-spacing: -.05em; }
+.bright-stay-total { right: 200px; letter-spacing: 0; transform-origin: 0 86%; }
+.bright-stay-total i { position: absolute; left: 0; top: 0; width: 1em; height: 1em; font-style: normal; }
+.bright-stay-total b { display: block; font-weight: inherit; }
+.bright-stay .bright-stay-main {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  height: 56px;
+  padding: 0 30px;
+  border-radius: 28px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  transition: scale calc(.18s / var(--speed));
+}
+.bright-stay .bright-stay-undo { background: var(--on); color: var(--accent); }
+.bright-stay .bright-stay-go:disabled { background: var(--mute); color: var(--ink); scale: .9; cursor: default; }
+.bright-stay button:not(.bright-stay-day, :disabled):active { scale: .94; }
+.bright-stay .bright-stay-main:focus-visible { outline-offset: -7px; }
+
+/* Booked: everything that was not chosen steps aside, the furthest last. */
+.bright-stay-day, .bright-stay-names span { transition: scale calc(.28s / var(--speed)) cubic-bezier(.5, 0, .2, 1) calc(var(--far, 0) * 18ms / var(--speed)); }
+.bright-stay .is-booked :is(.bright-stay-cold > *, .bright-stay-names > *, .bright-stay-nav > *) { scale: 0; }
+
+@container (max-width: 560px) {
+  .bright-stay-card { height: 600px; border-radius: 40px; }
+  .bright-stay-head { left: 24px; right: 140px; top: 18px; display: block; }
+  .bright-stay-title { height: 50px; font-size: min(44px, 23cqw - 38px); line-height: 48px; }
+  .bright-stay-note { font-size: 15px; }
+  .bright-stay-names { top: 104px; font-size: 13px; }
+  .bright-stay-grid { top: 130px; height: 300px; }
+  .bright-stay .bright-stay-day { font-size: 21px; line-height: 23px; }
+  .bright-stay-day small { font-size: 13px; line-height: 16px; }
+  .bright-stay-foot p { left: 20px; }
+  .bright-stay-total, .bright-stay-booked strong { left: 18px; font-size: 62px; }
+  .bright-stay .bright-stay-booked strong { bottom: 20px; font-size: 48px; }
+  .bright-stay-total { right: 160px; }
+  .bright-stay .bright-stay-main { padding: 0 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bright-stay :is(button, span) { transition: none; }
+}
+</style>
+
+<section class="bright-stay" aria-label="Pick your stay">
+  <div class="bright-stay-card">
+    <div class="bright-stay-head">
+      <h3 class="bright-stay-title"><span></span><span aria-hidden="true"></span></h3>
+      <p class="bright-stay-note" role="status"></p>
+    </div>
+    <div class="bright-stay-nav">
+      <button type="button" aria-label="Month before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+      <button type="button" aria-label="Month after"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
+    </div>
+    <div class="bright-stay-names" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    <div class="bright-stay-grid" role="group" aria-label="Nights"></div>
+    <div class="bright-stay-foot">
+      <div class="bright-stay-sum">
+        <p class="bright-stay-line" aria-live="polite"></p>
+        <div class="bright-stay-total" aria-hidden="true"></div>
+        <button class="bright-stay-main bright-stay-go" type="button" data-edit="action">Reserve</button>
+      </div>
+      <div class="bright-stay-booked" inert>
+        <p></p>
+        <strong data-edit="done">Booked</strong>
+        <button class="bright-stay-main bright-stay-undo" type="button">Change</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-stay').forEach(root => {
+  // Your nights: one price each, from the first of the month, 0 where it is taken.
+  const months = [
+    { year: 2027, month: 1, nights: [284, 262, 214, 158, 162, 160, 166, 228, 236, 188, 0, 0, 164, 160, 232, 240, 196, 158, 158, 0, 162, 230, 244, 190, 166, 168, 0, 0, 248, 252, 204] },
+    { year: 2027, month: 2, nights: [168, 176, 174, 168, 244, 260, 218, 190, 0, 0, 192, 256, 250, 216, 196, 178, 168, 180, 266, 242, 220, 190, 0, 0, 176, 258, 246, 202] },
+    { year: 2027, month: 3, nights: [178, 0, 0, 182, 262, 268, 224, 186, 184, 188, 190, 270, 276, 228, 192, 194, 0, 196, 284, 288, 236, 198, 196, 202, 0, 0, 296, 244, 206, 204, 208] }
+  ];
+  const start = ['2027-02-12', '2027-02-16'];
+
+  const days = months.flatMap(({ year, month, nights }, m) => nights.map((price, i) => ({
+    price, m, date: new Date(year, month - 1, i + 1), key: [year, month, i + 1].map(n => `${n}`.padStart(2, '0')).join('-')
+  })));
+  const first = months.map((_, m) => days.findIndex(day => day.m === m));
+  const lead = first.map(n => (days[n].date.getDay() + 6) % 7); // empty places before the 1st, weeks start on Monday
+  const money = n => '$' + n.toLocaleString('en-US'), px = n => n.toFixed(2) + 'px';
+  const keep = (n, low, high) => Math.min(high, Math.max(low, n));
+  const say = (n, how) => days[n].date.toLocaleDateString('en-US', how);
+  const short = n => say(n, { weekday: 'short' }) + ' ' + days[n].date.getDate();
+
+  // Springs. x is where a value is, to is where it is heading.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  // The total. Places are counted from the right. One that is not needed closes up.
+  const $ = name => root.querySelector('.bright-stay-' + name);
+  const total = $('total'), cells = new Map(), em = {}, fit = spring(1);
+  let order = [], figure = '';
+  function dial(text, at = go) {
+    figure = text;
+    let place = text.replace(/\D/g, '').length, length = 0;
+    const seen = new Set();
+    for (const char of text) {
+      const digit = char >= '0' && char <= '9';
+      if (digit) place--;
+      const key = digit ? place * 2 : char === '$' ? 99 : place * 2 - 1;
+      let cell = cells.get(key);
+      if (!cell) {
+        const el = document.createElement('i');
+        el.innerHTML = digit ? '<b>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>0</b>' : char;
+        cells.set(key, cell = { el, strip: digit && el.firstChild, room: spring(0), turn: spring(0) });
+        total.append(el);
+        order = [...cells].sort((a, b) => b[0] - a[0]).map(entry => entry[1]);
+      }
+      if (digit) { // the short way round
+        const way = ((+char - cell.turn.to) % 10 + 15) % 10 - 5;
+        at(cell.turn, cell.turn.to + way, .4 + Math.min(place, 4) * .03, .12);
+      }
+      at(cell.room, em[char], .34, .08);
+      seen.add(key); length += em[char];
+    }
+    for (const [key, cell] of cells) if (!seen.has(key)) at(cell.room, 0, .26, 0);
+    at(fit, Math.min(1, total.clientWidth / (length * parseFloat(getComputedStyle(total).fontSize))), .4, 0);
+  }
+  function paintTotal() {
+    let x = 0;
+    for (const { el, strip, room, turn } of order) {
+      const open = Math.max(0, room.x), done = room.to ? keep(open / room.to, 0, 1) : 0; // 1 once it has its room
+      el.style.transform = `translateX(${x.toFixed(4)}em)`;
+      el.style.clipPath = strip || done < .9 ? `inset(.06em ${(1 - open * (1 + done ** 4)).toFixed(3)}em .05em ${(-.05 * done).toFixed(3)}em)` : '';
+      if (strip) strip.style.transform = `translateY(${-((turn.x % 10 + 10) % 10).toFixed(4)}em)`;
+      x += open;
+    }
+    total.style.transform = `scale(${fit.x.toFixed(4)})`;
+  }
+
+  // The calendar.
+  const card = $('card'), grid = $('grid'), note = $('note'), line = $('line'), reserve = $('go'), undo = $('undo');
+  const [now, old] = $('title').children, [before, after] = $('nav').children;
+  const left = spring(0), right = spring(0), at = spring(0), turn = spring(0), room = spring(0), flood = spring(0);
+  let page, gone = null, m = 0, from, to, open = false, booked = false, way = 1; // open: waiting for the last day
+
+  function makePage(m) {
+    const el = document.createElement('div'), count = months[m].nights.length, n = Math.ceil((lead[m] + count) / 7), high = grid.clientHeight / n;
+    const low = months[m].nights.filter(Boolean).sort((a, b) => a - b)[4];
+    const draw = (row, hot) => Array.from({ length: 7 }, (_, i) => {
+      const d = first[m] + row * 7 + i - lead[m], day = days[d];
+      if (!day || day.m !== m) return '<i></i>';
+      const words = `${day.date.getDate()}<small>${day.price ? money(day.price) : '&mdash;'}</small>`, kind = day.price ? day.price <= low ? ' is-low' : '' : ' is-taken';
+      return hot ? `<span class="bright-stay-day" data-n="${d}">${words}</span>`
+        : `<button type="button" class="bright-stay-day${kind}" data-n="${d}" data-day="${day.key}" tabindex="-1" aria-label="${say(d, { weekday: 'long', month: 'long', day: 'numeric' })}, ${day.price ? money(day.price) : 'taken'}">${words}</button>`;
+    }).join('');
+    el.className = 'bright-stay-page' + (n > 4 ? ' is-tight' : '');
+    el.innerHTML = Array.from({ length: n }, (_, row) => `<div class="bright-stay-week"><div class="bright-stay-cold">${draw(row)}</div><div class="bright-stay-hot" aria-hidden="true">${draw(row, true)}</div></div>`).join('');
+    grid.append(el);
+    return { el, m, high, hot: [...el.querySelectorAll('.bright-stay-hot')] };
+  }
+  /** Go to another month: the pages push each other along, side by side. */
+  function flip(next, focus) {
+    if (!months[next] || next === m) return;
+    if (gone) gone.el.remove();
+    way = next > m ? 1 : -1; gone = page; gone.el.inert = true;
+    old.textContent = now.textContent; m = next; page = makePage(m);
+    put(turn, 1); go(turn, 0, .44, .06); write(focus);
+  }
+  /** Write the words and count the money. */
+  function write(focus) {
+    const nights = to - from, hold = focus ?? (days[from].m === m ? from : first[m]);
+    for (const cell of grid.querySelectorAll('[data-n]')) {
+      const n = +cell.dataset.n, inside = n >= from && n <= to;
+      if (cell.tagName === 'SPAN') { cell.lastChild.textContent = nights && n === to ? 'Out' : !nights && n === from ? 'In' : money(days[n].price); continue; }
+      cell.setAttribute('aria-pressed', inside); cell.tabIndex = n === hold ? 0 : -1;
+      cell.style.setProperty('--far', Math.min(14, Math.abs(n - (from + to) / 2)));
+    }
+    now.textContent = say(first[m], { month: 'long' }); go(room, now.offsetWidth, .4, 0);
+    note.textContent = `From ${money(Math.min(...months[m].nights.filter(Boolean)))} a night`;
+    line.textContent = nights ? `${short(from)} to ${short(to)}, ${nights} night${nights > 1 ? 's' : ''}` : `From ${short(from)}. Until?`;
+    $('booked').firstElementChild.textContent = `See you on ${say(from, { weekday: 'long' })}, ${say(from, { month: 'short', day: 'numeric' })}`;
+    reserve.disabled = !nights; before.disabled = !m; after.disabled = m === months.length - 1;
+    dial(money(cost()));
+  }
+  const cost = () => days.slice(from, to).reduce((sum, day) => sum + day.price, 0);
+  function tell() {
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { from: days[from].key, to: days[to].key, nights: to - from, total: cost(), booked } }));
+  }
+  /** Move the strip. It takes longer to go further. */
+  function choose(a, b, focus) {
+    const on = b > to || a > from, far = n => Math.min(.62, .26 + Math.abs(n) * .035);
+    go(left, a, on ? far(a - left.x) : .3, .04); go(right, b + 1, on ? .3 : far(b + 1 - right.x), .04);
+    from = a; to = b; go(at, keep((b - a - 1) / 13, 0, 1), .4, 0); write(focus);
+  }
+  /** A stay from one day to another, as far as the taken nights allow. */
+  function stretch(anchor, n) {
+    let a = Math.min(anchor, n), b = Math.max(anchor, n), stop = -1;
+    if (n > anchor) { for (let i = a; i < b; i++) if (!days[i].price) { b = stop = i; break; } }
+    else for (let i = b - 1; i >= a; i--) if (!days[i].price) { a = i + 1; stop = i; break; }
+    if (a < b) choose(a, b, n);
+    if (stop >= 0) note.textContent = `${short(stop)} is taken`;
+    return a < b;
+  }
+  function press(n) {
+    if (open && n !== from) { if (stretch(from, n)) { open = false; tell(); } return; }
+    if (!days[n].price) { note.textContent = `${short(n)} is taken`; return; }
+    open = true; choose(n, n);
+  }
+
+  let held = null; // the day a drag began on, and the end that stays put
+  const under = event => {
+    const box = grid.getBoundingClientRect(), row = Math.floor((event.clientY - box.top) / box.height * page.hot.length), col = Math.floor((event.clientX - box.left) / box.width * 7);
+    return keep(first[m] - lead[m] + keep(row, 0, page.hot.length - 1) * 7 + keep(col, 0, 6), first[m], first[m] + months[m].nights.length - 1);
+  };
+  grid.addEventListener('pointerdown', event => { const n = under(event); held = { n, last: n, moved: false, anchor: open || n !== from && n !== to ? n : n === to ? from : to }; });
+  grid.addEventListener('pointermove', event => {
+    if (!held || !event.buttons) return;
+    const n = under(event); if (n === held.last) return;
+    if (!held.moved) { held.moved = true; open = false; try { grid.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } }
+    held.last = n;
+    if (days[held.anchor].price || n < held.anchor) stretch(held.anchor, n);
+  });
+  for (const type of ['pointerup', 'pointercancel']) grid.addEventListener(type, () => { if (held?.moved) tell(); else held = null; });
+  grid.addEventListener('click', event => {
+    const cell = event.target.closest('[data-day]'), dragged = held?.moved && event.detail; held = null; // a drag ends in a click too
+    if (cell && !dragged) press(+cell.dataset.n);
+  });
+  grid.addEventListener('keydown', event => {
+    const cell = event.target.closest('[data-day]'), step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    if (!cell || !step) return;
+    event.preventDefault();
+    const n = keep(+cell.dataset.n + step, 0, days.length - 1);
+    if (days[n].m !== m) flip(days[n].m, n);
+    for (const other of page.el.querySelectorAll('[data-day]')) other.tabIndex = +other.dataset.n === n ? 0 : -1;
+    page.el.querySelector(`[data-n="${n}"]`).focus({ preventScroll: true });
+  });
+  before.addEventListener('click', () => flip(m - 1));
+  after.addEventListener('click', () => flip(m + 1));
+
+  function book(yes) {
+    const here = root.matches(':focus-within'); // only move the focus if it is in here
+    booked = yes; card.classList.toggle('is-booked', yes);
+    grid.inert = $('nav').inert = $('sum').inert = yes; $('booked').inert = !yes;
+    $('booked').style.visibility = ''; // a hidden button can not take the focus
+    go(flood, yes ? 1 : -.04, yes ? .62 : .46, 0);
+    if (yes) note.textContent = `${line.textContent.split(', ')[1]}, ${figure}`; else write();
+    if (here) (yes ? undo : reserve).focus({ preventScroll: true });
+    tell();
+  }
+  reserve.addEventListener('click', () => { flip(days[from].m); book(true); });
+  undo.addEventListener('click', () => book(false));
+
+  function paint() {
+    paintTotal();
+    card.style.setProperty('--at', at.x.toFixed(3));
+    const slide = Math.max(0, turn.x), wide = grid.clientWidth / 7;
+    if (gone && !slide) { gone.el.remove(); gone = null; old.textContent = ''; }
+    now.style.transform = `translateY(${slide * way * 100}%)`; old.style.transform = `translateY(${(slide - 1) * way * 100}%)`;
+    now.parentNode.style.width = px(room.x);
+    for (const each of gone ? [page, gone] : [page]) {
+      each.el.style.transform = slide ? `translateX(${px((each === page ? slide : slide - 1) * way * (grid.clientWidth + 32))})` : '';
+      const shift = first[each.m] - lead[each.m], tall = Math.min(60, each.high - 4), edge = (each.high - tall) / 2;
+      each.hot.forEach((hot, row) => {
+        const start = Math.max(left.x - shift - row * 7, 0), end = Math.min(right.x - shift - row * 7, 7), w = (end - start) * wide;
+        hot.style.visibility = w < 1 ? 'hidden' : '';
+        // A round end is a true end. A square one goes on in the next row.
+        const a = Math.min(start > 0 || left.x - shift >= row * 7 - .01 ? tall / 2 : 14, w / 2), b = Math.min(end < 7 || right.x - shift <= row * 7 + 7.01 ? tall / 2 : 14, w / 2);
+        hot.style.clipPath = `inset(${px(edge)} ${px((7 - end) * wide)} ${px(edge)} ${px(start * wide)} round ${px(a)} ${px(b)} ${px(b)} ${px(a)})`;
+      });
+    }
+    const box = $('booked'), x = box.clientWidth - 16 - reserve.offsetWidth / 2, y = box.clientHeight - 44;
+    box.style.visibility = flood.x > .001 ? '' : 'hidden';
+    box.style.clipPath = `circle(${px(Math.max(0, flood.x) * (Math.hypot(x, y) + 4))} at ${px(x)} ${px(y)})`;
+  }
+
+  // Start, and measure again when the width or the typeface changes.
+  function measure() {
+    const pen = document.createElement('canvas').getContext('2d');
+    pen.font = '700 200px ' + getComputedStyle(total).fontFamily;
+    for (const char of '0123456789$,') em[char] = pen.measureText(char).width / 200 - (char === ',' ? .015 : .036);
+    if (gone) { gone.el.remove(); gone = null; put(turn, 0); }
+    page?.el.remove(); page = makePage(m); write(); put(room, room.to); dial(figure, put); paint();
+  }
+  [from, to] = start.map(key => days.findIndex(day => day.key === key)); m = days[from].m;
+  put(left, from); put(right, to + 1); put(at, Math.max(0, to - from - 1) / 13);
+  measure();
+  let size = grid.clientWidth + grid.clientHeight;
+  new ResizeObserver(() => { if (size !== (size = grid.clientWidth + grid.clientHeight)) measure(); }).observe(grid);
+  new ResizeObserver(() => measure()).observe(undo); // its width follows the typeface
+});
+</script>

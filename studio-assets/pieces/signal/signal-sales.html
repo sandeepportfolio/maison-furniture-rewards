@@ -1,0 +1,383 @@
+<!--
+{
+  "name": "Signal sales chart",
+  "about": "A sales chart of 72 strokes with the total in giant figures above it, for today, this week, four weeks or twelve.",
+  "motion": "The same 72 strokes regroup for each range, spread around the needle as you scan, and the total turns like a counter.",
+  "notes": [
+    "The numbers are in ranges at the top of the script. now stops at the present and then holds the whole period before, 72 strokes each. part is how much of its last stroke the period before had made by this moment.",
+    "Every total and percentage is added up from those numbers.",
+    "It sends a change event with detail { range, stroke, value, total } when someone picks a range or a stroke.",
+    "Hover, drag or use the arrow keys to scan. Page Up and Page Down jump a whole group, Escape goes back to now."
+  ],
+  "tags": ["sales chart", "bar chart", "analytics", "revenue", "dashboard", "graph", "stats", "compare periods", "kpi"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 540],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Now", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Chosen group", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "wait": 1200 },
+      { "drag": ".signal-sales-plot", "by": [-120, 0], "ms": 1400, "then": 1500 },
+      { "press": ".signal-sales-tab:nth-of-type(4)", "then": 2000 },
+      { "drag": ".signal-sales-plot", "by": [-230, 0], "ms": 1500, "then": 1300 },
+      { "press": ".signal-sales-tab:nth-of-type(1)", "then": 2000 },
+      { "press": ".signal-sales-tab:nth-of-type(2)", "then": 1600 }
+    ]
+  }
+}
+-->
+<style>
+.signal-sales {
+  --c1: #ff4417;
+  --c2: #121014;
+  --surface: #fcfcfb;
+  --speed: 1;
+  --soft: color-mix(in oklab, var(--ink) 9%, var(--surface));
+  --idle: color-mix(in oklab, var(--ink) 16%, var(--surface));
+  --ring: var(--ink);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-sales, .signal-sales-tabs, .signal-sales-chosen, .signal-sales-tag {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-sales *, .signal-sales *::before { box-sizing: border-box; margin: 0; }
+.signal-sales-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 580px;
+  padding: 28px 32px 24px;
+  border-radius: 32px;
+  background: var(--surface);
+}
+.signal-sales-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.signal-sales-title { font: inherit; font-size: 19px; letter-spacing: -.02em; color: var(--quiet); }
+
+/* The tabs are written twice. The second copy sits on the pill and is cut to its shape, so letters turn as it passes. */
+.signal-sales-tabs { --surface: var(--soft); position: relative; display: flex; height: 44px; border-radius: 22px; background: var(--surface); }
+.signal-sales-tab { height: 44px; padding: 0 17px; border: 0; border-radius: 22px; background: none; color: var(--quiet); font: inherit; font-size: 15px; font-weight: 560; line-height: 44px; letter-spacing: inherit; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.signal-sales-tab:hover { color: var(--ink); }
+.signal-sales-chosen { --surface: var(--c2); position: absolute; inset: 0; display: flex; background: var(--surface); pointer-events: none; }
+.signal-sales-chosen .signal-sales-tab { color: var(--ink); }
+
+/* The giant total: each digit is a column of 0 to 9 behind a soft-edged window. */
+.signal-sales-total { position: relative; height: 1em; margin: 14px 0 0 -.078em; font-size: 172px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; transition: color calc(.15s / var(--speed)); }
+.signal-sales-total.is-past { color: var(--quiet); }
+.signal-sales-part, .signal-sales-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-sales-probe { visibility: hidden; }
+.signal-sales-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-sales-digit span { display: block; }
+.signal-sales-digit span span { height: 1em; }
+
+.signal-sales-line { display: flex; justify-content: space-between; gap: 16px; margin-top: 8px; font-size: 19px; line-height: 26px; letter-spacing: -.02em; color: var(--quiet); }
+.signal-sales-line b { font-weight: 600; color: var(--ink); }
+.signal-sales-key { font-size: 15px; white-space: nowrap; }
+.signal-sales-key::before { content: ""; display: inline-block; width: 5px; height: 17px; margin-right: 9px; border-radius: 2.5px 2.5px 0 0; background: var(--idle); vertical-align: -3px; }
+
+.signal-sales-plot { position: relative; flex: 1; margin-top: 14px; border-radius: 10px; cursor: ew-resize; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.signal-sales-bars { position: absolute; inset: 40px -14px 32px; overflow: clip; }
+.signal-sales-bars i { position: absolute; left: 14px; top: 0; width: var(--wide); height: 100%; border-radius: var(--wide) var(--wide) 0 0; }
+.signal-sales-now, .signal-sales-then { transition: opacity calc(.2s / var(--speed)); }
+.signal-sales-now { background: var(--ink); }
+.signal-sales-then { background: var(--idle); }
+.signal-sales-now.is-live, .signal-sales-bars .signal-sales-needle, .signal-sales-bars .signal-sales-stem { background: var(--c1); }
+.signal-sales-now.is-far { opacity: .2; }
+.signal-sales-then.is-far { opacity: .5; }
+.signal-sales-bars .signal-sales-cut { height: 3px; border-radius: 0; background: var(--surface); }
+.signal-sales-bars .signal-sales-stem { width: 2px; border-radius: 0; }
+.signal-sales-tag { --surface: var(--c1); position: absolute; left: 0; top: 0; height: 34px; padding: 0 13px; border-radius: 17px; background: var(--surface); font-size: 15px; font-weight: 600; line-height: 34px; white-space: nowrap; pointer-events: none; }
+.signal-sales-axis { position: absolute; inset: auto 0 0; height: 20px; font-size: 15px; line-height: 20px; color: var(--quiet); }
+.signal-sales-axis span { position: absolute; left: 0; white-space: nowrap; animation: signal-sales-in calc(.3s / var(--speed)); }
+.signal-sales-axis .is-on { color: var(--ink); }
+@keyframes signal-sales-in { from { opacity: 0; } }
+
+.signal-sales-tab:focus-visible, .signal-sales-plot:focus-visible .signal-sales-tag { outline: 3px solid var(--ring); outline-offset: 2px; }
+.signal-sales-plot:focus-visible { outline: 0; }
+
+@container (max-width: 480px) {
+  .signal-sales-card { height: 540px; padding: 22px 20px 20px; }
+  .signal-sales-title { font-size: 17px; }
+  .signal-sales-tabs { width: 100%; }
+  .signal-sales-tab { flex: 1 1 auto; padding: 0; text-align: center; }
+  .signal-sales-total { margin-top: 20px; font-size: 100px; }
+  .signal-sales-line { min-height: 46px; margin-top: 10px; font-size: 17px; line-height: 23px; text-wrap: balance; }
+  .signal-sales-key { display: none; }
+  .signal-sales-plot { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signal-sales * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-sales">
+  <section class="signal-sales-card" aria-label="Sales">
+    <header class="signal-sales-top">
+      <h3 class="signal-sales-title"></h3>
+      <div class="signal-sales-tabs" role="radiogroup" aria-label="Range"></div>
+    </header>
+    <div class="signal-sales-total" aria-hidden="true"></div>
+    <div class="signal-sales-line"><p aria-live="polite"></p><span class="signal-sales-key" aria-hidden="true"></span></div>
+    <div class="signal-sales-plot" role="slider" tabindex="0" aria-label="Sales by time" aria-valuemin="1" aria-valuemax="72">
+      <div class="signal-sales-bars"></div>
+      <div class="signal-sales-tag" aria-hidden="true"></div>
+      <div class="signal-sales-axis" aria-hidden="true"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-sales').forEach(root => {
+  const date = (day, options) => new Date(2026, 8, 28 + day + Math.floor(day / 6)).toLocaleDateString('en-US', options); // the nth open day since 28 September. Closed on Sundays
+  const clock = minutes => new Date(2026, 0, 1, 8, minutes).toLocaleTimeString('en-US', { hour: 'numeric', minute: minutes % 60 ? '2-digit' : undefined }).toLowerCase(); // counted from opening, 8 am
+  const short = { month: 'short', day: 'numeric' }, time = '4:20 pm';
+
+  // now stops at the present, then is the whole period before. size is how many strokes stand together.
+  const ranges = [{
+    name: 'Today', title: 'Sales today', before: 'last Thursday', size: 6, part: 1,
+    stroke: i => clock(i * 10), group: g => `${clock(g * 60)} to ${clock(g * 60 + 60)}`, ago: () => 'last Thursday', axis: g => g % 2 ? '' : clock(g * 60),
+    now: [0,114,0,0,0,0,0,0,84,0,78,57,57,80,78,0,81,33,54,46,56,34,0,29,105,48,64,83,57,63,53,73,29,52,0,53,0,71,0,0,0,56,0,0,0,94,45,32,46,33,43],
+    then: [0,0,0,0,0,0,0,0,0,30,91,77,39,67,100,33,92,40,0,59,57,0,0,80,27,39,0,0,116,39,0,0,34,71,0,49,45,32,52,0,62,0,0,0,45,0,0,0,49,0,60,80,40,43,0,46,85,31,27,0,39,28,0,0,0,30,0,0,0,30,44,0]
+  }, {
+    name: 'Week', title: 'Sales this week', before: 'last week', size: 12, part: .4,
+    stroke: i => `${date(i / 12 | 0, { weekday: 'short' })} ${clock(i % 12 * 60)}`, group: g => date(g, { weekday: 'long' }), ago: g => 'last ' + date(g, { weekday: 'long' }), axis: g => date(g, { weekday: 'short' }),
+    now: [102,150,201,165,187,190,38,135,308,248,118,96,95,91,226,180,209,215,86,153,206,267,116,69,316,277,247,328,300,216,48,234,318,300,199,40,114,219,329,219,420,260,127,171,122],
+    then: [28,41,148,199,185,84,28,179,241,231,203,0,57,144,228,130,175,94,81,49,263,168,227,27,82,71,291,316,383,122,110,216,455,229,349,141,0,198,371,196,221,154,191,45,272,189,97,74,32,223,438,343,303,361,96,291,434,377,337,218,303,347,550,309,522,334,261,382,474,555,264,146]
+  }, {
+    name: '4 weeks', title: 'Sales, last 4 weeks', before: 'the 4 before', size: 3, part: .125,
+    stroke: i => `${date(48 + (i / 3 | 0), short)}, ${['morning', 'midday', 'evening'][i % 3]}`, group: g => date(48 + g, { weekday: 'long', ...short }), ago: () => '4 weeks before', axis: g => g % 6 ? '' : date(48 + g, short),
+    now: [391,593,765,510,337,521,600,551,681,752,766,861,1199,1158,910,866,1246,1109,483,645,356,332,405,686,656,789,770,823,854,569,1032,1475,987,1263,1397,1296,416,476,675,559,399,685,760,831,1174,765,611,632,1036,1051,1366,1509,1499,1439,618,550,770,592,663,658,1168,798,857,881,978,122],
+    then: [475,801,737,727,518,808,846,1107,775,710,1050,662,1306,1012,1004,1353,1270,1656,572,478,963,520,493,691,625,580,858,693,633,805,1121,1118,865,1191,1294,1346,486,403,471,424,549,502,498,464,480,632,615,972,1122,1284,984,1187,1277,1047,643,650,690,604,410,756,679,604,701,565,919,1011,1037,956,1103,1273,979,1476]
+  }, {
+    name: '12 weeks', title: 'Sales, last 12 weeks', before: 'the 12 before', size: 6, part: .7,
+    stroke: i => date(i, { weekday: 'short', ...short }), group: g => 'Week of ' + date(g * 6, short), ago: () => '12 weeks before', axis: g => g && date(g * 6, { month: 'long' }) !== date(g * 6 - 6, { month: 'long' }) ? date(g * 6, { month: 'long' }) : '',
+    now: [1762,1254,1921,1999,3637,3543,1411,1786,2300,2095,3370,3676,1760,1892,2581,2142,3415,3943,1941,1677,3042,1740,3220,3788,2013,2053,2728,2422,3322,4279,2013,1704,2063,2131,3104,3831,1360,1475,1442,2219,3390,3511,1983,1770,1984,2495,3096,3728,1749,1368,1832,2379,3267,3221,1484,1423,2215,2246,3494,3956,1567,1643,2765,2008,3453,4447,1938,1913,2823,1981],
+    then: [1023,1239,1264,1591,2806,3495,1706,1304,2001,1425,3328,3384,1380,1193,2223,2115,2493,3910,1472,1315,2321,1641,3201,3339,2044,1274,1822,1571,2820,3307,1783,1014,1870,1834,2366,2988,1695,1267,1750,1601,2670,3389,1330,892,1529,997,1875,3090,1467,875,1574,1323,1863,3670,1021,1017,2046,1507,2688,2463,1363,1426,2287,1597,2588,3843,1842,991,2201,2037,2860,3329]
+  }];
+
+  const find = name => root.querySelector('.signal-sales-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-sales-' + name; parent.append(el); return el; };
+  const money = n => '$' + Math.round(n).toLocaleString('en-US');
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-sales-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      fit[jump ? 'set' : 'go'](Math.min(1, room() / (x * size)));
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+
+  // ── Tabs. The two sides of the pill are springs, and the side in front leaves first.
+  const tabs = find('tabs'), sides = [spring(0, .3, .14), spring(0, .3, .14)];
+  const buttons = ranges.map(r => { const b = make('button', 'tab', tabs); b.type = 'button'; b.textContent = r.name; b.setAttribute('role', 'radio'); return b; });
+  const chosen = make('div', 'chosen', tabs);
+  chosen.setAttribute('aria-hidden', 'true');
+  for (const r of ranges) make('span', 'tab', chosen).textContent = r.name;
+  function slide(jump) {
+    const b = buttons[at], ends = [b.offsetLeft + 4, tabs.clientWidth - b.offsetLeft - b.offsetWidth + 4], ahead = ends[0] > sides[0].to ? 1 : 0;
+    sides.forEach((s, i) => jump ? s.set(ends[i]) : s.go(ends[i], i === ahead ? 0 : .045));
+  }
+  buttons.forEach((b, i) => {
+    b.addEventListener('click', () => choose(i));
+    b.addEventListener('keydown', e => {
+      const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!by) return;
+      e.preventDefault(); const next = (i + by + buttons.length) % buttons.length; buttons[next].focus(); choose(next);
+    });
+  });
+
+  // ── The strokes.
+  const count = 72, plot = find('plot'), bars = find('bars'), tag = find('tag'), axis = find('axis'), line = root.querySelector('.signal-sales-line p');
+  const layer = name => Array.from({ length: count }, () => make('i', name, bars));
+  const then = layer('then'), now = layer('now'), cut = layer('cut'), stem = make('i', 'stem', bars), needle = make('i', 'needle', bars);
+  const strokes = now.map(() => ({ x: spring(0, .42, .12), now: spring(0, .46, .16), then: spring(0, .5, .12) }));
+  const place = spring(0, .18, .04), rise = spring(0, .2, .1), spread = spring(0, .3, .1); // the needle: which stroke, how tall, and how far it pushes the others aside
+  const total = counter(find('total'), () => plot.clientWidth * 1.02);
+  let at = 1, picked = -1, range = ranges[at], height = 0, room = 0, wide = 5, spots = [], tagWide = 0;
+
+  const add = list => list.reduce((a, b) => a + b, 0);
+  const live = () => range.now.length - 1;
+  const tall = (n, most) => Math.max(wide, n / most * (height - 4)); // a stroke with no sales is a dot
+  function level(i) { const most = Math.max(...range.now, ...range.then); return { now: i > live() ? 0 : tall(range.now[i], most), then: tall(range.then[i], most) }; }
+
+  /** Put every stroke where this range wants it. */
+  function lay(jump) {
+    const groups = count / range.size, big = room > 500, pitch = (room - (big ? 77 : 34)) / count;
+    wide = big ? Math.max(3, Math.round((pitch - 3) * 2) / 2) : pitch - 1.7;
+    const gap = (room - count * pitch + pitch - wide) / (groups - 1);
+    spots = strokes.map((s, i) => i * pitch + Math.floor(i / range.size) * gap);
+    bars.style.setProperty('--wide', wide + 'px');
+    strokes.forEach((s, i) => {
+      const to = level(i), how = jump ? 'set' : 'go', wait = Math.abs(i - live()) * .0035;
+      s.x[how](spots[i], wait); s.now[how](to.now, wait); s.then[how](to.then, wait);
+      now[i].classList.toggle('is-live', i === live());
+    });
+    axis.textContent = '';
+    for (let g = 0; g < groups; g++) if (range.axis(g)) {
+      const name = document.createElement('span'); name.textContent = range.axis(g); name.dataset.group = g; axis.append(name);
+      name.style.transform = `translateX(${Math.min(spots[g * range.size], room - name.offsetWidth)}px)`;
+    }
+  }
+
+  /** Say what the needle is on. picked is -1 while it rests on now. */
+  function write(jump) {
+    const size = range.size, i = picked < 0 ? live() : picked, group = Math.floor(i / size), all = picked < 0;
+    const from = all ? 0 : group * size, to = all ? count : from + size, ahead = from > live(), done = Math.min(to, live() + 1);
+    const sum = add(ahead ? range.then.slice(from, to) : range.now.slice(from, to));
+    const same = add(range.then.slice(from, done)) - (done > live() ? range.then[live()] * (1 - range.part) : 0); // the period before, stopped at the same moment
+    const change = Math.round((sum / same - 1) * 100), word = !same ? 'Nothing' : change ? `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)}%` : 'Level', on = change || !same ? 'on' : 'with';
+    const name = range.group(group), value = i > live() ? range.then[i] : range.now[i], ago = range.ago(group);
+    line.innerHTML = all ? `<b>${word}</b> ${on} ${range.before} at this point`
+      : ahead ? `<b>${name}</b> is still to come. This is ${ago}`
+      : same ? `<b>${name}</b>, ${word.toLowerCase()} ${on} ${ago}` : `<b>${name}</b>, and nothing ${ago}`;
+    total.show(money(sum), jump);
+    find('total').classList.toggle('is-past', ahead);
+    find('title').textContent = range.title;
+    find('key').textContent = range.before[0].toUpperCase() + range.before.slice(1);
+    tag.textContent = all ? 'Now, ' + time : `${range.stroke(i)}, ${money(value)}` + (i > live() ? ' ' + ago : '');
+    tagWide = tag.offsetWidth;
+    for (const list of [now, then]) list.forEach((el, n) => el.classList.toggle('is-far', !all && Math.floor(n / size) !== group));
+    for (const el of axis.children) el.classList.toggle('is-on', !all && +el.dataset.group === group);
+    const top = level(i), how = jump ? 'set' : 'go';
+    place[how](i); rise[how](i > live() ? top.then : top.now); spread[how](all ? 0 : 1);
+    plot.setAttribute('aria-valuenow', i + 1);
+    plot.setAttribute('aria-valuetext', `${tag.textContent}. ${name} total ${money(sum)}`);
+    if (!jump) root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { range: range.name, stroke: range.stroke(i), value, total: sum } }));
+  }
+  const mark = () => buttons.forEach((b, i) => { b.setAttribute('aria-checked', i === at); b.tabIndex = i === at ? 0 : -1; });
+  function choose(i) {
+    at = i; range = ranges[i]; picked = -1;
+    mark(); slide(); lay(); write();
+  }
+  function pick(i) { if (i !== picked) { picked = i; write(); } }
+
+  function draw() {
+    const n = keep(place.x, 0, count - 1), low = Math.floor(n), high = Math.min(count - 1, low + 1), x = strokes[low].x.x + (strokes[high].x.x - strokes[low].x.x) * (n - low);
+    const move = (el, x, y) => { el.style.transform = `translate(${x.toFixed(2)}px,${y.toFixed(2)}px)`; };
+    strokes.forEach((s, i) => {
+      const off = s.x.x - x, push = spread.x * Math.sign(off) * (room > 500 ? 13 : 6) * (1 - Math.exp(-Math.abs(off) / 11)) * Math.exp(-Math.abs(off) / 70);
+      const under = Math.abs(n - i) < .02 && Math.abs(rise.x - s.now.x) < 1; // the needle stands exactly on this one
+      move(now[i], s.x.x + push, height - s.now.x); move(then[i], s.x.x + push, height - s.then.x); move(cut[i], s.x.x + push, height - s.then.x);
+      now[i].style.visibility = under ? 'hidden' : '';
+      cut[i].style.visibility = !under && s.then.x > wide * 1.5 && s.then.x < s.now.x - wide * 1.5 ? '' : 'hidden'; // a notch where the period before stood
+    });
+    move(needle, x, height - rise.x); move(stem, x + wide / 2 - 1, -rise.x - 6);
+    tag.style.transform = `translateX(${keep(x + wide / 2 - tagWide / 2, -6, room - tagWide + 6).toFixed(2)}px)`;
+    chosen.style.clipPath = `inset(4px ${sides[1].x}px 4px ${sides[0].x}px round 18px)`;
+    total.draw();
+  }
+
+  // ── Scanning. The picture may be shown scaled, so screen pixels are turned back into its own.
+  let back = 0;
+  function scan(e) {
+    const box = plot.getBoundingClientRect(), x = (e.clientX - box.left) * plot.clientWidth / box.width - wide / 2;
+    clearTimeout(back);
+    pick(spots.reduce((best, spot, i) => Math.abs(spot - x) < Math.abs(spots[best] - x) ? i : best, 0));
+  }
+  plot.addEventListener('pointerdown', scan);
+  plot.addEventListener('pointermove', scan);
+  plot.addEventListener('pointerleave', e => { clearTimeout(back); back = setTimeout(() => pick(-1), e.pointerType === 'mouse' ? 120 : 2600); });
+  plot.addEventListener('blur', () => pick(-1));
+  plot.addEventListener('keydown', e => {
+    const i = picked < 0 ? live() : picked, by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: range.size, PageDown: -range.size }[e.key];
+    if (by) pick(keep(i + by, 0, count - 1)); else if (e.key === 'Home') pick(0); else if (e.key === 'End' || e.key === 'Escape') pick(-1); else return;
+    e.preventDefault();
+  });
+
+  function size() {
+    if (!plot.clientWidth || room === plot.clientWidth && height === bars.clientHeight) return;
+    room = plot.clientWidth; height = bars.clientHeight;
+    slide(true); lay(true); write(true); draw();
+  }
+  mark();
+  new ResizeObserver(size).observe(plot);
+  size();
+});
+</script>

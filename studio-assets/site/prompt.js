@@ -124,6 +124,8 @@
   }
   const isSpeed = control => control.type === 'range' && control.var === '--speed';
   const mainOf = piece => piece.controls.find(c => c.type === 'color' && c.role === 'main') || piece.controls.find(c => c.type === 'color');
+  /** A kit piece is a solid card, so the card's color is the one people see first. */
+  const baseOf = piece => piece.controls.find(c => c.type === 'color' && c.role === 'surface');
   const accentOf = piece => piece.controls.find(c => c.type === 'color' && c.role === 'accent');
 
   // "Hold to confirm" needs a noun after it; "Oven dial" already is one.
@@ -139,28 +141,31 @@
   const list = (items, last) => items.flatMap((item, i) => i === 0 ? item : [{ text: i === items.length - 1 ? last : ', ' }, ...item]);
   const word = (control, values) => { const raw = valueOf(control, values); return { text: wordFor(control, raw), key: keyOf(control), kind: isSpeed(control) ? 'speed' : control.type, color: control.type === 'color' ? bare(raw) : null }; };
 
+  const onGround = (piece, ground) => ({ text: nameOf(ground || piece.ground), key: '@ground', kind: 'ground', color: ground || piece.ground });
   /** The opening sentence: which piece, what color, on what, how fast. */
   function lead(piece, values, ground) {
-    const main = mainOf(piece), speed = piece.controls.find(isSpeed), out = [{ text: 'Add ' }, { text: callOf(piece), key: '@piece', kind: 'piece' }, { text: ' to my site' }];
+    const main = mainOf(piece), base = baseOf(piece), speed = piece.controls.find(isSpeed), out = [{ text: 'Add ' }, { text: callOf(piece), key: '@piece', kind: 'piece' }, { text: ' to my site' }];
     if (main) out.push({ text: ', in ' }, word(main, values));
-    if (!piece.fill) out.push({ text: ' on ' }, { text: nameOf(ground || piece.ground), key: '@ground', kind: 'ground', color: ground || piece.ground });
+    if (base) out.push({ text: ' on ' }, word(base, values));
+    else if (!piece.fill) out.push({ text: ' on ' }, onGround(piece, ground));
     if (speed) out.push({ text: ', moving ' }, word(speed, values));
     out.push({ text: '.' });
     return out;
   }
   /** Everything else a piece lets you set, as one or two more sentences. */
-  function rest(piece, values) {
-    const main = mainOf(piece), out = [];
-    const looks = piece.controls.filter(c => c !== main && !isSpeed(c) && c.type !== 'text');
+  function rest(piece, values, ground) {
+    const main = mainOf(piece), base = baseOf(piece), out = [];
+    const looks = piece.controls.filter(c => c !== main && c !== base && !isSpeed(c) && c.type !== 'text');
     const texts = piece.controls.filter(c => c.type === 'text');
     if (looks.length) out.push({ text: ' Make ' }, ...list(looks.map(c => [{ text: 'the ' + labelOf(c) + ' ' }, word(c, values)]), ' and '), { text: '.' });
     if (texts.length) out.push({ text: ' Use ' }, ...list(texts.map(c => {
       const label = labelOf(c);
       return [word(c, values), { text: /^(once|while|when|after|before) /.test(label) ? ' ' + label : ' as the ' + label }];
     }), ' and '), { text: '.' });
+    if (base) out.push({ text: ' The page behind it is ' }, onGround(piece, ground), { text: '.' });
     return out;
   }
-  const sentence = (piece, values, ground) => lead(piece, values, ground).concat(rest(piece, values));
+  const sentence = (piece, values, ground) => lead(piece, values, ground).concat(rest(piece, values, ground));
   const plain = list => list.map(p => p.text).join('');
   const safe = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const HINT = { piece: 'Change the piece', color: 'Change this color', ground: 'Change the background', speed: 'Change the speed', range: 'Change this setting', select: 'Change this setting', text: 'Change these words' };
@@ -386,5 +391,5 @@
     return out;
   }
 
-  return { holes, fitSizes, frameCss, slotCss, along, style, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, htmlFor, jsFor, nameFor, credit, notice, NOTICE, code, prompt, react, keyOf, valueOf, cssValue, show };
+  return { holes, fitSizes, frameCss, slotCss, along, style, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, baseOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, htmlFor, jsFor, nameFor, credit, notice, NOTICE, code, prompt, react, keyOf, valueOf, cssValue, show };
 });

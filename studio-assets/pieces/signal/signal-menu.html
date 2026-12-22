@@ -1,0 +1,363 @@
+<!--
+{
+  "name": "Signal quick menu",
+  "about": "A menu you search, then go into. Every line is a number, and opening it turns the edge into a ruler you drag.",
+  "motion": "The black pill slides along the list and grows into the page behind the line you press, while the strokes at the edge spread into its ruler.",
+  "notes": [
+    "The lines are in the settings array at the top of the script. Each has a name, other words to find it by, a value with its range, and a sentence worked out from it.",
+    "Type a name and a number, such as fee 12, and Enter opens that line with 12 set.",
+    "It sends a change event with detail { name, value } when a new value is kept."
+  ],
+  "tags": ["command menu", "command palette", "quick actions", "search", "settings", "dropdown", "slider", "list", "navigation"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#E2E1E6",
+  "controls": [
+    { "var": "--c1", "label": "Needle", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Chosen line", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Panel", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "type": ".signal-menu-field", "text": "fee", "ms": 600, "then": 800 },
+      { "press": ".signal-menu-row.is-on", "then": 1200 },
+      { "drag": ".signal-menu-dial", "by": [0, -72], "ms": 1100, "then": 900 },
+      { "press": ".signal-menu-save", "then": 1500 },
+      { "type": ".signal-menu-field", "text": "fee 8", "ms": 800, "then": 800 },
+      { "press": ".signal-menu-row.is-on", "then": 1400 },
+      { "press": ".signal-menu-save", "then": 2200 }
+    ]
+  }
+}
+-->
+<style>
+.signal-menu {
+  --c1: #ff4417;
+  --c2: #121014;
+  --surface: #ffd95c;
+  --speed: 1;
+  --idle: color-mix(in oklab, var(--ink) 38%, var(--surface));
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 500 17px/1.3 "Google Sans Flex", system-ui, sans-serif;
+  font-stretch: 104%;
+  font-variation-settings: "ROND" 100;
+  letter-spacing: -.012em;
+  -webkit-font-smoothing: antialiased;
+}
+/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+.signal-menu, .signal-menu-over, .signal-menu-needle, .signal-menu-back, .signal-menu-save {
+  --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
+  --deep: ((y + .05) / 5.3 - .05) / max(y, .1);   /* a light color, darkened until it reads 5.3 to 1 */
+  --pale: ((y + .05) * 5.6 - .05);                /* on a dark color, the gray that reads 5.6 to 1 */
+  --ink: color(from var(--surface) xyz clamp(x * .004, var(--flip), .95) clamp(y * .004, var(--flip), 1) clamp(z * .004, var(--flip), 1.089));
+  --quiet: color(from var(--surface) xyz clamp(x * var(--deep), var(--flip), .95 * var(--pale)) clamp(y * var(--deep), var(--flip), var(--pale)) clamp(z * var(--deep), var(--flip), 1.089 * var(--pale)));
+  color: var(--ink);
+}
+.signal-menu *, .signal-menu *::before { box-sizing: border-box; margin: 0; }
+.signal-menu-card { position: relative; height: 580px; border-radius: 32px; overflow: clip; }
+
+/* Two layers hold the same lines and strokes. The top one is cut to the pill, so everything turns as it passes. */
+.signal-menu-list, .signal-menu-over { position: absolute; inset: 0; background: var(--surface); }
+.signal-menu-over { --surface: var(--c2); --soft: color-mix(in oklab, var(--ink) 16%, var(--surface)); --idle: color-mix(in oklab, var(--ink) 32%, var(--surface)); --ring: var(--ink); pointer-events: none; }
+.signal-menu-over.is-open { pointer-events: auto; }
+.signal-menu-field { position: absolute; left: 26px; top: 20px; width: calc(100% - 108px); height: 64px; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--c1); font: inherit; font-size: 29px; font-weight: 560; letter-spacing: -.045em; }
+.signal-menu-field::placeholder { color: var(--quiet); opacity: 1; }
+.signal-menu-count { position: absolute; right: 26px; top: 42px; font-size: 17px; line-height: 24px; color: var(--quiet); }
+.signal-menu-row { position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 52px); height: 48px; padding: 0 14px 0 26px; font-size: 19px; font-weight: 520; letter-spacing: -.025em; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.signal-menu-row span + span { color: var(--quiet); }
+.signal-menu-row b { font-weight: 640; }
+.signal-menu-row.is-found span:first-child { color: var(--quiet); }
+.signal-menu-row.is-found b, .signal-menu-row .is-new, .signal-menu-over.is-open .signal-menu-row span:first-child { color: var(--ink); }
+.signal-menu-none { position: absolute; left: 26px; right: 26px; top: 100px; overflow: hidden; line-height: 48px; text-overflow: ellipsis; white-space: nowrap; color: var(--quiet); }
+.signal-menu-stroke, .signal-menu-needle { position: absolute; left: 0; top: -1.5px; width: 90px; height: 3px; border-radius: 1.5px; background: var(--idle); pointer-events: none; }
+.signal-menu-stroke.is-under { background: var(--ink); }
+.signal-menu-needle { --surface: var(--c2); --ring: var(--ink); top: -2.5px; height: 5px; border-radius: 2.5px; background: var(--c1); }
+
+.signal-menu-back { --surface: var(--soft); position: absolute; left: 16px; top: 18px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: var(--surface); cursor: pointer; }
+.signal-menu-back svg { display: block; margin: auto; }
+.signal-menu-total { position: absolute; left: 24px; top: 84px; height: 1em; font-size: 148px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 14%; }
+.signal-menu-part, .signal-menu-probe { position: absolute; left: 0; top: 0; font: inherit; }
+.signal-menu-probe { visibility: hidden; }
+.signal-menu-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
+.signal-menu-digit span { display: block; }
+.signal-menu-digit span span { height: 1em; }
+.signal-menu-unit { position: absolute; left: 24px; top: 236px; font-size: 19px; line-height: 25px; letter-spacing: -.02em; color: var(--quiet); }
+.signal-menu-unit b { display: block; font-weight: 600; color: var(--ink); }
+.signal-menu-why { position: absolute; left: 24px; bottom: 98px; width: calc(100% - 124px); line-height: 23px; text-wrap: pretty; color: var(--quiet); }
+.signal-menu-dial { position: absolute; right: 0; top: 76px; width: 96px; height: 416px; outline: 0; cursor: ns-resize; touch-action: none; }
+.signal-menu-dial span { position: absolute; right: 40px; top: -10px; font-size: 15px; line-height: 20px; color: var(--quiet); }
+.signal-menu-save { --surface: var(--c1); position: absolute; left: 20px; right: 20px; bottom: 20px; height: 56px; border: 0; border-radius: 28px; background: var(--surface); font: inherit; font-size: 19px; font-weight: 600; letter-spacing: -.02em; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); -webkit-tap-highlight-color: transparent; }
+.signal-menu-save.is-same { --surface: var(--soft); }
+.signal-menu-save:active, .signal-menu-back:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-menu-save:focus-visible, .signal-menu-back:focus-visible, .signal-menu-card:has(.signal-menu-dial:focus-visible) .signal-menu-needle { outline: 3px solid var(--ring); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .signal-menu * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="signal-menu">
+  <section class="signal-menu-card" aria-label="Shop settings">
+    <div class="signal-menu-list">
+      <input class="signal-menu-field" type="text" role="combobox" aria-expanded="true" aria-label="Find or change a setting" placeholder="Find or change" autocomplete="off" spellcheck="false" maxlength="24">
+      <p class="signal-menu-count" role="status"></p>
+      <p class="signal-menu-none"></p>
+      <div class="signal-menu-lines" role="listbox" aria-label="Settings"></div>
+    </div>
+    <div class="signal-menu-over" inert>
+      <div class="signal-menu-copies" aria-hidden="true"></div>
+      <div class="signal-menu-page">
+        <button class="signal-menu-back" type="button" aria-label="Back to the list"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4.5 7 11l6.5 6.5"/></svg></button>
+        <div class="signal-menu-total" aria-hidden="true"></div>
+        <p class="signal-menu-unit"></p>
+        <p class="signal-menu-why"></p>
+        <div class="signal-menu-dial" role="slider" tabindex="0" aria-orientation="vertical"></div>
+        <button class="signal-menu-save" type="button"></button>
+      </div>
+    </div>
+    <i class="signal-menu-needle"></i>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.signal-menu').forEach(root => {
+  // The last 40 orders and 28 days.
+  const paid = [18,24,26,31,34,36,38,42,42,45,48,48,52,54,55,58,60,62,64,65,68,68,72,74,76,78,82,85,88,92,95,98,105,112,118,125,140,155,180,240], miles = [.4,.6,.8,.9,1.1,1.3,1.4,1.6,1.8,1.9,2.1,2.2,2.4,2.5,2.7,2.9,3.1,3.2,3.4,3.6,3.8,3.9,4.1,4.3,4.4,4.6,4.8,5.1,5.3,5.6,5.8,6.3,6.7,7.2,7.8,8.4,9.1,9.9,10.6,11.8];
+  const notice = [1,2,2,3,3,4,5,6,8,9,11,14,17,19,20,22,23,24,26,28,30,33,36,40,44,48,50,52,60,70,72,72,80,96,96,120,144,168,170,240], days = [9,12,14,11,19,26,8,10,13,15,12,21,27,9,11,12,16,14,22,31,10,13,15,18,17,24,28,20];
+  const of40 = (n, end) => `${n || 'None'} of the last 40 orders ${end}`, below = (list, v) => list.filter(n => n < v).length, lasts = daily => v => `At ${daily} a day, enough until ${new Date(2026, 11, 21 + v / daily).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
+  // gap starts a new group. mark says which strokes carry a number.
+  const settings = [
+    { name: 'Orders a day', words: 'daily limit', value: 24, from: 4, to: 40, step: 1, mark: 10, unit: 'orders a day', why: v => `You would have closed early on ${days.filter(d => d >= v).length} of the last 28 days` },
+    { name: 'Notice', words: 'lead time hours', value: 6, after: ' h', from: 0, to: 48, step: 1, mark: 12, unit: 'hours ahead', why: v => of40(below(notice, v), 'came later than this') },
+    { name: 'Smallest order', words: 'minimum', value: 25, before: '$', from: 0, to: 100, step: 5, mark: 20, unit: 'an order', why: v => of40(below(paid, v), 'were smaller') },
+    { name: 'Delivery fee', words: 'shipping cost', gap: true, value: 8, before: '$', from: 0, to: 24, step: 1, mark: 4, unit: 'a delivery', why: v => `The last 40 orders would have paid $${v * below(paid, settings[4].value)} in all` },
+    { name: 'Free delivery over', words: 'shipping', value: 75, before: '$', from: 0, to: 200, step: 5, mark: 50, unit: 'an order', why: v => of40(40 - below(paid, v), 'would have gone free') },
+    { name: 'Delivery radius', words: 'distance miles', value: 6, after: ' mi', from: 1, to: 12, step: .5, mark: 2, unit: 'miles from the shop', why: v => of40(below(miles, v), 'were this close') },
+    { name: 'Peonies', words: 'stock flowers stems', gap: true, value: 60, from: 0, to: 240, step: 5, mark: 40, unit: 'stems in stock', why: lasts(20) },
+    { name: 'Roses', words: 'stock flowers stems', value: 240, from: 0, to: 480, step: 10, mark: 80, unit: 'stems in stock', why: lasts(55) },
+    { name: 'Vases', words: 'stock glass', value: 18, from: 0, to: 48, step: 1, mark: 8, unit: 'in stock', why: lasts(4) }
+  ];
+
+  const find = name => root.querySelector('.signal-menu-' + name);
+  const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-menu-' + name; parent.append(el); return el; };
+  const keep = (n, low, high) => Math.max(low, Math.min(high, n));
+
+  // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0;
+  function spring(x, time = .4, bounce = .12) {
+    const pull = (1 - bounce) * 2 * Math.PI / time, turn = Math.sqrt(1 - (1 - bounce) ** 2) * 2 * Math.PI / time;
+    const s = {
+      x, to: x, v: 0, wait: 0,
+      go(to, wait = 0) { if (calm.matches) return s.set(to); s.next = to; s.wait = wait; if (!wait) s.to = to; wake(); },
+      set(to) { s.x = s.to = s.next = to; s.v = s.wait = 0; wake(); },
+      step(dt) {
+        if (s.wait > 0 && (s.wait -= dt) <= 0) s.to = s.next;
+        if (s.x === s.to && !s.v) return s.wait > 0;
+        const gap = s.x - s.to, swing = (s.v + pull * gap) / turn, fade = Math.exp(-pull * dt), cos = Math.cos(turn * dt), sin = Math.sin(turn * dt);
+        s.x = s.to + fade * (gap * cos + swing * sin);
+        s.v = fade * (s.v * cos - (pull * swing + turn * gap) * sin);
+        if (Math.abs(s.x - s.to) < .002 && Math.abs(s.v) < .02) { s.x = s.to; s.v = 0; }
+        return true;
+      }
+    };
+    springs.add(s);
+    return s;
+  }
+  function wake() { if (!frame) frame = requestAnimationFrame(tick); }
+  function tick(now) {
+    frame = 0;
+    if (!root.isConnected) return;
+    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    let moving = false;
+    for (const s of springs) if (s.step(dt * speed)) moving = true;
+    if (draw(dt)) moving = true; // draw can ask for another frame
+    last = moving ? now : 0;
+    if (moving) wake();
+  }
+
+  // ── A figure whose digits turn like a counter. It shrinks to fit the room it has.
+  function counter(box, room) {
+    const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
+    let text = '', wide = {};
+    probe.textContent = '0';
+    function width(c, size) { // in em, tracking included
+      if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
+      return wide[c];
+    }
+    function show(next, jump) {
+      const size = parseFloat(getComputedStyle(box).fontSize), used = new Set();
+      let place = next.replace(/\D/g, '').length, x = 0;
+      text = next;
+      [...next].forEach((c, i) => {
+        const digit = c >= '0' && c <= '9', key = i || digit ? (digit ? 'd' : c) + (place -= digit) : 'sign'; // counted from the right, so units stay units
+        let p = parts.get(key);
+        if (!p) {
+          const el = make('span', digit ? 'part signal-menu-digit' : 'part', box);
+          if (digit) el.innerHTML = '<span>' + [...'0123456789'].map(n => `<span>${n}</span>`).join('') + '</span>'; else el.textContent = c;
+          p = { el, column: digit && el.firstChild, x: spring(x, .4, .05), turn: spring(0, .5 + Math.min(place, 4) * .025, .14), seen: spring(0, .16, .02) };
+          parts.set(key, p);
+        }
+        const how = jump ? 'set' : 'go';
+        p.x[how](x); p.seen[how](1); if (digit) p.turn[how](+c);
+        used.add(key); x += width(c, size);
+      });
+      for (const [key, p] of parts) if (!used.has(key)) p.seen[jump ? 'set' : 'go'](0);
+      fit[jump ? 'set' : 'go'](Math.min(1, room() / (x * size)));
+    }
+    new ResizeObserver(() => { wide = {}; show(text, true); }).observe(probe); // the typeface arrived, or the size changed
+    return {
+      show,
+      draw() {
+        box.style.transform = `scale(${fit.x})`;
+        for (const [key, p] of parts) {
+          if (!p.seen.to && p.seen.x < .01) { p.el.remove(); parts.delete(key); for (const s of [p.x, p.turn, p.seen]) springs.delete(s); continue; }
+          p.el.style.transform = `translateX(${p.x.x}em)`; p.el.style.opacity = p.seen.x;
+          if (p.column) p.column.style.transform = `translateY(${-p.turn.x}em)`;
+        }
+      }
+    };
+  }
+
+  // ── The list. Each line is written twice, for the panel and for the pill.
+  const top = 100, tall = 48, count = 49, card = find('card'), list = find('list'), over = find('over'), field = find('field'), lines = find('lines'), copies = find('copies'), page = find('page'), dial = find('dial'), save = find('save');
+  const text = (s, v = s.value, bare) => (s.before || '') + v + (bare ? '' : s.after || ''), snap = (s, v) => keep(Math.round(v / s.step) * s.step, s.from, s.to);
+  const id = 'menu' + Math.random().toString(36).slice(2);
+  const rows = settings.map((s, i) => {
+    const pair = [make('div', 'row', lines), make('div', 'row', copies)];
+    pair.forEach(el => { el.innerHTML = '<span></span><span></span>'; });
+    pair[0].id = id + i; pair[0].setAttribute('role', 'option');
+    pair[0].addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && i !== sel) select(i); });
+    pair[0].addEventListener('click', () => { select(i); enter(); });
+    return { pair, y: spring(0, .36, .1), seen: spring(1, .16, .02) };
+  });
+  const strokes = Array.from({ length: count }, () => ({ pair: [make('i', 'stroke', list), make('i', 'stroke', over)], y: spring(0, .46, .1), long: spring(12, .4, .14) }));
+  const needle = find('needle'), at = spring(0, .22, .08), sides = [spring(0, .3, .12), spring(0, .3, .12)], open = spring(0, .44, .06), end = spring(560, .36, .08), any = spring(1, .3, .06);
+  const total = counter(find('total'), () => card.clientWidth - 126);
+  let sel = 3, shown = [], want, inside = false, draft = 0, keys = false, wide = 340;
+
+  /** Show the lines that fit the words. A number is the new value. */
+  function filter(jump) {
+    const how = jump ? 'set' : 'go', query = field.value.toLowerCase(), words = query.replace(/[\d$.]+/g, ' ').trim().split(/\s+/).filter(Boolean), number = words.length && query.match(/\d+(\.\d+)?/);
+    want = number ? +number[0] : undefined;
+    const found = words.length && new RegExp(words.map(w => w.replace(/[^a-z]/g, '.')).join('|'), 'gi');
+    let y = top; shown = [];
+    settings.forEach((s, i) => {
+      const r = rows[i], fits = words.every(w => (s.name + ' ' + s.words).toLowerCase().includes(w)), fresh = want !== undefined && snap(s, want) !== s.value;
+      if (fits) { if (s.gap && shown.length) y += 14; r.seen.to ? r.y[how](y) : r.y.set(y); shown.push(i); r.spot = y; y += tall; }
+      r.seen[how](fits ? 1 : 0); r.pair[0].style.pointerEvents = fits ? '' : 'none';
+      r.pair.forEach(el => {
+        el.classList.toggle('is-found', !!found && s.name.search(found) >= 0);
+        el.firstChild.innerHTML = found ? s.name.replace(found, '<b>$&</b>') : s.name;
+        el.lastChild.textContent = fresh ? text(s, snap(s, want)) : text(s); el.lastChild.className = fresh ? 'is-new' : '';
+      });
+    });
+    find('count').textContent = shown.length === rows.length ? shown.length : `${shown.length} of ${rows.length}`;
+    find('none').textContent = shown.length ? '' : `Nothing is called ${field.value.trim()}`;
+    end[how](Math.max(y, top + tall)); any[how](shown.length ? 1 : 0);
+    if (shown.length && !shown.includes(sel)) sel = shown[0];
+    select(sel, jump);
+  }
+  function select(i, jump) {
+    sel = i;
+    const y = rows[i].spot, ends = shown.length ? [y, y + tall] : [top + tall / 2, top + tall / 2], down = ends[0] > sides[0].to ? 1 : 0;
+    sides.forEach((s, n) => jump ? s.set(ends[n]) : s.go(ends[n], n === down ? 0 : .04)); // the side in front leaves first
+    rows.forEach((r, n) => { r.pair[0].setAttribute('aria-selected', n === i); r.pair.forEach(el => el.classList.toggle('is-on', n === i)); });
+    field.setAttribute('aria-activedescendant', shown.length ? id + i : '');
+    lay(jump);
+  }
+  /** The strokes are a scale for the list, or a ruler with one stroke for every step. */
+  function lay(jump) {
+    const how = jump ? 'set' : 'go', s = settings[sel], steps = (s.to - s.from) / s.step, on = (draft - s.from) / s.step;
+    const spot = i => inside ? 476 - i * 388 / steps : top + 460 - i * 460 / (count - 1);
+    strokes.forEach((k, i) => {
+      const used = inside ? i <= steps : spot(i) <= end.to, wait = inside ? Math.abs(i - on) * .004 : 0;
+      k.y[how](used ? spot(i) : k.y.to, wait); k.long[how](!used ? 0 : !inside ? 12 : (s.from + i * s.step) % s.mark ? 15 : 28, wait);
+      k.pair[1].classList.toggle('is-under', i <= on);
+    });
+    at[how](inside ? spot(on) : rows[sel].spot + tall / 2);
+  }
+
+  // ── Going into a line, and back.
+  function write(jump) {
+    const s = settings[sel], same = draft === s.value;
+    total.show(text(s, draft, true), jump);
+    find('unit').innerHTML = `<b>${s.unit}</b>${same ? '' : 'was ' + text(s)}`; find('why').textContent = s.why(draft);
+    save.textContent = same ? `Keep ${text(s)}` : `Change to ${text(s, draft)}`; save.classList.toggle('is-same', same);
+    dial.setAttribute('aria-valuenow', draft); dial.setAttribute('aria-valuetext', `${text(s, draft, true)} ${s.unit}. ${s.why(draft)}`);
+    lay(jump);
+  }
+  function enter() {
+    if (inside || !shown.length) return;
+    const s = settings[sel], held = document.activeElement === field; inside = true;
+    draft = want === undefined ? s.value : snap(s, want);
+    dial.textContent = '';
+    for (let v = Math.ceil(s.from / s.mark) * s.mark; v <= s.to; v += s.mark) { const el = document.createElement('span'); el.textContent = v; el.dataset.y = 476 - (v - s.from) / (s.to - s.from) * 388; dial.append(el); }
+    find('total').style.marginLeft = s.before ? '-.078em' : '-.03em'; // a dollar sign has air on its left
+    dial.setAttribute('aria-label', s.name); dial.setAttribute('aria-valuemin', s.from); dial.setAttribute('aria-valuemax', s.to);
+    over.classList.add('is-open'); over.inert = false; list.inert = true; open.go(1); write(!open.x);
+    if (held) dial.focus({ preventScroll: true });
+  }
+  function leave(kept) {
+    if (!inside) return;
+    const s = settings[sel], changed = kept && draft !== s.value;
+    inside = false; if (kept) { s.value = draft; field.value = ''; }
+    over.classList.remove('is-open'); over.inert = true; list.inert = false; open.go(0); filter();
+    if (keys) field.focus({ preventScroll: true });
+    if (changed) root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { name: s.name, value: s.value } }));
+  }
+  function move(v) { v = snap(settings[sel], v); if (v !== draft) { draft = v; write(); } }
+
+  function draw() {
+    const o = keep(open.x, 0, 1), shut = 1 - o, mix = (a, b) => a * shut + b * o, inset = (t, r, b, l, round) => `inset(${t}px ${r}px ${b}px ${l}px round ${round}px)`;
+    list.style.clipPath = inset(0, 0, 560 - end.x, 0, 32);
+    const under = (580 - Math.max(sides[0].x, sides[1].x)) * shut;
+    over.style.clipPath = inset(sides[0].x * shut, 52 * shut, under, 12 * shut, 16 + 16 * o);
+    const fade = keep(1 - o * 4, 0, 1);
+    rows.forEach(({ pair: [a, b], y, seen }, i) => {
+      const on = i === sel;
+      a.style.transform = `translateY(${y.x}px)`; a.style.opacity = seen.x; a.style.visibility = seen.x < .01 ? 'hidden' : '';
+      b.style.transform = `translate(${on * 46 * o}px,${on ? mix(y.x, 16) : y.x}px)`; b.style.opacity = seen.x * (on || fade); b.lastChild.style.opacity = on ? fade : '';
+    });
+    for (const k of strokes) {
+      const near = Math.exp(-(((k.y.x - at.x) / mix(22, 24)) ** 2)) * any.x, long = k.long.x < .5 ? 0 : k.long.x + Math.max(0, mix(34, 50) - k.long.x) * near;
+      for (const el of k.pair) el.style.transform = `translate(${wide - long}px,${k.y.x}px)`;
+    }
+    needle.style.transform = `translate(${wide - mix(40, 64) * any.x}px,${Math.min(at.x, Math.max(end.x + 6, 564 - under))}px)`; // never past the panel
+    page.style.opacity = keep(o * 2 - 1, 0, 1);
+    for (const el of dial.children) { el.style.transform = `translateY(${el.dataset.y - 76}px)`; el.style.opacity = keep((Math.abs(el.dataset.y - at.x) - 18) / 14, 0, 1); }
+    total.draw();
+  }
+
+  field.addEventListener('input', () => filter());
+  root.addEventListener('pointerdown', () => { keys = false; });
+  root.addEventListener('keydown', e => {
+    const way = { ArrowDown: 1, ArrowUp: -1 }[e.key]; keys = true;
+    if (e.key === 'Escape') { if (inside) leave(); else if (field.value) { field.value = ''; filter(); } else return; }
+    else if (e.target === field && way && shown.length) select(shown[(shown.indexOf(sel) + way + shown.length) % shown.length]);
+    else if (e.target === field && e.key === 'Enter') enter();
+    else if (e.target === dial) {
+      const s = settings[sel], by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key];
+      if (by) move(draft + by * s.step); else if (e.key === 'Home') move(s.from); else if (e.key === 'End') move(s.to); else if (e.key === 'Enter') leave(true); else return;
+    } else return;
+    e.preventDefault();
+  });
+  find('back').addEventListener('click', () => leave()); save.addEventListener('click', () => leave(true));
+
+  // The ruler. It may be shown scaled, so screen pixels are turned into its own.
+  let held = false;
+  function pull(e) { const box = dial.getBoundingClientRect(), s = settings[sel]; move(s.from + (400 - (e.clientY - box.top) * dial.offsetHeight / box.height) / 388 * (s.to - s.from)); }
+  dial.addEventListener('pointerdown', e => { if (e.button > 0) return; held = true; try { dial.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } pull(e); });
+  dial.addEventListener('pointermove', e => { if (held) pull(e); });
+  for (const name of ['pointerup', 'pointercancel']) dial.addEventListener(name, () => { held = false; });
+
+  function size() { if (!card.clientWidth) return; wide = card.clientWidth; draw(); }
+  lines.id = id; field.setAttribute('aria-controls', id);
+  total.show('0', true); filter(true);
+  new ResizeObserver(size).observe(card);
+  size();
+});
+</script>

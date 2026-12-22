@@ -1,0 +1,327 @@
+<!--
+{
+  "name": "Slab note",
+  "about": "A message that asks for something, answered in one press, with a few seconds to undo it.",
+  "motion": "The answer you press grows over the note, a cut runs through its words while there is time to undo, and then the next note is cut free.",
+  "notes": [
+    "The notes and their answers are in the data object at the top of the script, with the seconds to undo.",
+    "It sends answer with from, text and answer once the time is up. Nothing is sent after Undo.",
+    "Pressing what was said sends it at once. Resting on Undo stops the clock, and Escape undoes too."
+  ],
+  "tags": ["notification", "alert", "message", "toast", "undo", "inbox", "quick reply"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#DAD7DF",
+  "controls": [
+    { "var": "--c1", "label": "Answer", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Sender", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Slabs", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": { "play": [
+    { "press": ".slab-note-yes", "then": 2600 },
+    { "press": ".slab-note-undo", "then": 1200 },
+    { "press": ".slab-note-no", "then": 1500 },
+    { "press": ".slab-note-said", "then": 1500 },
+    { "press": ".slab-note-yes", "then": 7400 },
+    { "press": ".slab-note-yes", "then": 7600 },
+    { "press": ".slab-note-again", "then": 1600 }
+  ] }
+}
+-->
+<style>
+.slab-note {
+  --c1: #130D11;
+  --c2: #FFFFFF;
+  --surface: #FFA6D9;
+  --speed: 1;
+
+  /* Readable text on any color. --y is how light it is: under .179 it takes white, above near-black.
+     Quiet text is the color itself, moved until it stands at 5.6 to 1. */
+  --y: (.2126 * r + .7152 * g + .0722 * b);
+  --dark: clamp(0, (.179 - var(--y)) * 9999, 1);
+  --ink: calc(var(--dark) + clamp(0, var(--y) / 4.7 - .0394, .0045));
+  --keep: (var(--dark) * (1 - min(1, 5.6 * var(--y) + .23)) / (1.0001 - var(--y))
+    + (1 - var(--dark)) * max(0, var(--y) / 5.6 - .041) / (var(--y) + .0001));
+  --lift: var(--dark) * (1 - var(--keep));
+  --spring: linear(0, .086, .264, .459, .633, .77, .87, .936, .977, 1, 1.011, 1.014, 1.012, 1.006, 1.002, 1);
+  container-type: inline-size;
+  width: 100%;
+  max-width: 358px;
+  font: 640 17px/1.2 "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.slab-note *, .slab-note *::before { box-sizing: border-box; margin: 0; }
+.slab-note-block { position: relative; height: 240px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.slab-note-block > div { position: absolute; inset: 0; display: grid; gap: 3px; }
+
+/* Paint: give an element a --fill and its text follows. */
+.slab-note-paint { --fill: var(--surface); background: var(--fill); color: color(from var(--fill) srgb-linear var(--ink) var(--ink) var(--ink)); }
+.slab-note-quiet {
+  font-size: 14px;
+  font-weight: 540;
+  letter-spacing: -.012em;
+  color: color(from var(--fill) srgb-linear calc(r * var(--keep) + var(--lift)) calc(g * var(--keep) + var(--lift)) calc(b * var(--keep) + var(--lift)));
+}
+.slab-note-paint { border-radius: 6px; }
+.slab-note .slab-note-yes, .slab-note-first, .slab-note .slab-note-again { --fill: var(--c1); }
+.slab-note-who, .slab-note-second, .slab-note-all { --fill: var(--c2); }
+
+/* Every button is a slab. Its corners open under the pointer, and all the way when pressed or focused. */
+@property --slab-note-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.slab-note button {
+  padding: 0; border: 0; border-radius: max(6px, var(--slab-note-open)); font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation;
+  transition: --slab-note-open calc(.4s / var(--speed)) var(--spring);
+}
+@media (hover: hover) { .slab-note button:hover { --slab-note-open: 16px; } }
+.slab-note button:is(:active, :focus-visible) { --slab-note-open: 32px; }
+.slab-note button:focus-visible { outline: 3px solid; outline-offset: -7px; }
+.slab-note .slab-note-said:focus-visible { outline: 0; }
+.slab-note-said:focus-visible > span { border-radius: 32px; outline: 3px solid; outline-offset: -7px; }
+
+/* The note */
+.slab-note-view { grid: "who text text" minmax(0, 1fr) "yes yes no" 64px / 78px minmax(0, 1fr) 132px; }
+.slab-note-who { grid-area: who; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 19px 0 20px; }
+.slab-note-letter { font-size: 52px; font-weight: 720; font-stretch: 112%; line-height: 1; letter-spacing: -.04em; }
+.slab-note-text { grid-area: text; padding: 21px 18px 0 21px; }
+.slab-note-ask { margin-top: 5px; font-size: 25px; line-height: 1.14; letter-spacing: -.035em; }
+.slab-note-yes { grid-area: yes; }
+.slab-note-no { grid-area: no; }
+
+/* What was said lies ready behind the answers. An answer opens over the note like a window.
+   Undo is on the other side, so a second press on the same spot never undoes. */
+.slab-note-page { grid: minmax(0, 1fr) / minmax(0, 1fr) 92px; }
+.slab-note-page.is-no { direction: rtl; }
+.slab-note-page > * { direction: ltr; }
+.slab-note .slab-note-said { position: relative; overflow: clip; background: none; text-align: left; }
+.slab-note-said > span { position: absolute; inset: 0; padding: 23px 20px 21px 24px; display: flex; flex-direction: column; justify-content: space-between; }
+.slab-note-say { font-size: 34px; line-height: 1.08; letter-spacing: -.04em; text-wrap: balance; }
+.slab-note-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
+.slab-note-words span { grid-area: 1 / 1; white-space: nowrap; }
+
+/* When there is nothing left */
+.slab-note-end { grid: minmax(0, 1fr) 64px / minmax(0, 1fr); }
+.slab-note-all { display: flex; justify-content: space-between; align-items: flex-end; padding: 22px 24px 19px; font-size: 34px; line-height: 1.08; letter-spacing: -.04em; }
+.slab-note svg { align-self: flex-start; fill: none; stroke: currentColor; stroke-width: 2.7; }
+@media (prefers-reduced-motion: reduce) {
+  .slab-note *, .slab-note *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
+}
+</style>
+
+<div class="slab-note">
+  <div class="slab-note-block">
+    <div class="slab-note-view">
+      <div class="slab-note-who slab-note-paint"><b class="slab-note-letter" aria-hidden="true"></b><small class="slab-note-place slab-note-quiet"></small></div>
+      <div class="slab-note-text slab-note-paint" aria-live="polite"><p class="slab-note-from slab-note-quiet"></p><p class="slab-note-ask"></p></div>
+      <button class="slab-note-yes slab-note-paint" type="button"></button>
+      <button class="slab-note-no slab-note-paint" type="button"></button>
+    </div>
+    <div class="slab-note-end">
+      <div class="slab-note-all slab-note-paint"><p>All<br>answered</p><svg width="52" height="52" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 13 6 6L21 6"/></svg></div>
+      <button class="slab-note-again slab-note-paint" type="button">Show them again</button>
+    </div>
+    <div class="slab-note-page">
+      <button class="slab-note-said" type="button">
+        <span class="slab-note-first slab-note-paint" aria-live="polite"><span class="slab-note-say"></span><small class="slab-note-quiet" aria-hidden="true"><span></span><span class="slab-note-words"></span></small></span>
+        <span class="slab-note-second slab-note-paint" aria-hidden="true"><span class="slab-note-say"></span><small class="slab-note-quiet"><span></span><span class="slab-note-words"></span></small></span>
+      </button>
+      <button class="slab-note-undo slab-note-paint" type="button">Undo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.slab-note').forEach(root => {
+  // Each note has two answers. After the words on the button comes the message that goes out.
+  const data = {
+    seconds: 6, // to undo it
+    notes: [
+      { from: 'Maya Ortiz', text: 'Can we check in at noon on Friday?', yes: ['Noon is fine', 'Noon is fine, see you then'], no: ['After 3', 'Any time after 3 is fine'] },
+      { from: 'Cleaning', text: 'Room 204 has nobody for Thursday', yes: ['Ask Lena', 'Lena, can you take 204?'], no: ['Skip it', '204 can wait a day'] },
+      { from: 'Omar Haddad', text: 'I was charged twice for breakfast', yes: ['Refund $24', 'Your $24 is on its way'], no: ['Look first', 'Let me look into it'] }
+    ]
+  };
+
+  const SEAM = 3, OUTER = 32, INNER = 6;
+  const $ = name => root.querySelector('.slab-note-' + name);
+  const add = (parent, tag, name = '', text = '') => {
+    const el = document.createElement(tag);
+    el.className = name;
+    el.textContent = text;
+    return parent.appendChild(el);
+  };
+  const on = (el, type, listen) => el.addEventListener(type, listen);
+  const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+
+  // ---- Springs. Give one a new `to` at any moment: it keeps its speed and settles there. ----
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const spring = (x = 0, k = 360, z = .8) => ({ x, to: x, v: 0, k, z });
+  const jump = (s, x = s.to) => { s.x = s.to = x; s.v = 0; };
+  function step(s, dt) {
+    if (s.x === s.to && !s.v) return false;
+    for (let left = dt; left > 0; left -= .004) {
+      const h = Math.min(.004, left);
+      s.v += (s.k * (s.to - s.x) - 2 * s.z * Math.sqrt(s.k) * s.v) * h;
+      s.x += s.v * h;
+    }
+    if (Math.abs(s.to - s.x) < .05 && Math.abs(s.v) < 2) jump(s);
+    return true;
+  }
+  let frame = 0, last = 0, speed = 1;
+  function wake(now) {
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    if (now || calm.matches) { springs().forEach(s => jump(s)); draw(); }
+    if (!frame && !now) { last = performance.now(); frame = requestAnimationFrame(run); }
+  }
+  function run(now) {
+    const dt = Math.min(.034, (now - last) / 1000) * speed;
+    last = now;
+    const busy = springs().filter(s => step(s, dt)).length + tick(dt);
+    draw();
+    frame = busy && root.isConnected ? requestAnimationFrame(run) : 0;
+  }
+
+  function words(el, text) {
+    const now = el.querySelector(':scope > :not([inert])');
+    if (now?.textContent === text) return;
+    const next = add(el, 'span', '', text), duration = 440 / speed;
+    if (!now || calm.matches) return now?.remove();
+    next.animate({ transform: ['translateY(115%)', 'none'] }, { duration, easing: 'cubic-bezier(.3, 1.2, .4, 1)' });
+    now.inert = true;
+    now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
+  }
+
+  let at = 0, state = 'note'; // or 'said', or 'end'
+  let answer = 'yes', left = 0, held = false; // the milliseconds left to undo, and whether the clock stands still
+  let W = 0, H = 0, from = [0, 0, 0, 0]; // where the pressed button is
+  let cover = null; // what the cut is taking away
+  const grow = spring(0, 300, .9), wipe = spring(0, 190, 1);
+  const springs = () => [grow, wipe];
+  const [view, end, page] = root.firstElementChild.children;
+  const under = () => at < data.notes.length ? view : end;
+
+  // ---- Drawing ----
+  const clip = (el, value) => { el.style.clipPath = value; };
+
+  function draw() {
+    // The window opens from the button to the whole block, with a seam around it.
+    const g = grow.x / 100, [l, t, r, b] = from.map((x, i) => x + ([0, 0, W, H][i] - x) * g);
+    const round = i => `${INNER + (OUTER - INNER) * clamp(i ? g * 4 : 0, 0, 1)}px`;
+    page.style.visibility = g > 0 || cover === page ? '' : 'hidden';
+    clip(page, `inset(${t}px ${W - r}px ${H - b}px ${l}px round ${round(1)} ${round(1)} ${round(answer === 'no')} ${round(answer === 'yes')})`);
+    clip(view, g > 0 ? `path("M0 0H${W}V${t - SEAM}H0ZM0 0H${l - SEAM}V${H}H0ZM${r + SEAM} 0H${W}V${H}H${r + SEAM}Z")` : 'none');
+
+    // Or a cut runs across, and what is under it comes free.
+    if (cover) {
+      const x = wipe.x / 100 * (W + SEAM);
+      clip(cover, `inset(0 ${W + SEAM - x}px 0 0)`);
+      clip(under(), `inset(0 0 0 ${x}px)`);
+      if (!wipe.x) {
+        clip(under(), 'none');
+        cover = null;
+        page.style.visibility = 'hidden';
+      }
+    }
+    view.style.visibility = under() === view ? '' : 'hidden';
+    end.style.visibility = under() === end || cover === end ? '' : 'hidden';
+
+    // The clock is a cut through the words.
+    const time = calm.matches ? Math.ceil(left / 1000) * 1000 : left, done = clamp(1 - time / data.seconds / 1000, 0, 1);
+    const [first, second] = $('said').children, w = $('said').clientWidth;
+    clip(first, `inset(0 0 0 ${done * (w + SEAM)}px)`);
+    clip(second, `inset(0 ${w + SEAM - done * (w + SEAM)}px 0 0)`);
+    for (const { lastElementChild: small } of [first, second]) {
+      small.firstElementChild.textContent = left > 0 ? 'Sends in ' : 'Sent';
+      if (left > 0) words(small.lastElementChild, `${Math.ceil(left / 1000)}`);
+      else small.lastElementChild.textContent = '';
+    }
+  }
+
+  // ---- Show the state ----
+  function show(now) {
+    const note = data.notes[at];
+    if (note) {
+      $('letter').textContent = note.from[0];
+      $('place').textContent = `${at + 1} of ${data.notes.length}`;
+      $('from').textContent = note.from;
+      $('ask').textContent = note.text;
+      $('yes').textContent = note.yes[0];
+      $('no').textContent = note.no[0];
+    }
+    view.inert = state !== 'note';
+    page.inert = state !== 'said';
+    end.inert = state !== 'end';
+    wake(now);
+  }
+  /** Shows what is there now, and moves the focus along if it was here */
+  function turn(next, focus) {
+    const had = root.contains(document.activeElement);
+    state = next;
+    show();
+    for (const el of [view, page, end]) if (!el.inert) el.style.visibility = '';
+    if (had) focus().focus({ preventScroll: true });
+  }
+
+  // ---- Answer, undo, send ----
+  function say(which) {
+    const button = $(which);
+    if (cover) { jump(wipe, 0); draw(); }
+    answer = which;
+    from = [button.offsetLeft, button.offsetTop, button.offsetLeft + button.offsetWidth, button.offsetTop + button.offsetHeight];
+    page.classList.toggle('is-no', which === 'no');
+    for (const el of page.querySelectorAll('.slab-note-say')) el.textContent = data.notes[at][which][1];
+    left = data.seconds * 1000;
+    held = false;
+    grow.to = 100;
+    turn('said', () => $('said'));
+  }
+  function undo() {
+    grow.to = 0;
+    turn('note', () => $(answer));
+  }
+  function send() {
+    const { from, text } = data.notes[at], [words] = data.notes[at][answer];
+    left = 0;
+    at++;
+    cut(page);
+    turn(under() === end ? 'end' : 'note', () => at < data.notes.length ? $('yes') : $('again'));
+    root.dispatchEvent(new CustomEvent('answer', { bubbles: true, detail: { from, text, answer: words } }));
+  }
+  function cut(el) {
+    cover = el;
+    jump(grow, 0);
+    jump(wipe, 100);
+    wipe.to = 0;
+  }
+  /** One more moment of the clock. Says whether it runs. */
+  function tick(dt) {
+    if (state !== 'said' || held) return false;
+    left -= dt * 1000;
+    if (left <= 0) send();
+    return true;
+  }
+
+  // ---- Mouse, touch and keyboard ----
+  for (const which of ['yes', 'no']) on($(which), 'click', () => say(which));
+  on($('undo'), 'click', undo);
+  on($('said'), 'click', send);
+  on($('again'), 'click', () => { at = 0; cut(end); turn('note', () => $('yes')); });
+  on(root, 'keydown', e => { if (e.key === 'Escape' && state === 'said') undo(); });
+  const hold = on => { held = on; wake(); };
+  on($('undo'), 'pointerenter', e => { if (e.pointerType === 'mouse') hold(true); });
+  on($('undo'), 'pointerleave', () => hold(false));
+  on($('undo'), 'focus', () => hold($('undo').matches(':focus-visible')));
+  on($('undo'), 'blur', () => hold(false));
+
+  const lay = () => {
+    [W, H] = [view.clientWidth, view.clientHeight];
+    if (state === 'note') from = [0, H - 64, W, H];
+    show(true);
+  };
+  lay();
+  new ResizeObserver(lay).observe(view);
+});
+</script>

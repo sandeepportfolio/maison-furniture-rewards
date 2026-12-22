@@ -1,0 +1,484 @@
+<!--
+{
+  "name": "Bright sales chart",
+  "about": "A sales total in very large figures over solid bars, for a day, a week, a month or a year.",
+  "motion": "The hot color sweeps to the bar you point at and its words turn over at the edge, the digits roll like wheels, and a longer period folds the old chart into its last bar.",
+  "notes": [
+    "The numbers are in `views` at the top of the script: one value per bar, oldest first, and the same bars one period earlier. Totals and percentages are added up from them.",
+    "Two bars with the same long name in two views, such as the last seven days of the month, are the same bar and stay on screen.",
+    "It sends `change` with { view, bar, value } when the figure changes. `bar` is empty for the total."
+  ],
+  "tags": ["sales chart", "bar chart", "revenue", "dashboard", "analytics", "graph"],
+  "size": "l",
+  "frame": [700, 580],
+  "phone": [358, 560],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "Newest", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Oldest bar", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "max": 14 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": ".bright-sales-plot", "by": [-300, 0], "ms": 1500, "then": 900 },
+      { "press": "[data-view=Year] input", "then": 1600 },
+      { "press": "[data-view=Month] input", "then": 1500 },
+      { "press": "[data-view=Day] input", "then": 1600 },
+      { "press": "[data-view=Week] input", "then": 1900 }
+    ]
+  }
+}
+-->
+<style>
+.bright-sales {
+  --c1: #e4123b;
+  --c2: #5a1ff2;
+  --surface: #ffffff;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* Fills are the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --soft: oklab(from var(--surface) calc(l + .055 * var(--step)) calc(a * 1.1 + .003) calc(b * 1.1 - .008));
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 700px;
+  font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.02em;
+}
+.bright-sales-card {
+  position: relative;
+  height: 580px;
+  overflow: hidden;
+  border-radius: 44px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.bright-sales-card:has(.bright-sales-plot:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-sales p { margin: 0; white-space: nowrap; }
+.bright-sales-label { position: absolute; left: 32px; top: 34px; color: var(--mute); }
+
+/* The period: words turn over under the moving pill. */
+.bright-sales-range {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  display: flex;
+  height: 56px;
+  padding: 0 6px;
+  border-radius: 28px;
+  background: var(--soft);
+  color: color(from var(--soft) var(--words));
+  font-weight: 700;
+}
+.bright-sales-range:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.bright-sales-range label, .bright-sales-range span { flex: 1 0 auto; display: grid; place-items: center; padding: 0 18px; }
+.bright-sales-range label { position: relative; -webkit-tap-highlight-color: transparent; }
+.bright-sales-range input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.bright-sales-pill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: inherit;
+  background: var(--ink);
+  color: var(--surface);
+  pointer-events: none;
+}
+
+/* The figure. Every digit is a strip of 0 to 9 behind a window one line high. */
+.bright-sales-total {
+  position: absolute;
+  left: 27px;
+  right: 32px;
+  top: 82px;
+  height: 1em;
+  font-size: 136px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  transform-origin: 0 86%;
+}
+.bright-sales-total i { position: absolute; left: 0; top: 0; width: 1em; height: 1em; font-style: normal; }
+.bright-sales-total b { display: block; font-weight: inherit; }
+.bright-sales-delta {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 226px;
+  height: 20px;
+  display: flex;
+  flex-wrap: wrap; /* the key drops out of sight when the sentence needs the room */
+  justify-content: space-between;
+  gap: 4px 20px;
+  overflow: hidden;
+  color: var(--mute);
+}
+.bright-sales-delta b { color: var(--ink); font-weight: 700; }
+.bright-sales-delta svg {
+  width: 13px;
+  height: 11px;
+  margin-right: 7px;
+  fill: var(--ink);
+  transition: rotate calc(.4s / var(--speed)) cubic-bezier(.3, 1.4, .5, 1);
+}
+.bright-sales-delta .is-down svg { rotate: 180deg; }
+.bright-sales-key { position: relative; padding-left: 26px; }
+.bright-sales-key::before, .bright-sales-key::after { content: ""; position: absolute; left: 0; width: 16px; background: var(--bar); }
+.bright-sales-key::before { top: 0; height: 7px; border-radius: 5px 5px 0 0; }
+.bright-sales-key::after { top: 10px; height: 10px; border-radius: 0 0 2px 2px; }
+
+/* The bars. Each one fills the plot and is cut to its own shape, so nothing is ever laid out again. */
+.bright-sales-plot {
+  --at: 0; /* 0 is the newest bar, 1 the oldest */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  position: absolute;
+  inset: 268px 0 0;
+  outline: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+}
+.bright-sales-plot.is-many { font-size: 15px; }
+.bright-sales-bar, .bright-sales-hot { position: absolute; inset: 0; }
+.bright-sales-bar { background: var(--bar); color: color(from var(--bar) var(--words)); }
+.bright-sales-bar.is-hot { background: var(--accent); }
+.bright-sales-hot { background: var(--accent); color: color(from var(--accent) var(--words)); }
+.bright-sales-bar b, .bright-sales-bar em { position: absolute; left: 0; white-space: nowrap; font-style: normal; font-weight: inherit; }
+.bright-sales-bar b { bottom: 18px; }
+.bright-sales-bar em { top: 0; font-size: 17px; }
+.bright-sales-past { position: absolute; left: 0; top: 0; width: 100%; height: 5px; background: var(--surface); }
+.bright-sales-past.is-above { background: var(--bar); }
+.bright-sales-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@container (max-width: 560px) {
+  .bright-sales-card { height: 560px; border-radius: 40px; }
+  .bright-sales-range { left: 16px; }
+  .bright-sales-range label, .bright-sales-range span { padding: 0 10px; }
+  .bright-sales-label { left: 26px; top: 92px; }
+  .bright-sales-total { left: 22px; right: 24px; top: 110px; font-size: 94px; }
+  .bright-sales-delta { left: 26px; right: 26px; top: 212px; font-size: 15px; }
+  .bright-sales-plot { inset: 252px 0 0; font-size: 15px; }
+  .bright-sales-plot.is-many { font-size: 13px; letter-spacing: -.02em; }
+  .bright-sales-bar b { bottom: 16px; }
+  .bright-sales-bar em { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bright-sales-delta svg { transition: none; }
+}
+</style>
+
+<section class="bright-sales" aria-label="Sales">
+  <div class="bright-sales-card">
+    <p class="bright-sales-label"><span data-edit="title">Sales</span> <span class="bright-sales-when">this week</span></p>
+    <div class="bright-sales-range" role="radiogroup" aria-label="Period"></div>
+    <div class="bright-sales-total" aria-hidden="true"></div>
+    <p class="bright-sales-delta">
+      <span class="bright-sales-change"><svg viewBox="0 0 13 11" aria-hidden="true"><path d="M5.2 1.2a1.5 1.5 0 0 1 2.6 0l4.6 7.6a1.4 1.4 0 0 1-1.2 2.2H1.8A1.4 1.4 0 0 1 .6 8.8z"/></svg><b></b> <span></span></span>
+      <span class="bright-sales-key"></span>
+    </p>
+    <div class="bright-sales-plot" tabindex="0" role="slider" aria-label="Pick a bar" aria-valuemin="1"></div>
+    <output class="bright-sales-heard"></output>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.bright-sales').forEach((root, copy) => {
+  // Your numbers.
+  const hour = i => `${(i + 8) % 12 + 1}`, day = i => new Date(2026, 11, 1 + i), month = i => new Date(2026, i, 1);
+  const say = (date, how) => date.toLocaleDateString('en-US', how);
+  const onDay = i => 'on ' + say(day(i), { weekday: 'short', month: 'short', day: 'numeric' });
+  const december = [5204, 6918, 7433, 11876, 12190, 6342, 5118, 5610, 8330, 7905, 13420, 11640, 7180, 5912, 6884, 8207, 9642, 13716, 13212, 6954, 5734];
+  const november = [5310, 7480, 6120, 10760, 11230, 6050, 4905, 5406, 7215, 7015, 11940, 11480, 6390, 5080, 5522, 6240, 8310, 10105, 12620, 7015, 5260];
+  const views = {
+    Day: {
+      when: 'today', than: 'last Monday', key: 'Last Monday', one: 'the same hour last Monday',
+      now: [214, 268, 431, 702, 655, 372, 341, 468, 690, 833, 547, 213],
+      before: [246, 231, 388, 741, 702, 410, 318, 402, 645, 902, 640, 287],
+      short: i => i === 11 ? 'Now' : hour(i), long: i => `at ${hour(i)} ${i < 3 ? 'am' : 'pm'}`
+    },
+    Week: {
+      when: 'this week', than: 'last week', key: 'Last week', one: 'the same day last week',
+      now: december.slice(-7), before: december.slice(-14, -7),
+      short: i => i === 6 ? 'Today' : say(day(i + 14), { weekday: 'short' }), long: i => onDay(i + 14)
+    },
+    Month: {
+      when: 'this month', than: 'the three weeks before', key: 'Earlier', one: 'three weeks before',
+      now: december, before: november, short: i => `${i + 1}`, long: onDay
+    },
+    Year: {
+      when: 'this year', than: 'last year', key: 'Last year', one: 'a year before',
+      now: [168420, 159310, 186905, 192740, 214380, 221655, 236190, 231870, 204215, 217930, 229480, sum(december)],
+      before: [146080, 141220, 158790, 171450, 183960, 199310, 206740, 201120, 187090, 184660, 202870, 241300],
+      short: i => say(month(i), { month: 'short' }), long: i => 'in ' + say(month(i), { month: 'long' })
+    }
+  };
+  const names = Object.keys(views);
+  function sum(list) { return list.reduce((a, b) => a + b, 0); }
+  const money = n => '$' + n.toLocaleString('en-US'), px = n => n.toFixed(2) + 'px';
+  const part = n => Math.min(1, Math.max(0, n)); // kept between 0 and 1
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  // The figure. Places are counted from the right, so units stay units. A place that is no
+  // longer needed closes up and is cut away. Nothing fades.
+  const $ = name => root.querySelector('.bright-sales-' + name);
+  const total = $('total'), cells = new Map(), em = {}, fit = spring(1);
+  let order = [], figure = '';
+  function dial(text, at = go) {
+    figure = text;
+    let place = text.replace(/\D/g, '').length, length = 0;
+    const seen = new Set();
+    for (const char of text) {
+      const digit = char >= '0' && char <= '9';
+      if (digit) place--;
+      const key = digit ? place * 2 : char === '$' ? 99 : place * 2 - 1;
+      let cell = cells.get(key);
+      if (!cell) {
+        const el = document.createElement('i');
+        el.innerHTML = digit ? '<b>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>0</b>' : char;
+        cells.set(key, cell = { el, strip: digit && el.firstChild, room: spring(0), turn: spring(0) });
+        total.append(el);
+        order = [...cells].sort((a, b) => b[0] - a[0]).map(entry => entry[1]);
+      }
+      if (digit) { // the short way round
+        const way = ((+char - cell.turn.to) % 10 + 15) % 10 - 5;
+        at(cell.turn, cell.turn.to + way, .4 + Math.min(place, 4) * .03, .12);
+      }
+      at(cell.room, em[char], .34, .08);
+      seen.add(key); length += em[char];
+    }
+    for (const [key, cell] of cells) if (!seen.has(key)) at(cell.room, 0, .26, 0);
+    at(fit, Math.min(1, total.clientWidth / (length * parseFloat(getComputedStyle(total).fontSize))), .4, 0);
+  }
+  function paintFigure() {
+    let x = 0;
+    for (const { el, strip, room, turn } of order) {
+      const open = Math.max(0, room.x), done = room.to ? part(open / room.to) : 0; // 1 once it has its room
+      el.style.transform = `translateX(${x.toFixed(4)}em)`;
+      el.style.clipPath = strip || done < .9 ? `inset(.06em ${(1 - open * (1 + done ** 4)).toFixed(3)}em .05em ${(-.05 * done).toFixed(3)}em)` : '';
+      if (strip) strip.style.transform = `translateY(${-((turn.x % 10 + 10) % 10).toFixed(4)}em)`;
+      x += open;
+    }
+    total.style.transform = `scale(${fit.x.toFixed(4)})`;
+  }
+
+  // The period.
+  const range = $('range'), pillLeft = spring(0), pillRight = spring(0);
+  range.innerHTML = names.map(n => `<label data-view="${n}"><input type="radio" name="bright-sales-${copy}" value="${n}">${n}</label>`).join('') +
+    `<div class="bright-sales-pill" aria-hidden="true">${names.map(n => `<span>${n}</span>`).join('')}</div>`;
+  const pill = $('pill'), radios = [...range.querySelectorAll('input')];
+  // The front edge is quicker than the back one, so the pill stretches toward its goal.
+  function slide(now) {
+    const label = radios[names.indexOf(name)].parentNode, left = label.offsetLeft, right = left + label.offsetWidth, on = left > pillLeft.to;
+    if (now) { put(pillLeft, left); put(pillRight, right); return; }
+    go(pillLeft, left, on ? .34 : .22, on ? .14 : .06); go(pillRight, right, on ? .22 : .34, on ? .06 : .14);
+  }
+
+  // The bars.
+  const plot = $('plot'), side = 16, zoom = [.58, .04];
+  const hotLeft = spring(0), hotRight = spring(0), at = spring(0);
+  let name = 'Week', view = views[name], pick = null, W = 0, H = 0;
+  let bars = [], leaving = [], waiting = null; // on show, on their way out, and one that waits for those to go
+
+  function makeBar(i) {
+    const el = document.createElement('div'), past = document.createElement('div');
+    el.className = 'bright-sales-bar'; past.className = 'bright-sales-past';
+    el.innerHTML = `<b></b><div class="bright-sales-hot"><em>${money(view.now[i])}</em><b></b></div>`;
+    plot.append(el, past);
+    const bar = { el, past, hot: el.lastChild, amount: el.querySelector('em'), words: el.querySelectorAll('b'), name: view.long(i) };
+    for (const key of ['x', 'w', 'h', 'line', 'cut', 'fold', 'word', 'tell']) bar[key] = spring(0);
+    return bar;
+  }
+  /** Move several values of a bar at once. */
+  const send = (bar, to, move, ...how) => { for (const key in to) move(bar[key], to[key], ...how); };
+  const drop = bar => { bar.el.remove(); bar.past.remove(); for (const s of Object.values(bar)) springs.delete(s); };
+  const clear = () => { leaving.forEach(drop); leaving = []; waiting = null; };
+
+  const pen = document.createElement('canvas').getContext('2d');
+  function wide(word) {
+    const type = getComputedStyle(plot);
+    pen.font = `700 ${type.fontSize} ${type.fontFamily}`;
+    return pen.measureText(word).width * .96;
+  }
+  /** Where every bar goes. The chosen one gets room for its words and the rest give way. */
+  function places() {
+    const n = bars.length, small = W < 480, hot = pick ?? n - 1;
+    const gap = n > 12 ? (small ? 2 : 4) : n > 7 ? (small ? 3 : 6) : small ? 4 : 8;
+    const all = W - side * 2 - gap * (n - 1), big = Math.max(all / n * 1.12, small ? 64 : 100, wide(money(view.now[hot])) + 14), rest = (all - big) / (n - 1);
+    const top = Math.max(...view.now, ...view.before), tall = value => value / top * (H - 6);
+    return bars.map((_, i) => ({
+      x: side + i * (rest + gap) + (i > hot ? big - rest : 0), w: i === hot ? big : rest,
+      h: tall(view.now[i]), line: tall(view.before[i])
+    }));
+  }
+  /** Send everything to its place. `move` is go, or put to be there at once. */
+  function arrange(move = go, time = .36, bounce = .12) {
+    const goals = places(), n = bars.length, hot = pick ?? n - 1, far = time > .4, late = far ? .16 : 0;
+    const roomy = bars.every((_, i) => i === hot || wide(view.short(i)) < goals[i].w - 4);
+    bars.forEach((bar, i) => {
+      const to = goals[i], gap = to.h - to.line, word = view.short(i), letter = /^[A-Z]/.test(word);
+      send(bar, { ...to, fold: 0 }, move, time, bounce);
+      send(bar, { cut: gap > 14 || gap < -9 ? 1 : 0 }, move, .4, 0, late * 2.5);
+      // Where the words are too wide for the bars, months become letters and dates step aside.
+      bar.words[0].textContent = roomy || !letter ? word : word[0]; bar.words[1].textContent = word;
+      bar.under = gap > 14 && gap < 50 ? gap + 16 : 20; // the amount keeps clear of the cut
+      send(bar, {
+        word: (roomy || letter || i === hot) && to.h > 44 ? 1 : 0,
+        tell: to.h > 60 + bar.under && wide(money(view.now[i])) < to.w - 8 ? 1 : 0
+      }, move, .24, 0, late);
+    });
+    const { x, w } = goals[hot], on = x > hotLeft.to, edge = front => far ? [time, bounce] : [front ? .2 : .34, .04];
+    move(hotLeft, x, ...edge(!on)); move(hotRight, x + w, ...edge(on));
+    move(at, 1 - hot / (n - 1), .36, 0);
+  }
+
+  /** Zoom through time. The shorter chart lives inside the last bar of the longer one. */
+  function show(next) {
+    if (next === name) { choose(null); return; }
+    const longer = names.indexOf(next) > names.indexOf(name), old = bars, last = old.at(-1);
+    clear(); name = next; view = views[name]; pick = null;
+    plot.classList.toggle('is-many', view.now.length > 7);
+    bars = view.now.map((_, i) => old.find(bar => bar.name === view.long(i)) || makeBar(i));
+    const kept = bars.filter(bar => old.includes(bar)), goals = places(), all = W - side * 2;
+    // The span both charts share: the bars they have in common, or that one last bar.
+    const from = longer ? goals.at(-kept.length || -1).x : (kept[0] || last).x.x, span = W - side - from;
+    const outside = to => ({ x: (to.x - from) * all / span - side - 8, w: to.w * all / span });
+    const inside = to => ({ x: from + (to.x - side) * span / all, w: (to.w + 8) * span / all });
+    const place = bar => ({ x: bar.x.to, w: bar.w.to });
+    if (longer) {
+      bars.forEach((bar, i) => { if (!kept.includes(bar)) send(bar, { ...goals[i], ...outside(goals[i]) }, put); });
+      if (!kept.length) { // fold the old chart into the last bar, then let that bar take over
+        leaving = old; waiting = bars.at(-1); send(waiting, goals.at(-1), put);
+        old.forEach(bar => send(bar, { ...inside(place(bar)), h: goals.at(-1).h, fold: 1 }, go, ...zoom));
+      }
+    } else {
+      leaving = old.filter(bar => !kept.includes(bar) && (kept.length || bar !== last));
+      leaving.forEach(bar => send(bar, outside(place(bar)), go, ...zoom));
+      if (!kept.length) { // cut the last bar into slices and let them spread out
+        bars.forEach((bar, i) => send(bar, { ...goals[i], ...inside(goals[i]), h: last.h.x, fold: 1 }, put));
+        drop(last);
+      }
+    }
+    leaving.forEach(bar => send(bar, { cut: 0, word: 0, tell: 0 }, go, .12, 0));
+    arrange(go, ...zoom); slide(); read();
+  }
+
+  function paint() {
+    paintFigure();
+    pill.style.clipPath = `inset(6px ${px(range.clientWidth - pillRight.x)} 6px ${px(pillLeft.x)} round 22px)`;
+    if (leaving.length && leaving.every(bar => bar.fold.x > .985 || bar.x.x + bar.w.x < 0)) clear();
+    plot.style.setProperty('--at', part(at.x).toFixed(3));
+    for (const set of [bars, leaving]) set.forEach((bar, i) => {
+      const x = bar.x.x, w = Math.max(0, bar.w.x), h = Math.max(0, bar.h.x), line = bar.line.x, middle = `translateX(${px(x + w / 2)}) translateX(-50%)`;
+      const round = Math.min(22, w / 2, h), inner = round * (1 - part(bar.fold.x)), hidden = bar === waiting || x > W || x + w < 0;
+      bar.el.style.visibility = hidden ? 'hidden' : '';
+      bar.el.style.clipPath = `inset(${px(H - h)} ${px(W - x - w - bar.fold.x * 1.5)} 0 ${px(x)} round ${px(i ? inner : round)} ${px(set[i + 1] ? inner : round)} 0 0)`;
+      bar.el.classList.toggle('is-hot', x > hotLeft.x - 1.5 && x + w < hotRight.x + 1.5);
+      bar.hot.style.clipPath = `inset(0 ${px(W - hotRight.x - 1)} 0 ${px(hotLeft.x - 1)})`;
+      bar.words.forEach(word => { word.style.transform = `${middle} scale(${part(bar.word.x)})`; });
+      bar.amount.style.transform = `translateY(${px(H - h + bar.under)}) ${middle} scale(${part(bar.tell.x)})`;
+      bar.past.style.visibility = hidden || bar.cut.x < .01 ? 'hidden' : '';
+      bar.past.classList.toggle('is-above', line > h);
+      bar.past.style.transform = `translateY(${px(H - line)})`;
+      bar.past.style.clipPath = `inset(0 ${px(W - x - w * part(bar.cut.x))} 0 ${px(x)} round ${line > h ? 3 : 0}px)`;
+    });
+  }
+
+  // Reading and choosing.
+  function read(at) {
+    const one = pick !== null, now = one ? view.now[pick] : sum(view.now), before = one ? view.before[pick] : sum(view.before);
+    const change = Math.round((now / before - 1) * 100), way = change < 0 ? 'down on' : 'up on', line = $('change');
+    const when = one ? view.long(pick) : view.when, than = one ? view.one : view.than;
+    dial(money(now), at);
+    $('when').textContent = when; $('key').textContent = view.key;
+    line.classList.toggle('is-down', change < 0);
+    line.querySelector('b').textContent = Math.abs(change) + '%'; line.lastChild.textContent = `${way} ${than}`;
+    const hot = pick ?? view.now.length - 1;
+    plot.setAttribute('aria-valuemax', view.now.length); plot.setAttribute('aria-valuenow', hot + 1);
+    plot.setAttribute('aria-valuetext', `${view.short(hot)}, ${money(view.now[hot])}`);
+    if (at) return;
+    $('heard').textContent = `${money(now)} ${when}, ${Math.abs(change)}% ${way} ${than}`;
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { view: name, bar: one ? view.short(pick) : '', value: now } }));
+  }
+  function choose(i) { if (i !== pick) { pick = i; arrange(); read(); } }
+
+  range.addEventListener('change', event => { event.stopPropagation(); show(event.target.value); });
+  const under = event => {
+    const box = plot.getBoundingClientRect(), x = (event.clientX - box.left) / box.width * W, i = bars.findIndex(bar => x < bar.x.to + bar.w.to + 2);
+    return i < 0 ? bars.length - 1 : i;
+  };
+  let held = false;
+  plot.addEventListener('pointerdown', event => {
+    held = true; choose(under(event));
+    try { plot.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+  });
+  plot.addEventListener('pointermove', event => { if (event.pointerType === 'mouse' || held) choose(under(event)); });
+  plot.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse' && !held) choose(null); });
+  for (const type of ['pointerup', 'pointercancel']) plot.addEventListener(type, () => { held = false; });
+  plot.addEventListener('blur', () => choose(null)); // press anywhere else for the total
+  plot.addEventListener('keydown', event => {
+    const end = bars.length - 1, now = pick ?? end;
+    const to = { ArrowLeft: now - 1, ArrowDown: now - 1, ArrowRight: now + 1, ArrowUp: now + 1, Home: 0, End: end, Escape: null }[event.key];
+    if (to === undefined) return;
+    event.preventDefault(); choose(to === null ? null : Math.min(end, Math.max(0, to)));
+  });
+
+  // Start, and measure again when the width or the typeface changes.
+  function measure() {
+    pen.font = '700 200px ' + getComputedStyle(total).fontFamily;
+    for (const char of '0123456789$,') em[char] = pen.measureText(char).width / 200 - (char === ',' ? .015 : .036);
+    W = plot.clientWidth; H = plot.clientHeight;
+    clear(); slide(true); arrange(put); dial(figure || money(sum(view.now)), put); paint();
+  }
+  bars = view.now.map((_, i) => makeBar(i));
+  radios[names.indexOf(name)].checked = true;
+  W = plot.clientWidth; measure(); read(put); paint();
+  new ResizeObserver(measure).observe(range); // its width follows the card and the font
+  new ResizeObserver(measure).observe(plot);
+});
+</script>

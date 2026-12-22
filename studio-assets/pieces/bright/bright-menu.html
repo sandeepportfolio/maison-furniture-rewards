@@ -1,0 +1,282 @@
+<!--
+{
+  "name": "Bright quick menu",
+  "about": "A menu in big words. Type to narrow it down, or press a word to go inside it.",
+  "motion": "The bright row opens over the whole menu, carries its word up to become the title, and closes on the first row inside. Rows that do not match close up and the rest give way.",
+  "notes": [
+    "The menu is one object at the top of the script. A name that holds more names goes inside, and anything else is shown at the end of the row.",
+    "Arrow keys move, Enter chooses, Escape goes back. Typing at the top searches everything, inside a group it searches that group.",
+    "It sends `change` with { path } when somebody chooses a row that goes no further, for example Orders, New."
+  ],
+  "tags": ["menu", "command menu", "navigation", "search", "palette", "submenu", "list"],
+  "size": "t",
+  "frame": [340, 580],
+  "phone": [358, 580],
+  "ground": "#DBDAE0",
+  "controls": [
+    { "var": "--c1", "label": "First row", "type": "color", "role": "main" },
+    { "var": "--c2", "label": "Last row", "type": "color", "role": "accent" },
+    { "var": "--surface", "label": "Card", "type": "color", "role": "surface" },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-name='Products']", "then": 1700 },
+      { "press": "[data-name='Running low']", "then": 1200 },
+      { "press": ".bright-menu-back", "then": 1500 },
+      { "type": ".bright-menu-field", "text": "re", "then": 1600 },
+      { "press": ".bright-menu-back", "then": 1300 },
+      { "press": "[data-name='Orders']", "then": 1600 },
+      { "press": ".bright-menu-back", "then": 1300 }
+    ]
+  }
+}
+-->
+<style>
+.bright-menu {
+  --c1: #ff5a1f;
+  --c2: #ffd21f;
+  --surface: #0d0b14;
+  --speed: 1;
+
+  /* color(from <any color> var(--words)) is white or near black, whichever reads better on it. */
+  --lit: clamp(.0016, (.183 - y) * 999, 1);
+  --words: xyz-d65 calc(.95 * var(--lit)) var(--lit) calc(1.09 * var(--lit));
+  --ink: color(from var(--surface) var(--words));
+
+  /* Quiet words keep about 6 to 1 against the card, in its own hue. */
+  --shade: calc((1 - var(--lit)) * (.167 - .042 / max(y, .18)));
+  --glow: calc(var(--lit) * (5 * y + .25));
+  --mute: color(from var(--surface) xyz-d65
+    calc(x * (var(--lit) + var(--shade)) + .95 * var(--glow))
+    calc(y * (var(--lit) + var(--shade)) + var(--glow))
+    calc(z * (var(--lit) + 1.08 * var(--shade)) + 1.18 * var(--glow)));
+
+  /* A fill is the card itself, one step darker or lighter. */
+  --step: clamp(-1, (.35 - l) * (.57 - l) * (.75 - l) * 99999, 1);
+  --bar: oklab(from var(--surface) calc(l + .11 * var(--step)) calc(a * 1.2 + .004) calc(b * 1.2 - .012));
+
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden; /* parts that wait outside the card add nothing to the page */
+  max-width: 358px;
+  height: 580px;
+  font: 700 30px/56px "Schibsted Grotesk", system-ui, sans-serif;
+  letter-spacing: -.04em;
+}
+.bright-menu-card {
+  --at: 0; /* 0 is the first row, 1 is the last */
+  --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
+  position: relative;
+  height: 580px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* The field. In a group it carries the name of the group, and the way back makes room for itself. */
+.bright-menu-field, .bright-menu-back { position: absolute; top: 16px; height: 56px; box-sizing: border-box; margin: 0; border: 0; border-radius: 28px; background: var(--bar); color: color(from var(--bar) var(--words)); }
+.bright-menu-field { left: 16px; right: 16px; width: calc(100% - 32px); padding: 0 22px; font: inherit; letter-spacing: inherit; outline: 0; caret-color: var(--accent); appearance: none; }
+.bright-menu-field::placeholder { color: color-mix(in oklab, currentColor 72%, var(--bar)); opacity: 1; }
+.bright-menu-field.is-title::placeholder { color: inherit; }
+.bright-menu-field:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.bright-menu-back { left: 16px; width: 56px; padding: 16px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.bright-menu-back:active { scale: .92; }
+.bright-menu-back:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.bright-menu svg { display: block; flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The rows are drawn twice. The second set lies on the hot color, which is cut to the chosen row. */
+.bright-menu-row { position: absolute; left: 16px; right: 16px; top: 0; height: 56px; overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.bright-menu-row div { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 20px 0 22px; white-space: nowrap; }
+.bright-menu-row small { height: 24px; overflow: hidden; color: var(--mute); font-size: 17px; font-weight: 600; line-height: 24px; letter-spacing: -.02em; text-align: right; }
+.bright-menu-row small > * { display: block; min-height: 24px; margin-left: auto; transition: translate calc(.26s / var(--speed)) cubic-bezier(.3, 1.3, .5, 1); }
+.bright-menu-row.is-done small > * { translate: 0 -24px; }
+.bright-menu-hot { position: absolute; inset: 0; background: var(--accent); color: color(from var(--accent) var(--words)); pointer-events: none; }
+.bright-menu-hot small { color: inherit; }
+.bright-menu-hot.is-open .is-here, .bright-menu-hot.is-open .is-word b { visibility: hidden; } /* the rider carries that word */
+.bright-menu-rider { position: absolute; left: 38px; top: 0; margin: 0; white-space: nowrap; }
+.bright-menu-none { position: absolute; left: 38px; right: 38px; top: 88px; height: 56px; margin: 0; overflow: hidden; color: var(--mute); }
+.bright-menu-none span { display: block; }
+@media (prefers-reduced-motion: reduce) { .bright-menu-row small > * { transition: none; } }
+</style>
+
+<nav class="bright-menu" aria-label="Quick menu">
+  <div class="bright-menu-card">
+    <button class="bright-menu-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4.5M11.5 5l-7 7 7 7"/></svg></button>
+    <input class="bright-menu-field" type="text" placeholder="Where to?" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-label="Search the menu" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="bright-menu-none" role="status"><span></span></p>
+    <div class="bright-menu-list" role="listbox" aria-label="Menu"></div>
+    <div class="bright-menu-hot" aria-hidden="true"><p class="bright-menu-rider"></p></div>
+  </div>
+</nav>
+
+<script>
+document.querySelectorAll('.bright-menu').forEach((root, copy) => {
+  // Your menu.
+  const menu = {
+    Orders: { New: 12, Packed: 8, 'On the way': 31, Returned: 2, Archive: '' },
+    Products: { 'In stock': 214, 'Running low': 9, 'Sold out': 3, Drafts: 5 },
+    Customers: { Regulars: 86, 'First timers': 41, Wholesale: 12 },
+    Messages: 4,
+    Reports: { Today: '', 'This week': '', 'This year': '' },
+    Team: { Shifts: '', Payroll: '', Invite: '' },
+    Discounts: 2,
+    Settings: { Opening: '', Payments: '', Delivery: '', Account: '' }
+  };
+  const read = (names, parent) => Object.entries(names).map(([name, more]) => {
+    const item = { name, parent, more: `${more}` };
+    if (typeof more === 'object') item.kids = read(more, item);
+    return item;
+  });
+  const top = { name: 'Where to?', kids: read(menu) };
+
+  // Springs. x is where a value is, to is where it is heading. It can turn back at any moment.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
+  let frame = 0, last = 0, speed = 1;
+  const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
+  const put = (s, x) => { s.x = s.to = x; s.v = s.wait = 0; };
+  const go = (s, to, time = .36, bounce = .1, wait = 0) => { if (calm.matches) put(s, to); else Object.assign(s, { to, time, bounce, wait }); wake(); };
+  function wake() {
+    if (frame) return;
+    speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    last = 0; frame = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    frame = 0; if (!root.isConnected) return;
+    const step = (last ? Math.min(.034, (now - last) / 1000) : .016) * speed; last = now;
+    let moving = false;
+    for (const s of springs) {
+      if (s.x === s.to && !s.v) continue;
+      moving = true;
+      if ((s.wait -= step) > 0) continue;
+      const pull = 2 * Math.PI / s.time, n = Math.ceil(step * pull * 4), dt = step / n;
+      for (let i = 0; i < n; i++) { s.v += (pull * pull * (s.to - s.x) - 2 * (1 - s.bounce) * pull * s.v) * dt; s.x += s.v * dt; }
+      if (Math.abs(s.to - s.x) < .002 && Math.abs(s.v) < .02) put(s, s.to);
+    }
+    paint();
+    if (moving && !frame) frame = requestAnimationFrame(tick);
+  }
+
+  const $ = name => root.querySelector('.bright-menu-' + name), px = n => n.toFixed(2) + 'px';
+  const card = $('card'), field = $('field'), back = $('back'), list = $('list'), hot = $('hot'), rider = $('rider'), none = $('none');
+  const HEAD = 88, ROW = 60; // the rows start here, one every 60px
+  const upper = spring(HEAD), lower = spring(HEAD + 56), cover = spring(0), ride = spring(0), way = spring(0), empty = spring(0), extra = spring(0), at = spring(0);
+  let group = top, rows = [], shown = [], active = 0, going = null, late = false, height = 580; // rows also holds the ones that are closing
+
+  function makeRow(item) {
+    const row = { item, room: spring(1), rise: spring(0) };
+    row.els = [list, hot].map(layer => {
+      const el = document.createElement('div');
+      el.className = 'bright-menu-row'; el.dataset.name = item.name;
+      el.innerHTML = `<div><b>${item.name}</b><small>${item.kids ? '<svg viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>' : `<span></span><svg viewBox="0 0 24 24"><path d="M4.5 12.5 9.5 17.5 19.5 7"/></svg>`}</small></div>`;
+      if (!item.kids) el.querySelector('span').textContent = item.more;
+      layer.append(el); return el;
+    });
+    const [el, twin] = row.els;
+    twin.removeAttribute('data-name');
+    el.id = `bright-menu-${copy}-${item.parent ? item.parent.name + '-' : ''}${item.name}`.replace(/\s/g, '-');
+    el.setAttribute('role', 'option');
+    el.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') point(shown.indexOf(row)); });
+    el.addEventListener('click', () => { const i = shown.indexOf(row); if (i >= 0) { point(i); choose(); } });
+    return row;
+  }
+  const drop = row => { row.els.forEach(el => el.remove()); springs.delete(row.room); springs.delete(row.rise); };
+
+  /** Move the hot row. Its front edge is quicker than its back one, so it stretches toward its goal. */
+  function point(i, move = go) {
+    active = Math.max(0, Math.min(shown.length - 1, i));
+    const y = HEAD + active * ROW, down = y > upper.to, open = shown.length ? 56 : 0;
+    if (move === put || y !== upper.to || y + open !== lower.to) { move(upper, y, down ? .32 : .2, down ? .12 : .04); move(lower, y + open, down ? .2 : .32, down ? .04 : .12); }
+    go(at, shown.length > 1 ? active / (shown.length - 1) : 0, .36, 0);
+    shown.forEach((row, n) => row.els[0].setAttribute('aria-selected', n === active));
+    if (shown.length) field.setAttribute('aria-activedescendant', shown[active].els[0].id); else field.removeAttribute('aria-activedescendant');
+  }
+  /** Show these items. Rows that stay give way, the others open or close between them. */
+  function show(items, first = 0) {
+    const old = rows, next = items.map(item => old.find(row => row.item === item) || makeRow(item));
+    rows = [...next];
+    old.forEach((row, i) => {
+      if (!next.includes(row)) { rows.splice(rows.indexOf(old[i - 1]) + 1, 0, row); go(row.room, 0, .24, 0); }
+    });
+    next.forEach(row => { if (!old.includes(row)) put(row.room, 0); go(row.room, 1, .3, .06); });
+    list.append(...rows.map(row => row.els[0])); // the same order for a screen reader
+    shown = next; point(first);
+    none.firstChild.textContent = items.length ? '' : 'Not in here'; go(empty, items.length ? 0 : 1, .3, .06);
+  }
+  function search() {
+    const words = field.value.trim().toLowerCase();
+    const all = group === top ? top.kids.flatMap(item => [item, ...(item.kids || [])]) : group.kids;
+    show(words ? all.filter(item => item.name.toLowerCase().split(' ').some(word => word.startsWith(words))).slice(0, 8) : group.kids);
+    go(way, words || group !== top ? 1 : 0, .3, .08);
+  }
+
+  /** Open the hot row over the whole card. The list changes underneath, see `paint`. */
+  function open(to, name, up) {
+    const wait = up && Math.abs(upper.x - upper.to) > 6 ? .15 : 0; // let the hot row get here first
+    going = { to, name }; rider.textContent = name;
+    put(ride, up ? 0 : 1); go(ride, up ? 1 : 0, .4, .04, wait); go(cover, 1.06, .36, 0, wait);
+  }
+  function change() {
+    const { to, name } = going, first = Math.max(0, to.kids.findIndex(item => item.name === name && to === top));
+    going = null; group = to; field.value = ''; field.placeholder = to.name; field.classList.toggle('is-title', to !== top);
+    put(extra, height - 84 - to.kids.length * ROW - 16); go(extra, 0, .42, .04); // the card gives way too
+    rows.forEach(drop); rows = shown = to.kids.map(makeRow);
+    rows.forEach((row, i) => { put(row.rise, 1); go(row.rise, 0, .36, .08, i * .022); row.els[1].classList.toggle('is-word', to === top && i === first); });
+    put(way, to === top ? 0 : 1); put(empty, 0); point(first, put); go(cover, 0, .42, 0);
+    if (late) { late = false; leave(); }
+  }
+  function choose() {
+    const row = shown[active]; if (!row || going) return;
+    if (row.item.kids) { open(row.item, row.item.name, true); return; }
+    rows.forEach(each => each.els.forEach(el => el.classList.toggle('is-done', each === row)));
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { path: [row.item.parent?.name, row.item.name].filter(Boolean) } }));
+  }
+  function leave() {
+    if (going) { late = going.to !== top; return; } // not yet, but remember it
+    if (field.value) { field.value = ''; search(); } else if (group !== top) open(top, group.name, false);
+  }
+
+  function paint() {
+    if (going && cover.x >= 1) change();
+    let y = HEAD; const c = Math.min(1, Math.max(0, cover.x));
+    for (const { els, room, rise } of rows) {
+      const share = Math.max(0, room.x);
+      for (const el of els) {
+        el.style.transform = `translateY(${px(y)})`; el.style.clipPath = `inset(0 0 ${px(Math.max(0, 56 - 56 * share))} 0)`;
+        el.firstChild.style.transform = rise.x ? `translateY(${px(rise.x * 56)})` : '';
+      }
+      y += ROW * share;
+    }
+    rows.filter(row => !row.room.x && !row.room.to).forEach(row => { rows.splice(rows.indexOf(row), 1); drop(row); });
+    height = Math.min(580, y + 12 + ROW * Math.max(0, empty.x) + extra.x); const home = HEAD + active * ROW;
+    card.style.clipPath = `inset(0 0 ${px(580 - height)} 0 round 44px)`;
+    card.style.setProperty('--at', Math.min(1, Math.max(0, at.x)).toFixed(3));
+    hot.style.clipPath = `inset(${px(upper.x * (1 - c))} ${px(16 - 16 * c)} ${px((580 - lower.x) * (1 - c) + (580 - height) * c)} ${px(16 - 16 * c)} round ${px(28 + 12 * c)})`;
+    hot.style.visibility = lower.x - upper.x < 1 && !c ? 'hidden' : '';
+    if (going && c && !hot.classList.contains('is-open')) { hot.classList.add('is-open'); rows.forEach(row => row.els[1].classList.add('is-here')); }
+    // The word that goes along lies exactly on the row at one end and on the title at the other.
+    rider.style.transform = `translate(${px(64 * ride.x)}, ${px(home + (16 - home) * ride.x)})`;
+    if (!going && !cover.x && !ride.v && hot.classList.contains('is-open')) hot.classList.remove('is-open');
+    rider.style.visibility = hot.classList.contains('is-open') ? '' : 'hidden';
+    back.style.clipPath = `inset(0 ${px(56 - 56 * Math.min(1, Math.max(0, way.x)))} 0 0 round 28px)`; back.style.visibility = way.x > .01 ? '' : 'hidden';
+    field.style.left = px(16 + 64 * way.x); field.style.width = `calc(100% - ${px(32 + 64 * way.x)})`;
+    none.firstChild.style.transform = `translateY(${px(56 - 56 * empty.x)})`; none.style.visibility = empty.x > .01 ? '' : 'hidden';
+  }
+
+  field.setAttribute('aria-controls', list.id = `bright-menu-list-${copy}`);
+  field.addEventListener('input', search);
+  field.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    const key = event.key, free = !field.value;
+    if (key === 'ArrowDown') point(active === shown.length - 1 ? 0 : active + 1);
+    else if (key === 'ArrowUp') point(active ? active - 1 : shown.length - 1);
+    else if (key === 'Enter' || key === 'ArrowRight' && free && shown[active]?.item.kids) choose();
+    else if (key === 'Escape' || (key === 'ArrowLeft' || key === 'Backspace') && free) leave();
+    else return;
+    event.preventDefault();
+  });
+  back.addEventListener('click', () => { const here = root.matches(':focus-within'); leave(); if (here) field.focus({ preventScroll: true }); });
+
+  rows = shown = top.kids.map(makeRow);
+  point(0, put); paint();
+});
+</script>
