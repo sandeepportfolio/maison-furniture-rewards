@@ -5,6 +5,8 @@
 //   /studio/assets/r/<id>.json      a shadcn registry item: npx shadcn@latest add <that address>
 //   /studio/assets/r/registry.json  the registry's index
 //   /studio/assets/mcp              an MCP server with two read-only tools
+//   /studio/assets/SKILL.md         a skill file for coding assistants
+// A page address answers in markdown too, when the caller asks for that ahead of HTML.
 // Settings travel in the address (?c1=0f62fe&speed=1.5), the same way the editor's share links do.
 const words = require('./site/prompt');
 
@@ -23,7 +25,7 @@ const settingLine = c => {
   return `- \`${name}\` (${c.label}): ${takes}. Now ${String(c.value).replace(/^#/, '')}.`;
 };
 
-function mountAi(app, { base, origin, fresh, send, sha }) {
+function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
   const home = origin + base;
   const plain = (req, res, body, type, status = 200) => {
     res.set({ 'Access-Control-Allow-Origin': '*', 'X-Robots-Tag': 'noindex' });
@@ -58,6 +60,18 @@ function mountAi(app, { base, origin, fresh, send, sha }) {
     };
   }
 
+  const skill = () => ['---', 'name: regent-studio-assets', 'description: Find and add free animated website components (buttons, cards, icons, backgrounds, loaders, filters, illustrations) written in plain HTML, CSS and JavaScript. Use when someone wants a polished animated piece on a web page.', '---', '',
+    `1. Read ${home}/llms.txt and pick one piece.`, `2. Open its .md link. Add settings to the address to have them applied, for example ?c1=0f62fe&speed=1.5.`, '3. Copy the code as it is: HTML for a plain page, React for a React project.',
+    '4. To change it later, change only the CSS variables on the outer class.', '5. Keep the credit comment and the prefers-reduced-motion rule.', ''].join('\n');
+
+  // Coding assistants ask for markdown first. Browsers never do.
+  app.get([base, ...Object.values(ROOM_PATHS), `${base}/:id([a-z0-9-]+)`], (req, res, next) => {
+    if (!/text\/markdown/.test(req.headers.accept || '') || req.accepts(['text/html', 'text/markdown']) !== 'text/markdown') return next();
+    const lib = fresh(req), piece = req.params.id && lib.byId.get(req.params.id);
+    if (req.params.id && !piece) return next();
+    return plain(req, res, piece ? sheet(piece, fromQuery(piece, req.query)) : list(lib), MD);
+  });
+  app.get(`${base}/SKILL.md`, (req, res) => plain(req, res, skill(), MD));
   app.get(`${base}/llms.txt`, (req, res) => plain(req, res, list(fresh(req)), 'text/plain; charset=utf-8'));
   app.get(`${base}/r/registry.json`, (req, res) => {
     const lib = fresh(req);

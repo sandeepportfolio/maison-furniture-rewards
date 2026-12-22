@@ -1052,13 +1052,21 @@ function addressOf(piece, end = '', from = '', origin = location.origin) {
   changedKeys(piece).forEach(k => url.searchParams.set(k.replace(/^--/, ''), String(values[k]).replace(/^#/, '')));
   return url.href;
 }
-/** Opens the tool with the sentence written and the exact code one link away. */
+/** Where a sentence can be sent: the address, what may follow it, and how long the whole text may be once encoded
+    (0: always send the short version, which links to the code). Only some of these are documented, so check them now and then. */
+const SEND_TO = [
+  ['Claude', 'https://claude.ai/new?q=', '', 0],
+  ['ChatGPT', 'https://chatgpt.com/?q=', '&disable_auto_send', 30000],
+  ['Lovable', 'https://lovable.dev/#prompt=', '', 50000],
+  ['v0', 'https://v0.app/?q=', '', 30000],
+  ['Bolt', 'https://bolt.new/?prompt=', '', 30000],
+  ['Cursor', 'https://cursor.com/link/prompt?text=', '', 0]
+];
 const send = $('#send');
 function openSend(button) {
-  const piece = bench.piece, item = addressOf(piece, '.json', 'r/', BOOT.origin);
-  const ask = encodeURIComponent(`${P.plain(P.sentence(piece, valuesOf(piece), groundOf(piece)))}\n\nThe exact code, settings and notes are at ${addressOf(piece, '.md', '', BOOT.origin)}\nUse that code as the source of truth and keep its proportions, colors and timing.`);
-  const to = [['Claude', 'https://claude.ai/new?q=' + ask], ['ChatGPT', 'https://chatgpt.com/?q=' + ask], ['Cursor', 'https://cursor.com/link/prompt?text=' + ask], ['v0', 'https://v0.app/chat/api/open?url=' + encodeURIComponent(item)]];
-  send.innerHTML = to.map(([name, href]) => `<a role="menuitem" href="${esc(href)}" target="_blank" rel="noopener">Open in ${name}${icon('out')}</a>`).join('') + `<button role="menuitem" type="button" data-copy="${esc(`npx shadcn@latest add "${item}"`)}"><span class="txt">Copy the install command</span></button>`;
+  const piece = bench.piece, item = addressOf(piece, '.json', 'r/', BOOT.origin), whole = encodeURIComponent(promptText(piece));
+  const short = encodeURIComponent(`${P.plain(P.sentence(piece, valuesOf(piece), groundOf(piece)))}\n\nThe exact code, with my settings in it, is at ${addressOf(piece, '.md', '', BOOT.origin)}\nUse that code as the source of truth and keep its proportions, colors and timing. If you cannot open the link, ask me to paste the code. It is on my clipboard.`);
+  send.innerHTML = SEND_TO.map(([name, to, end, room]) => `<a role="menuitem" href="${esc(to + (whole.length < room ? whole : short) + end)}" target="_blank" rel="noopener">Open in ${name}${icon('out')}</a>`).join('') + `<button role="menuitem" type="button" data-copy="${esc(`npx shadcn@latest add "${item}"`)}"><span class="txt">Copy the install command</span></button>`;
   bench.el.append(send); // a dialog hides everything outside itself
   if (!send.showPopover) return void send.toggleAttribute('open');
   send.showPopover();
@@ -1073,7 +1081,11 @@ send.addEventListener('keydown', e => {
 send.addEventListener('click', e => {
   const b = e.target.closest('[data-copy]');
   if (b) copy(b.dataset.copy, b, 'Install command copied').then(ok => ok && setTimeout(() => { if (send.hidePopover && send.matches(':popover-open')) send.hidePopover(); }, 900));
-  else if (e.target.closest('a') && send.hidePopover) send.hidePopover();
+  else if (e.target.closest('a')) {
+    // The tool may open with an empty box, so the whole prompt is on the clipboard as well.
+    if (navigator.clipboard) navigator.clipboard.writeText(promptText(bench.piece)).then(() => toast('Copied too, in case the box opens empty.'), () => {});
+    if (send.hidePopover) send.hidePopover();
+  }
 });
 $('#ai').addEventListener('click', e => { const b = e.target.closest('[data-line]'); if (b) copy($(`[data-for="${$('#ai input:checked').value}"] code`).textContent, b, 'Copied'); });
 

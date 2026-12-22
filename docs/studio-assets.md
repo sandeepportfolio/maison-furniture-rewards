@@ -154,6 +154,12 @@ the pattern: copy its shell exactly, because the test compares it.
 | `/studio/assets/r/<id>.json` | A shadcn registry item, for `npx shadcn@latest add <address>` |
 | `/studio/assets/r/registry.json` | The registry's index |
 | `/studio/assets/mcp` | MCP server with `search_assets` and `get_asset` |
+| `/studio/assets/SKILL.md` | A skill file: `npx skills add <address>` |
+
+A page address also answers in markdown when the caller asks for `text/markdown` ahead of
+HTML, as Claude Code does. The "Open in" links in the editor are in `SEND_TO` in `app.js`
+with the length each tool takes. Several are not documented by their owners, so every press
+puts the whole prompt on the clipboard too.
 
 Settings go in the address (`?c1=0f62fe&speed=1.5`) and pass through `clean()`, like the
 editor's own share links. The MCP server is read-only, needs no sign-in and keeps nothing

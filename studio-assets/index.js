@@ -17,14 +17,14 @@ const BASE = '/studio/assets';
 const SITE = path.join(__dirname, 'site');
 const PIECES = path.join(__dirname, 'pieces');
 const SIZES = ['s', 'w', 't', 'l'];
-// How each tool connects to the library: [id, name, what to copy, where it goes].
+// How each tool connects to the library: [id, name, what to copy, where it goes, a link that does it in one press].
 const MCP = ORIGIN + BASE + '/mcp';
 const TOOLS = [
   ['claude-code', 'Claude Code', `claude mcp add --transport http regent-assets ${MCP}`, 'Run it in a terminal.'],
-  ['claude', 'Claude', MCP, 'Settings, Connectors, Add custom connector. Paste this address.'],
-  ['chatgpt', 'ChatGPT', MCP, 'Settings, Connectors, with developer mode on. Paste this address.'],
-  ['cursor', 'Cursor', JSON.stringify({ mcpServers: { 'regent-assets': { url: MCP } } }), 'Goes in .cursor/mcp.json.'],
-  ['vscode', 'VS Code', `code --add-mcp '${JSON.stringify({ name: 'regent-assets', type: 'http', url: MCP })}'`, 'Run it in a terminal.'],
+  ['claude', 'Claude', MCP, 'Settings, Connectors, Add custom connector. Paste this address.', 'https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Regent%20Studio%20Assets&connectorUrl=' + encodeURIComponent(MCP)],
+  ['chatgpt', 'ChatGPT', MCP, 'Open chatgpt.com/plugins, press plus, choose Add custom MCP server. Paste this address.'],
+  ['cursor', 'Cursor', JSON.stringify({ mcpServers: { 'regent-assets': { url: MCP } } }), 'Goes in .cursor/mcp.json.', 'cursor://anysphere.cursor-deeplink/mcp/install?name=regent-assets&config=' + encodeURIComponent(Buffer.from(JSON.stringify({ url: MCP })).toString('base64'))],
+  ['vscode', 'VS Code', `code --add-mcp '${JSON.stringify({ name: 'regent-assets', type: 'http', url: MCP })}'`, 'Run it in a terminal.', 'vscode:mcp/install?' + encodeURIComponent(JSON.stringify({ name: 'regent-assets', type: 'http', url: MCP }))],
   ['codex', 'Codex', `codex mcp add regent-assets --url ${MCP}`, 'Run it in a terminal.'],
   ['shadcn', 'shadcn', `npx shadcn@latest add ${ORIGIN}${BASE}/r/goal-ring.json`, 'Swap goal-ring for any piece.']
 ];
@@ -214,7 +214,7 @@ function build({ only, quick } = {}) {
       next: others.map(r => `<a class="next" href="${r.path}" style="${tone(r.hero.ground)}"><span class="say">${sayHtml(words.lead(r.hero, {}, r.hero.ground), r.hero, false)}</span><b>${r.count} more in ${esc(r.name)}</b></a>`).join(''),
       alttype: piece ? 'text/markdown' : 'text/plain', althref: ORIGIN + BASE + (piece ? `/${piece.id}.md` : '/llms.txt'),
       aitools: TOOLS.map(([id, name], i) => `<label><input type="radio" name="tool" value="${id}"${i ? '' : ' checked'}><span>${name}</span></label>`).join(''),
-      ailines: TOOLS.map(([id, , line, note]) => `<div data-for="${id}"><pre tabindex="0"><code>${esc(line)}</code></pre><p>${esc(note)}</p></div>`).join(''),
+      ailines: TOOLS.map(([id, name, line, note, link]) => `<div data-for="${id}"><pre tabindex="0"><code>${esc(line)}</code></pre><p>${esc(note)}${link ? ` Or <a href="${esc(link)}"${/^https/.test(link) ? ' target="_blank" rel="noopener"' : ''}>add it to ${esc(name)} in one press</a>.` : ''}</p></div>`).join(''),
       themecolor: (piece || hero).ground, benchtone: piece ? tone(piece.ground) : '',
       benchopen: piece ? ' open' : '', bodyclass: `in-${room.key}${piece ? ' benched' : ''}`, bench,
       boot: inlineJson({ v: version, base: BASE, room: room.key, home: room.path, title: room.title, origin: ORIGIN, catalog: url(room.files + 'catalog.json'), shadow: shadowCss, piece: piece ? { ...piece, props: undefined } : null, hero: { ...hero, props: undefined }, grounds: Object.values(GROUNDS).map(g => g.toLowerCase()), missing: !!missing })
@@ -256,7 +256,7 @@ function mountStudioAssets(app, { dev = false } = {}) {
     return [null, item.body];
   };
   const send = (req, res, item, type, cache, etag, status = 200) => {
-    res.set({ ...HEADERS, 'Content-Type': type, 'Cache-Control': cache, Vary: 'Accept-Encoding', ETag: etag });
+    res.set({ ...HEADERS, 'Content-Type': type, 'Cache-Control': cache, Vary: /html|markdown/.test(type) ? 'Accept, Accept-Encoding' : 'Accept-Encoding', ETag: etag });
     if (status === 200 && req.headers['if-none-match'] && req.headers['if-none-match'].split(/\s*,\s*/).some(t => t.replace(/^W\//, '') === etag)) return res.status(304).end();
     const [encoding, body] = choose(req, item);
     if (encoding) res.set('Content-Encoding', encoding);
@@ -290,6 +290,8 @@ function mountStudioAssets(app, { dev = false } = {}) {
     const body = Buffer.from(licenses(fresh(req)));
     return send(req, res, { body }, 'text/plain; charset=utf-8', 'public, max-age=3600', `"${sha(body)}"`);
   });
+  // Before the pages, because a page address also answers in markdown.
+  mountAi(app, { base: BASE, origin: ORIGIN, paths: Object.values(ROOMS).map(r => r.path), fresh, send, sha });
   app.get([BASE, BASE + '/'], (req, res) => {
     if (req.path.endsWith('/')) return res.redirect(301, BASE + (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : ''));
     return page(req, res, fresh(req), null);
@@ -298,7 +300,6 @@ function mountStudioAssets(app, { dev = false } = {}) {
     const lib = fresh(req);
     return lib.rooms[key] ? page(req, res, lib, null, false, key) : next();
   });
-  mountAi(app, { base: BASE, origin: ORIGIN, fresh, send, sha });
   // The prompt as plain text, with any settings in the address applied.
   app.get(`${BASE}/:id([a-z0-9-]+).txt`, (req, res) => {
     const piece = fresh(req).byId.get(req.params.id);
