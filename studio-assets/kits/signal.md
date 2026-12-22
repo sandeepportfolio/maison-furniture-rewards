@@ -40,7 +40,7 @@ Leave the sizes between 42 and 92 empty. That jump is the look. Sentence case ev
 - Buttons, tabs and tags are fully round. A selected row has 16px corners.
 - In a chosen run of blocks, outer corners are 17px and inner ones 5px.
 - Main buttons are 56px high, small ones 44 to 48. Nothing you press is smaller than 44px.
-- Strokes are 3 to 5px wide with round ends, 14px long at rest and 28 at round values. The needle is 5px wide and 44 to 64 long.
+- Strokes are 3 to 5px wide with round ends, 14px long at rest and 28 at round values. The needle is 5px wide and 44 to 64 long. When more than about 50 strokes must share a row, keep what a stroke stands for and make them 2px wide.
 - Strokes may hang from a panel's edge. Set text and figure on one left line.
 
 ## States

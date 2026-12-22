@@ -43,11 +43,11 @@ const ROOMS = {
   flat: {
     path: BASE + '/flat', name: 'Flat', files: 'flat-', strip: 2,
     // The line of pieces the room opens on. It starts with the first and goes on into the rest.
-    hero: ['slab-sales', 'signal-stay', 'bright-ask', 'slab-menu', 'signal-sales', 'bright-stay', 'slab-stay', 'bright-menu', 'signal-ask'],
+    hero: ['slab-sales', 'signal-timer', 'bright-stay', 'signal-forecast', 'slab-menu', 'bright-player', 'signal-slots', 'slab-table', 'bright-sheet', 'signal-price', 'slab-tabs', 'bright-crowd', 'signal-stay', 'bright-chat', 'slab-stay'],
     title: 'Three flat UI kits and moving icons | Regent Studio',
     describe: n => `Three flat UI kits and a set of moving icons: ${n} working components you can recolor and copy as a prompt or as code. Free, from Regent Studio.`,
     intro: n => `Three UI kits and a set of moving icons, ${n} pieces in all. Swipe to one you like, change the words, copy, and paste into the AI tool you build with. Free, no account.`,
-    share: 'share-studio-assets-flat.png', shareAlt: 'The sentence “Add a sales chart to my site” above three flat components: a sales chart, a stay picker and a chat box.'
+    share: 'share-studio-assets-flat.png', shareAlt: 'The sentence “Add a Slab table booking to my site, in black on coral” beside flat components: a table booking, a focus timer and a trip sheet.'
   }
 };
 

@@ -52,7 +52,7 @@ Small text is 15px, never under 13. Skip the sizes in between: the jump is the l
 ## States
 - Chosen: the hot shape moves there. In a row, the chosen item grows and the others narrow.
 - Pressed: scale .94. Hover changes no color.
-- Focus: 3px solid ring in `--ink`, 3px away.
+- Focus: 3px solid ring in `--ink`, 3px away. Where a hot layer lies over the control, draw the ring on that layer too.
 - Done: the button floods the card, its word grows to 80px, and Undo sits at the bottom.
 - Shape speaks: circle for ready or done, long pill for at work, square with 18px corners for stop.
 

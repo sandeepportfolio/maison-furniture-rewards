@@ -38,7 +38,7 @@ Text is worked out from the fill it stands on, so any color can be swapped:
 - 52px, weight 720: results
 - 72 to 118px, weight 720: the one main number
 
-Figures and 52px words use `font-stretch: 112%` and -.04em. Small text has -.02em.
+Figures and 52px words use `font-stretch: 112%` and -.04em. Small text has -.02em. A figure that must fit a narrow slab may shrink, down to 19px.
 
 ## Shape, sizes and spacing
 The four outer corners of a block are 32px. Every corner inside is 6px. The seam is always 3px: `display: grid; gap: 3px; border-radius: 32px; overflow: clip`.
@@ -46,7 +46,7 @@ The four outer corners of a block are 32px. Every corner inside is 6px. The seam
 Rows are 55px high, buttons and tabs 64px (60px on phones), headers 76px. Words stand 20 to 30px from the edge, top left in large slabs, centered in buttons. Seams line up across the block. On phones the slabs stack. Icons are 24px, with 2.7px strokes and square ends.
 
 ## States
-- Chosen: all four corners 32px, filled with `--c1` or `--c2`.
+- Chosen: all four corners 32px, filled with `--c1` or `--c2`. A slab narrower than 64px becomes a pill.
 - Hover: corners open to 16px. Pressed: 32px. Nothing else changes.
 - Focus: `outline: 3px solid; outline-offset: -7px`, corners 32px.
 - Disabled: the slab is missing, its words stand on the page at 62%.
