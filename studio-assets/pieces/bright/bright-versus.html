@@ -192,6 +192,7 @@ document.querySelectorAll('.bright-versus').forEach(root => {
 
   // Each side of the hot shape is a spring. They are parts of the width, 0 is the left wall and 1 the right one.
   const left = spring(0), right = spring(0), at = spring(0), roll = spring(0), sizes = [spring(1), spring(1)];
+  let led = 0; // the side the color was on last
   const rows = questions.map((question, i) => {
     const [a, b] = question.amounts, lead = 1 - Math.min(a, b) / Math.max(a, b); // the win, 0 to 1
     const side = a === b ? -1 : (a < b) === !!question.less ? 0 : 1, words = `<i>${question.unit(a)}</i><b>${question.ask}</b><i>${question.unit(b)}</i>`;
@@ -216,8 +217,12 @@ document.querySelectorAll('.bright-versus').forEach(root => {
     const wins = [0, 1].map(side => rows.filter((row, i) => marked.has(i) && row.side === side)), [a, b] = wins.map(list => list.reduce((sum, row) => sum + row.lead, 0));
     const share = a + b ? a / (a + b) : .5, best = a === b ? -1 : a > b ? 0 : 1, wait = move === go ? .07 : 0;
     // The side that leads the way is quicker than the one that follows, so the color stretches as it crosses.
-    const [l, r] = best < 0 ? [right.to < 1 ? 0 : 1, right.to < 1 ? -.02 : 1] : best ? [share, 1] : [0, share];
+    // In a narrow card it fills the whole top, so that no word is cut in two while you read it.
+    const full = card.clientWidth <= 560, none = right.to - left.to < .01, [l, r] = best < 0 ? led ? [1, 1] : [0, -.02] : full ? [0, 1] : best ? [share, 1] : [0, share];
+    if (full && best >= 0 && none) { put(left, best); put(right, best); }
     move(left, l, l > left.x ? .52 : .3, .16, wait); move(right, r, r > right.x ? .3 : .52, .16, wait);
+    if (full && best >= 0 && best !== led && !none && move === go && !calm.matches) (best ? left : right).v = best ? 17 : -17; // it lets go of one wall, turns over and comes back
+    if (best >= 0) led = best;
     if (best >= 0) move(at, best, .42, 0, wait);
     // The winner's name is as large as its side allows, so a narrow win looks narrow.
     const wide = card.clientWidth, fit = best < 0 || wide <= 560 ? 1 : ((best ? 1 - share : share) * wide - 64) / titles[best][0].offsetWidth;
