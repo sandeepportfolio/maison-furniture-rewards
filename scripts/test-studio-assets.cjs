@@ -67,6 +67,7 @@ function check(shelf, id) {
   need(!/[\u{1F300}-\u{1FAFF}\u2728\u2B50]/u.test(all), 'draw icons, do not use emoji');
   for (const [tag] of piece.html.matchAll(/<button\b[^>]*>/g)) need(/type="/.test(tag), 'buttons need type="button"');
   if (piece.js) {
+    need(!/data-edit/.test(piece.js), 'the script must not look for data-edit: those marks are gone from the copied code, so use a class');
     need(piece.js.startsWith(`document.querySelectorAll('.${id}').forEach(`), `script must start with document.querySelectorAll('.${id}').forEach(`);
     need(!/requestAnimationFrame/.test(piece.js) || /isConnected/.test(piece.js), 'the frame loop must stop when !root.isConnected');
     need(!/\beval\b|new Function|window\.add|document\.add|localStorage|fetch\(/.test(piece.js), 'no globals, storage or network');
@@ -111,6 +112,7 @@ if (want.length) process.exit(failed ? 1 : 0);
 // ── The words, the layout and the routes ───────────────────────────────────
 (async () => {
   const library = build(), all = [...library.byId.values()];
+  for (const file of ['app.js', 'prompt.js']) new (require('node:vm').Script)(fs.readFileSync(path.join(root, '../site', file), 'utf8'), { filename: file }); // a typo here would stop the whole page
   assert.ok(library.count >= 100, `the library promises 100 or more pieces, found ${library.count}`);
   for (const piece of all) {
     const color = piece.controls.find(c => c.type === 'color');

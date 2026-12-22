@@ -153,6 +153,8 @@ function build({ only, quick } = {}) {
     files[room.files + 'pieces.js'] = { type: 'text/javascript; charset=utf-8', body: '// Runs each piece’s own script against its preview instead of the page.\nself.RSA_PIECES={\n' +
       own.filter(p => p.js).map(p => `${JSON.stringify(p.id)}:function(document,requestAnimationFrame,cancelAnimationFrame,setTimeout,clearTimeout,setInterval,clearInterval){\n${p.js}\n}`).join(',\n') + '\n};\n' };
   }
+  // What a search looks through, for both rooms, so either one can point at matches in the other.
+  files['words.json'] = { type: 'application/json; charset=utf-8', body: JSON.stringify(Object.fromEntries(Object.keys(ROOMS).map(key => [key, shelves.filter(s => s.room === key).flatMap(s => s.pieces.map(p => [p.id, [p.name, words.callOf(p), p.about, ...p.tags, s.find].join(' ').toLowerCase()]))]))) };
   // Every file is addressed by its own contents, so a change to one piece never makes anyone fetch the rest again.
   const url = name => `${BASE}/_/${files[name].v}/${name}`;
   for (const file of Object.values(files).sort((x, y) => !!y.raw - !!x.raw)) {
@@ -205,7 +207,7 @@ function build({ only, quick } = {}) {
     const slots = {
       title: esc(title), description: esc(summary), canonical, robots: missing ? '<meta name="robots" content="noindex">' : '',
       css: url('app.css'), js: url('app.js'), pieces: url(room.files + 'pieces.js'), catalog: url(room.files + 'catalog.json'),
-      font: url('schibsted.woff2'), ld: inlineJson(ld), props: room.props, share: `${ORIGIN}/images/studio/${room.share}`, sharealt: esc(room.shareAlt),
+      fonts: ['schibsted', ...(room.key === 'flat' ? ['jakarta'] : [])].map(f => `<link rel="preload" href="${url(f + '.woff2')}" as="font" type="font/woff2" crossorigin>`).join('\n'), ld: inlineJson(ld), props: room.props, share: `${ORIGIN}/images/studio/${room.share}`, sharealt: esc(room.shareAlt),
       mark: MARK, wall: room.wall, home: room.path, intro: esc(room.intro(room.count)),
       rooms: Object.values(rooms).map(r => `<a href="${r.path}"${r === room ? ' aria-current="page"' : ''}>${r.name}</a>`).join(''),
       cats: room.shelves.map(s => `<a href="${room.path}#${s.id}" data-shelf="${s.id}" data-g="${s.ground}">${esc(s.short)}</a>`).join(''),
@@ -217,7 +219,7 @@ function build({ only, quick } = {}) {
       ailines: TOOLS.map(([id, name, line, note, link]) => `<div data-for="${id}"><pre tabindex="0"><code>${esc(line)}</code></pre><p>${esc(note)}${link ? ` Or <a href="${esc(link)}"${/^https/.test(link) ? ' target="_blank" rel="noopener"' : ''}>add it to ${esc(name)} in one press</a>.` : ''}</p></div>`).join(''),
       themecolor: (piece || hero).ground, benchtone: piece ? tone(piece.ground) : '',
       benchopen: piece ? ' open' : '', bodyclass: `in-${room.key}${piece ? ' benched' : ''}`, bench,
-      boot: inlineJson({ v: version, base: BASE, room: room.key, home: room.path, title: room.title, origin: ORIGIN, catalog: url(room.files + 'catalog.json'), shadow: shadowCss, piece: piece ? { ...piece, props: undefined } : null, hero: { ...hero, props: undefined }, grounds: Object.values(GROUNDS).map(g => g.toLowerCase()), missing: !!missing })
+      boot: inlineJson({ v: version, base: BASE, room: room.key, home: room.path, title: room.title, origin: ORIGIN, catalog: url(room.files + 'catalog.json'), words: url('words.json'), others: others.map(r => ({ key: r.key, name: r.name, path: r.path, tone: tone(r.hero.ground) })), shadow: shadowCss, piece: piece ? { ...piece, props: undefined } : null, hero: { ...hero, props: undefined }, grounds: Object.values(GROUNDS).map(g => g.toLowerCase()), missing: !!missing })
     };
     return page.replace(/\{\{(\w+)\}\}/g, (_, key) => slots[key] ?? '');
   }

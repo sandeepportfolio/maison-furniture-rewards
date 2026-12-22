@@ -134,7 +134,7 @@
     const whole = noun && !new RegExp('\\b' + noun + '$', 'i').test(name) && (piece.nounAlways || !NOUNS.test(name) && !/ (at|for|in|on) /.test(name)) ? name + ' ' + noun : name;
     return (/^[aeiou]/i.test(whole) ? 'an ' : 'a ') + whole;
   }
-  const ALIAS = { on: 'on side', off: 'off side', magnify: 'zoom', 'hold for': 'hold', 'raised by': 'height', 'count from': 'count', first: 'first word', second: 'second word', third: 'third word', 'fabric one': 'first fabric', 'fabric two': 'second fabric', 'fabric three': 'third fabric', 'fabric four': 'fourth fabric' };
+  const ALIAS = { on: 'on side', 'when on': 'pressed color', off: 'off side', magnify: 'zoom', 'hold for': 'hold', 'raised by': 'height', 'count from': 'count', first: 'first word', second: 'second word', third: 'third word', 'fabric one': 'first fabric', 'fabric two': 'second fabric', 'fabric three': 'third fabric', 'fabric four': 'fourth fabric' };
   const labelOf = control => { const l = control.label.toLowerCase().replace(/ says$/, ''); return ALIAS[l] || l; };
   const list = (items, last) => items.flatMap((item, i) => i === 0 ? item : [{ text: i === items.length - 1 ? last : ', ' }, ...item]);
   const word = (control, values) => { const raw = valueOf(control, values); return { text: wordFor(control, raw), key: keyOf(control), kind: isSpeed(control) ? 'speed' : control.type, color: control.type === 'color' ? bare(raw) : null }; };
@@ -241,7 +241,7 @@
       '- Use the code below as the source of truth. Keep its proportions, colors, layering and timing.',
       '- If my project uses a framework, turn it into one component there and keep the class names.',
       '- The settings are CSS variables on the outer class. Leave them there so I can change them later.',
-    ].concat(piece.notes.map(note => '- ' + note), piece.fill ? [] : ['- It is shown on ' + nameOf(ground || piece.ground) + ' (' + bare(ground || piece.ground).toUpperCase() + '). Match its contrast if my background is different.'], [
+    ].concat(/Plus Jakarta Sans/.test(piece.css) ? ['- The type is Plus Jakarta Sans, free from Google Fonts. Load it if my site does not have it, or use my own bold sans.'] : [], piece.notes.map(note => '- ' + note), piece.fill ? [] : ['- It is shown on ' + nameOf(ground || piece.ground) + ' (' + bare(ground || piece.ground).toUpperCase() + '). Match its contrast if my background is different.'], [
       '- Do not add any libraries, and keep the prefers-reduced-motion rules.',
       '- Place it where it fits my page, then check it at phone width.',
       '',

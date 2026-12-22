@@ -827,6 +827,25 @@ function pack(shelf, some) {
     });
   }
 }
+// The other room may have what this one lacks. Its words are fetched the first time someone searches.
+let wordsOf = null;
+const over = $('#over');
+function lookOver(terms, shown) {
+  const next = BOOT.others[0]; over.hidden = true;
+  if (!next || !(terms.length || onlySaved)) return;
+  if (!wordsOf) { wordsOf = fetch(BOOT.words).then(r => r.json()).then(all => { wordsOf = all; filter(); keepSeen(); }, () => { wordsOf = null; }); return; }
+  if (wordsOf.then) return;
+  const n = wordsOf[next.key].filter(([id, text]) => terms.every(t => text.includes(t)) && (!onlySaved || state.saved.includes(id))).length;
+  if (!n) return;
+  $('.w', over).textContent = shown ? `${n} more` : `${n} ${n === 1 ? 'piece' : 'pieces'}`;
+  $('.say > :last-child', over).textContent = `in ${next.name}.`;
+  $('b', over).textContent = n === 1 ? 'Show it' : 'Show them';
+  over.href = next.path + '?' + new URLSearchParams({ ...(terms.length ? { q: find.value.trim() } : {}), ...(onlySaved ? { saved: 1 } : {}) });
+  over.style.cssText = next.tone; over.hidden = false;
+  if (!shown) $('#empty').hidden = true;
+}
+/** A shorter page can leave the results above the screen. */
+const keepSeen = () => { if (query && (over.hidden ? $('#wall') : over).getBoundingClientRect().bottom < innerHeight / 2) bar.scrollIntoView(); };
 function filter() {
   query = find.value.trim().toLowerCase(); $('.find').classList.toggle('has', !!find.value);
   const terms = query.split(/\s+/).filter(Boolean); let shown = 0;
@@ -838,20 +857,21 @@ function filter() {
     tile.hidden = !ok; if (ok) shown++;
   }
   const narrowed = terms.length > 0 || onlySaved;
-  $('#wall').classList.toggle('narrowed', narrowed); $('#wall').classList.toggle('solo', narrowed && shown === 1);
+  $('#wall').classList.toggle('narrowed', narrowed); $('#wall').classList.toggle('none', !shown); $('#wall').classList.toggle('solo', narrowed && shown === 1);
   $$('.shelf').forEach(s => {
     const on = $$('.tile:not([hidden])', s); s.hidden = !on.length; s.classList.toggle('lone', narrowed && on.length === 1);
     pack(s, narrowed ? on : null);
   });
   $('#empty').hidden = shown > 0; $('#emptyq').textContent = find.value.trim() ? '“' + find.value.trim() + '”' : 'something saved';
-  $('#status').textContent = narrowed ? `${shown} ${shown === 1 ? 'piece' : 'pieces'}` : '';
+  lookOver(terms, shown);
+  $('#status').textContent = narrowed ? `${shown} ${shown === 1 ? 'piece' : 'pieces'}${over.hidden ? '' : ', ' + $('.say', over).textContent}` : '';
   const url = new URL(location.href); if (query) url.searchParams.set('q', find.value.trim()); else url.searchParams.delete('q');
   if (!bench.open && url.href !== location.href) history.replaceState(history.state, '', url);
   renderDock();
 }
 let findTimer = 0;
 find.addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(() => whenReady(() => {
-  const was = query; filter(); if (query && !was && $('#wall').getBoundingClientRect().top > 160) bar.scrollIntoView(); }), 60); });
+  const was = query; filter(); if (query && !was && $('#wall').getBoundingClientRect().top > 160) bar.scrollIntoView(); else keepSeen(); }), 60); });
 $('.find').addEventListener('submit', e => { e.preventDefault(); find.blur(); $('#wall').scrollIntoView(); });
 $('.find').addEventListener('click', () => find.focus());
 $('#clear').addEventListener('click', () => { find.value = ''; onlySaved = false; filter(); });
@@ -1138,7 +1158,7 @@ if (BOOT.piece) {
   if (Object.keys(from).length) { state.edits[piece.id] = from; save(); history.replaceState(history.state, '', location.pathname); }
   document.body.classList.add('benched'); openBench(piece.id);
 } else {
-  if (params.get('q')) { find.value = params.get('q').slice(0, 60); whenReady(filter); }
+  if (params.get('q') || params.has('saved')) { find.value = (params.get('q') || '').slice(0, 60); onlySaved = params.has('saved'); whenReady(filter); }
   if (BOOT.missing) { history.replaceState(null, '', BOOT.home); toast('That piece is not here any more. This is the whole library.'); }
   // Coming back part way down the wall, the dock still holds the piece you had.
   ready.then(() => { if (state.pick && scrollY > innerHeight / 2) setPick(state.pick); }, () => {});
