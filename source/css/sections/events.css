@@ -1,0 +1,566 @@
+/* ==========================================================================
+   The four event stops (#sangeet, #haldi, #wedding, #reception): the type beside each island.
+
+   One compact component in four themes: a tilted date sticker with a rolling numeral, a "day n of 3"
+   chip with three little isometric tiles, a giant extruded title, one mood line, two chunky tiles
+   (where and when, what to wear) and the calendar button. Saturday and Sunday hold several
+   events: their first tile carries the day's running order (.event__plan), and every event in it is its own
+   calendar link. The wedding then steps through four ritual
+   captions in the same place, with the Telugu name on a turmeric plaque as the star.
+
+   Modes
+   - staged  (.event.is-staged, set by js/ui/events.js): pinned over the 3D world; pieces pop in and out.
+   - flow    (no WebGL, or no scripting): each stop is a painted full-height panel in normal flow with a
+             small CSS island carrying the date, and the four rituals are listed under the wedding intro.
+   Layout
+   - landscape: the island's centre sits 40% of the half-width toward data-subject, so the copy owns the
+     opposite 40% of the width, vertically centred.
+   - portrait: the island sits in the upper part; the copy is a compact block in the lower 42% or so.
+   ========================================================================== */
+
+.event {
+  --e-ink: #1b1140;                 /* text on light stickers and tiles */
+  --e-paper: #fff6e6;               /* the light tile */
+  --e-title: var(--fg);
+  --e-side: var(--pop);             /* extruded edge of the title */
+  --e-pill: var(--accent); --e-pill-fg: var(--e-ink);
+  --e-hard: rgba(13, 6, 40, 0.6);   /* the hard "sticker" shadow */
+  --e-label: var(--e-ink);          /* labels on the light tile */
+  --e-b: var(--pop); --e-b-fg: var(--e-ink);   /* the second, coloured tile */
+  --e-btn: var(--fg); --e-btn-fg: var(--bg);
+  --w: 4;                           /* width of the title's widest line in em: the title is sized to fit the column */
+  --fit: 92cqi;                     /* ...up to this share of it: the island's side keeps a little air */
+  --col: 40vw;                      /* the copy's share of the width, measured from the screen's edge */
+  --edge: var(--gutter);            /* ...and how far it stands off that edge */
+  --gap: clamp(0.7rem, 2.3vh, 1.4rem);
+  --paint: var(--bg);               /* painted ground when there is no 3D world */
+}
+/* copy on the right: its far end faces the gutter, not the island, so the title may fill the column */
+.event[data-subject='left'] { --fit: 98cqi; }
+.event--sangeet   { --w: 3.3; --wm: 5.75; --e-side: #e0356a; --e-b: #ff5fa2; --e-label: #a3145f; --e-btn: #fff6e6; --e-btn-fg: #27105c; --e-hard: #170843; }
+.event--haldi     { --w: 6.6; --wm: 6.95; --e-side: #e9552b; --e-pill: #2b0a33; --e-pill-fg: #ffd95e; --e-b: #c2321a; --e-b-fg: #fff6e6; --e-label: #a3260f; --e-btn: #2b0a33; --e-btn-fg: #ffd95e; --e-hard: rgba(140, 52, 4, 0.55); }
+.event--wedding   { --w: 3.62; --wm: 5.27; --e-side: #5c0a1c; --e-b: #5c0a1c; --e-b-fg: #fff6e6; --e-label: #b0122f; --e-btn: #ffc531; --e-btn-fg: #1b1140; --e-hard: #4b0716; }
+.event--reception { --w: 4.4; --wm: 8.3; --e-side: #d6336c; --e-b: #ffc2d4; --e-label: #0b6c77; --e-btn: #fff6e6; --e-btn-fg: #0a3436; --e-hard: #052122; }
+
+/* ---------- the stage ---------- */
+.event__pin { align-items: center; justify-items: start; padding: calc(var(--nav-h) + 0.25rem) var(--gutter) clamp(1rem, 4vh, 2.5rem); }
+.event[data-subject='left'] .event__pin { justify-items: end; padding-right: var(--edge); }
+/* the stop rail lives in the right-hand gutter of landscape screens (css/sections/chrome.css): copy on that side stands clear of it */
+@media (min-aspect-ratio: 85/100) and (min-width: 768px) and (min-height: 520px) {
+  .event[data-subject='left'] { --edge: max(var(--gutter), 6rem); --col: calc(40vw + var(--edge) - var(--gutter)); }   /* (the column keeps its width: it gives way toward the island instead) */
+}
+/* a soft directional scrim in the ground colour, on the copy's side only */
+.event__pin::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(var(--scrim), 0.96) 0%, rgba(var(--scrim), 0.93) 24%, rgba(var(--scrim), 0.84) 35%, rgba(var(--scrim), 0.5) 45%, rgba(var(--scrim), 0.14) 53%, rgba(var(--scrim), 0) 60%);
+  /* faded toward the pin's top and bottom, so no hard edge shows while the pin slides in or out */
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, #000 15vh, #000 calc(100% - 9vh), rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, #000 15vh, #000 calc(100% - 9vh), rgba(0, 0, 0, 0) 100%);
+  transition: opacity 0.55s var(--ease-out);
+}
+.event[data-subject='left'] .event__pin::before { transform: scaleX(-1); }
+.event.is-staged:not(.is-on) .event__pin::before { opacity: 0; }
+.event__copy, .rituals { position: relative; z-index: 1; grid-area: 1 / 1; width: min(var(--col) - var(--edge), 40rem); }
+.event__copy { container: ecopy / inline-size; perspective: 56rem; }   /* depth for the tiles when they tip up */
+.event.is-staged .event__copy:not(.is-live) :is(.event__cal, .event__map) { pointer-events: none; }
+.event__toy { display: none; }
+
+/* ---------- date sticker + day chip ---------- */
+.event__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.7rem; }
+.event__date {
+  display: inline-block; white-space: nowrap;
+  padding: 0.65rem 1.15rem; border-radius: var(--radius-pill);
+  background: var(--e-pill); color: var(--e-pill-fg);
+  font-size: 1.0625rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em;
+  box-shadow: 0.22rem 0.24rem 0 var(--e-hard);
+  rotate: -2.5deg; transform-origin: 20% 50%;
+}
+.event__roll { display: inline-block; height: 1.2em; line-height: 1.2; vertical-align: top; overflow: hidden; font-weight: inherit; }
+/* an inline box whose figures are drawn, not written: copying the date gives "Fri 12 Feb 2027", with no strip and no line break in it */
+.event__roll-strip { display: inline-flex; flex-direction: column; vertical-align: top; will-change: transform; -webkit-user-select: none; user-select: none; }
+.event__roll-strip > span { display: block; height: 1.2em; }
+.event__roll-strip > span::before { content: attr(data-v); }
+.event__day {
+  display: inline-flex; align-items: center; gap: 0.6rem; white-space: nowrap;
+  min-height: 2.5rem; padding: 0.35rem 0.9rem 0.35rem 1rem; border-radius: var(--radius-pill);
+  background: rgba(var(--scrim), 0.62); box-shadow: inset 0 0 0 2px var(--hair);
+  color: var(--fg); font-size: 0.9375rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.005em;
+}
+/* three little islands seen from the isometric angle; today's is lifted */
+.event__tiles { display: inline-flex; gap: 0.12rem; padding-top: 0.12rem; }
+.event__tiles > i { display: block; width: 1.05rem; height: 1.05rem; position: relative; }
+.event__tiles > i::before {
+  content: ''; position: absolute; left: 14%; top: 14%; width: 72%; height: 72%; border-radius: 22%;
+  background: var(--hair); transform: scaleY(0.58) rotate(45deg);
+  box-shadow: 1px 1px 0 var(--hair-soft), 2px 2px 0 var(--hair-soft);
+}
+.event__tiles > i.is-done::before { background: var(--fg); box-shadow: 1px 1px 0 var(--hair), 2px 2px 0 var(--hair); }
+.event__tiles > i.is-now { top: -0.2rem; }
+.event__tiles > i.is-now::before { background: var(--e-pill); box-shadow: 1px 1px 0 var(--e-side), 2px 2px 0 var(--e-side), 3px 3px 0 var(--e-side), 4px 4px 0 var(--e-side); }
+
+@container ecopy (max-width: 23.5rem) { .event__day { display: none; } }   /* no room beside the date: the chip goes rather than wrap */
+
+/* ---------- the giant title ---------- */
+.event__title {
+  margin-top: calc(var(--gap) * 0.9); margin-left: -0.035em;
+  font-size: var(--fs-chapter); line-height: 0.86; color: var(--e-title);
+  display: flex; flex-wrap: wrap; align-items: flex-start; column-gap: 0.12em;
+  /* a chunky extruded edge, like the date numerals on the islands */
+  text-shadow:
+    0.004em 0.004em 0 var(--e-side), 0.008em 0.008em 0 var(--e-side), 0.012em 0.012em 0 var(--e-side), 0.016em 0.016em 0 var(--e-side),
+    0.02em 0.02em 0 var(--e-side), 0.024em 0.024em 0 var(--e-side), 0.028em 0.028em 0 var(--e-side), 0.032em 0.032em 0 var(--e-side),
+    0.036em 0.036em 0 var(--e-side), 0.04em 0.04em 0 var(--e-side), 0.044em 0.044em 0 var(--e-side), 0.048em 0.048em 0 var(--e-side),
+    0.09em 0.12em 0.22em rgba(var(--scrim), 0.55);
+}
+@supports (width: 1cqi) { .event__title { font-size: min(var(--fit) / var(--w), 16.5vh, 11.5rem); } }
+.event__word, .event__the { display: block; transform-origin: 0 90%; padding-bottom: 0.06em; }
+/* js/ui/events.js sets the Latin titles letter by letter so they can arrive one at a time. Each letter then paints its
+   own shadows over the letter before it, so the soft one may only fall away from that neighbour: down and to the right. */
+.event__w { display: inline-block; white-space: nowrap; }
+.event__chars { -webkit-user-select: none; user-select: none; }
+.event__ch { display: inline-block; transform-origin: 50% 88%; }
+.event__title.is-split {
+  text-shadow:
+    0.004em 0.004em 0 var(--e-side), 0.008em 0.008em 0 var(--e-side), 0.012em 0.012em 0 var(--e-side), 0.016em 0.016em 0 var(--e-side),
+    0.02em 0.02em 0 var(--e-side), 0.024em 0.024em 0 var(--e-side), 0.028em 0.028em 0 var(--e-side), 0.032em 0.032em 0 var(--e-side),
+    0.036em 0.036em 0 var(--e-side), 0.04em 0.04em 0 var(--e-side), 0.044em 0.044em 0 var(--e-side), 0.048em 0.048em 0 var(--e-side),
+    0.13em 0.15em 0.12em rgba(var(--scrim), 0.5);
+}
+.event__the { flex: 0 0 100%; font-size: 0.4em; line-height: 0.9; letter-spacing: -0.035em; margin: 0 0 0.02em 0.1em; }
+
+.event__mood { margin-top: var(--gap); max-width: 23em; text-shadow: 0 0.06em 0.7em rgba(var(--scrim), 0.7); }
+
+/* ---------- the two tiles ---------- */
+.event__cards { margin-top: calc(var(--gap) * 1.15); display: grid; gap: 0.75rem; perspective: 44rem; }
+@media (min-aspect-ratio: 85/100) and (min-width: 1340px) { .event__cards { grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr); } .event:is(.event--haldi, .event--wedding) .event__cards { grid-template-columns: minmax(0, 1fr); } }
+.event__card {
+  border-radius: 1.4rem; padding: 0.95rem 1.15rem 1.1rem;
+  background: var(--e-paper); color: var(--e-ink);
+  box-shadow: 0.28rem 0.32rem 0 var(--e-hard), var(--shadow);
+}
+.event__card dt { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 1.5rem; }
+.event__card .label { color: var(--e-label); letter-spacing: 0.09em; }
+.event__card dd { margin-top: 0.3rem; font-size: 1.0625rem; font-weight: 500; line-height: 1.4; letter-spacing: -0.006em; text-wrap: pretty; }
+.event__card--where { background: var(--e-b); color: var(--e-b-fg); }
+.event__card--where .label { color: inherit; opacity: 0.86; }
+/* the dress colours, as a little stack of counters */
+.event__dots { display: inline-flex; flex: none; padding-left: 0.4rem; }
+.event__dots i { display: block; width: 1.3rem; height: 1.3rem; margin-left: -0.4rem; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1.5px rgba(27, 17, 64, 0.22), 0 0 0 2.5px var(--e-paper), 0.1rem 0.14rem 0 2px rgba(27, 17, 64, 0.16); }   /* the ink edge keeps ivory and champagne visible on the cream tile */
+
+/* where: the map link, with a pin */
+.event__card dd.event__venue { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 0.8rem; margin-top: 0.2rem; }
+.event__map { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; margin-block: -0.35rem; color: inherit; font-weight: 700; line-height: 1.25; text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: currentColor; text-underline-offset: 0.2em; }
+.event__map svg { flex: none; width: 1.3rem; height: 1.3rem; margin-left: -0.15rem; }
+@media (hover: hover) { .event__map:hover { text-decoration-thickness: 3px; } }
+.event__map:focus-visible, .event__cal--slot:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; border-radius: 0.6rem; }
+.event__hint { font-size: 0.9375rem; font-weight: 500; line-height: 1.3; }
+/* staged phones: "Haldi, Mehendi & Sangeeth" goes by its short form (data-short; js/ui/events.js marks what may go), and Mehendi leads its own row below */
+
+/* ---------- the running order: Saturday as three rows, Sunday as three cells on one line ---------- */
+.event--haldi .event__card--where, .event--wedding .event__card--where { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 0.8rem; }
+.event__card--where > .event__planned, .event__card--where > .event__moment, .event:is(.event--haldi, .event--wedding) .event__venue { grid-column: 1 / -1; }
+.event__card dd.event__span { margin: 0; justify-self: end; font-size: 0.9375rem; font-weight: 600; }
+.event__card dd.event__planned { margin-top: 0.35rem; container: plan / inline-size; }
+.event__plan { list-style: none; margin: 0; padding: 0; --line: color-mix(in srgb, currentColor 26%, transparent); }
+.event__slot + .event__slot { border-top: 2px solid var(--line); }
+.event__cal--slot { display: grid; grid-template-columns: 5.1rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-height: 3.1rem; color: inherit; text-decoration: none; line-height: 1.2; }
+.event__time { font-family: var(--font-display); font-size: 1.3125rem; font-weight: 800; letter-spacing: -0.035em; white-space: nowrap; }
+.event__what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; }
+.event__item { font-size: 1.125rem; font-weight: 800; letter-spacing: -0.01em; }
+.event__note { font-size: 0.9375rem; font-weight: 500; }
+.event__add { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--e-chip, #ffd95e); color: var(--e-ink); transition: transform 0.35s var(--ease-spring); }
+.event__add svg { width: 1.3rem; height: 1.3rem; }
+@media (hover: hover) { .event__cal--slot:hover .event__add { transform: scale(1.14) rotate(-6deg); } .event__cal--slot:hover .event__item { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; } }
+.event__cal--slot:active .event__add { transform: scale(0.94); }
+
+.event__plan--row { display: grid; grid-template-columns: 1.2fr 1fr 1.05fr; gap: 0.5rem; }
+.event__plan--row .event__slot, .event__plan--row .event__slot + .event__slot { border: 0; border-radius: 0.9rem; background: rgba(255, 246, 230, 0.13); }
+.event__plan--row .event__cal--slot { height: 100%; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; align-items: center; gap: 0.1rem 0.25rem; padding: 0.5rem 0.55rem 0.6rem 0.7rem; }
+.event__plan--row .event__what { grid-area: 2 / 1 / 3 / 3; align-self: start; }
+.event__plan--row .event__add { grid-area: 1 / 2; width: 1.75rem; height: 1.75rem; }
+.event__plan--row .event__add svg { width: 1.1rem; height: 1.1rem; }
+.event__plan--row .event__item { font-size: 0.9375rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.015em; }
+.event__plan--row .event__slot--star, .event__plan--row .event__slot + .event__slot--star { background: var(--turmeric); color: var(--e-ink); }
+.event__plan--row .event__slot--star .event__add { background: var(--e-paper); }
+.event__card dd.event__moment { margin-top: 0.6rem; }
+/* narrow tiles (upright tablets, phones): the cells tighten and the calendar mark loses its disc */
+@container plan (max-width: 25rem) {
+  .event__plan--row { gap: 0.25rem; grid-template-columns: minmax(max-content, 1.2fr) minmax(6rem, 1fr) minmax(max-content, 1.05fr); }
+  .event__plan--row .event__slot { border-radius: 0.75rem; }
+  .event__plan--row .event__cal--slot { padding: 0.45rem 0.4rem 0.5rem; gap: 0 0.05rem; }
+  .event__plan--row .event__time { font-size: 1rem; }
+  .event__plan--row .event__item { letter-spacing: -0.035em; }
+  .event__plan--row .event__slot .event__add { width: 1.05rem; height: 1.05rem; margin-right: 0.1rem; background: none; color: inherit; } .event__plan--row .event__slot .event__add svg { width: 100%; height: 100%; }
+}
+/* narrower still (most phones): the names would touch their edges, so Sunday stacks like Saturday */
+@media (max-aspect-ratio: 85/100), (min-height: 541px) {
+  @container plan (max-width: 21rem) {
+    .event__plan--row { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
+    .event__plan--row .event__cal--slot { grid-template-columns: 4.2rem minmax(0, 1fr) auto; grid-template-rows: auto; min-height: 2.5rem; padding: 0.2rem 0.6rem; gap: 0.5rem; }
+    .event__plan--row .event__what, .event__plan--row .event__add { grid-area: auto; align-self: center; }
+  }
+}
+/* phones on their side have no height for rows: the cells stay, the tile takes the width they need, and the calendar mark goes (the whole cell is the link) */
+@media (min-aspect-ratio: 85/100) and (max-height: 540px) {
+  @container plan (max-width: 19.8rem) {
+    .event__plan--row { gap: 0.2rem; grid-template-columns: minmax(max-content, 1.2fr) minmax(5rem, 0.8fr) minmax(max-content, 1.05fr); }
+    .event__plan--row .event__cal--slot { padding-inline: 0.3rem; }
+    .event__plan--row .event__slot .event__add { display: none; }
+  }
+  .event--wedding .event__cards { min-width: 20.8rem; }
+}
+
+/* ---------- the calendar button ---------- */
+.event__cta { margin-top: calc(var(--gap) * 1.2); }
+.btn.event__cal {
+  min-height: 3.5rem; padding: 0.8rem 1.6rem 0.8rem 1.15rem; gap: 0.65rem;
+  background: var(--e-btn); color: var(--e-btn-fg);
+  font-size: 1.0625rem; font-weight: 800;
+  box-shadow: 0.24rem 0.28rem 0 var(--e-hard);
+  transition: transform 0.35s var(--ease-spring), box-shadow 0.35s var(--ease-spring), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.btn.event__cal svg { width: 1.5rem; height: 1.5rem; }
+@media (hover: hover) { .btn.event__cal:hover { background: var(--e-pill); color: var(--e-pill-fg); transform: translate(-0.1rem, -0.2rem) scale(1.03); box-shadow: 0.4rem 0.5rem 0 var(--e-hard); } }
+.btn.event__cal:active { transform: translate(0.16rem, 0.2rem) scale(0.98); box-shadow: 0.06rem 0.08rem 0 var(--e-hard); }
+.btn.event__cal:focus-visible { outline: 3px solid var(--fg); outline-offset: 5px; border-radius: var(--radius-pill); }
+
+/* ---------- the wedding's four ritual captions ----------
+   One frame for all four: the box is as tall as the longest caption and is placed as a whole (centred on landscape,
+   on the bottom edge on portrait); every caption starts at its top, so the chip row and the plaque never move and only
+   the length of the text below them differs. */
+.rituals { display: grid; container: ritual / inline-size; pointer-events: none; }
+.rituals__list { grid-area: 1 / 1; display: grid; }
+.ritual { grid-area: 1 / 1; align-self: start; container: ritual / inline-size; }
+.ritual__meta { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.6rem; }
+/* staged: js/ui/events.js builds one chip row that stays while the captions change under it (the numeral rolls, the
+   bar keeps filling, the tag flips). Each caption's own row keeps its room and steps aside. */
+.rituals__meta { grid-area: 1 / 1; align-self: start; position: relative; z-index: 1; -webkit-user-select: none; user-select: none; }
+.rituals.has-chip .ritual .ritual__meta { opacity: 0; }
+.rituals__tags { display: grid; }
+.rituals__tags > .ritual__tag { grid-area: 1 / 1; justify-self: start; transform-origin: 0 50%; }
+.ritual__step {
+  display: inline-flex; align-items: center; gap: 0.7rem; white-space: nowrap;
+  min-height: 2.5rem; padding: 0.4rem 0.95rem 0.4rem 1.05rem; border-radius: var(--radius-pill);
+  background: var(--e-paper); color: var(--e-ink);
+  font-size: 1.0625rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em;
+  box-shadow: 0.2rem 0.22rem 0 var(--e-hard);
+}
+.ritual__bar { display: inline-flex; gap: 0.22rem; }
+.ritual__bar > i { display: block; position: relative; width: 1.2rem; height: 0.5rem; border-radius: 99px; overflow: hidden; background: rgba(27, 17, 64, 0.16); }
+.ritual__bar > i.is-done::after, .ritual__bar > i.is-now::after, .ritual__bar > i > b { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--kumkum); }
+.ritual__bar > i > b { display: block; }   /* the shared chip's fill: a whole segment that slides in from the left as the scroll plays the beat */
+.rituals__meta .ritual__bar > i.is-now { background: rgba(209, 32, 63, 0.3); }   /* ...and the one in play is marked before it has filled */
+.rituals__meta .ritual__bar > i.is-now::after { content: none; }
+.ritual__tag {
+  display: inline-flex; align-items: center; white-space: nowrap;
+  min-height: 2.5rem; padding: 0.35rem 1rem; border-radius: var(--radius-pill);
+  background: rgba(var(--scrim), 0.62); box-shadow: inset 0 0 0 2px var(--hair);
+  color: var(--fg); font-size: 0.9375rem; font-weight: 700; line-height: 1.2;
+}
+/* a narrow column buys its room inside the chip; narrower still, the tag goes for all four captions alike */
+@container ritual (max-width: 24rem) {
+  .ritual__step { gap: 0.5rem; padding-inline: 0.85rem 0.8rem; }
+  .ritual__bar > i { width: 0.9rem; }
+  .ritual__tag { padding-inline: 0.8rem; }
+}
+@container ritual (max-width: 19.75rem) { .ritual__tag, .rituals__tags { display: none; } }
+.ritual__names { margin-top: calc(var(--gap) * 1.6); margin-top: calc(var(--gap) * 1.1 + 2cqi); display: flex; flex-direction: column; align-items: flex-start; font-weight: inherit; }
+/* the Telugu name: ink on a turmeric plaque (turmeric and kumkum, the two colours of every Telugu blessing) */
+.ritual__te {
+  display: inline-block; white-space: nowrap;
+  padding: 0.2em 0.42em 0.07em; border-radius: 0.3em;
+  background: var(--turmeric); color: var(--e-ink);
+  font-size: clamp(2.25rem, 4.6vw, 4.5rem);   /* engines without container units */
+  font-size: min(13.1cqi, 11.5vh, 5.5rem); font-weight: 700; line-height: 1.34;
+  box-shadow: 0.085em 0.1em 0 var(--e-hard);
+  rotate: -2deg; transform-origin: 0 100%;
+}
+.ritual__name {
+  display: block; margin-top: 0.42em;
+  font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96;
+  font-size: clamp(1.75rem, 3.2vw, 3.4rem); font-size: clamp(1.75rem, 9.2cqi, 3.4rem); line-height: 0.95; letter-spacing: -0.04em; color: var(--fg);
+  text-shadow: 0.02em 0.02em 0 var(--e-side), 0.04em 0.04em 0 var(--e-side), 0.07em 0.1em 0.3em rgba(var(--scrim), 0.6);
+}
+.ritual__text { margin-top: calc(var(--gap) * 0.9); max-width: 25em; text-shadow: 0 0.06em 0.7em rgba(var(--scrim), 0.7); }
+
+/* ---------- idle life while a stop is on stage ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  html.anim:not(.reduced) .event.is-on .event__date { animation: event-wiggle 5.2s var(--ease-in-out) infinite alternate; }
+  html.anim:not(.reduced) .event.is-on .event__tiles > i.is-now { animation: event-hop 3.2s var(--ease-in-out) infinite; }
+  html.anim:not(.reduced) .event.is-on .ritual.is-live .ritual__te { animation: event-plaque 5.6s var(--ease-in-out) infinite alternate; }
+}
+/* relative to the resting tilt, which GSAP has folded into each piece's transform by then */
+@keyframes event-wiggle { from { rotate: 0deg; } to { rotate: 2.1deg; } }
+@keyframes event-hop { 0%, 62%, 100% { translate: 0 0; } 74% { translate: 0 -0.3rem; } 86% { translate: 0 0.06rem; } }
+@keyframes event-plaque { from { rotate: 0deg; } to { rotate: 1.2deg; } }
+
+/* ==========================================================================
+   Landscape screens squarer than 3:2 (tablets on their side): the island reaches further across,
+   so the column narrows a little and the wash holds for longer
+   ========================================================================== */
+@media (min-aspect-ratio: 85/100) and (max-aspect-ratio: 3/2) {
+  .event, .event[data-subject='left'] { --col: 38.5vw; }
+  .event[data-subject='left'] { --edge: max(var(--gutter), 4.4rem); }   /* the rail is slimmer here, and the island is too close for the column to give way */
+  .event__pin::before { background: linear-gradient(90deg, rgba(var(--scrim), 0.97) 0%, rgba(var(--scrim), 0.95) 30%, rgba(var(--scrim), 0.86) 38%, rgba(var(--scrim), 0.5) 46%, rgba(var(--scrim), 0.14) 53%, rgba(var(--scrim), 0) 60%); }
+}
+
+/* ==========================================================================
+   Landscape, by height: laptops and short windows tighten up; phones on their side keep four pieces
+   ========================================================================== */
+@media (min-aspect-ratio: 85/100) and (max-height: 760px) {
+  .event { --gap: clamp(0.55rem, 1.9vh, 1rem); }
+  .event__title { font-size: min(var(--fit) / var(--w), 15.5vh); }
+  .event__mood { font-size: clamp(1.0625rem, 2.7vh, 1.25rem); }
+  .event__card { padding: 0.75rem 1rem 0.85rem; border-radius: 1.2rem; }
+  .event__card dd { font-size: 1rem; line-height: 1.36; }
+  .btn.event__cal { min-height: 3.1rem; }
+}
+/* short windows: "The Wedding" takes one line */
+@media (min-aspect-ratio: 85/100) and (max-height: 640px) {
+  .event__title { font-size: min(var(--fit) / var(--wm), 14.5vh); column-gap: 0.2em; }
+  .event__the { flex: 0 0 auto; font-size: 1em; line-height: inherit; letter-spacing: inherit; margin: 0; }
+  .event__mood { line-height: 1.32; }
+}
+@media (min-aspect-ratio: 16/10) and (max-height: 540px) { .event, .event[data-subject='left'] { --col: calc(45vw + var(--edge) - var(--gutter)); } }
+@media (min-aspect-ratio: 85/100) and (max-height: 540px) {
+  .event { --gap: clamp(0.45rem, 2.4vh, 0.8rem); }
+  .event__pin { padding-top: var(--nav-h); padding-bottom: 0.75rem; }
+  .event__card--wear, .event__day { display: none; }
+  .event__date { font-size: 0.9375rem; padding: 0.5rem 1rem; }
+  .event__title { font-size: min(var(--fit) / var(--wm), 17vh); }
+  .event__mood { font-size: 1.0625rem; line-height: 1.32; }
+  .btn.event__cal { min-height: 2.85rem; padding-block: 0.6rem; font-size: 1rem; }
+  .ritual__meta { gap: 0.4rem; }
+  .ritual__step, .ritual__tag { min-height: 2.1rem; font-size: 0.9375rem; padding-inline: 0.75rem; }
+  .ritual__step { gap: 0.45rem; }
+  .ritual__bar > i { width: 0.7rem; }
+  .ritual__names { margin-top: 1rem; }   /* the plaque's tilt lifts its far corner by half of this */
+  .ritual__te { font-size: min(13.1cqi, 13.5vh); }
+  .ritual__name { font-size: clamp(1.4rem, 7.4vh, 2rem); margin-top: 0.3em; }
+  .ritual__text { font-size: 1.0625rem; line-height: 1.32; }
+}
+
+/* the smallest phones on their side */
+@media (min-aspect-ratio: 16/10) and (max-height: 350px) {
+  .event { --col: 49vw; }
+  .ritual__tag, .rituals__tags { display: none; }
+  .ritual__te { font-size: min(13.1cqi, 12.5vh); }
+  .ritual__text { font-size: 1rem; line-height: 1.3; }
+}
+
+/* ==========================================================================
+   Portrait: the island is above, the copy is a compact block at the bottom
+   ========================================================================== */
+@media (max-aspect-ratio: 85/100) {
+  .event { --gap: clamp(0.5rem, 1.25vh, 1rem); }
+  .event__pin, .event[data-subject='left'] .event__pin { align-items: end; justify-items: stretch; padding-top: var(--nav-h); padding-bottom: max(0.9rem, env(safe-area-inset-bottom)); }
+  .event__pin::before, .event[data-subject='left'] .event__pin::before {
+    transform: none; -webkit-mask-image: none; mask-image: none;
+    background: linear-gradient(0deg, rgba(var(--scrim), 0.97) 0%, rgba(var(--scrim), 0.94) 30%, rgba(var(--scrim), 0.72) 41%, rgba(var(--scrim), 0.28) 51%, rgba(var(--scrim), 0) 60%);
+  }
+  .event__copy, .rituals { width: 100%; }
+
+  /* tablets held upright: the date row across the top, then title and button on the left, the two tiles on the right.
+     Where the tiles are the taller column, the slack opens above the button, which stays level with their bottom edge. */
+  .event__copy { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; column-gap: clamp(1.25rem, 4vw, 2.5rem); align-items: end; grid-template-areas: 'meta meta' 'title cards' 'mood cards' 'cta cards'; }
+  .event__meta { grid-area: meta; flex-wrap: nowrap; } .event__title { grid-area: title; } .event__mood { grid-area: mood; align-self: start; } .event__cards { grid-area: cards; } .event__cta { grid-area: cta; }
+  .event__title { font-size: min(50cqi / var(--w), 11vh); }
+  .event__cards { margin-top: var(--gap); grid-template-columns: minmax(0, 1fr); }   /* (the margin keeps the tiles off the date row when they are the taller column) */
+  .event__mood { max-width: none; }
+  .rituals { width: min(100%, 38rem); }
+}
+@media (max-aspect-ratio: 85/100) and (min-width: 600px) {
+  /* the two days with a running order have no button: their words stand together at the foot of the left column */
+  .event:is(.event--haldi, .event--wedding) .event__copy { grid-template-rows: 1fr auto auto; grid-template-areas: 'meta cards' 'title cards' 'mood cards'; }
+  .event:is(.event--haldi, .event--wedding) .event__cards { margin-top: 0; }
+  .event__card dd.event__span .event__long { display: none; }
+  .event__card dd.event__span::first-letter { text-transform: uppercase; }
+  .event__pin::before, .event[data-subject='left'] .event__pin::before { background: linear-gradient(0deg, rgba(var(--scrim), 0.97) 0%, rgba(var(--scrim), 0.94) 22%, rgba(var(--scrim), 0.7) 31%, rgba(var(--scrim), 0.26) 40%, rgba(var(--scrim), 0) 48%); }
+}
+/* phones: one column; the button rides beside the date, the two facts share one tight tile */
+@media (max-aspect-ratio: 85/100) and (max-width: 599px) {
+  /* side by side, the sticker stays the only pill in its colour: the button takes the tile's cream (or the stop's pop) */
+  .event--haldi     { --e-btn: #fff6e6; --e-btn-fg: #2b0a33; }
+  .event--wedding   { --e-btn: #fff6e6; --e-btn-fg: #5c0a1c; }
+  .event--reception { --e-btn: #ffc2d4; --e-btn-fg: #0a3436; }
+  .event__copy { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: none; column-gap: 0.5rem; align-items: center; grid-template-areas: 'meta cta' 'title title' 'mood mood' 'cards cards'; }
+  .event__day { display: none; }
+  .event__date { font-size: clamp(0.9375rem, 4.2vw, 1.0625rem); padding: 0.62rem clamp(0.8rem, 3.6vw, 1.1rem); }
+  .event__cta { margin: 0; justify-self: end; }
+  .btn.event__cal { min-height: 2.75rem; padding: 0.5rem clamp(0.8rem, 3.6vw, 1.1rem) 0.5rem clamp(0.6rem, 2.8vw, 0.85rem); gap: 0.4rem; font-size: clamp(0.9375rem, 4.2vw, 1.0625rem); }
+  .btn.event__cal svg { width: 1.25rem; height: 1.25rem; }
+  .event__title { margin-top: calc(var(--gap) + 0.15rem); font-size: min(97cqi / var(--wm), 17vw, 9.2vh); column-gap: 0.2em; }
+  .event__the { flex: 0 0 auto; font-size: 1em; line-height: inherit; letter-spacing: inherit; margin: 0; }
+  .event__mood { font-size: clamp(1.0625rem, 4.6vw, 1.25rem); line-height: 1.32; }
+  .event__cards { margin-top: calc(var(--gap) * 1.2); }
+  .event__card dd { font-size: clamp(1rem, 4.3vw, 1.0625rem); line-height: 1.34; }   /* the one practical fact: never under 16px */
+
+  .ritual__meta { gap: 0.5rem; }
+  .ritual__step { min-height: 2.25rem; font-size: 1rem; padding: 0.3rem 0.75rem 0.3rem 0.85rem; gap: 0.5rem; }
+  .ritual__bar > i { width: 0.8rem; }
+  .ritual__tag { min-height: 2.25rem; padding: 0.3rem 0.8rem; }
+  .ritual__names { margin-top: calc(var(--gap) * 1.2 + 2cqi); }
+  .ritual__te { font-size: min(13.1cqi, 6.6vh); }
+  .ritual__name { font-size: clamp(1.6rem, 8.4cqi, 2.4rem); margin-top: 0.4em; }
+  .ritual__text { font-size: clamp(1.0625rem, 4.6vw, 1.25rem); line-height: 1.34; margin-top: calc(var(--gap) * 1.1); }
+}
+
+/* taller phones have the room: short titles grow into it */
+@media (max-aspect-ratio: 85/100) and (max-width: 599px) and (min-height: 800px) {
+  .event__title { font-size: min(97cqi / var(--wm), 20vw, 9.6vh); }
+}
+/* the smallest phones: the mood line gives its place to the facts; the button drops its icon */
+@media (max-aspect-ratio: 85/100) and (max-width: 349px) {
+  .btn.event__cal svg { display: none; }
+  .btn.event__cal { padding-inline: 0.68rem; letter-spacing: -0.025em; }
+  .event__date { padding-inline: 0.62rem; letter-spacing: -0.025em; }   /* "Sun 14 Feb 2027" and the button share 280px with air between them */
+  .ritual__tag, .rituals__tags { display: none; }
+}
+@media (max-aspect-ratio: 85/100) and (max-width: 599px) and (max-height: 620px) {
+  .event__mood { display: none; }
+  .event__title { font-size: min(97cqi / var(--wm), 14vw, 8.4vh); }
+  .ritual__te { font-size: min(13.1cqi, 6vh); }
+  .ritual__text { font-size: 1.0625rem; line-height: 1.3; }
+}
+
+/* ==========================================================================
+   One tight tile instead of two, wherever the column is narrow or the screen is short: phones, small
+   tablets on their side, short windows. The second fact becomes a single line under a dashed fold.
+   (js/ui/events.js mirrors this query to animate the tile as one piece.)
+   ========================================================================== */
+@media (max-aspect-ratio: 85/100) and (max-width: 599px), (min-aspect-ratio: 85/100) and (max-width: 1199px), (min-aspect-ratio: 85/100) and (max-width: 1339px) and (max-height: 760px), (min-aspect-ratio: 85/100) and (max-height: 640px) {
+  .event__cards { grid-template-columns: minmax(0, 1fr); gap: 0; border-radius: 1.2rem; background: var(--e-paper); box-shadow: 0.24rem 0.28rem 0 var(--e-hard); }
+  .event__card, .event__card--where { background: none; color: var(--e-ink); box-shadow: none; border-radius: 0; padding: 0.6rem 0.9rem; }
+  .event__card dt { min-height: 1.3rem; }
+  .event__card dd { margin-top: 0.15rem; }
+  .event__card--wear { border-top: 2px dashed rgba(27, 17, 64, 0.2); }
+  .event--sangeet .event__card--where, .event--reception .event__card--where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; padding-bottom: 0.3rem; }
+  .event__card--where .label { color: var(--e-label); opacity: 1; }
+  .event__card--where dt { min-height: 0; }
+  .event__card--where dd { margin-top: 0; font-weight: 700; }
+  .event__card--where dd::first-letter { text-transform: uppercase; }
+  .event:is(.event--sangeet, .event--reception) .event__venue { flex: 0 0 100%; margin-top: 0; }
+  .event__plan--row .event__slot:not(.event__slot--star), .event__plan--row .event__slot + .event__slot:not(.event__slot--star) { background: rgba(92, 10, 28, 0.09); }
+  .event__card dd.event__planned { margin-top: 0; }
+  .event__long { display: none; }
+}
+/* phones: the date row has no button on the two days with a running order, so the day chip takes its place; the plan needs no heading */
+@media (max-aspect-ratio: 85/100) and (max-width: 599px) {
+  .event:is(.event--haldi, .event--wedding) .event__meta { grid-area: meta-start / meta-start / cta-end / cta-end; }
+  
+  @container ecopy (min-width: 19rem) { .event:is(.event--haldi, .event--wedding) .event__day { display: inline-flex; min-height: 2.25rem; } }
+  .event:is(.event--haldi, .event--wedding) .event__card--where { display: block; padding-block: 0.3rem; }
+  .event:is(.event--haldi, .event--wedding) .event__card--where dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .event__card dd.event__span, .event__hint { display: none; }
+  html.anim:not(.no-webgl) .event:is(.event--haldi, .event--wedding) .event__mood, html.anim:not(.no-webgl) .event .is-extra { display: none; }
+  .event.event--wedding .event__card--where { padding-top: 0.75rem; }
+  .event__card dd.event__moment { margin-top: 0.45rem; }
+  .event__cal--slot { min-height: 2.75rem; grid-template-columns: 4.6rem minmax(0, 1fr) auto; gap: 0.5rem; }
+  .event__add { width: 2rem; height: 2rem; }
+  .event__time { font-size: 1.1875rem; }
+  .event__item { font-size: 1.0625rem; }
+}
+/* shorter phones: those two days keep the hours and the place; the dress notes are in "At a glance" */
+@media (max-aspect-ratio: 85/100) and (max-width: 599px) and (max-height: 780px) {
+  html.anim:not(.no-webgl) .event:is(.event--haldi, .event--wedding) .event__card--wear { display: none; }
+}
+
+/* narrow phones, where Sunday's hours are three rows: the dress notes make room for the island here too */
+@media (max-aspect-ratio: 85/100) and (max-width: 405px) {
+  html.anim:not(.no-webgl) .event--wedding .event__card--wear { display: none; }
+}
+
+/* lower or narrower landscape windows: the running order needs the room of the mood line */
+@media (min-aspect-ratio: 85/100) and (max-height: 860px), (min-aspect-ratio: 85/100) and (max-width: 1199px) and (max-height: 860px) {
+  html.anim:not(.no-webgl) .event:is(.event--haldi, .event--wedding) .event__mood { display: none; }
+}
+
+/* phones on their side: the hours and the place, nothing else in the tile */
+@media (min-aspect-ratio: 85/100) and (max-height: 540px) {
+  .event__cards { margin-top: var(--gap); }
+  .event .event__card--where { padding-block: 0.35rem; }
+  .event.event--wedding .event__card--where { padding-top: 0.6rem; }
+  .event:is(.event--haldi, .event--wedding) .event__card--where { display: block; }
+  .event:is(.event--haldi, .event--wedding) .event__card--where dt, .event__card dd.event__span, .event__hint, html.anim:not(.no-webgl) .event:is(.event--haldi, .event--wedding) .event__mood { display: none; }
+  .event__cal--slot { min-height: 2.5rem; }
+  .event__add { width: 1.9rem; height: 1.9rem; }
+  .event__cta { margin-top: var(--gap); }
+  .event__card dd.event__moment { margin-top: 0.35rem; font-size: 0.9375rem; line-height: 1.3; }
+}
+
+/* shorter phones (360 x 740 and the like): every pixel under the island counts */
+@media (max-aspect-ratio: 85/100) and (max-width: 599px) and (max-height: 780px) {
+  .event__pin, .event[data-subject='left'] .event__pin { padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+  .event__card, .event__card--where { padding-block: 0.5rem; }
+  .event__card dt { min-height: 1.2rem; }
+}
+
+/* ==========================================================================
+   Flow mode: no WebGL, or no scripting. Painted panels in the brief's ground colours, in normal flow.
+   ========================================================================== */
+.event--sangeet   { --paint: linear-gradient(118deg, #27105c 0%, #4a1773 42%, #c0288a 100%); --toy-top: #3a1c7a; --toy-side: #1b0b47; --toy-num: #fff6e6; --toy-num-side: #e0356a; --toy-shade: 13, 6, 40; }
+.event--haldi     { --paint: linear-gradient(242deg, #ffd95e 0%, #ffc23d 48%, #ffa82b 100%); --toy-top: #fff0c9; --toy-side: #e9552b; --toy-num: #d1341c; --toy-num-side: #7d1a0c; --toy-shade: 122, 46, 8; }
+.event--wedding   { --paint: linear-gradient(118deg, #9c0f2c 0%, #b81f2d 44%, #ff5a36 100%); --toy-top: #ffe9c2; --toy-side: #7a0c22; --toy-num: #ffc531; --toy-num-side: #b46a08; --toy-shade: 92, 10, 28; }
+.event--reception { --paint: linear-gradient(242deg, #0a3436 0%, #0c5553 46%, #12948a 100%); --toy-top: #d9f2e6; --toy-side: #0a3436; --toy-num: #e0356a; --toy-num-side: #7f1238; --toy-shade: 5, 45, 46; }
+
+:is(html:not(.anim), html.no-webgl) .event { height: auto; min-height: 100vh; min-height: 100svh; background: var(--paint); }
+:is(html:not(.anim), html.no-webgl) .event__pin {
+  position: relative; height: auto; min-height: 100vh; min-height: 100svh;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s-6) var(--gutter);
+  align-items: center; justify-items: stretch; align-content: center;
+  padding-block: calc(var(--nav-h) + 2.5rem) clamp(3rem, 8vh, 5rem);
+}
+:is(html:not(.anim), html.no-webgl) .event__pin::before { display: none; }
+:is(html:not(.anim), html.no-webgl) .event__copy { grid-area: 1 / 1; width: auto; max-width: 40rem; }
+:is(html:not(.anim), html.no-webgl) .event__toy { grid-area: 1 / 2; }
+:is(html:not(.anim), html.no-webgl) .event[data-subject='left'] .event__copy { grid-area: 1 / 2; justify-self: end; width: 100%; }
+:is(html:not(.anim), html.no-webgl) .event[data-subject='left'] .event__toy { grid-area: 1 / 1; }
+:is(html:not(.anim), html.no-webgl) .rituals { grid-area: 2 / 1 / 3 / 3; width: auto; pointer-events: auto; }
+:is(html:not(.anim), html.no-webgl) .rituals__list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr)); gap: 1rem; }
+:is(html:not(.anim), html.no-webgl) .ritual { grid-area: auto; align-self: stretch; padding: 1.25rem 1.25rem 1.5rem; border-radius: var(--radius); background: #5c0a1c; box-shadow: 0.3rem 0.34rem 0 var(--e-hard); }
+:is(html:not(.anim), html.no-webgl) .ritual__te { font-size: min(13.1cqi, 3.25rem); }
+:is(html:not(.anim), html.no-webgl) .ritual__name { font-size: clamp(1.5rem, 9.2cqi, 2.1rem); }
+:is(html:not(.anim), html.no-webgl) .ritual__text { font-size: var(--fs-body); line-height: 1.5; text-shadow: none; }
+:is(html:not(.anim), html.no-webgl) .ritual__meta { flex-direction: column; align-items: flex-start; gap: 0.5rem; }   /* cards: chip, then tag, the same in all four */
+:is(html:not(.anim), html.no-webgl) .ritual__tag { display: inline-flex; background: none; }
+
+/* the little CSS island: a rounded tile seen from the isometric angle, with the date standing on it */
+:is(html:not(.anim), html.no-webgl) .event__toy { display: block; position: relative; justify-self: center; width: min(100%, 62vh, 30rem); aspect-ratio: 1 / 0.86; }
+.event__toy::before {
+  content: ''; position: absolute; left: 14%; bottom: -6%; width: 72%; aspect-ratio: 1; border-radius: 9%;
+  background: var(--toy-top); transform: scaleY(0.577) rotate(45deg);
+  box-shadow: 0.2rem 0.2rem 0 var(--toy-side), 0.4rem 0.4rem 0 var(--toy-side), 0.6rem 0.6rem 0 var(--toy-side), 0.8rem 0.8rem 0 var(--toy-side), 1rem 1rem 0 var(--toy-side), 1.2rem 1.2rem 0 var(--toy-side), 3.2rem 3.2rem 3rem rgba(13, 6, 40, 0.28);
+}
+.event__toy b {
+  position: absolute; z-index: 1; left: 50%; bottom: 30%; translate: -50% 0;
+  font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-variant-numeric: lining-nums;
+  font-size: 10rem; font-size: clamp(7rem, 42cqi, 16rem); line-height: 0.8; letter-spacing: -0.05em; color: var(--toy-num);
+  transform: skewY(30deg) scaleX(0.866); transform-origin: 50% 100%;
+  /* 24 fine steps: under 2px each at the largest size, so the side reads as one face */
+  text-shadow:
+    0.006em -0.006em 0 var(--toy-num-side), 0.012em -0.012em 0 var(--toy-num-side), 0.018em -0.018em 0 var(--toy-num-side), 0.024em -0.024em 0 var(--toy-num-side),
+    0.03em -0.03em 0 var(--toy-num-side), 0.036em -0.036em 0 var(--toy-num-side), 0.042em -0.042em 0 var(--toy-num-side), 0.048em -0.048em 0 var(--toy-num-side),
+    0.054em -0.054em 0 var(--toy-num-side), 0.06em -0.06em 0 var(--toy-num-side), 0.066em -0.066em 0 var(--toy-num-side), 0.072em -0.072em 0 var(--toy-num-side),
+    0.078em -0.078em 0 var(--toy-num-side), 0.084em -0.084em 0 var(--toy-num-side), 0.09em -0.09em 0 var(--toy-num-side), 0.096em -0.096em 0 var(--toy-num-side),
+    0.102em -0.102em 0 var(--toy-num-side), 0.108em -0.108em 0 var(--toy-num-side), 0.114em -0.114em 0 var(--toy-num-side), 0.12em -0.12em 0 var(--toy-num-side),
+    0.126em -0.126em 0 var(--toy-num-side), 0.132em -0.132em 0 var(--toy-num-side), 0.138em -0.138em 0 var(--toy-num-side), 0.144em -0.144em 0 var(--toy-num-side);
+}
+/* where the numeral stands on its tile: a soft shadow lying on the tile's plane, falling away from the light */
+.event__toy::after {
+  content: ''; position: absolute; left: 35%; bottom: 18%; width: 46%; height: 15%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--toy-shade), 0.46) 0%, rgba(var(--toy-shade), 0.28) 42%, rgba(var(--toy-shade), 0) 100%);   /* tinted like each stop's sticker shadow, never grey */
+  transform: rotate(30deg) skewX(-30deg);
+}
+.event__toy { container-type: inline-size; }
+
+@media (max-aspect-ratio: 85/100) {
+  .event--sangeet   { --paint: linear-gradient(180deg, #c0288a 0, #5a1a7e 17rem, #27105c 27rem); }
+  .event--haldi     { --paint: linear-gradient(180deg, #ffa82b 0, #ffc23d 17rem, #ffd95e 27rem); }
+  .event--wedding   { --paint: linear-gradient(180deg, #ff5a36 0, #c2222e 17rem, #9c0f2c 27rem); }
+  .event--reception { --paint: linear-gradient(180deg, #12948a 0, #0c5553 17rem, #0a3436 27rem); }
+  :is(html:not(.anim), html.no-webgl) .event__pin, :is(html:not(.anim), html.no-webgl) .event[data-subject='left'] .event__pin { grid-template-columns: minmax(0, 1fr); align-items: start; align-content: end; row-gap: var(--s-4); padding-block: calc(var(--nav-h) + 1rem) clamp(2rem, 5vh, 3rem); }
+  :is(html:not(.anim), html.no-webgl) .event__toy, :is(html:not(.anim), html.no-webgl) .event[data-subject='left'] .event__toy { grid-area: 1 / 1; width: min(78%, 40vh, 24rem); }
+  :is(html:not(.anim), html.no-webgl) .event__copy, :is(html:not(.anim), html.no-webgl) .event[data-subject='left'] .event__copy { grid-area: 2 / 1; max-width: none; }
+  :is(html:not(.anim), html.no-webgl) .rituals { grid-area: 3 / 1; margin-top: var(--s-3); }
+}

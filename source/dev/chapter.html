@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chapter viewer (dev)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 12px/1.4 ui-monospace, Menlo, monospace; color: #fff; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #ui { position: fixed; left: 12px; bottom: 12px; right: 12px; display: flex; gap: 12px; align-items: center; background: rgba(0,0,0,.55); padding: 8px 12px; border-radius: 8px; }
+  #ui input[type=range] { flex: 1; }
+  .shot #ui { display: none; }
+  #err { position: fixed; top: 12px; left: 12px; right: 12px; color: #ff8080; white-space: pre-wrap; }
+  /* optional guide showing where the page copy will sit */
+  #guide { position: fixed; inset: 0; pointer-events: none; display: none; }
+  .guide #guide { display: block; }
+  #guide i { position: absolute; border: 1px dashed rgba(255,255,255,.5); border-radius: 6px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="guide"><i id="copybox"></i></div>
+<div id="ui">
+  <span id="label"></span>
+  <label>progress <input id="p" type="range" min="0" max="1" step="0.001" value="0.3"></label>
+  <span id="pv"></span>
+  <button id="play">pause</button>
+</div>
+<pre id="err"></pre>
+<script type="module">
+/*
+  Isolated viewer for one chapter, rendered through the real engine (same bloom, grade, veil, petals).
+
+  /dev/chapter.html?c=sangeet            chapter id (file js/chapters/<id>.js)
+      &p=0.5                             progress 0..1 across the chapter's life (0-0.12 arriving, 0.88-1 leaving)
+      &t=6                               freeze time at t seconds (omit to animate)
+      &q=2                               quality tier 0|1|2
+      &dpr=1                             lock device pixel ratio
+      &subject=right|left|center         where the subject sits on landscape screens (default right)
+      &msubject=top|center|bottom        where it sits on portrait screens (default top)
+      &overlay=0                         hide the shared petals/dust layer
+      &veil=1                            show the arrival/leaving veil as it would appear at this progress
+      &guide=1                           draw the dashed box where the page copy will sit
+      &shot=1                            hide UI, lock quality, set window.__ready when rendered (for screenshots)
+*/
+import { createFilm } from '../js/engine/film.js';
+import { detectQuality } from '../js/engine/quality.js';
+import { smoothstep, clamp } from '../js/lib/util.js';
+
+const params = new URLSearchParams(location.search);
+const id = params.get('c') || 'hero';
+const shot = params.has('shot');
+if (shot) document.body.classList.add('shot');
+if (params.has('guide')) document.body.classList.add('guide');
+const err = document.getElementById('err');
+window.addEventListener('error', (e) => { err.textContent += (e.message || e) + '\n'; window.__error = String(e.message || e); });
+window.addEventListener('unhandledrejection', (e) => { err.textContent += (e.reason && e.reason.stack || e.reason) + '\n'; window.__error = String(e.reason); });
+
+const canvas = document.getElementById('c');
+const quality = detectQuality(params);
+const mod = (await import(`../js/chapters/${id}.js`)).default;
+const t0 = performance.now();
+const film = createFilm({ canvas, quality, modules: [mod] });
+film.ensure(0);
+window.__createMs = Math.round(performance.now() - t0);
+if (params.get('overlay') === '0') film.setOverlayEnabled(false);
+window.__film = film;
+
+const HANDOFF = 0.12;
+const slider = document.getElementById('p');
+const pv = document.getElementById('pv');
+slider.value = params.get('p') ?? 0.3;
+document.getElementById('label').textContent = id;
+let playing = !params.has('t');
+let time = Number(params.get('t') || 0);
+document.getElementById('play').onclick = (e) => { playing = !playing; e.target.textContent = playing ? 'pause' : 'play'; };
+
+function layout() {
+  const w = innerWidth, h = innerHeight;
+  film.resize(w, h);
+  const portrait = w / h < 0.85;
+  const sub = params.get('subject') || 'right';
+  const msub = params.get('msubject') || 'top';
+  const x = portrait ? 0 : ({ left: -0.4, center: 0, right: 0.4 })[sub] ?? 0.4;
+  const y = portrait ? ({ top: 0.3, center: 0, bottom: -0.34 })[msub] ?? 0.3 : -0.04;
+  film.setSubject(x, y, true);
+  const box = document.getElementById('copybox');
+  if (portrait) Object.assign(box.style, { left: '6%', right: '6%', top: msub === 'bottom' ? '10%' : '54%', bottom: msub === 'bottom' ? '54%' : '9%', width: '', height: '' });
+  else Object.assign(box.style, { left: sub === 'left' ? '56%' : '7%', right: sub === 'left' ? '7%' : '56%', top: '22%', bottom: '18%' });
+}
+addEventListener('resize', layout);
+layout();
+addEventListener('pointermove', (e) => { film.stage.pointer.tx = (e.clientX / innerWidth) * 2 - 1; film.stage.pointer.ty = -((e.clientY / innerHeight) * 2 - 1); });
+
+let last = performance.now();
+let rendered = 0;
+function tick(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  const ms = now - last;
+  last = now;
+  if (playing) time += dt;
+  const progress = Number(slider.value);
+  pv.textContent = progress.toFixed(3);
+  let veil = 0, veilDir = 0;
+  if (params.has('veil')) {
+    if (progress < HANDOFF) { veil = 1 - progress / HANDOFF; veilDir = 1; }
+    if (progress > 1 - HANDOFF) { veil = (progress - (1 - HANDOFF)) / HANDOFF; veilDir = 0; }
+    veil = smoothstep(0, 1, veil);
+  }
+  const hold = clamp((progress - HANDOFF) / (1 - 2 * HANDOFF), 0, 1);
+  film.render({ index: 0, progress, hold, veil, veilDir, units: progress * 3 }, time, playing ? dt : 1 / 60, ms, 0);
+  rendered++;
+  if (rendered === 4) window.__ready = true;
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

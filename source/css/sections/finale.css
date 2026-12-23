@@ -1,0 +1,489 @@
+/* ==========================================================================
+   #finale — the night island (Arundhati), and the footer that follows it.
+
+   Two beats of copy share the sky above the giant S & T, and the scroll is their playhead
+   (js/ui/finale.js):
+     1. the star    the Telugu name on a turmeric plaque with a pair of sparkles, its romanised name, one line
+     2. the goodbye "Until February" as big as the frame allows, the names, the date and place as pills,
+                    and the closing actions as chunky buttons
+   Modes
+   - staged   (.finale.is-staged, set by the script): both beats overlap in one place and pop in and out.
+   - still    (reduced motion, the 3D frame is held): the beats follow each other down a taller section,
+              each coming to rest above the island.
+   - painted  (no WebGL, or no scripting): a painted night, both beats stacked in normal flow.
+   Arrangements while the island is there (it owns the middle and the bottom of the frame, the twin star
+   its own pocket of sky, so the copy takes what is left):
+   - phones        one centred column that ends above the mast: title, line, names, then a 2 x 2 block
+                   (date, place / copy, WhatsApp). "Back to the top" waits in the footer.
+   - tall tablets  the same column with room to breathe, three buttons in a row.
+   - 4:3 screens   centred: title, line, a name plate (date, names, place), one row of buttons.
+   - wide screens  split: the words on the left, the pills and the buttons in a column on the right
+                   (at the top on short frames; hung under the twin star on tall ones).
+   Phone first. Nothing here is hidden without the script.
+   ========================================================================== */
+
+.finale {
+  --f-side: #e0356a;                 /* extruded edge of the big type: the monogram's pink sides */
+  --f-hard: #06041c;                 /* the hard "sticker" shadow on the night */
+  --f-gap: clamp(0.45rem, calc(var(--vh) * 1.4), 0.85rem);
+  /* phones: under the bar on short screens, a little lower on tall ones; the column always ends above the mast */
+  --f-top: clamp(calc(var(--nav-h) + 0.8rem), calc(var(--vh) * 32 - 8.4rem), calc(var(--vh) * 17));
+  --f-pad: var(--gutter);
+  --f-fs: 1.0625rem;                 /* pills and buttons */
+}
+
+/* ---------- the frame ---------- */
+.finale__pin { justify-items: center; align-items: start; text-align: center; padding: var(--f-top) var(--f-pad) 1.25rem; }
+/* a soft pool of night behind the copy only: the sky, the star and the island stay clear */
+.finale__scrim {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 98% 29% at 50% calc(var(--f-top) + 7.25rem), rgba(var(--scrim), 0.68) 0%, rgba(var(--scrim), 0.52) 46%, rgba(var(--scrim), 0) 100%);
+}
+.finale__stage { position: relative; z-index: 1; width: 100%; max-width: 70rem; display: grid; justify-items: center; row-gap: clamp(2.75rem, 8vh, 5rem); }
+.finale__beat { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: 100%; }
+
+.finale__toy { display: none; }
+
+/* staged: one place, two beats */
+.finale.is-staged .finale__stage { row-gap: 0; }
+.finale.is-staged .finale__beat { grid-area: 1 / 1; pointer-events: none; }
+.finale.is-staged .finale__beat.is-live { pointer-events: auto; }
+
+/* ---------- beat 1 · the star ---------- */
+.finale__sign { position: relative; display: inline-block; font-size: min(10.2vw, calc(var(--vh) * 8.6), 4.25rem); }
+/* the Telugu name: ink on a turmeric plaque, as in the wedding's four moments (whole, never split) */
+.finale__te {
+  display: inline-block; white-space: nowrap;
+  padding: 0.2em 0.42em 0.07em; border-radius: 0.3em;
+  background: var(--turmeric); color: var(--ink);
+  font-size: 1em; font-weight: 700; line-height: 1.34;
+  box-shadow: 0.085em 0.1em 0 var(--f-hard);
+  transform: rotate(-2deg);
+}
+/* a pair of sparkles on the plaque's corner: they twinkle together */
+.finale__pair { position: absolute; right: -0.62em; top: -0.56em; width: 1.02em; height: 0.86em; pointer-events: none; filter: drop-shadow(0.05em 0.06em 0 var(--f-hard)); }
+.finale__pair > i { position: absolute; display: block; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+.finale__pair > i:first-child { left: 0; bottom: 0; width: 0.7em; height: 0.7em; background: var(--jasmine); }
+.finale__pair > i:last-child { right: 0; top: 0; width: 0.42em; height: 0.42em; background: var(--pink); }
+.finale__roman {
+  margin-top: 0.62em;
+  font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96;
+  font-size: clamp(1.6rem, 3.1vw, 2.7rem); line-height: 0.95; letter-spacing: -0.04em; color: var(--fg);
+  text-shadow: 0.02em 0.02em 0 var(--f-side), 0.04em 0.04em 0 var(--f-side), 0.06em 0.06em 0 var(--f-side), 0.09em 0.12em 0.3em rgba(var(--scrim), 0.7);
+}
+.finale__say { margin-top: var(--f-gap); max-width: 21.5em; font-weight: 600; text-wrap: balance; text-shadow: 0 0.06em 0.7em rgba(var(--scrim), 0.9), 0 0 0.3em rgba(var(--scrim), 0.7); }
+.finale__say-w { display: inline-block; }
+
+/* ---------- beat 2 · until February ---------- */
+.finale__title {
+  font-size: min(15.4vw, calc(var(--vh) * 9.8), 9rem); line-height: 0.86; white-space: nowrap; color: var(--jasmine);
+  /* a chunky extruded edge, like the monogram on the island */
+  text-shadow:
+    0.004em 0.004em 0 var(--f-side), 0.008em 0.008em 0 var(--f-side), 0.012em 0.012em 0 var(--f-side), 0.016em 0.016em 0 var(--f-side),
+    0.02em 0.02em 0 var(--f-side), 0.024em 0.024em 0 var(--f-side), 0.028em 0.028em 0 var(--f-side), 0.032em 0.032em 0 var(--f-side),
+    0.036em 0.036em 0 var(--f-side), 0.04em 0.04em 0 var(--f-side), 0.044em 0.044em 0 var(--f-side), 0.048em 0.048em 0 var(--f-side),
+    0.09em 0.12em 0.22em rgba(var(--scrim), 0.6);
+}
+/* each word grows from the edge it shares with the other, so the space between them never closes while they land */
+.finale__word { display: inline-block; padding-bottom: 0.08em; transform-origin: 0% 90%; }
+.finale__word:first-child { transform-origin: 100% 90%; margin-right: 0.07em; }
+.finale__line { margin-top: calc(var(--f-gap) * 0.7); font-weight: 600; text-wrap: balance; text-shadow: 0 0.06em 0.7em rgba(var(--scrim), 0.9), 0 0 0.3em rgba(var(--scrim), 0.7); }
+.finale__names {
+  margin-top: var(--f-gap); font-size: min(9.2vw, calc(var(--vh) * 5.6), 3.25rem); line-height: 1; white-space: nowrap; color: var(--jasmine);
+  text-shadow: 0.02em 0.02em 0 var(--f-side), 0.04em 0.04em 0 var(--f-side), 0.07em 0.1em 0.3em rgba(var(--scrim), 0.7);
+}
+.finale__name, .finale__amp { display: inline-block; }
+.finale__amp { color: var(--pink); text-shadow: 0.02em 0.02em 0 #8c1846, 0.04em 0.04em 0 #8c1846, 0.07em 0.1em 0.3em rgba(var(--scrim), 0.7); }
+
+.finale__row { position: relative; margin-top: calc(var(--f-gap) * 1.35); display: flex; flex-direction: column; align-items: center; gap: 1.25rem; max-width: 100%; }
+.finale__meta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem 0.6rem; }
+/* the date is a sticker (tilted, on a hard shadow); the place is a flat tag: neither can be mistaken for a button */
+.finale__pill {
+  display: flex; align-items: center; justify-content: center; white-space: nowrap;
+  min-height: 2.5rem; padding: 0.4rem 1.05rem; border-radius: var(--radius-pill);
+  font-size: var(--f-fs); font-weight: 800; line-height: 1.2; letter-spacing: -0.01em;
+}
+.finale__pill--date { background: var(--turmeric); color: var(--ink); box-shadow: 0.2rem 0.22rem 0 var(--f-hard); transform: rotate(-2.5deg); }
+.finale__pill--place { background: var(--violet); color: var(--jasmine); }
+.finale__roll { display: inline-block; height: 1.2em; line-height: 1.2; vertical-align: top; overflow: hidden; font-weight: inherit; margin-inline: 0.28em; }
+.finale__roll-strip { display: block; will-change: transform; }
+.finale__roll-strip > span { display: block; height: 1.2em; }
+
+/* the actions: chunky, pressable, each on its hard shadow */
+.finale__actions { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem 0.55rem; }
+.finale__btn {
+  --b: var(--jasmine); --b-fg: var(--ink);
+  min-height: 3rem; padding: 0.6rem 1.2rem 0.6rem 0.95rem; gap: 0.5rem;
+  background: var(--b); color: var(--b-fg);
+  font-size: var(--f-fs); font-weight: 800; white-space: nowrap;
+  box-shadow: 0.22rem 0.26rem 0 var(--f-hard);
+  transition: transform 0.35s var(--ease-spring), box-shadow 0.35s var(--ease-spring), background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.finale__btn svg { width: 1.28em; height: 1.28em; }
+.finale__btn--wa { --b: #5fe0a0; }
+.finale__btn--top { --b: var(--lilac); }
+.finale__wide { display: none; }      /* "Share on": where there is room for it */
+.finale__act { display: inline-flex; min-width: 0; }
+.finale__act > .finale__btn { flex: 1 1 auto; }
+@media (hover: hover) {
+  .finale__btn:hover { background: var(--turmeric); color: var(--ink); transform: translate(-0.1rem, -0.2rem) scale(1.03); box-shadow: 0.4rem 0.5rem 0 var(--f-hard); }
+}
+.finale__btn:active { transform: translate(0.14rem, 0.18rem) scale(0.98); box-shadow: 0.06rem 0.08rem 0 var(--f-hard); }
+.finale__btn:focus-visible { outline: 3px solid var(--turmeric); outline-offset: 4px; border-radius: var(--radius-pill); }
+/* "Copy the link" rolls over to "Link copied" */
+.finale__label { display: inline-grid; overflow: hidden; height: 1.3em; line-height: 1.3; text-align: left; }
+.finale__label > span { grid-area: 1 / 1; transition: transform 0.5s var(--ease-spring); }
+.finale__label > span + span { transform: translateY(130%); }
+.finale__btn.is-done { --b: var(--turmeric); }
+.finale__btn.is-done .finale__label > span { transform: translateY(-130%); }
+.finale__btn.is-done .finale__label > span + span { transform: none; }
+.finale__status:not(.sr-only) { position: absolute; z-index: 2; left: 50%; top: calc(100% + 0.6rem); translate: -50% 0; width: max-content; max-width: min(92vw, 24rem); padding: 0.5rem 0.95rem; border-radius: 1rem; background: var(--jasmine); color: var(--ink); font-size: 0.9375rem; font-weight: 700; line-height: 1.3; box-shadow: 0.2rem 0.22rem 0 var(--f-hard); }
+.finale__status:empty { display: none; }
+html:not(.js) .finale__act--copy { display: none; }      /* copying needs the script; the WhatsApp link does not */
+
+/* ---------- idle life while a beat is on stage ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  html.anim:not(.reduced) .finale.is-staged .finale__beat.is-live .finale__te { animation: finale-plaque 5.6s var(--ease-in-out) infinite alternate; }
+  html.anim:not(.reduced) .finale.is-staged .finale__beat.is-live .finale__pair > i { animation: finale-twinkle 2.6s var(--ease-in-out) infinite; }
+  html.anim:not(.reduced) .finale.is-staged .finale__beat.is-live .finale__pill--date { animation: finale-wiggle 5.2s var(--ease-in-out) infinite alternate; }
+}
+/* relative to the resting tilt, which the script has folded into each piece's transform by then */
+@keyframes finale-plaque { from { rotate: 0deg; } to { rotate: 1.3deg; } }
+@keyframes finale-wiggle { from { rotate: 0deg; } to { rotate: 2.2deg; } }
+@keyframes finale-twinkle { 0%, 100% { scale: 1; rotate: 0deg; } 50% { scale: 1.22; rotate: 14deg; } }
+
+/* ==========================================================================
+   Phones: the date, the place and the two ways to share make one 2 x 2 block as wide as the title.
+   "Back to the top" is in the footer (.foot__top), so the column ends well above the monogram.
+   ========================================================================== */
+@media (max-width: 599px) and (max-aspect-ratio: 85/100) {
+  .finale { --f-fs: clamp(0.9375rem, 4.2vw, 1.0625rem); }
+  .finale__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 0.6rem 0.5rem; width: 88vw; }
+  .finale__meta, .finale__actions { display: contents; }
+  .finale__pill { padding-inline: 0.4rem; }
+  .finale__btn { font-size: max(1rem, var(--f-fs)); padding-inline: 0.7rem 0.85rem; gap: 0.45rem; }
+  .finale:not(.is-framed) .finale__act--top { display: none; }
+  .finale.is-framed .finale__act--top, html:not(.js) .finale__act--wa { grid-column: 1 / -1; justify-self: center; }
+}
+@media (max-width: 374px) and (max-aspect-ratio: 85/100) {
+  .finale__opt { display: none; }      /* "Copy link" */
+}
+@media (max-width: 349px) and (max-aspect-ratio: 85/100) {
+  .finale { --f-pad: 0.875rem; --f-fs: 0.9375rem; }
+  .finale__row { width: 100%; gap: 0.5rem 0.4rem; }
+  .finale__pill { padding-inline: 0.2rem; }
+  .finale__roll { margin-inline: 0.22em; }
+  .finale__btn { font-size: 1rem; padding-inline: 0.6rem 0.7rem; gap: 0.4rem; }
+}
+/* shorter phones (a browser's bars take a good part of the screen): everything a touch tighter */
+@media (max-width: 599px) and (max-aspect-ratio: 85/100) and (max-height: 720px) {
+  .finale__pill { min-height: 2.375rem; }
+  .finale__btn { min-height: 2.75rem; padding-block: 0.5rem; }
+  .finale__row { row-gap: 0.5rem; }
+}
+
+/* tall tablets: the phone column with room to breathe, and all three buttons in a row */
+@media (max-aspect-ratio: 85/100) and (min-width: 600px) {
+  .finale { --f-top: calc(var(--vh) * 16); --f-gap: clamp(0.7rem, 1.6vh, 1.2rem); }
+  .finale__sign { font-size: min(8.4vw, 4.6rem); }
+  .finale__roman { font-size: clamp(2rem, 4.6vw, 2.7rem); }
+  .finale__title { font-size: min(13.4vw, 9rem); }
+  .finale__names { font-size: min(6.4vw, 3.5rem); }
+  .finale__row { gap: calc(var(--f-gap) * 1.2); }
+  .finale__actions { flex-wrap: nowrap; }
+}
+@media (max-aspect-ratio: 85/100) and (min-width: 700px) {
+  .finale__wide { display: inline; }
+}
+
+/* ==========================================================================
+   Landscape, nearly square (4:3 tablets and windows): the island takes the frame from the mast down,
+   so the copy is four tight rows: title, line, a name plate (date · names · place), the buttons
+   ========================================================================== */
+@media (min-aspect-ratio: 85/100) {
+  .finale { --f-top: calc(var(--nav-h) + clamp(0.2rem, calc(var(--vh) * 0.8), 0.75rem)); --f-gap: clamp(0.4rem, calc(var(--vh) * 1.3), 0.8rem); }
+  .finale__scrim { background: radial-gradient(ellipse 46% 40% at 50% 20%, rgba(var(--scrim), 0.64) 0%, rgba(var(--scrim), 0.48) 46%, rgba(var(--scrim), 0) 100%); }
+  /* the twin star stands on the right flank: the type stops well short of it */
+  .finale__sign { font-size: min(4.2vw, calc(var(--vh) * 7.1), 4rem); }
+  .finale__pair { right: auto; left: -0.62em; scale: -1 1; }
+  .finale__title { font-size: min(8.8vw, calc(var(--vh) * 9.8), 9rem); }
+  .finale__say, .finale__line { font-size: clamp(1.0625rem, calc(var(--vh) * 2.6), 1.375rem); }
+  .finale__line { line-height: 1.25; }
+  .finale__names { font-size: min(3.4vw, calc(var(--vh) * 4.6), 3.25rem); }
+  .finale__btn { min-height: clamp(2.75rem, calc(var(--vh) * 6), 3rem); padding-block: 0.5rem; }
+  .finale__pill { min-height: clamp(2.125rem, calc(var(--vh) * 5), 2.5rem); padding-block: 0.3rem; }
+
+  html.js:not(.no-webgl) .finale__beat--until { display: grid; grid-template-columns: auto auto auto; justify-content: center; justify-items: center; align-items: center; column-gap: clamp(0.7rem, 1.5vw, 1.25rem); }
+  html.js:not(.no-webgl) .finale__title, html.js:not(.no-webgl) .finale__line { grid-column: 1 / -1; }
+  html.js:not(.no-webgl) .finale__row, html.js:not(.no-webgl) .finale__meta { display: contents; }
+  html.js:not(.no-webgl) .finale__names { grid-column: 2; grid-row: 3; }
+  html.js:not(.no-webgl) .finale__pill { margin-top: var(--f-gap); grid-row: 3; }
+  html.js:not(.no-webgl) .finale__pill--date { grid-column: 1; }
+  html.js:not(.no-webgl) .finale__pill--place { grid-column: 3; }
+  html.js:not(.no-webgl) .finale__actions { grid-column: 1 / -1; grid-row: 4; margin-top: calc(var(--f-gap) * 1.6); flex-wrap: nowrap; }
+}
+/* the shortest of them: one more notch */
+@media (min-aspect-ratio: 85/100) and (max-height: 740px) {
+  .finale { --f-top: calc(var(--nav-h) + 0.2rem); --f-gap: clamp(0.3rem, calc(var(--vh) * 1), 0.6rem); }
+  .finale__title { font-size: min(8.8vw, calc(var(--vh) * 8.4)); }
+}
+
+/* ==========================================================================
+   Wide screens: the island fills the height, so the copy takes the sky on either side of it:
+   the words on the left, the pills and the buttons in a column on the right
+   (only while the island is there: the painted fallback keeps the centred arrangement)
+   ========================================================================== */
+@media (min-aspect-ratio: 16/10) and (max-height: 719px), (min-aspect-ratio: 3/2) and (min-height: 720px) {
+  html.js:not(.no-webgl) .finale__pin { justify-items: stretch; text-align: left; }
+  html.js:not(.no-webgl) .finale__stage { max-width: none; justify-items: stretch; }
+  html.js:not(.no-webgl) .finale__beat { align-items: flex-start; }
+  html.js:not(.no-webgl) .finale__beat--star { max-width: var(--f-col); }
+  html.js:not(.no-webgl) .finale__pair { left: auto; right: -0.62em; scale: none; }
+  html.js:not(.no-webgl) .finale__say { max-width: none; line-height: 1.32; }
+  /* the fourth row takes whatever the right-hand column needs beyond the words, so the words keep their own rhythm */
+  html.js:not(.no-webgl) .finale__beat--until { display: grid; grid-template-columns: minmax(0, var(--f-col)) minmax(0, 1fr) auto; grid-template-rows: auto auto auto 1fr; justify-content: stretch; justify-items: start; align-items: start; column-gap: 0; }
+  html.js:not(.no-webgl) .finale__title { grid-column: 1; grid-row: 1; white-space: normal; }
+  html.js:not(.no-webgl) .finale__word { display: block; width: max-content; margin-right: 0; transform-origin: 0% 90%; }
+  html.js:not(.no-webgl) .finale__line { grid-column: 1; grid-row: 2; max-width: var(--f-col); line-height: 1.3; }
+  html.js:not(.no-webgl) .finale__names { grid-column: 1; grid-row: 3; }
+  html.js:not(.no-webgl) .finale__row { display: flex; grid-column: 3; grid-row: 1 / span 4; flex-direction: column; align-items: flex-end; gap: clamp(0.5rem, 2vh, 0.9rem); }
+  html.js:not(.no-webgl) .finale__meta { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: flex-end; gap: 0.45rem; }
+  html.js:not(.no-webgl) .finale__pill { margin-top: 0; }
+  html.js:not(.no-webgl) .finale__pill--date { transform-origin: 100% 50%; }
+  html.js:not(.no-webgl) .finale__actions { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0.5rem; margin-top: 0; }
+  html.js:not(.no-webgl) .finale__status:not(.sr-only) { left: auto; right: 0; translate: none; }
+  /* still: the pools of night follow the copy to the two sides, and leave the island in the middle alone */
+  html.reduced:not(.no-webgl) .finale__beat--star::before { inset: -2.5rem -4rem -3rem calc(-1 * var(--f-pad)); }
+  html.reduced:not(.no-webgl) .finale__beat--until::before {
+    inset: -8rem calc(-1 * var(--f-pad)) -6rem;
+    background:
+      radial-gradient(ellipse 37% 42% at 13% var(--f-pool-l, 52%), rgba(var(--scrim), 0.8) 0%, rgba(var(--scrim), 0.56) 50%, rgba(var(--scrim), 0) 100%),
+      radial-gradient(ellipse 21% 32% at 96% var(--f-pool-r, 48%), rgba(var(--scrim), 0.62) 0%, rgba(var(--scrim), 0.42) 50%, rgba(var(--scrim), 0) 100%);
+  }
+}
+/* wide and short (laptops, phones on their side): the column sits in the top right corner, the island a touch right of centre */
+@media (min-aspect-ratio: 16/10) and (max-height: 719px) {
+  html.js:not(.no-webgl) .finale { --f-top: calc(var(--nav-h) + clamp(0.2rem, 1.6vh, 1rem)); --f-gap: clamp(0.4rem, 1.7vh, 0.9rem); --f-col: min(31vw, 30rem); --f-fs: clamp(1.0625rem, 0.6vw + 0.5rem, 1.25rem); }
+  html.js:not(.no-webgl) .finale__scrim { background: linear-gradient(90deg, rgba(var(--scrim), 0.8) 0%, rgba(var(--scrim), 0.62) 22%, rgba(var(--scrim), 0) 38%, rgba(var(--scrim), 0) 68%, rgba(var(--scrim), 0.5) 86%, rgba(var(--scrim), 0.66) 100%); }
+  html.js:not(.no-webgl) .finale__sign { font-size: min(3.65vw, 9.4vh, 3.5rem); }
+  html.js:not(.no-webgl) .finale__roman { font-size: clamp(1.35rem, 2.7vw, 2.4rem); }
+  html.js:not(.no-webgl) .finale__say, html.js:not(.no-webgl) .finale__line { font-size: clamp(1.0625rem, 1.5vw, 1.375rem); }
+  html.js:not(.no-webgl) .finale__title { font-size: min(8.3vw, 19.5vh, 8rem); }
+  html.js:not(.no-webgl) .finale__names { font-size: min(3.3vw, 6.4vh, 3rem); }
+  html.js:not(.no-webgl) .finale__row { margin-top: 0.15rem; }
+}
+@media (min-aspect-ratio: 16/10) and (max-height: 719px) and (min-width: 900px) {
+  html.js:not(.no-webgl) .finale__wide { display: inline; }      /* "Share on": only where the column stays well clear of the island's mast */
+}
+/* ...on the smaller of them the river's lamp posts run right under the words: the line folds in two inside the
+   title's width, and the small romanised name gets a crisp two-step edge instead of a soft one */
+@media (min-aspect-ratio: 16/10) and (max-height: 719px) and (max-width: 1099px) {
+  html.js:not(.no-webgl) .finale__line { max-width: 12.5em; }
+  html.js:not(.no-webgl) .finale__roman { text-shadow: 1px 1px 0 var(--f-side), 2px 2px 0 var(--f-side); }
+}
+@media (min-aspect-ratio: 16/10) and (max-height: 480px) {
+  html.js:not(.no-webgl) .finale { --f-top: calc(var(--nav-h) + 0.15rem); --f-fs: 1rem; }
+  html.js:not(.no-webgl) .finale__pill { min-height: 2.1rem; padding: 0.3rem 0.85rem; font-size: 0.9375rem; }
+  html.js:not(.no-webgl) .finale__btn { min-height: 2.75rem; padding: 0.45rem 1rem 0.45rem 0.8rem; }
+  html.js:not(.no-webgl) .finale__actions { gap: 0.4rem; }
+}
+/* ...and the narrower of those (under 800px): the island's right-hand mast stands where a column of five would end,
+   and the twin star just left of where it would begin. So the column is as slim as its pills: the two share
+   buttons keep their own width, and "Back to the top" moves to the footer (.foot__top) */
+@media (min-aspect-ratio: 16/10) and (max-height: 480px) and (max-width: 799px) {
+  html.js:not(.no-webgl) .finale__row { gap: 0.45rem; }
+  html.js:not(.no-webgl) .finale__meta { gap: 0.3rem; }
+  html.js:not(.no-webgl) .finale__pill { padding-inline: 0.7rem; }
+  html.js:not(.no-webgl) .finale__actions { align-items: flex-end; }
+  html.js:not(.no-webgl) .finale__wide { display: none; }
+  html.js:not(.no-webgl) .finale:not(.is-framed) .finale__act--top { display: none; }
+}
+/* wide and tall (desktops): the island stands in the middle and the twin star in the top right corner;
+   the column hangs under the star, and everything grows with the screen */
+@media (min-aspect-ratio: 3/2) and (min-height: 720px) {
+  html.js:not(.no-webgl) .finale {
+    --f-top: calc(var(--nav-h) + clamp(0.4rem, 1.4vh, 1.25rem)); --f-gap: clamp(0.5rem, 1.5vh, 1.1rem); --f-col: 31vw;
+    --f-hang: 30vh;                  /* where the column starts: just under the twin star */
+    --f-pool-l: 42%; --f-pool-r: 65%;
+    --f-fs: clamp(1rem, 0.72vw + 0.4rem, 1.75rem);
+  }
+  html.js:not(.no-webgl) .finale__scrim {
+    background:
+      radial-gradient(ellipse 52% 58% at 9% 20%, rgba(var(--scrim), 0.82) 0%, rgba(var(--scrim), 0.6) 46%, rgba(var(--scrim), 0) 100%),
+      radial-gradient(ellipse 24% 36% at 95% 46%, rgba(var(--scrim), 0.6) 0%, rgba(var(--scrim), 0.4) 50%, rgba(var(--scrim), 0) 100%);
+  }
+  html.js:not(.no-webgl) .finale__sign { font-size: min(3.65vw, 8.6vh); }
+  html.js:not(.no-webgl) .finale__roman { font-size: clamp(1.6rem, 2.7vw, 4.5rem); }
+  html.js:not(.no-webgl) .finale__say, html.js:not(.no-webgl) .finale__line { font-size: clamp(1.125rem, 1.5vw, 2.25rem); }
+  html.js:not(.no-webgl) .finale__title { font-size: min(8.3vw, 19.5vh); }
+  html.js:not(.no-webgl) .finale__names { font-size: min(3.3vw, 6.4vh); }
+  html.js:not(.no-webgl) .finale__row { margin-top: calc(var(--f-hang) - var(--f-top)); gap: clamp(0.7rem, 1.8vh, 1.25rem); }
+  html.js:not(.no-webgl) .finale__pill { min-height: 2.45em; padding: 0.35em 1em; }
+  html.js:not(.no-webgl) .finale__btn { min-height: max(2.75rem, 2.8em); padding: 0.5em 1.15em 0.5em 0.9em; }
+  html.js:not(.no-webgl) .finale__actions { gap: clamp(0.45rem, 1vh, 0.7rem); }
+}
+@media (min-aspect-ratio: 3/2) and (min-height: 720px) and (min-width: 1280px) {
+  html.js:not(.no-webgl) .finale__wide { display: inline; }
+}
+
+/* ==========================================================================
+   still (reduced motion with the 3D frame held) and painted (no WebGL, no scripting): normal flow
+   ========================================================================== */
+:is(html:not(.js), html.no-webgl, html.reduced) .finale { height: auto; min-height: 100vh; }
+:is(html:not(.js), html.no-webgl, html.reduced) .finale__pin { position: relative; height: auto; min-height: 100vh; min-height: calc(100 * var(--vh)); overflow: visible; }
+:is(html:not(.js), html.no-webgl, html.reduced) .finale__scrim { display: none; }
+/* each beat carries its own pool of night */
+:is(html:not(.js), html.no-webgl, html.reduced) .finale__beat::before {
+  content: ''; position: absolute; z-index: -1; inset: -3.5rem -50vw; pointer-events: none;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(var(--scrim), 0.74) 0%, rgba(var(--scrim), 0.55) 50%, rgba(var(--scrim), 0) 100%);
+}
+/* still: the star first; the goodbye then rises and stays in the top of the frame, above the island */
+html.reduced:not(.no-webgl) .finale__stage { display: block; }
+html.reduced:not(.no-webgl) .finale__stage::after { content: ''; display: block; height: 58vh; }      /* the room the goodbye stays for */
+html.reduced:not(.no-webgl) .finale__beat--star { margin-bottom: 62vh; }
+html.reduced:not(.no-webgl) .finale__beat--until { position: sticky; top: var(--f-top); }
+/* painted: a night sky with a few stars, both beats together */
+:is(html:not(.js), html.no-webgl) .finale {
+  background:
+    radial-gradient(circle at 12% 14%, #fff6e6 0 1.5px, rgba(255, 246, 230, 0) 2.5px),
+    radial-gradient(circle at 84% 9%, #fff6e6 0 2px, rgba(255, 246, 230, 0) 3px),
+    radial-gradient(circle at 68% 24%, #ffc2d4 0 1.5px, rgba(255, 194, 212, 0) 2.5px),
+    radial-gradient(circle at 27% 31%, #b79cff 0 1.5px, rgba(183, 156, 255, 0) 2.5px),
+    radial-gradient(circle at 93% 43%, #fff6e6 0 1.5px, rgba(255, 246, 230, 0) 2.5px),
+    radial-gradient(circle at 6% 55%, #ffc2d4 0 2px, rgba(255, 194, 212, 0) 3px),
+    radial-gradient(circle at 78% 66%, #b79cff 0 1.5px, rgba(183, 156, 255, 0) 2.5px),
+    radial-gradient(circle at 19% 78%, #fff6e6 0 1.5px, rgba(255, 246, 230, 0) 2.5px),
+    radial-gradient(circle at 58% 88%, #fff6e6 0 2px, rgba(255, 246, 230, 0) 3px),
+    radial-gradient(ellipse 90% 60% at 50% 108%, #6a35d8 0%, rgba(106, 53, 216, 0) 70%),
+    linear-gradient(180deg, #0b082c 0%, #1d0f55 52%, #3d1e80 100%);
+}
+:is(html:not(.js), html.no-webgl) .finale__pin { align-content: center; padding-block: calc(var(--nav-h) + clamp(2rem, 7vh, 4rem)) clamp(5rem, 13vh, 8rem); }
+:is(html:not(.js), html.no-webgl) .finale__beat::before { display: none; }
+:is(html:not(.js), html.no-webgl) .finale__stage { row-gap: clamp(1.75rem, 5vh, 3rem); }
+@media (min-aspect-ratio: 85/100) {      /* no island to keep clear of: the type need not shrink with the frame's height */
+  :is(html:not(.js), html.no-webgl) .finale { --f-gap: clamp(0.6rem, 1.5vh, 0.9rem); --f-fs: clamp(1.0625rem, 0.5vw + 0.6rem, 1.25rem); }
+  :is(html:not(.js), html.no-webgl) .finale__sign { font-size: min(4.2vw, 4rem); }
+  :is(html:not(.js), html.no-webgl) .finale__title { font-size: min(7.6vw, 8.5rem); }
+  :is(html:not(.js), html.no-webgl) .finale__names { font-size: min(3.4vw, 3.25rem); }
+  :is(html:not(.js), html.no-webgl) .finale__say, :is(html:not(.js), html.no-webgl) .finale__line { font-size: var(--fs-lead); }
+  :is(html:not(.js), html.no-webgl) .finale__btn { min-height: 3rem; }
+  :is(html:not(.js), html.no-webgl) .finale__pill { min-height: 2.5rem; }
+}
+/* the painted island between the two beats: a night tile on a pink edge, the monogram, two lamps side by side */
+:is(html:not(.js), html.no-webgl) .finale__toy { display: block; position: relative; width: min(72vw, 46vh, 20rem); aspect-ratio: 1 / 0.8; margin-top: -2.5rem; container-type: inline-size; }
+@media (min-width: 900px) { :is(html:not(.js), html.no-webgl) .finale__toy { width: min(72vw, 46vh, 26rem); } }
+.finale__isle {
+  position: absolute; left: 50%; top: 60%; width: 62%; aspect-ratio: 1; margin: -31% 0 0 -31%; border-radius: 15%;
+  background: #2a167a; transform: scaleY(0.577) rotate(45deg);
+  box-shadow: 0.2rem 0.2rem 0 var(--rani), 0.4rem 0.4rem 0 var(--rani), 0.6rem 0.6rem 0 var(--rani), 0.8rem 0.8rem 0 var(--rani), 1rem 1rem 0 var(--rani), 3rem 3rem 2.6rem rgba(5, 3, 22, 0.55);
+}
+.finale__mono {
+  position: absolute; left: 0; right: 0; top: 23%; text-align: center;
+  font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: 8rem; line-height: 0.86; letter-spacing: -0.05em; color: var(--jasmine);
+  /* sixteen fine steps: a smooth pink side at any pixel density */
+  text-shadow:
+    0.006em -0.006em 0 var(--pink), 0.012em -0.012em 0 var(--pink), 0.018em -0.018em 0 var(--pink), 0.024em -0.024em 0 var(--pink),
+    0.03em -0.03em 0 var(--pink), 0.036em -0.036em 0 var(--pink), 0.042em -0.042em 0 var(--pink), 0.048em -0.048em 0 var(--pink),
+    0.054em -0.054em 0 var(--pink), 0.06em -0.06em 0 var(--pink), 0.066em -0.066em 0 var(--pink), 0.072em -0.072em 0 var(--pink),
+    0.078em -0.078em 0 var(--pink), 0.084em -0.084em 0 var(--pink), 0.09em -0.09em 0 var(--pink), 0.096em -0.096em 0 var(--pink);
+}
+@supports (width: 1cqi) { .finale__mono { font-size: 37cqi; } }
+.finale__mono span {
+  font-size: 0.66em; color: var(--pink);
+  text-shadow: 0.01em -0.01em 0 var(--rani), 0.02em -0.02em 0 var(--rani), 0.03em -0.03em 0 var(--rani), 0.04em -0.04em 0 var(--rani), 0.05em -0.05em 0 var(--rani), 0.06em -0.06em 0 var(--rani), 0.07em -0.07em 0 var(--rani), 0.08em -0.08em 0 var(--rani);
+}
+/* each lamp: a brass bowl, a teardrop flame and its glow (a bowl, not a dot: two dots under the letters read as eyes) */
+.finale__lamp {
+  position: absolute; left: 36.5%; top: 75.5%; width: 10%; aspect-ratio: 2 / 1;
+  border-radius: 12% 12% 50% 50% / 20% 20% 100% 100%;
+  background: linear-gradient(180deg, #ffd766 0%, #f2a51e 55%, #b56a10 100%);
+  box-shadow: 0 0.16rem 0 #7a3f0c;
+}
+.finale__lamp + .finale__lamp { left: 53.5%; }
+.finale__lamp::before {
+  content: ''; position: absolute; left: 50%; bottom: 82%; width: 40%; aspect-ratio: 1 / 1.55; translate: -50% 0;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(ellipse 60% 55% at 50% 68%, #fffbe6 0%, #ffe08a 45%, #ffa02e 100%);
+}
+.finale__lamp::after {
+  content: ''; position: absolute; z-index: -1; left: 50%; bottom: 40%; width: 260%; aspect-ratio: 1; translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 190, 92, 0.6) 0%, rgba(255, 172, 74, 0.26) 38%, rgba(255, 172, 74, 0) 70%);
+}
+
+/* ==========================================================================
+   The footer: a slim indigo tab that slides up over the night. It is kept as low as it can be,
+   because the two lamps at the front of the island stand right behind it.
+   ========================================================================== */
+.foot {
+  --foot-r: clamp(1.25rem, 4vw, 2.25rem);
+  position: relative; z-index: 2; margin-top: calc(-1 * var(--foot-r));
+  border-radius: var(--foot-r) var(--foot-r) 0 0;
+  background: var(--indigo); color: var(--jasmine);
+}
+/* phones: the mark, "top" and the switch on one line, the note on two lines under them */
+.foot__in { width: 100%; max-width: var(--maxw); margin-inline: auto; padding: 0.6rem var(--gutter) 0.7rem; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.5rem; }
+.foot__mark { display: inline-flex; align-items: baseline; gap: 0.06em; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 60; font-size: 1.75rem; line-height: 1; letter-spacing: -0.04em; color: var(--jasmine); }
+.foot__mark .amp { color: var(--pink); font-size: 0.82em; }
+.foot__note { grid-column: 1 / -1; font-size: 0.9375rem; line-height: 1.3; color: rgba(255, 246, 230, 0.86); text-wrap: balance; }
+.foot__note b { font-weight: 700; color: var(--jasmine); }
+.foot__top, .foot__motion {
+  display: inline-flex; align-items: center; min-height: 2.75rem; border-radius: var(--radius-pill);
+  font-size: 1rem; font-weight: 700; line-height: 1; letter-spacing: -0.01em; white-space: nowrap;
+  transition: background-color var(--dur-1) var(--ease-out), transform 0.35s var(--ease-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+/* "Back to the top": only where the frame above has no room for it */
+.foot__top { display: none; justify-self: end; justify-content: center; gap: 0.3rem; min-width: 2.75rem; padding: 0 0.95rem 0 0.7rem; background: var(--lilac); color: var(--ink); font-weight: 800; }
+.foot__top svg { width: 1.25rem; height: 1.25rem; flex: none; }
+.foot__motion { justify-self: end; gap: 0.6rem; padding: 0.4rem 0.45rem 0.4rem 1rem; background: rgba(255, 246, 230, 0.12); color: var(--jasmine); }
+@media (hover: hover) {
+  .foot__motion:hover { background: rgba(255, 246, 230, 0.2); transform: translateY(-2px); }
+  .foot__top:hover { background: var(--turmeric); transform: translateY(-2px); }
+}
+.foot__motion:active, .foot__top:active { transform: scale(0.96); }
+.foot__motion:focus-visible, .foot__top:focus-visible { outline: 3px solid var(--turmeric); outline-offset: 3px; border-radius: var(--radius-pill); }
+.foot__switch { position: relative; display: block; width: 2.9rem; height: 1.75rem; border-radius: 99px; background: rgba(255, 246, 230, 0.26); transition: background-color var(--dur-1) var(--ease-out); }
+.foot__switch::after { content: ''; position: absolute; left: 0.22rem; top: 0.22rem; width: 1.31rem; height: 1.31rem; border-radius: 50%; background: var(--jasmine); transition: transform 0.45s var(--ease-spring), background-color var(--dur-1) var(--ease-out); }
+.foot__motion[aria-pressed='true'] .foot__switch { background: var(--turmeric); }
+.foot__motion[aria-pressed='true'] .foot__switch::after { transform: translateX(1.15rem); background: var(--ink); }
+html:not(.js) .foot__motion { display: none; }      /* it needs the script */
+@media (max-width: 599px) and (max-aspect-ratio: 85/100) {
+  .foot:not(.is-framed) .foot__top { display: inline-flex; grid-column: 2; }
+}
+@media (max-width: 379px) {      /* an arrow alone where the words would not fit beside the switch */
+  .foot__top { padding: 0; }
+  .foot__top-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 349px) {
+  .foot__in { padding-inline: 0.875rem; column-gap: 0.4rem; }
+  .foot__mark { font-size: 1.6rem; }
+  .foot__motion { gap: 0.45rem; padding-left: 0.8rem; }
+}
+/* room for one line: mark, note, switch */
+@media (min-width: 760px) {
+  .foot__in { column-gap: clamp(1.25rem, 3vw, 2.5rem); padding-block: 0.6rem; }
+  .foot__mark { grid-column: 1; grid-row: 1; font-size: 2rem; }
+  .foot__note { grid-column: 2; grid-row: 1; font-size: 1rem; line-height: 1.35; }
+  .foot__motion { grid-column: 3; grid-row: 1; }
+}
+/* phones on their side: one 48px line, whatever the width */
+@media (min-aspect-ratio: 16/10) and (max-height: 480px) {
+  .foot { --foot-r: 1.25rem; }
+  .foot__in { column-gap: 1rem; padding-block: 0.125rem; }
+  .foot__mark { grid-column: 1; grid-row: 1; font-size: 1.6rem; }
+  .foot__note { grid-column: 2; grid-row: 1; font-size: 0.9375rem; line-height: 1.3; text-wrap: balance; }
+  .foot__motion { grid-column: 3; grid-row: 1; }
+}
+/* ...the narrower ones: "top" joins the line (the frame above has no room for it) and the mark makes way */
+@media (min-aspect-ratio: 16/10) and (max-height: 480px) and (max-width: 799px) {
+  .foot__in { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 0.6rem; }
+  .foot__mark { display: none; }
+  .foot__note { grid-column: 1; }
+  .foot:not(.is-framed) .foot__top { display: inline-flex; grid-column: 2; grid-row: 1; padding: 0; }
+  .foot__top-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* very large screens */
+@media (min-width: 1800px) {
+  .foot__note { font-size: 1.125rem; }
+  .foot__motion { font-size: 1.0625rem; }
+}

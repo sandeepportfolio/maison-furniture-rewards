@@ -1,0 +1,29 @@
+# Notes left for the admin by the people who rewrote the content (23 Dec 2026)
+
+- admin/js/lib/model.js: if someone edits the city, it writes 'in <city>.' into #invitation .inv-say__keep, which now holds only 'Vijayawada.'. The template should become '<city>.'
+
+- admin/js/lib/model.js: if someone edits the countdown, the note becomes 'Counted to <time> on 15 February, India time.'. For times after midnight it should say 'in the night of 14 February'. The default note is now 'Counted in India time.'
+
+- admin/js/lib/model.js and admin/js/ui/areas.js: visible labels still say 'The four days'. The new schedule rows (.day__plan, .day__hour) and the venue card (.inv-venue) are not tied to the admin's event time and venue fields, so editing those fields will not change them.
+
+- admin/js/lib/model.js: there is no separate reception card now. '.gday--reception' is the reception row (li.gev) inside the Sunday card, so hiding the event should still work, but its lookups for .gday__name, .gday__line, .gday__dow, .gday__month, .gday__date, .gday__num and .fabric will find nothing. The row's name is in .gev__name, its time in .gev__time and its note in .gev__note.
+
+- admin/js/lib/model.js: a day card now holds several .gday__cal links. The admin rewrites the first one's href and the spoken label of all of them. On Sunday the first is the Kalyanothsavam; the wedding link is '.gev--muhurtham .gday__cal' and the reception link is '.gday--reception .gday__cal'. Until this changes, editing a date, time or name in the admin can put wrong data on these links.
+
+- admin/js/lib/model.js: the calendar links are now timed, with no matching start or end fields in the admin. An edit to a date, name or place could turn a timed entry into an all-day one, so the printed times should become the admin's defaults.
+
+- admin/js/lib/model.js and tools/admin-test.cjs: '.gsave__tiles' has three tiles, so nth-child(4) is gone, and the labels that say 'Save all four days' should say three. The place defaults read from .glance__all's location now get the full venue address, so 'region' will come out empty.
+
+- Admin (admin/js/lib/model.js): each .event__cal, .event__card--where dd and .event__long lookup takes the first match. On #haldi and #wedding that is the first event of the day (Haldi, Kalyanothsavam), so editing 'Haldi' or 'The Wedding' would rewrite only that calendar link. The schedule rows (.event__slot, .event__time, .event__item, .event__note) and the venue link (.event__map) are not modelled at all.
+
+- Admin: the first dd in the #wedding 'Where and when' card now holds the schedule list, with the muhurtham sentence in the second (.event__moment). On #haldi the 'from 9:00 am' text (.event__span) is hidden on phones, so an admin edit to it would not show there.
+
+- Admin tests (admin/js/lib/model.browser.mjs) contain the old Sangeet, 15 Feb and 'will arrive with your invitation' values and need updating.
+
+- [broken] admin/js/lib/model.js (admin/js/lib/model.browser.mjs: 5 passed, 17 failed): Guests do not see this today, but an edit in the admin could write wrong facts. MISSING selectors: #glance .gday--reception .gday__name, .gday__line, .gday__dow, .gday__month b, .gday__month .nums, .gday__date time, .gday__date time .sr-only, .gday__num and .fabric span; #glance .gsave__tiles i:nth-child(4); #nav .nav__strip b. DRIFTED (found, but the admin would write something else): #sangeet, #haldi, #wedding and #reception .event__cal (href and .sr-only); #reception .event__word; #glance .gday--sangeet, --haldi, --wedding and --reception .gday__cal (href and .sr-only); #rail .rail__tip for sangeet, haldi and reception; #menu .menu__name for sangeet, haldi and reception; the reception's time.menu__date and .menu__mon; #invitation .day--sangeet, --haldi and --reception .day__name; both .inv-marquee bands; .inv-say__keep; #countdown .countdown__how. The model reads the reception's name as empty. It would turn the timed calendar links into all-day entries (dates=20270214/20270215) and write 'Counted to 2:01 am on 15 February, India time.' Lines 41-42 still hold 'The venue will be shared / will arrive with your invitation' and 'Timings will arrive with your invitation'. FIX: The admin owner should: read the reception name from #reception .event__title; map every slot link (.event__slot, .gev) separately, instead of the first .event__cal or .gday__cal; default times and venue to the CONTENT.md values so links stay timed; write '2:01 am, in the night of Sunday 14 February' for after-midnight targets; replace lines 41-42; and update the expectations in model.browser.mjs and tools/admin-test.cjs. Until then, nobody should edit event or date fields in the admin.
+
+- [minor] admin/js/ui/areas.js:40, 44, 93 and 118; js/content/edit.js:10 (admin screens only): The family will still see the old labels: 'Sangeet', 'Haldi', 'The four days', and 'Leave the times empty until they are fixed. Until then the page says they will arrive with the invitation.' FIX: Rename them to 'Meet & Greet', 'Haldi, Mehendi & Sangeeth' and 'The three days', and drop the 'will arrive' help text.
+
+- Admin owner (admin/js/lib/model.js, admin/js/lib/model.browser.mjs, tools/admin-test.cjs): apply finding 9. Read the reception name from #reception .event__title, map each .event__slot and .gev calendar link separately, default to the CONTENT.md times and venue so links stay timed, use '2:01 am, in the night of Sunday 14 February' for after-midnight targets, and replace the 'will be shared / will arrive' text. The Sunday glance card now has two .gday__tip lines, like Saturday's. Until this is done, nobody should edit event or date fields in the admin.
+
+- Admin screens (admin/js/ui/areas.js lines 40, 44, 93, 118 and js/content/edit.js line 10): rename to 'Meet & Greet', 'Haldi, Mehendi & Sangeeth' and 'The three days', and drop the 'will arrive with the invitation' help text.

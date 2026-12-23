@@ -1,0 +1,438 @@
+/* ==========================================================================
+   Site chrome — a floating bar of sticker pills, the island rail (progress) and the full-screen menu.
+   Cream pills (indigo on light grounds) are things you can press; violet pills are little displays.
+   Every item carries its own solid ground, so it reads on any island, veil or page colour beneath it.
+   ========================================================================== */
+
+/* ---------- the little isometric slab (one island seen from the world's camera) ---------- */
+.tile {
+  display: block; width: var(--s, 0.75rem); height: var(--s, 0.75rem); border-radius: 24%;
+  background: var(--c);
+  box-shadow: 1px 1px 0 var(--d), 2px 2px 0 var(--d), 3px 3px 0 var(--d), 4px 4px 0 var(--d);
+  transform: translateY(var(--hop, 0px)) rotateX(54.7deg) rotateZ(45deg) scale(var(--k, 1));
+  transition: transform 0.5s var(--ease-spring);
+}
+
+/* ---------- the bar ---------- */
+.nav {
+  position: fixed; z-index: 60; left: 0; right: 0; top: 0; height: var(--nav-h);
+  padding-inline: max(var(--gutter), env(safe-area-inset-left)) calc(max(var(--gutter), env(safe-area-inset-right)) + var(--sbw-open, 0px));
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+  pointer-events: none;
+  --chip: var(--jasmine); --chip-ink: var(--ink); --chip-amp: var(--rani);
+  --deck: var(--violet);
+}
+/* js reads the ground beneath the bar and flips the pressable pills to indigo on cream and turmeric */
+.nav[data-tone='light'] { --chip: var(--ink); --chip-ink: var(--jasmine); --chip-amp: var(--pink); }
+/* ...and gives the display pills a ground that is never the page's: violet on the deep and the light grounds,
+   indigo on the mid-toned ones (kumkum, magenta, teal), where violet would sink in */
+.nav[data-deck='mid'] { --deck: var(--indigo); }
+
+.nav__chip {
+  pointer-events: auto; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+  height: 2.75rem; padding-inline: 1.1rem; margin: 0;
+  border-radius: var(--radius-pill);
+  background: var(--chip); color: var(--chip-ink);
+  font-family: var(--font-text); font-size: 0.9375rem; font-weight: 700; line-height: 1; letter-spacing: -0.01em; white-space: nowrap;
+  box-shadow: 0 0.55rem 1.3rem -0.45rem rgba(13, 6, 40, 0.55);
+  -webkit-tap-highlight-color: transparent;   /* the tone flips in one go: a pill and its label must never be caught mid-fade in the same colour */
+}
+/* a display's label is cream on either ground, so its ground may glide from one to the other */
+.nav__chip--display { background: var(--deck); color: var(--jasmine); box-shadow: inset 0 0 0 1.5px rgba(255, 246, 230, 0.22), 0 0.55rem 1.3rem -0.45rem rgba(13, 6, 40, 0.55); transition: background-color 0.45s var(--ease-out); }
+a.nav__chip:focus-visible, button.nav__chip:focus-visible { outline: 3px solid var(--chip); outline-offset: 3px; border-radius: var(--radius-pill); }
+/* hover / press: only once the arrival animation has let go of the transform (.is-live is set by js) */
+.is-live > .nav__chip { transition: transform 0.4s var(--ease-spring); }
+.is-live > .nav__chip--display { transition: transform 0.4s var(--ease-spring), background-color 0.45s var(--ease-out); }
+@media (hover: hover) {
+  a.nav__chip:hover, button.nav__chip:hover { transform: translateY(-2px) scale(1.04); }
+  .nav__mark:hover .nav__amp { transform: rotate(360deg) scale(1.12); }
+  .nav__toggle:hover .nav__burger { transform: rotate(90deg); }
+}
+a.nav__chip:active, button.nav__chip:active { transform: scale(0.95); }
+
+.nav__mark { order: 1; gap: 0.07em; padding-inline: 1rem; font-family: var(--font-display); font-variation-settings: 'opsz' 96; font-size: 1.375rem; font-weight: 800; letter-spacing: -0.04em; }
+.nav__amp { display: inline-block; color: var(--chip-amp); transition: transform 0.7s var(--ease-spring); }
+
+.nav__date { order: 2; display: none; gap: 0.32rem; padding-inline: 0.95rem 1.1rem; letter-spacing: 0.02em; }
+.nav__dot { flex: none; width: 0.5rem; height: 0.5rem; margin-right: 0.2rem; border-radius: 50%; background: var(--here, var(--pink)); transition: background-color 0.5s var(--ease-out); }
+.nav__sep { font-style: normal; opacity: 0.5; }
+.nav__day { display: inline-flex; align-items: center; }
+.nav__roll { display: block; height: 1em; overflow: hidden; }
+.nav__strip { display: block; transform: translateY(-66.6667%); transition: transform 0.7s var(--ease-spring); }   /* 2 3 [4] */
+.nav__strip b { display: block; height: 1em; font-weight: inherit; }
+
+.nav__toggle { order: 4; padding-inline: 1.15rem 0.45rem; }
+.nav__burger { position: relative; flex: none; width: 1.875rem; height: 1.875rem; border-radius: 50%; background: var(--pink); transition: transform 0.5s var(--ease-spring); }
+.nav__burger i { position: absolute; left: 50%; top: 50%; width: 0.875rem; height: 0.1875rem; margin: -0.09375rem 0 0 -0.4375rem; border-radius: 0.1875rem; background: var(--ink); }
+.nav__burger i:first-child { transform: translateY(-0.1875rem); }
+.nav__burger i:last-child { transform: translateY(0.1875rem); }
+.nav__burger--x i:first-child { transform: rotate(45deg); }
+.nav__burger--x i:last-child { transform: rotate(-45deg); }
+
+@media (min-width: 600px) {
+  .nav { display: grid; grid-template-columns: 1fr auto auto 1fr; gap: 0; }
+  .nav > * { grid-row: 1; }
+  .nav__mark { grid-column: 1; justify-self: start; }
+  .nav__date { grid-column: 2; display: inline-flex; }
+  .nav__toggle { grid-column: 4; justify-self: end; }
+}
+
+/* ---------- the rail: six islands on their zig-zag, the river filling behind the lamp ---------- */
+/* Small screens: a little map in the bar. It is a display, but a tap on it opens the menu (js), which is where
+   a map this small would send you anyway. */
+.rail {
+  position: relative; order: 3; flex: none;
+  height: 2.75rem; padding-inline: 0.6rem; border-radius: var(--radius-pill);
+  background: var(--deck-rail); color: var(--jasmine);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 246, 230, 0.22), 0 0.55rem 1.3rem -0.45rem rgba(13, 6, 40, 0.55);
+  pointer-events: auto; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.45s var(--ease-out);
+  --deck-rail: var(--violet); --pitch: 1rem; --zig: 0.1875rem; --s: 0.5625rem;
+}
+.rail[data-deck='mid'] { --deck-rail: var(--indigo); }
+.is-live > .rail { transition: transform 0.4s var(--ease-spring), background-color 0.45s var(--ease-out); }
+.rail__list { display: flex; height: 100%; pointer-events: none; }
+.rail__list li { position: relative; top: calc(var(--z) * var(--zig)); width: var(--pitch); height: 100%; }
+.rail__stop { position: relative; display: grid; place-items: center; width: 100%; height: 100%; -webkit-tap-highlight-color: transparent; }
+.rail__stop[aria-current] .tile { --k: 1.55; --hop: -1px; }
+.rail__path { position: absolute; inset: 0; pointer-events: none; }
+.rail__seg { position: absolute; left: 0; top: 0; width: 0; height: 0.1875rem; margin-top: -0.09375rem; border-radius: 0.1875rem; background: rgba(255, 246, 230, 0.24); transform-origin: 0 50%; overflow: hidden; }
+.rail__seg b { display: block; width: 100%; height: 100%; background: #4fb2ff; transform: scaleX(0); transform-origin: 0 50%; }
+.rail__lamp { position: absolute; left: 0; top: 0; width: 0.3125rem; height: 0.3125rem; margin: -0.15625rem 0 0 -0.15625rem; border-radius: 50%; background: #fffbe6; box-shadow: 0 0 0 0.125rem var(--turmeric), 0 0 0.6rem 0.125rem rgba(255, 197, 49, 0.9); pointer-events: none; }
+.rail__lamp::after { content: ''; position: absolute; inset: -0.1875rem; border-radius: 50%; box-shadow: 0 0 0 0.125rem var(--turmeric); animation: rail-ripple 2.6s var(--ease-out) infinite; }
+@keyframes rail-ripple { from { transform: scale(0.8); opacity: 0.9; } 70%, to { transform: scale(2.6); opacity: 0; } }
+.rail__tip { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rail__tip b { font-weight: 800; }
+@media (hover: hover) { .is-live > .rail:hover { transform: translateY(-2px) scale(1.04); } }
+.is-live > .rail:active { transform: scale(0.95); }
+
+@media (min-width: 600px) { .rail { grid-column: 3; margin-left: 0.5rem; } }
+@media (max-width: 349px) { .rail { display: none; } }
+
+/* Room for six real targets: each island is a link, and says its name in a display pill of its own */
+@media (min-width: 768px) and (min-height: 520px) {
+  .rail { cursor: auto; }
+  .is-live > .rail:hover, .is-live > .rail:active { transform: none; }
+  .rail__list { pointer-events: auto; }
+  .rail__stop:focus-visible { outline: 2px solid transparent; outline-offset: -2px; }
+  .rail__tip {
+    display: flex; align-items: center; gap: 0.4em;
+    width: auto; height: 2.25rem; overflow: visible; clip-path: none; padding: 0 0.95rem; border-radius: var(--radius-pill);
+    background: var(--deck); color: var(--jasmine);
+    font-family: var(--font-text); font-size: 0.9375rem; font-weight: 600; line-height: 1; letter-spacing: -0.01em;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 246, 230, 0.22), 0 0.55rem 1.3rem -0.45rem rgba(13, 6, 40, 0.55);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.12s linear, transform 0.4s var(--ease-spring), background-color 0.45s var(--ease-out);
+  }
+  .rail__tip::before { content: ''; flex: none; width: 0.5rem; height: 0.5rem; margin-right: 0.15rem; border-radius: 50%; background: var(--c); }   /* the island's colour, like the date pill's dot */
+  .rail__stop:focus-visible .rail__tip { opacity: 1; transition-delay: 0.05s; }
+}
+@media (min-width: 768px) and (min-height: 520px) and (hover: hover) {
+  .rail__stop:hover .tile { --hop: -0.1875rem; --k: 1.3; }
+  .rail__stop[aria-current]:hover .tile { --k: 1.7; }
+  .rail__stop:hover .rail__tip { opacity: 1; transition-delay: 0.05s; }
+}
+
+/* tablets and narrow windows: the six links stay in the bar, beside the date; a name drops down from its island */
+@media (min-width: 768px) and (max-width: 1099.98px) and (min-height: 520px) {
+  .rail { padding-inline: 0.5rem; --pitch: 2rem; --zig: 0.25rem; --s: 0.75rem; }
+  .rail__stop:focus-visible::after { content: ''; position: absolute; left: 0.125rem; right: 0.125rem; top: calc(0.25rem - var(--z) * var(--zig)); bottom: calc(0.25rem + var(--z) * var(--zig)); border-radius: var(--radius-pill); box-shadow: inset 0 0 0 0.15625rem var(--jasmine); }
+  .rail__tip { left: 50%; top: calc(100% + 0.875rem - var(--z) * var(--zig)); transform: translate(-50%, -0.5rem) scale(0.86); transform-origin: 50% 0; }
+  .rail__stop:focus-visible .rail__tip { transform: translate(-50%, 0) scale(1); }
+}
+@media (min-width: 768px) and (max-width: 1099.98px) and (min-height: 520px) and (hover: hover) {
+  .rail__stop:hover .rail__tip { transform: translate(-50%, 0) scale(1); }
+}
+@media (min-width: 768px) and (max-width: 1099.98px) and (min-height: 520px) and (pointer: coarse) { .rail { --pitch: 2.75rem; } }
+
+/* wide screens: a vertical tray, centred in the right gutter. Its label never crosses the page: it speaks from
+   one fixed slot in the bar, beside the Menu pill. */
+@media (min-width: 1100px) and (min-height: 520px) {
+  .rail {
+    position: fixed; top: 0; bottom: 0; right: calc(max((var(--gutter) - var(--tray)) / 2, env(safe-area-inset-right)) + var(--sbw-open, 0px));
+    width: var(--tray); height: fit-content; margin: auto 0; padding: 0.8rem 0;
+    --tray: clamp(1.875rem, 4.4vw - 1.1rem, 2.75rem); --pitch: 2.125rem; --zig: calc(var(--tray) * 0.14); --s: max(0.6875rem, var(--tray) * 0.26);
+  }
+  .rail__list { flex-direction: column; height: auto; }
+  .rail__list li { top: auto; left: calc(var(--z) * var(--zig)); width: 100%; height: var(--pitch); }
+  .rail__stop::before { content: ''; position: absolute; inset: 0 -0.5rem; }   /* a wider target than the slim tray */
+  /* the focus ring is a pill centred on the tray, whichever way the island leans */
+  .rail__stop:focus-visible::after { content: ''; position: absolute; top: 0.125rem; bottom: 0.125rem; left: calc(0.25rem - var(--z) * var(--zig)); right: calc(0.25rem + var(--z) * var(--zig)); border-radius: var(--radius-pill); box-shadow: inset 0 0 0 0.15625rem var(--jasmine); }
+  .rail__tip {
+    position: fixed; top: calc((var(--nav-h) - 2.75rem) / 2); left: auto;
+    right: calc(max(var(--gutter), env(safe-area-inset-right)) + var(--sbw-open, 0px) + var(--menu-w, 6.5rem) + 0.5rem);
+    height: 2.75rem; padding: 0 1.1rem;
+    transform: translateX(0.75rem) scale(0.8); transform-origin: 100% 50%;
+  }
+  .rail__stop:focus-visible .rail__tip { transform: none; }
+}
+@media (min-width: 1100px) and (min-height: 520px) and (hover: hover) {
+  .rail__stop:hover .rail__tip { transform: none; }
+}
+@media (min-width: 1100px) and (min-height: 520px) and (pointer: coarse) { .rail { --pitch: 2.75rem; } }
+/* the longest label (Haldi, Mehendi & Sangeeth) stops short of the date pill on the narrowest of these */
+@media (min-width: 1100px) and (max-width: 1159.98px) and (min-height: 520px) { .rail__tip { padding: 0 0.7rem; gap: 0.3em; } }
+
+/* ---------- the menu: eight coloured slabs on indigo, each with a toy from the box ---------- */
+.menu {
+  color: var(--jasmine); --chip: var(--jasmine); --chip-ink: var(--ink); --chip-amp: var(--rani);
+  --gl: max(var(--gutter), env(safe-area-inset-left)); --gr: calc(max(var(--gutter), env(safe-area-inset-right)) + var(--sbw, 0px));
+  --t: 0.375rem; --r: 1.125rem; --gap: calc(var(--t) + 0.3125rem); --rise: 0.25rem;
+  --row: 3.25rem; --row-max: 4.75rem; --cap: calc(8 * var(--row-max) + 7 * var(--gap));
+  /* the name is as large as the widest row (The wedding, its date and its numeral) and the height of a row allow */
+  --menu-fs: clamp(1.5rem, min((100vw - 2 * var(--gutter) - 7rem) / 6.75, 7.5 * var(--vh) - 1.3rem), 5rem);
+  --toy: var(--menu-fs);
+}
+html.js .menu { position: fixed; inset: 0; z-index: 70; display: none; overflow: hidden; }
+html.js .menu.is-open { display: block; }
+/* the page is locked beneath the open menu; where scrollbars take room, that room is kept so nothing shifts */
+html.menu-open { overflow: hidden; --sbw-open: var(--sbw, 0px); }
+html.menu-open body { padding-right: var(--sbw, 0px); }
+
+/* three colour panels drop in on a slant; the last one is the ground */
+.menu__wipe i { position: absolute; left: 0; right: 0; top: -15vw; bottom: -15vw; will-change: transform; }
+.menu__wipe i::before { content: ''; position: absolute; inset: 0; background: var(--w); transform: skewY(16deg); }
+.menu__wipe i:nth-child(1) { --w: var(--turmeric); }
+.menu__wipe i:nth-child(2) { --w: var(--pink); }
+.menu__wipe i:nth-child(3) { --w: var(--indigo); }
+
+.menu__scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+.menu__bar { height: var(--nav-h); display: flex; align-items: center; justify-content: space-between; padding-inline: var(--gl) var(--gr); }
+/* the list takes the height that is there, up to --cap, and sits in the middle of what is left */
+.menu__nav { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr; padding: clamp(0.125rem, 1vh, 1rem) var(--gr) calc(var(--t) + clamp(0.5rem, 2vh, 1.75rem)) var(--gl); }
+.menu__list { align-self: center; height: 100%; max-height: var(--cap); display: grid; grid-template-rows: repeat(8, 1fr); row-gap: var(--gap); width: 100%; max-width: 46rem; margin-inline: auto; }
+
+/* each link is a chunky slab in its section's colour: the li is its side, the link its top face */
+.menu__list li { position: relative; display: grid; border-radius: var(--r); }
+.menu__list li::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--d); transform: translateY(var(--t)); }
+.menu__link {
+  position: relative;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center;
+  min-height: var(--row); padding-left: 0.625rem; border-radius: inherit;
+  background: var(--c); color: var(--ink);
+  transition: transform 0.4s var(--ease-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.menu__link:focus-visible { outline: 3px solid var(--jasmine); outline-offset: 3px; border-radius: var(--r); }
+
+.menu__num { position: relative; grid-area: 1 / 1; display: grid; place-items: center; width: 1.875rem; height: 1.875rem; border-radius: 50%; background: var(--ink); color: var(--jasmine); font-family: var(--font-text); font-size: 0.8125rem; font-weight: 700; line-height: 1; }
+/* the lamp marks where you are, as it does on the rail */
+.menu__link[aria-current] .menu__num { background: #fffbe6; color: var(--ink); box-shadow: 0 0 0 0.1875rem var(--ink); }
+.menu__link[aria-current] .menu__num::after { content: ''; position: absolute; inset: -0.1875rem; border-radius: 50%; box-shadow: 0 0 0 0.125rem var(--ink); animation: menu-ripple 2.6s var(--ease-out) infinite; }
+@keyframes menu-ripple { from { transform: scale(0.8); opacity: 0.9; } 70%, to { transform: scale(1.7); opacity: 0; } }   /* stays inside its slab: a transform that left the list would make the menu scroll */
+.menu__name { grid-area: 1 / 2; margin-left: 0.625rem; font-family: var(--font-display); font-variation-settings: 'opsz' 96; font-size: var(--menu-fs); font-weight: 800; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; padding-block: 0.03em 0.11em; }
+/* Saturday holds three events, so its name is long: two lines, together about as tall as the other names' one */
+.menu__name--long { max-width: 8em; font-size: max(0.9375rem, var(--menu-fs) * 0.66); line-height: 0.98; letter-spacing: -0.035em; white-space: normal; text-wrap: balance; }
+
+/* a day's date is a lockup: the weekday over the month, and beside them the day as a chunky extruded numeral */
+.menu__date { grid-area: 1 / 3; display: grid; justify-items: end; row-gap: 0.14em; margin-left: 0.5rem; font-family: var(--font-text); font-size: max(0.9375rem, var(--menu-fs) * 0.28); font-weight: 700; line-height: 1; letter-spacing: -0.01em; white-space: nowrap; }
+.menu__dd { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the numeral shows it; this one is for reading aloud */
+/* a date with an hour: in the lockup the hour takes the month's place (the month is still read aloud) */
+.menu__date--at .menu__mon { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* the toys (decoration only) */
+.menu__toy { position: relative; grid-area: 1 / 4; align-self: stretch; overflow: hidden; border-radius: 0 var(--r) var(--r) 0; pointer-events: none; }
+.menu__toy--num { display: grid; align-items: center; padding: 0 0.7rem 0 0.375rem; font-size: calc(var(--menu-fs) * 1.45); }
+.menu__pop { display: block; }
+.menu__toy--num b {
+  display: block; padding: 0.02em 0.1em 0.1em 0;
+  font-family: var(--font-display); font-variation-settings: 'opsz' 96; font-weight: 800; line-height: 0.76; letter-spacing: -0.05em;
+  color: var(--ink);
+  text-shadow: 0.018em 0.018em 0 var(--d), 0.036em 0.036em 0 var(--d), 0.054em 0.054em 0 var(--d), 0.072em 0.072em 0 var(--d);
+  transform: rotate(-4deg);
+}
+/* a stack of rounded tiles at the world's angle. Each layer is the wall of one tile (its two lit sides); the
+   tile's top face and its underside are the same rounded square, one at each end of the wall. */
+.menu__toy--stack { overflow: visible; width: calc(var(--menu-fs) * 1.6 + 1.075rem); font-size: var(--toy); --dep: 0.2em; --step: 0.31em; --h: calc(2 * var(--step) + var(--dep) + 0.817em); }
+.menu__layer {
+  position: absolute; left: calc(50% + var(--x, 0em)); bottom: calc(50% - var(--h) / 2 + 0.408em + var(--n) * var(--step));
+  width: 1.215em; height: var(--dep); margin-left: -0.6075em;
+  background: linear-gradient(90deg, var(--d) 50%, var(--e) 50%);
+}
+.menu__layer::before, .menu__layer .tile {
+  content: ''; position: absolute; left: 50%; width: 1em; height: 1em; margin: -0.5em 0 0 -0.5em; border-radius: 24%;
+  box-shadow: none; transform: rotateX(54.7deg) rotateZ(45deg); transition: none;
+}
+.menu__layer::before { top: 100%; background: linear-gradient(to top right, var(--d) 50%, var(--e) 50%); }
+.menu__layer .tile { top: 0; background: var(--c); }
+.menu__layer .tile b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-variation-settings: 'opsz' 96; font-size: 0.74em; font-weight: 800; line-height: 1; color: var(--g, var(--jasmine)); transform: rotate(-90deg); }
+.menu__layer:nth-child(1) { --n: 0; }
+.menu__layer:nth-child(2) { --n: 1; }
+.menu__layer:nth-child(3) { --n: 2; }
+/* the invitation: a card on a stack, the ampersand on top */
+.menu__toy--inv .menu__layer:nth-child(1) { --c: #ffc531; --d: #f09a0a; --e: #c96f00; }
+.menu__toy--inv .menu__layer:nth-child(2) { --c: #ff5fa2; --d: #d63384; --e: #a81868; }
+.menu__toy--inv .menu__layer:nth-child(3) { --c: #2b1a6b; --d: #1b1140; --e: #110a2c; --g: #ff5fa2; }
+/* at a glance: the three days, one tile each */
+.menu__toy--glance { --dep: 0.17em; --step: 0.29em; --h: calc(2 * var(--step) + var(--dep) + 0.817em); }
+.menu__toy--glance .menu__layer:nth-child(1) { --c: #ff5fa2; --d: #d63384; --e: #a81868; }
+.menu__toy--glance .menu__layer:nth-child(2) { --c: #ffc531; --d: #f09a0a; --e: #c96f00; }
+.menu__toy--glance .menu__layer:nth-child(3) { --c: #ff5a36; --d: #d43a1e; --e: #a01a26; }
+/* getting there: three stepping stones, climbing */
+.menu__toy--travel { font-size: calc(var(--toy) * 0.6); --dep: 0.24em; --step: 0.36em; --h: calc(2 * var(--step) + var(--dep) + 0.817em); }
+.menu__toy--travel .menu__layer:nth-child(1) { --x: -0.74em; --c: #fff6e6; --d: #ecd3a4; --e: #cfae79; }
+.menu__toy--travel .menu__layer:nth-child(2) { --x: 0em; --c: #ffc531; --d: #f09a0a; --e: #c96f00; }
+.menu__toy--travel .menu__layer:nth-child(3) { --x: 0.74em; --c: #ff5a36; --d: #d43a1e; --e: #a01a26; }
+/* questions: a question mark on its plinth */
+.menu__toy--faq { --step: 0.33em; --h: calc(var(--step) + var(--dep) + 0.817em); }
+.menu__toy--faq .menu__layer:nth-child(1) { --c: #ff5fa2; --d: #e0356a; --e: #b01c50; }
+.menu__toy--faq .menu__layer:nth-child(2) { --c: #2b1a6b; --d: #1b1140; --e: #110a2c; --g: #ffc531; }
+
+/* "You are here": a little sticker on the corner of the slab you are standing on, beside the lamp */
+.menu__here { display: none; position: absolute; left: 2.625rem; top: -1.0625rem; z-index: 1; align-items: center; height: 1.5rem; padding-inline: 0.6rem; border-radius: var(--radius-pill); background: var(--ink); color: var(--jasmine); box-shadow: 0.125rem 0.1875rem 0 var(--jasmine); font-family: var(--font-text); font-size: 0.8125rem; font-weight: 700; line-height: 1; white-space: nowrap; transform: rotate(-3deg); }
+.menu__link[aria-current] .menu__here { display: inline-flex; animation: menu-sticker 2.8s var(--ease-in-out) infinite alternate; }
+@keyframes menu-sticker { from { transform: rotate(-1.5deg); } to { transform: rotate(-4.5deg) translateY(-0.125rem); } }
+
+/* hover: the slab rises off its side, the badge spins and turns pink, the name leans in, the toy jumps (.is-live:
+   only once the opening choreography has let go) */
+.menu.is-live .menu__num { transition: transform 0.6s var(--ease-spring), background-color 0.2s var(--ease-out); }
+.menu.is-live .menu__name { transition: transform 0.45s var(--ease-spring); }
+.menu.is-live .menu__toy--num b, .menu.is-live .menu__layer { transition: transform 0.5s var(--ease-spring); }
+@media (hover: hover) {
+  .menu__link:hover { transform: translateY(calc(-1 * var(--rise))); }
+  .menu.is-live .menu__link:not([aria-current]):hover .menu__num { transform: rotate(360deg); background: var(--h, var(--pink)); color: var(--ink); }   /* --h: turmeric on the slabs where pink would not show */
+  .menu.is-live .menu__link:hover .menu__name { transform: translateX(0.375rem); }
+  .menu.is-live .menu__link:hover .menu__toy--num b { transform: translateY(-0.05em) rotate(-9deg) scale(1.06); }
+  .menu.is-live .menu__link:hover .menu__layer { transform: translateY(calc(var(--n) * -0.13em)); }
+}
+/* pressed, and "you are standing on this one": the face sinks onto its side */
+.menu__link:active, .menu__link[aria-current], .menu__link[aria-current]:hover { transform: translateY(calc(var(--t) - 0.125rem)); }
+
+/* short upright phones: tighter rows, and no tape at the foot (see the foot) */
+@media (max-width: 699px) and (max-height: 699px) {
+  .menu { --row: 2.875rem; --gap: calc(var(--t) + 0.25rem); }
+  .menu__nav { padding-block: 0.125rem calc(var(--t) + 0.375rem); }
+}
+@media (min-width: 600px) {
+  .menu { --t: 0.5rem; --r: 1.5rem; --gap: calc(var(--t) + 0.375rem); --row-max: 7.25rem; --menu-fs: clamp(1.5rem, min((100vw - 2 * var(--gutter) - 9.5rem) / 6.75, 7.5 * var(--vh) - 1.3rem), 5rem); }
+  .menu__link { padding-left: 0.875rem; }
+  .menu__num { width: 2.25rem; height: 2.25rem; font-size: 0.9375rem; }
+  .menu__name { margin-left: 0.875rem; }
+  .menu__date { margin-left: 0.75rem; }
+  .menu__toy--num { padding: 0 1rem 0 0.5rem; }
+  .menu__here { left: 3.25rem; top: -1.25rem; height: 1.75rem; padding-inline: 0.75rem; font-size: 0.9375rem; }
+}
+/* landscape: two columns of four, read down then across */
+@media (min-width: 560px) and (orientation: landscape) {
+  .menu {
+    --t: 0.375rem; --r: 1.25rem; --gap: calc(var(--t) + 0.25rem); --colgap: clamp(0.75rem, 2.5vw, 2.25rem);
+    --menu-fs: clamp(1.2rem, min(((100vw - 2 * var(--gutter) - var(--colgap)) / 2 - 7rem) / 7.1, 15.5 * var(--vh) - 1.6rem), 4.5rem);
+    --row: 2.75rem; --row-max: calc(var(--menu-fs) * 2.2); --toy: calc(var(--menu-fs) * 0.88); --cap: calc(4 * var(--row-max) + 3 * var(--gap));
+  }
+  .menu__nav { padding-block: 0.125rem calc(var(--t) + clamp(0.375rem, 1.6vh, 1.25rem)); }
+  .menu__list { grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(4, 1fr); column-gap: var(--colgap); max-width: none; }
+  .menu__link { padding-left: 0.625rem; }
+  .menu__num { width: 1.875rem; height: 1.875rem; font-size: 0.8125rem; }
+  .menu__name { margin-left: 0.625rem; }
+  .menu__date { margin-left: 0.5rem; }
+  .menu__toy--num { padding: 0 0.7rem 0 0.375rem; }
+  .menu__here { left: 2.625rem; top: -1.0625rem; height: 1.5rem; padding-inline: 0.6rem; font-size: 0.8125rem; }
+  /* rows this snug are not pressed in: the lamp and the sticker say "here", and the columns stay level */
+  .menu__link[aria-current], .menu__link[aria-current]:hover { transform: translateY(0.125rem); }
+}
+/* and with height to spare each slab becomes a giant card: a label row, then the name, the toy filling its right half */
+@media (min-width: 800px) and (min-height: 640px) and (orientation: landscape) {
+  .menu {
+    --t: 0.5rem; --r: 1.875rem; --rise: 0.5rem; --pad: clamp(0.375rem, 2.2vh - 0.5rem, 1rem); --gap: calc(var(--t) + clamp(0.375rem, 1.2vh, 0.875rem));
+    --menu-fs: clamp(2.25rem, min(5.2vw, 16.5 * var(--vh) - 3.2rem), 9.5rem);
+    --row-max: calc(var(--menu-fs) * 1.5 + 2 * var(--pad) + 2.125rem);
+    --toy: calc(var(--menu-fs) * 1.02);
+  }
+  .menu__nav { padding-block: clamp(0.125rem, 1vh, 1rem) calc(var(--t) + clamp(0.5rem, 2vh, 1.75rem)); }
+  .menu__link { grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; row-gap: 0.125rem; padding: var(--pad) 1.375rem; }
+  .menu__num { width: 2rem; height: 2rem; font-size: 0.875rem; }
+  .menu__date { grid-area: 1 / 2; display: inline-flex; align-items: center; gap: 0.28em; height: 2rem; margin-left: 0.625rem; padding: 0 0.8rem; border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1.5px currentColor; font-size: 0.9375rem; }
+  .menu__dd, .menu__date--at .menu__mon { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .menu__name { grid-area: 2 / 1 / 3 / 4; margin-left: 0; }
+  .menu__name--long { margin-top: 0.3125rem; }
+  .menu__here { grid-area: 1 / 3; position: static; justify-self: start; height: 2rem; margin-left: 0.625rem; padding-inline: 0.8rem; box-shadow: none; font-size: 0.875rem; transform: none; }
+  .menu__link[aria-current] .menu__here { animation: none; }
+  .menu__link[aria-current], .menu__link[aria-current]:hover { transform: translateY(calc(var(--t) - 0.125rem)); }
+  /* the toy leaves the grid and fills the right half of the card, cropped by its rounded corner */
+  .menu__toy { position: absolute; grid-area: auto; right: 0; top: 0; bottom: 0; width: 50%; border-radius: 0 var(--r) var(--r) 0; }
+  .menu__toy--num { display: block; padding: 0; font-size: calc(var(--menu-fs) * 2.1 - 0.5rem); }
+  .menu__pop { position: absolute; right: -0.02em; bottom: -0.16em; }
+  .menu__toy--num b { padding: 0 0.08em 0 0; color: var(--d); transform-origin: 100% 100%; transform: rotate(-6deg);
+    text-shadow: 0.008em 0.008em 0 var(--e), 0.016em 0.016em 0 var(--e), 0.024em 0.024em 0 var(--e), 0.032em 0.032em 0 var(--e), 0.04em 0.04em 0 var(--e), 0.048em 0.048em 0 var(--e), 0.056em 0.056em 0 var(--e); }
+  .menu__toy--stack { width: 50%; }
+  .menu__layer { left: calc(100% - 1.05em + var(--x, 0em)); }
+  .menu__toy--travel .menu__layer { left: calc(100% - 1.75em + var(--x, 0em)); }
+}
+
+/* the foot: a violet tape with the place and the dates running along it, and the motion switch */
+.menu__foot { position: relative; display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.375rem var(--gr) calc(0.375rem + env(safe-area-inset-bottom)) 0; background: var(--violet); color: var(--jasmine); }
+.menu__where { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; padding-block: 0.3rem; font-family: var(--font-display); font-variation-settings: 'opsz' 48; font-size: clamp(1.0625rem, 0.95rem + 0.6vw, 1.375rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; white-space: nowrap; }
+/* the tape slips under the switch rather than being cut off beside it */
+.menu__where::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 2.5rem; background: linear-gradient(90deg, rgba(108, 59, 214, 0), var(--violet)); pointer-events: none; }
+.menu__ticker { display: inline-flex; padding-left: var(--gl); }
+.menu__tick { flex: none; display: inline-flex; align-items: center; }
+.menu__tick i { font-style: normal; padding-inline: 0.32em; opacity: 0.6; }
+.menu__ticker.is-run { padding-left: 0; will-change: transform; animation: menu-ticker var(--dur, 40s) linear infinite; }
+.menu__ticker.is-run .menu__tick::before { content: ''; flex: none; width: 0.5em; height: 0.5em; margin-inline: 1em; border-radius: 0.1em; background: var(--turmeric); transform: rotate(45deg); }
+@keyframes menu-ticker { to { transform: translateX(-50%); } }
+.menu__pause { flex: none; display: inline-flex; align-items: center; gap: 0.6rem; height: 2.75rem; padding: 0 1.1rem 0 0.5rem; border-radius: var(--radius-pill); background: var(--jasmine); color: var(--ink); font-family: var(--font-text); font-size: 0.9375rem; font-weight: 700; line-height: 1; letter-spacing: -0.01em; white-space: nowrap; box-shadow: 0 0.55rem 1.3rem -0.45rem rgba(13, 6, 40, 0.55); transition: transform 0.4s var(--ease-spring); -webkit-tap-highlight-color: transparent; }
+.menu__pause:focus-visible { outline: 3px solid var(--jasmine); outline-offset: 3px; border-radius: var(--radius-pill); }
+.menu__pause:active { transform: scale(0.95); }
+@media (hover: hover) { .menu__pause:hover { transform: translateY(-2px) scale(1.04); } }
+/* off: lilac. on: pink. */
+.menu__switch { position: relative; flex: none; width: 2.5rem; height: 1.625rem; border-radius: var(--radius-pill); background: rgba(183, 156, 255, 0.6); transition: background-color 0.25s var(--ease-out); }
+.menu__switch i { position: absolute; left: 0.1875rem; top: 0.1875rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--ink); transition: transform 0.4s var(--ease-spring); }
+.menu__pause[aria-pressed='true'] .menu__switch { background: var(--pink); }
+.menu__pause[aria-pressed='true'] .menu__switch i { transform: translateX(0.875rem); }
+/* upright phones: the tape runs the full width and the switch sits just above its right end */
+@media (max-width: 559px), (max-width: 699px) and (orientation: portrait) {
+  .menu__foot { padding-right: 0; margin-top: 3.375rem; }
+  .menu__where::after { display: none; }
+  .menu__pause { position: absolute; right: var(--gr); bottom: calc(100% + 0.625rem); }
+}
+/* ...and short ones have no room for a tape: the switch alone follows the list, so nothing is cut at the fold */
+@media (max-width: 559px) and (max-height: 659px), (orientation: portrait) and (max-height: 659px) {
+  .menu { --row: 2.75rem; --gap: calc(var(--t) + 0.1875rem); }
+  .menu__bar { height: 3.75rem; }
+  .menu__nav { padding-block: 0 calc(var(--t) + 0.25rem); }
+  .menu__foot { justify-content: flex-end; min-height: 0; margin-top: 0; padding: 0.125rem var(--gr) calc(0.5rem + env(safe-area-inset-bottom)) var(--gl); background: none; }
+  .menu__where { display: none; }
+  .menu__pause { position: static; }
+}
+/* a phone on its side: the foot moves up into the bar, between the mark and Close, and the list has the rest */
+@media (min-width: 560px) and (max-height: 599px) and (orientation: landscape) {
+  .menu__scroll { grid-template-rows: auto 1fr; }
+  .menu__bar { grid-area: 1 / 1; }
+  .menu__nav { grid-area: 2 / 1; }
+  .menu__foot { grid-area: 1 / 1; z-index: 1; justify-content: flex-end; align-self: center; min-height: 0; margin: 0 calc(var(--gr) + 7.375rem) 0 calc(var(--gl) + 5.25rem); padding: 0; background: none; pointer-events: none; }
+  .menu__pause { pointer-events: auto; }
+  .menu__where { display: none; }
+}
+@media (min-width: 820px) and (max-height: 599px) and (orientation: landscape) {
+  /* with room in the bar the line stays, standing still */
+  .menu__where { display: block; padding: 0; text-align: center; font-size: 1.0625rem; }
+  .menu__where::after { display: none; }
+  .menu__ticker, .menu__ticker.is-run { display: inline-flex; padding: 0; animation: none; transform: none; }
+  .menu__tick ~ .menu__tick, .menu__ticker.is-run .menu__tick::before { display: none; }
+}
+
+/* ---------- without scripting: the bar sits at the top of the page and the links are a plain set of pills ---------- */
+html:not(.js) .nav { position: absolute; }
+html:not(.js) .nav__toggle, html:not(.js) .rail { display: none; }
+html:not(.js) .menu { position: relative; z-index: 2; background: var(--indigo); padding: calc(var(--nav-h) + 0.5rem) var(--gutter) 1.5rem; }
+html:not(.js) .menu__wipe, html:not(.js) .menu__bar, html:not(.js) .menu__foot, html:not(.js) .menu__num, html:not(.js) .menu__toy, html:not(.js) .menu__here, html:not(.js) .menu__list li::before { display: none; }
+html:not(.js) .menu__scroll { position: static; display: block; overflow: visible; }
+html:not(.js) .menu__nav { display: block; padding: 0; }
+html:not(.js) .menu__list { display: flex; flex-wrap: wrap; gap: 0.375rem; max-width: none; }
+html:not(.js) .menu__list li { display: block; }
+html:not(.js) .menu__link { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.3rem 1rem; border-radius: var(--radius-pill); }
+html:not(.js) .menu__name { max-width: none; line-height: 1.1; margin: 0; padding: 0; font-family: var(--font-text); font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.01em; }
+html:not(.js) .menu__date { display: inline; height: auto; margin: 0; padding: 0; box-shadow: none; font-size: 0.9375rem; font-weight: 600; }
+html:not(.js) .menu__dd, html:not(.js) .menu__date--at .menu__mon { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+/* phones: a tidy grid of eight tiles, the date under the name */
+@media (max-width: 599px) {
+  html:not(.js) .menu__list { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-auto-flow: row; gap: 0.5rem; }
+  html:not(.js) .menu__list li { display: grid; }
+  html:not(.js) .menu__link { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.2rem; min-height: 3.75rem; padding: 0.5rem 0.95rem; border-radius: 1.125rem; }
+}
+
+/* reduced motion (the system setting, or html.reduced): nothing loops */
+@media (prefers-reduced-motion: reduce) { .menu__ticker.is-run { animation: none; padding-left: var(--gl); } .rail__lamp::after, .menu__link[aria-current] .menu__num::after { display: none; } }
+html.reduced .rail__lamp::after, html.reduced .menu__link[aria-current] .menu__num::after { display: none; }
+html.reduced .menu__link[aria-current] .menu__here { animation: none; }

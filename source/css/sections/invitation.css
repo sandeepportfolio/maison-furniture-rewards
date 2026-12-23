@@ -1,0 +1,360 @@
+/* ==========================================================================
+   #invitation — the cream page a guest reads right after the hero island.
+   A poster, not a card: a giant Telugu heading, the invitation set big with the names on colour
+   chips, the couple's Telugu names on a two-colour panel, a marquee, a countdown on chunky tiles
+   and the three days as four little isometric islands that link to the real ones.
+   Phone first. Motion lives in js/ui/invitation.js; nothing here is hidden without it.
+   ========================================================================== */
+
+.invitation {
+  /* Past a 1440px screen the poster keeps growing instead of sitting in a fixed column: the column widens with the
+     screen, and --u (exactly 1rem until the column passes the 1200px it has at 1440) scales every size that used to
+     stop at a rem cap, so a 1920 or 2560 screen shows the 1440 composition, larger. */
+  --maxw: clamp(84rem, 88vw, 112rem);
+  --col: calc(min(100vw, var(--maxw)) - 2 * var(--gutter));
+  --u: max(1rem, calc(var(--col) / 75));
+  --fs-h2: clamp(2.4rem, 5.6vw, calc(var(--u) * 5.25));
+  --fs-lead: clamp(1.125rem, 1rem + 0.6vw, calc(var(--u) * 1.5));
+  --fs-body: clamp(1.0625rem, 1rem + 0.2vw, calc(var(--u) * 1.1875));
+  --fs-small: calc(var(--u) * 0.9375);
+  --fs-label: calc(var(--u) * 0.8125);
+  --inv-gap: clamp(3.75rem, 8.4vw, calc(var(--u) * 7.5));
+  --inv-r: clamp(1.75rem, 4vw, 3rem);
+  --note-w: min(100% - 1.5rem, 20.5rem); /* the Valentine sticker (a share of the column wherever it is used) */
+  padding-block: clamp(6.25rem, 11vw, calc(var(--u) * 9.5)) clamp(4.5rem, 8vw, calc(var(--u) * 7.5));
+  /* the page is one big rounded card: it slides up over the hero island and, at its end, off the next one
+     (only the bottom overlaps its neighbour: the nav reads its light / dark tone from where sections start) */
+  z-index: 2; margin-bottom: calc(-1 * var(--inv-r)); border-radius: var(--inv-r);
+}
+html.no-webgl .invitation { border-top-left-radius: 0; border-top-right-radius: 0; }  /* no canvas behind the top corners */
+
+/* ---------- 1 · heading ---------- */
+.inv-head { position: relative; display: grid; justify-items: start; }
+.inv-head__tag { background: var(--pink); color: var(--ink); transform: rotate(-4deg); transform-origin: 0 100%; box-shadow: 0.22rem 0.26rem 0 var(--ink); }
+.inv-head__te { margin-top: clamp(1.1rem, 2.6vw, 1.9rem); font-size: min(18.8vw, 6.4rem); font-weight: 700; line-height: 1.2; color: var(--ink); }
+.inv-head__te span { display: block; }
+.inv-head__te .inv-head__last { color: var(--rani); }
+.inv-head__gloss { margin-top: clamp(1rem, 2.4vw, 1.5rem); display: grid; gap: 0.2rem; padding-left: 0.9rem; border-left: 0.3rem solid var(--turmeric); border-radius: 0.15rem; }
+.inv-head__roman { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.05rem, max(min(1.2rem, 5.7vw), 1rem + 0.7vw), calc(var(--u) * 1.6)); line-height: 1.1; letter-spacing: -0.025em; color: var(--ink); }
+.inv-head__means { font-size: var(--fs-body); line-height: 1.35; color: var(--fg-muted); text-wrap: balance; }
+@media (min-width: 600px) {
+  .inv-head__te { font-size: min(10.9vw, calc(var(--u) * 9)); line-height: 1.1; }
+  .inv-head__te span { display: inline-block; }
+  .inv-head__te .inv-head__last { display: block; }
+}
+@media (min-width: 900px) {
+  /* the translation tucks into the notch beside the second line */
+  .inv-head__gloss { position: absolute; right: 0; bottom: clamp(1rem, 2.2vw, calc(var(--u) * 2.25)); margin: 0; }
+  .inv-head__roman, .inv-head__means { white-space: nowrap; }
+}
+
+/* ---------- 1 · the invitation, set big ---------- */
+.inv-say { margin-top: clamp(3rem, 6.4vw, calc(var(--u) * 5.75)); }
+.inv-say__kicker { font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 60; font-size: clamp(1.35rem, 1rem + 1.5vw, calc(var(--u) * 2.2)); line-height: 1.05; letter-spacing: -0.035em; color: var(--rani); text-wrap: balance; }
+.inv-say__kicker:focus { outline: none; }
+.inv-say__text {
+  margin-top: 0.42em;
+  font-family: var(--font-display); font-weight: 600; font-variation-settings: 'opsz' 72;
+  /* on a phone the size follows the screen below 380px (and when the reader's own text size is larger),
+     so "Thapaswini Kapalavai invite" always fits one line and no word is left on a line of its own */
+  font-size: clamp(1.4rem, 7.15vw, 1.7rem); line-height: 1.3; letter-spacing: -0.035em;
+  color: var(--ink); text-wrap: balance;
+}
+.inv-say__keep, .inv-say__venue, .inv-say__hour { white-space: nowrap; }
+.inv-say__hour, .inv-say__venue { font-weight: 800; }
+@media (min-width: 600px) { .inv-say__text { font-size: clamp(1.7rem, 4.3vw, calc(var(--u) * 3.87)); line-height: 1.24; } }
+.inv-chip { display: inline-block; white-space: nowrap; font-weight: 800; letter-spacing: -0.045em; line-height: 1; padding: 0.06em 0.26em 0.12em; margin-inline: -0.05em; border-radius: 0.3em; color: var(--ink); }
+/* on a phone the two names stack, so they lean the same way and their facing edges stay apart;
+   from 600px they sit on different parts of two lines and lean against each other */
+.inv-chip--a { background: var(--turmeric); transform: rotate(-1.6deg); }
+.inv-chip--b { background: var(--pink); transform: rotate(-1.2deg); }
+@media (min-width: 600px) { .inv-chip--b { transform: rotate(1.3deg); } }
+/* the date under a stroke of highlighter; the two pieces overlap so the stroke reads as one when they share a line */
+.inv-say__mark { position: relative; z-index: 0; display: inline-block; white-space: nowrap; }
+.inv-say__mark::before { content: ''; position: absolute; z-index: -1; left: -0.13em; right: -0.13em; top: 62%; height: 32%; border-radius: 0.08em; background: #ffadcf; transform-origin: 0 50%; transform: scaleX(var(--mark, 1)); }
+.inv-say__more { margin-top: clamp(1.75rem, 3.6vw, calc(var(--u) * 3)); max-width: 30em; color: var(--fg-muted); }
+
+/* the Valentine line: a sticker slapped at an angle on the top corner of the couple's panel */
+.inv-note { position: absolute; z-index: 3; right: clamp(0.5rem, 2.4vw, 2rem); bottom: calc(100% - var(--note-lap)); width: var(--note-w); transform: rotate(-4deg); transform-origin: 80% 100%; }
+.inv-note__card {
+  position: relative;
+  padding: calc(var(--u) * 1.35) calc(var(--u) * 1.4) calc(var(--u) * 1.3);
+  background: var(--lilac); color: var(--ink);
+  border-radius: 1.6rem 1.6rem 1.6rem 0.45rem;
+  box-shadow: var(--lift);
+  font-family: var(--font-display); font-variation-settings: 'opsz' 36; letter-spacing: -0.028em;
+  animation: inv-wiggle 3.4s var(--ease-in-out) infinite alternate;
+}
+.inv-note__setup { display: block; font-weight: 600; font-size: clamp(1.0625rem, 1rem + 0.25vw, calc(var(--u) * 1.1875)); line-height: 1.25; letter-spacing: -0.015em; text-wrap: balance; }
+.inv-note__punch { display: block; margin-top: 0.3rem; font-weight: 800; font-size: clamp(1.6rem, 1.3rem + 1vw, calc(var(--u) * 2)); line-height: 1; letter-spacing: -0.04em; text-wrap: balance; }
+.inv-note__date { position: absolute; right: 1.1rem; top: -0.95rem; display: inline-flex; align-items: center; min-height: 1.9rem; padding: 0.3rem 0.8rem; border-radius: var(--radius-pill); background: var(--turmeric); color: var(--ink); box-shadow: 0.14rem 0.16rem 0 var(--ink); font-family: var(--font-text); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1; transform: rotate(7deg); }
+@keyframes inv-wiggle { from { transform: rotate(-1.4deg); } to { transform: rotate(1.6deg); } }
+/* a phone held sideways: the halves sit side by side, so the sticker narrows and the line above it makes room */
+@media (orientation: landscape) and (min-width: 640px) and (max-width: 899px) {
+  .inv-say__more { max-width: calc(100% - var(--note-w) - 2.75rem); }
+  .invitation { --note-w: clamp(13.5rem, 30%, 16rem); }
+  .inv-couple { --note-lap: 0.5rem; }
+  .inv-note__punch { font-size: 1.45rem; }
+}
+@media (min-width: 900px) {
+  .inv-say__more { max-width: min(30em, 100% - var(--u) * 26); }
+  .invitation { --note-w: min(calc(var(--u) * 22.5), 33%); }
+}
+
+/* ---------- 2 · the couple in Telugu ---------- */
+.inv-couple { --amp: clamp(3.9rem, 7.4vw, calc(var(--u) * 5.75)); --note-lap: clamp(1.6rem, 3.4vw, 2.75rem); position: relative; margin-top: max(var(--inv-gap), 9.75rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+.inv-couple__half { display: grid; justify-items: start; align-content: center; padding: clamp(1.35rem, 3vw, calc(var(--u) * 2.4)) clamp(1.25rem, 3.2vw, calc(var(--u) * 2.75)); color: var(--ink); }
+.inv-couple__half--groom { background: var(--turmeric); border-radius: 2rem 2rem 0.6rem 0.6rem; }
+@media (max-width: 599px) { .inv-couple { --note-lap: 1rem; } .inv-couple__half--groom { padding-top: 3.6rem; } }  /* room for the sticker's corner */
+.inv-couple__half--bride { background: var(--pink); border-radius: 0.6rem 0.6rem 2rem 2rem; }
+.inv-couple__role { display: inline-flex; align-items: center; min-height: 1.9rem; padding: 0.3rem 0.8rem; border-radius: var(--radius-pill); background: var(--ink); color: var(--jasmine); font-size: calc(var(--u) * 0.875); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1; }
+.inv-couple__te { margin-top: 0.55rem; font-size: 10vw; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+@media (min-width: 600px) { .inv-couple__te { font-size: 11vw; } }  /* stacked on a tablet: the names fill their bars */
+.inv-couple__roman { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.125rem, 1rem + 0.6vw, calc(var(--u) * 1.5)); line-height: 1.2; letter-spacing: -0.02em; color: rgba(27, 17, 64, 0.86); }
+/* the parents, under a rule in the half's own ink */
+.inv-couple__parents { display: grid; gap: 0.3rem; justify-self: stretch; margin-top: clamp(1rem, 1.8vw, calc(var(--u) * 1.4)); padding-top: clamp(0.9rem, 1.5vw, calc(var(--u) * 1.15)); border-top: 0.16rem solid rgba(27, 17, 64, 0.2); }
+.inv-couple__of { font-size: var(--fs-small); font-weight: 600; line-height: 1.3; }
+.inv-couple__elders { font-size: var(--fs-body); font-weight: 700; line-height: 1.3; }
+.inv-couple__elders-te { font-size: var(--fs-body); line-height: 1.5; }
+.inv-couple__elders > span, .inv-couple__elders-te > span { display: inline-block; }
+@media (max-width: 599px) { .inv-couple__elders-te > span { display: block; } }
+.inv-couple__amp { position: absolute; z-index: 2; right: clamp(1.25rem, 6vw, 3rem); top: 50%; width: var(--amp); height: var(--amp); margin-top: calc(var(--amp) / -2); display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--pink); box-shadow: 0 0 0 0.4rem var(--bg); }
+.inv-couple__amp span { display: block; font-family: var(--font-display); font-weight: 800; font-size: calc(var(--amp) * 0.62); line-height: 1; margin-top: -0.08em; animation: inv-sway 4.2s var(--ease-in-out) infinite alternate; }
+@keyframes inv-sway { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+/* side by side: desktops, and any phone or tablet held sideways */
+@media (min-width: 900px), (orientation: landscape) and (min-width: 640px) {
+  .inv-couple { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-top: var(--inv-gap); }
+  .inv-couple__half { padding-top: 3rem; }  /* the role pills sit clear of the sticker's corner */
+  .inv-couple__half--groom { border-radius: 2rem 0.6rem 0.6rem 2rem; }
+  .inv-couple__half--bride { border-radius: 0.6rem 2rem 2rem 0.6rem; padding-left: calc(var(--amp) / 2 + 1rem); }
+  .inv-couple__te { font-size: 4.3vw; }
+  .inv-couple__amp { right: auto; left: 50%; margin-left: calc(var(--amp) / -2); top: 40%; }
+}
+@media (min-width: 900px) {
+  .inv-couple { --note-lap: 0.6rem; }
+  .inv-couple__half { align-content: start; padding-top: calc(var(--u) * 2.75); }
+  .inv-couple__half--groom { border-radius: 2.5rem 0.75rem 0.75rem 2.5rem; }
+  .inv-couple__half--bride { border-radius: 0.75rem 2.5rem 2.5rem 0.75rem; padding-left: calc(var(--amp) / 2 + 1.5rem); }
+  .inv-couple__te { font-size: min(4.45vw, var(--u) * 4); }
+}
+
+/* ---------- 3 · marquee ---------- */
+.inv-marquee { position: relative; margin-top: var(--inv-gap); padding-block: clamp(0.75rem, 2.2vw, 2.25rem) clamp(0.5rem, 1.3vw, 1.5rem); }
+.inv-marquee__band { width: 112vw; margin-left: -6vw; overflow: hidden; }
+.inv-marquee__band--a { position: relative; z-index: 1; background: var(--teal); color: var(--ink); transform: rotate(-2.2deg); padding-block: clamp(0.6rem, 1.5vw, calc(var(--u) * 1.2)) clamp(0.7rem, 1.7vw, calc(var(--u) * 1.35)); }
+/* Both bands are light enough for the nav's ink labels to stay readable as they pass under it.
+   They turn about their centres (50vw) in opposite directions, so their facing edges close by 56vw x (tan 2.2deg + tan 1.3deg)
+   = 3.42vw at the bands' left ends, 6vw off screen. A 3.2vw gap puts the point where they meet just outside the left
+   edge of the screen: on screen they fan open to the right and no word is ever cut. */
+.inv-marquee__band--b { background: var(--turmeric); color: var(--ink); transform: rotate(1.3deg); margin-top: 3.2vw; padding-block: clamp(0.55rem, 1vw, calc(var(--u) * 0.8)); }
+.inv-marquee__rail { width: max-content; }
+.inv-marquee__track { display: flex; width: max-content; animation: inv-marquee 40s linear infinite; will-change: transform; }
+.inv-marquee__band--b .inv-marquee__track { animation-duration: 64s; animation-direction: reverse; }
+.inv-marquee__group { display: flex; flex: none; align-items: center; }
+.inv-marquee b { flex: none; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: clamp(2.6rem, 7.4vw, calc(var(--u) * 6.5)); line-height: 1; letter-spacing: -0.045em; white-space: nowrap; }
+.inv-marquee b.is-line { color: var(--teal); -webkit-text-stroke: 0.06em var(--ink); paint-order: stroke fill; }
+.inv-marquee i { flex: none; width: clamp(1.5rem, 3.6vw, calc(var(--u) * 3.25)); aspect-ratio: 1; margin-inline: clamp(0.9rem, 2.2vw, calc(var(--u) * 2)); background: var(--jasmine); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: inv-spin 7s linear infinite; }
+.inv-marquee__band--b b { font-family: var(--font-text); font-weight: 700; font-size: clamp(0.9375rem, 0.8rem + 0.5vw, calc(var(--u) * 1.25)); letter-spacing: 0.12em; text-transform: uppercase; }
+.inv-marquee__band--b i { width: 0.8rem; margin-inline: 1.1rem; background: var(--rani); animation: none; }
+@keyframes inv-marquee { to { transform: translate3d(-50%, 0, 0); } }
+@keyframes inv-spin { to { transform: rotate(360deg); } }
+
+/* ---------- 4 · countdown ---------- */
+.countdown { margin-top: var(--inv-gap); display: grid; gap: clamp(1.75rem, 4vw, 3rem); align-items: center; }
+.countdown__pill { background: var(--ink); color: var(--jasmine); }
+.countdown__label { margin-top: 1.1rem; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: clamp(2.6rem, 5.3vw, calc(var(--u) * 4.75)); line-height: 0.92; letter-spacing: -0.045em; text-wrap: balance; }
+.countdown__static { display: none; margin-top: 1.1rem; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: clamp(1.5rem, min(8.2vw, max(2rem, 4.4vw)), calc(var(--u) * 3.5)); line-height: 1; letter-spacing: -0.04em; }
+.countdown__keep { white-space: nowrap; }
+.countdown__note { margin-top: 1.1rem; max-width: 27em; font-size: var(--fs-body); line-height: 1.5; color: var(--fg-muted); text-wrap: pretty; }
+.countdown__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 0.75rem; padding-bottom: 0.6rem; }
+.countdown__tile {
+  --edge: 0.6rem;
+  display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 0.3rem;
+  min-width: 0; padding: clamp(1.1rem, 2.6vw, calc(var(--u) * 2)) 0.25rem clamp(1rem, 2.2vw, calc(var(--u) * 1.6));
+  border-radius: clamp(1.35rem, 2.6vw, calc(var(--u) * 2.1));
+  background: var(--lilac); color: var(--ink);
+  box-shadow: 0 var(--edge) 0 #8a6be4, 0 1.9rem 2rem -1.1rem rgba(27, 17, 64, 0.38);
+}
+.countdown__tile:nth-child(1) { rotate: -2.5deg; }
+.countdown__tile:nth-child(2) { rotate: 1.5deg; }
+.countdown__tile:nth-child(3) { rotate: -1.2deg; }
+.countdown__tile:nth-child(4) { rotate: 2.4deg; }
+.countdown__tile dd { font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: clamp(3.6rem, 19vw, 5.25rem); line-height: 1; letter-spacing: -0.05em; }
+.countdown__tile dd[data-len='3'] { font-size: clamp(3rem, 15vw, 4.25rem); }
+.countdown__tile dt { font-size: calc(var(--u) * 0.9375); font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase; line-height: 1.2; }
+.roll { display: inline-flex; vertical-align: top; }
+.roll__col { position: relative; display: block; height: 1em; overflow: hidden; }
+.roll__d { display: block; height: 1em; line-height: 1; }
+.roll__d.is-out { position: absolute; left: 0; top: 0; }
+@media (min-width: 560px) {
+  .countdown__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.6rem, 1.5vw, 1.25rem); }
+  .countdown__tile dd { font-size: clamp(3rem, 9.4vw, 6rem); }
+  .countdown__tile dd[data-len='3'] { font-size: clamp(2.4rem, 7.4vw, 4.6rem); }
+}
+@media (min-width: 900px) {
+  .countdown { grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.6fr); column-gap: clamp(1.75rem, 4vw, 4rem); }
+  .countdown__tile dd { font-size: clamp(3rem, 7vw, calc(var(--u) * 6.75)); }
+  .countdown__tile dd[data-len='3'] { font-size: clamp(2.4rem, 5.2vw, calc(var(--u) * 5)); }
+}
+/* the day itself and after: one line on a tile of its own */
+.countdown.is-done { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: clamp(2.25rem, 6vw, 4.5rem) clamp(1.25rem, 4vw, 3rem); border-radius: clamp(1.75rem, 3vw, 2.5rem); background: var(--lilac); box-shadow: 0 0.6rem 0 #8a6be4, 0 1.9rem 2rem -1.1rem rgba(27, 17, 64, 0.38); }
+.countdown.is-done .countdown__intro { display: grid; justify-items: center; }
+.countdown.is-done .countdown__label { font-size: var(--fs-h2); }
+.countdown.is-after .countdown__pill { display: none; }
+.countdown.is-after .countdown__label { margin-top: 0; }
+/* without scripting nothing can tick: say the date instead */
+html:not(.js) .countdown__label, html:not(.js) .countdown__grid, html:not(.js) .countdown__how, html:not(.js) .countdown__pill { display: none; }
+html:not(.js) .countdown { display: block; }
+html:not(.js) .countdown__static { display: block; margin-top: 0; }
+
+/* ---------- 5 · the three days ---------- */
+.inv-days { margin-top: var(--inv-gap); }
+.inv-days__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; }
+.inv-days__title { font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: var(--fs-h2); line-height: 0.92; letter-spacing: -0.045em; }
+.inv-days__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+.inv-days__month { background: var(--ink); color: var(--jasmine); }
+.inv-days__hint { font-size: var(--fs-body); color: var(--fg-muted); }
+
+.days {
+  --gap: 1rem;
+  --w: min(calc((100vw - 2 * var(--gutter) - var(--gap) - 0.5rem) / 2), 18.5rem);
+  margin-top: clamp(2rem, 5vw, calc(var(--u) * 3.5));
+  display: grid; grid-template-columns: repeat(2, var(--w)); justify-content: space-evenly; align-items: start; row-gap: clamp(2.25rem, 7vw, 3.5rem);
+}
+@media (min-width: 900px), (orientation: landscape) and (min-width: 640px) {
+  .days { --gap: clamp(0.75rem, 2.2vw, 2rem); --w: calc((min(100vw, var(--maxw)) - 2 * var(--gutter) - 3 * var(--gap) - 1.25rem) / 4); grid-template-columns: repeat(4, var(--w)); justify-content: space-between; }
+}
+
+/* One day = one little island: a rounded slab seen at the isometric angle, its date standing on it.
+   --iso is the world's camera, rotateX(54.7356deg) rotateZ(45deg), written as the flat transform it projects to
+   (cos 54.7356deg = 0.57735), so no browser has to depth-sort the pieces and every edge stays crisp. */
+.day {
+  --iso: scaleY(0.57735) rotate(45deg);
+  --s: calc(var(--w) * 0.7071);          /* side of the slab in its own plane: the diamond is exactly --w wide */
+  --q: var(--s);                         /* side of the slab being drawn (the golden one under 14 is larger) */
+  --cy: calc(var(--w) * 0.56);           /* centre of the slab's top face, from the top of the art box */
+  --rise: 0px;                           /* how far a second slab lifts the top one */
+}
+.day__link { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; border-radius: 1.5rem; padding-bottom: 0.4rem; -webkit-tap-highlight-color: transparent; }
+.day__link:focus-visible { outline: none; }
+.day__link:focus-visible .day__text { outline: 3px solid var(--ink); outline-offset: 0.55rem; border-radius: 1.1rem; }  /* the ring goes round the words; the island lifts */
+.day__art { position: relative; display: block; width: var(--w); height: calc(var(--w) * 1.01); }
+.day__drop, .day__lift, .day__numwrap { position: absolute; inset: 0; display: block; }
+.day__lift { transition: translate 0.5s var(--ease-spring); animation: inv-bob 3.2s var(--ease-in-out) infinite alternate; }
+.day__numwrap { transition: translate 0.55s var(--ease-spring) 0.06s; }
+.day--haldi .day__lift { animation-delay: -0.8s; }
+.day--wedding .day__lift { animation-delay: -1.6s; }
+.day--reception .day__lift { animation-delay: -2.4s; }
+@keyframes inv-bob { from { transform: translateY(0); } to { transform: translateY(calc(var(--w) * -0.016)); } }
+
+.day__slab, .day__shadow {
+  position: absolute; left: 50%; top: calc(var(--cy) - var(--rise));
+  width: var(--q); height: var(--q); margin: calc(var(--q) / -2) 0 0 calc(var(--q) / -2);
+  border-radius: 15%;
+  transform: var(--iso);
+}
+/* The slab's thickness is its outline swept straight down the screen, which in its own plane is the diagonal (--t, --t).
+   That sweep is exactly two shapes: the same rounded square pushed down (the underside) and the walls between the two,
+   a parallelogram from the left-most to the right-most point of the outline. Both are split light / dark down the
+   front corner by one hard-stop gradient along the square's diagonal, so the sides are solid colour at any pixel density. */
+.day__slab {
+  --t: calc(var(--w) * 0.1776);          /* thickness, measured in the slab's plane */
+  --k: calc(var(--q) * 0.04393);         /* where a 15% corner is widest: r x (1 - cos 45deg) in from each side */
+}
+.day__slab::before, .day__slab::after { content: ''; position: absolute; left: 0; top: 0; background: linear-gradient(45deg, var(--side-l) 50%, var(--side-r) 50%); }
+.day__slab::before { width: 100%; height: 100%; border-radius: inherit; transform: translate(var(--t), var(--t)); }
+.day__slab::after {
+  width: calc(100% + var(--t)); height: calc(100% + var(--t));
+  clip-path: polygon(var(--k) calc(var(--q) - var(--k)), calc(var(--q) - var(--k)) var(--k), calc(var(--q) - var(--k) + var(--t)) calc(var(--k) + var(--t)), calc(var(--k) + var(--t)) calc(var(--q) - var(--k) + var(--t)));
+}
+.day__top { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: inherit; background: var(--top); box-shadow: inset 0 0 0 calc(var(--s) * 0.014) rgba(255, 255, 255, 0.22); }
+/* a round floor (a square one for the mandapam) and the shadow the numeral throws across it */
+.day__top::before { content: ''; position: absolute; inset: 15%; border-radius: var(--floor-r, 50%); background: var(--floor); box-shadow: 0 0 0 calc(var(--s) * 0.022) var(--floor-ring); }
+.day__top::after { content: ''; position: absolute; left: 21%; right: 21%; bottom: 50%; height: 24%; background: rgba(27, 17, 64, 0.26); transform-origin: 50% 100%; transform: skewX(-45deg); border-radius: 12% 12% 0 0; }
+.day__shadow { top: var(--cy); background: rgba(27, 17, 64, 0.3); filter: blur(calc(var(--w) * 0.022)); transform: var(--iso) translate(calc(var(--w) * 0.3), calc(var(--w) * 0.06)); transition: transform 0.5s var(--ease-spring); }
+
+/* the date: standing on the slab, facing the light, extruded away from us */
+.day__num {
+  position: absolute; left: 50%; bottom: calc(100% - var(--cy) + var(--rise) - var(--w) * 0.094);
+  font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: calc(var(--w) * 0.47); line-height: 1; letter-spacing: -0.03em; white-space: nowrap;
+  color: var(--num);
+  transform-origin: 50% 80%; transform: translateX(-50%) skewY(30deg) scaleX(0.866);
+  /* 36 steps of 0.0035em: under one device pixel a step on a 3x phone, so the extrusion has no teeth */
+  text-shadow:
+    0.0035em -0.0035em 0 var(--num-side), 0.007em -0.007em 0 var(--num-side), 0.0105em -0.0105em 0 var(--num-side), 0.014em -0.014em 0 var(--num-side),
+    0.0175em -0.0175em 0 var(--num-side), 0.021em -0.021em 0 var(--num-side), 0.0245em -0.0245em 0 var(--num-side), 0.028em -0.028em 0 var(--num-side),
+    0.0315em -0.0315em 0 var(--num-side), 0.035em -0.035em 0 var(--num-side), 0.0385em -0.0385em 0 var(--num-side), 0.042em -0.042em 0 var(--num-side),
+    0.0455em -0.0455em 0 var(--num-side), 0.049em -0.049em 0 var(--num-side), 0.0525em -0.0525em 0 var(--num-side), 0.056em -0.056em 0 var(--num-side),
+    0.0595em -0.0595em 0 var(--num-side), 0.063em -0.063em 0 var(--num-side), 0.0665em -0.0665em 0 var(--num-side), 0.07em -0.07em 0 var(--num-side),
+    0.0735em -0.0735em 0 var(--num-side), 0.077em -0.077em 0 var(--num-side), 0.0805em -0.0805em 0 var(--num-side), 0.084em -0.084em 0 var(--num-side),
+    0.0875em -0.0875em 0 var(--num-side), 0.091em -0.091em 0 var(--num-side), 0.0945em -0.0945em 0 var(--num-side), 0.098em -0.098em 0 var(--num-side),
+    0.1015em -0.1015em 0 var(--num-side), 0.105em -0.105em 0 var(--num-side), 0.1085em -0.1085em 0 var(--num-side), 0.112em -0.112em 0 var(--num-side),
+    0.1155em -0.1155em 0 var(--num-side), 0.119em -0.119em 0 var(--num-side), 0.1225em -0.1225em 0 var(--num-side), 0.126em -0.126em 0 var(--num-side);
+}
+
+/* the islands' colours */
+.day--sangeet   { --top: linear-gradient(135deg, #d43a9c, #7f2fc4); --side-l: #5b22a6; --side-r: #3a1478; --floor: #2a1160; --floor-ring: #ff5fa2; --num: #ffc531; --num-side: #d9860a; --chip: #c0288a; --chip-fg: #fff6e6; }
+.day--haldi     { --top: linear-gradient(135deg, #ffe07a, #ffb52e); --side-l: #f39a1b; --side-r: #d87908; --floor: #ff9f1c; --floor-ring: #fff0b0; --num: #f04a2a; --num-side: #a8201b; --chip: #ffc531; --chip-fg: #1b1140; }
+.day--wedding   { --top: linear-gradient(135deg, #ff6a45, #d1203f); --side-l: #a8142f; --side-r: #7c0c25; --floor: #b0122f; --floor-ring: #ffc531; --floor-r: 14%; --num: #ffc531; --num-side: #d9860a; --chip: #d1203f; --chip-fg: #fff6e6; }
+.day--reception { --top: linear-gradient(135deg, #1fc7b4, #0b8690); --side-l: #0a6068; --side-r: #083f47; --floor: #0f4a50; --floor-ring: #ffc2d4; --num: #ffd9e4; --num-side: #e0356a; --chip: #0b7a86; --chip-fg: #fff6e6; }
+
+/* 14 is the day: a second, golden slab under it, a little larger, with sparks */
+.day--wedding { --rise: calc(var(--w) * 0.082); }
+.day--wedding .day__art { transform: scale(1.06); transform-origin: 50% 100%; }
+.day__slab--base { --q: calc(var(--s) * 1.13); --t: calc(var(--w) * 0.1008); --side-l: #f0a51c; --side-r: #d0820a; top: var(--cy); }
+.day__slab--base .day__top { background: linear-gradient(135deg, #ffe07a, #ffc531); }
+.day__slab--base .day__top::before, .day__slab--base .day__top::after { content: none; }
+.day__spark { position: absolute; width: calc(var(--w) * 0.085); aspect-ratio: 1; background: var(--turmeric); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: inv-twinkle 2.2s var(--ease-in-out) infinite alternate; }
+.day__spark--1 { left: 9%; top: 16%; }
+.day__spark--2 { right: 7%; top: 30%; width: calc(var(--w) * 0.06); background: var(--coral); animation-delay: -0.7s; }
+.day__spark--3 { right: 20%; top: 2%; width: calc(var(--w) * 0.05); background: var(--pink); animation-delay: -1.4s; }
+@keyframes inv-twinkle { from { transform: scale(0.35) rotate(0deg); } to { transform: scale(1) rotate(45deg); } }
+
+/* the words under each island */
+.day__text { display: grid; justify-items: center; gap: 0.5rem; margin-top: clamp(0.4rem, 1.2vw, 1rem); text-align: center; }
+.day__dow { display: inline-flex; align-items: center; min-height: 2rem; padding: 0.3rem 0.85rem; border-radius: var(--radius-pill); background: var(--chip); color: var(--chip-fg); font-size: clamp(0.875rem, 3.9vw, calc(var(--u) * 0.9375)); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1; }
+.day__name { display: inline-flex; align-items: center; gap: 0.3em; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 60; font-size: clamp(1.2rem, calc(var(--w) * 0.125), calc(var(--u) * 2.3)); line-height: 1.05; letter-spacing: -0.04em; color: var(--ink); text-wrap: balance; }
+.day__go { flex: none; width: 1.02em; height: 1.02em; padding: 0.2em; border-radius: 50%; background: var(--ink); color: var(--jasmine); transition: transform 0.45s var(--ease-spring), background-color 0.3s var(--ease-out), color 0.3s var(--ease-out); }
+
+.day__tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; }
+/* four across: every name gets the room of the two-line one, so the times below start on one line */
+@media (min-width: 900px), (orientation: landscape) and (min-width: 640px) { .day__name { min-height: 2.1em; } }
+.day__hour { display: inline-flex; align-items: center; min-height: 2rem; padding: 0.3rem 0.7rem; border-radius: var(--radius-pill); background: var(--turmeric); color: var(--ink); font-size: clamp(0.875rem, 3.9vw, calc(var(--u) * 0.9375)); font-weight: 700; line-height: 1; white-space: nowrap; }
+@media (max-width: 379px) { .day__tags { gap: 0.25rem; } .day__tags > * { padding-inline: 0.55rem; } }
+.day__plan { display: grid; gap: 0.2rem; font-size: var(--fs-body); line-height: 1.35; color: var(--fg-muted); }
+@media (max-width: 599px) { .day__plan { font-size: 0.9375rem; } }
+.day__row b { font-weight: 700; color: var(--ink); }
+
+/* one address for everything */
+.inv-venue { margin-top: clamp(2.5rem, 5vw, calc(var(--u) * 4)); display: grid; justify-items: start; gap: 0.35rem; padding: clamp(1.5rem, 3.2vw, calc(var(--u) * 2.5)); border-radius: 2rem; background: var(--teal); color: var(--ink); }
+.inv-venue__te { font-size: clamp(1.25rem, 1.1rem + 0.7vw, calc(var(--u) * 1.7)); font-weight: 700; line-height: 1.3; }
+.inv-venue__name { font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: clamp(2rem, 9.2vw, 2.9rem); line-height: 0.95; letter-spacing: -0.045em; }
+.inv-venue__where { font-size: var(--fs-lead); line-height: 1.35; text-wrap: balance; }
+.inv-venue__map { margin-top: 0.9rem; background: var(--ink); color: var(--jasmine); }
+@media (min-width: 760px) {
+  .inv-venue { grid-template-columns: minmax(0, 1fr) auto; column-gap: 2rem; }
+  .inv-venue > * { grid-column: 1; }
+  .inv-venue__name { font-size: clamp(2.9rem, 5.3vw, calc(var(--u) * 4.75)); }
+  .inv-venue__map { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0; }
+}
+
+/* lift on hover and on keyboard focus */
+@media (hover: hover) {
+  .day__link:hover .day__lift { translate: 0 calc(var(--w) * -0.05); }
+  .day__link:hover .day__numwrap { translate: 0 calc(var(--w) * -0.035); }
+  .day__link:hover .day__shadow { transform: var(--iso) translate(calc(var(--w) * 0.36), calc(var(--w) * 0.03)); }
+  .day__link:hover .day__go { transform: rotate(45deg) scale(1.12); background: var(--chip); color: var(--chip-fg); }
+}
+.day__link:focus-visible .day__lift { translate: 0 calc(var(--w) * -0.05); }
+.day__link:focus-visible .day__numwrap { translate: 0 calc(var(--w) * -0.035); }
+.day__link:focus-visible .day__shadow { transform: var(--iso) translate(calc(var(--w) * 0.36), calc(var(--w) * 0.03)); }
+.day__link:focus-visible .day__go { transform: rotate(45deg) scale(1.12); background: var(--chip); color: var(--chip-fg); }
+.day__link:active .day__lift { translate: 0 calc(var(--w) * 0.012); }
+
+/* ---------- stillness ---------- */
+html.reduced .inv-marquee__track, html.reduced .inv-marquee i, html.reduced .inv-note__card, html.reduced .inv-couple__amp span, html.reduced .day__lift, html.reduced .day__spark { animation: none; }
+html.reduced .day__spark { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) {
+  .inv-marquee__track, .inv-marquee i, .inv-note__card, .inv-couple__amp span, .day__lift, .day__spark { animation: none; }
+  .day__spark { transform: rotate(45deg); }
+}

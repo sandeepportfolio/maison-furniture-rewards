@@ -1,0 +1,486 @@
+/* ==========================================================================
+   #glance — The programme: three days in Vijayawada (the indigo page after the reception island)
+
+   The page guests come back to for facts. Three chunky day cards, each a painted slab with a contrasting
+   edge: a giant date, the day's events in time order (time, name, the printed note, a calendar link) and
+   the dress colours as stitched fabric patches. The wedding card is the hero: a thicker slab on a gold
+   plate, and inside it the muhurtham is a gold ticket of its own, so 2:01 am cannot be missed.
+   A lilac banner with an isometric staircase of the three dates closes the page: the place and the map.
+
+   Layout   < 620px          one column of tall cards
+            620 to 1189px    one column of wide cards (numeral beside the words, the programme as a timetable)
+            1190px and up    a staggered, tilted row of three
+            Cards straighten and lift on hover and on keyboard focus.
+   Motion   js/ui/glance.js. The cards arrive as an isometric stack of slabs that stands up and deals
+            itself out as you scroll. Nothing here is hidden without it.
+
+   The slab edge is the house (d, d) offset stack: seen flat it is a sticker shadow, and when the card
+   lies at the world's isometric angle the very same offsets read as a straight-down extrusion.
+   ========================================================================== */
+
+.glance {
+  --g-ink: #1b1140;
+  --g-cream: #fff6e6;
+  --g-lane: 0.95rem;                          /* kept free on the right: the slab edges, and from 768px the chrome's island rail */
+  --g-cols: minmax(0, 1fr);
+  --g-colgap: 0rem;
+  --tfs: clamp(2.7rem, 15.2vw, 4.75rem);      /* the title's size: the lead is hung from it on wide screens */
+  padding-block: clamp(5rem, 10vw, 9rem) clamp(4.5rem, 9vw, 8rem);
+}
+
+/* a faint isometric floor grid, like the world's ground; it fades in below the heading so the page
+   opens on the plain indigo the reception island dissolves into */
+.glance__grid {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image:
+    repeating-linear-gradient(30deg, rgba(183, 156, 255, 0.075) 0 1.5px, rgba(183, 156, 255, 0) 1.5px 3.5rem),
+    repeating-linear-gradient(-30deg, rgba(183, 156, 255, 0.075) 0 1.5px, rgba(183, 156, 255, 0) 1.5px 3.5rem);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 9rem, #000 34rem, #000 calc(100% - 16rem), rgba(0, 0, 0, 0) 100%);
+          mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0) 9rem, #000 34rem, #000 calc(100% - 16rem), rgba(0, 0, 0, 0) 100%);
+}
+.glance__wrap { position: relative; }
+
+/* ---------- head ---------- */
+.glance__head { display: grid; justify-items: start; gap: clamp(0.9rem, 2vw, 1.4rem); }
+.glance__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 0.8rem; }
+.glance__tag { background: var(--turmeric); color: var(--g-ink); rotate: -4deg; transform-origin: 0 100%; box-shadow: 0.22rem 0.26rem 0 var(--pink); }
+.glance__when { color: var(--g-cream); }
+.glance__title {
+  margin-left: -0.04em;
+  font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96;
+  font-size: var(--tfs); line-height: 0.88; letter-spacing: -0.05em;
+  color: var(--g-cream);
+}
+.glance__title:focus { outline: none; }
+/* each line is the mask its words rise through; the padding keeps the j and y of Vijayawada whole */
+.glance__tl { display: block; overflow: hidden; overflow: clip; padding: 0.1em 0.08em 0.22em 0.04em; margin: -0.1em -0.08em -0.22em -0.04em; white-space: nowrap; }
+.glance__w { display: inline-block; transform-origin: 0 100%; }
+.glance__w--city { color: var(--turmeric); }
+.glance__intro {
+  margin-top: 0.35rem; max-width: 19em;
+  font-family: var(--font-display); font-weight: 700; font-variation-settings: 'opsz' 36;
+  font-size: clamp(1.3rem, 1.05rem + 1.25vw, 2rem); line-height: 1.2; letter-spacing: -0.03em;
+  color: var(--g-cream); text-wrap: balance;
+}
+.glance__say { display: block; }
+.glance__say + .glance__say { color: var(--lilac); }
+.glance__never { display: inline-block; padding: 0.02em 0.3em 0.1em; margin-inline: 0.02em; border-radius: 0.34em; background: var(--pink); color: var(--g-ink); font-weight: 800; line-height: 1.05; rotate: -3deg; animation: gl-wiggle 2.6s var(--ease-in-out) infinite alternate; }
+@keyframes gl-wiggle { from { rotate: -4.5deg; } to { rotate: -1deg; } }
+
+/* ---------- the three cards ---------- */
+/* every gap is budgeted as: the slab's edge, then clear indigo, then room for the tilt */
+.glance__list { position: relative; margin-top: clamp(2.5rem, 6vw, 4.5rem); margin-right: var(--g-lane); display: grid; grid-template-columns: var(--g-cols); gap: 2.75rem; }
+
+.gday {
+  --tilt: 0deg;
+  --g-fg: var(--g-cream);                     /* text on the card */
+  --g-soft: rgba(255, 246, 230, 0.92);
+  --g-ring: var(--g-cream);                   /* the border of each fabric patch */
+  --g-hard: rgba(27, 17, 64, 0.34);           /* small hard shadows on the card */
+  position: relative; min-width: 0;
+}
+.gday--sangeet   { --g-top: linear-gradient(158deg, #c22b94 0%, #a3299f 42%, #6a2bc4 100%); --g-side: #ff5fa2; --g-num: #ffc531; --g-num-side: #7a1668; --g-pill: #fff6e6; --g-pill-fg: #6a1d9c; --g-btn: #1b1140; --g-btn-fg: #fff6e6; --tilt: -0.9deg; z-index: 4; }
+.gday--haldi     { --g-top: linear-gradient(158deg, #ffd24a 0%, #ffc531 48%, #ffb22e 100%); --g-side: #f04a2a; --g-num: #1b1140; --g-num-side: #f04a2a; --g-pill: #1b1140; --g-pill-fg: #ffd95e; --g-btn: #1b1140; --g-btn-fg: #ffd95e; --g-fg: #1b1140; --g-soft: rgba(27, 17, 64, 0.9); --g-hard: rgba(160, 70, 0, 0.42); --tilt: 0.8deg; z-index: 3; }
+.gday--wedding   { --g-top: #cf1f3e; --g-side: #ff6a3d; --g-base: #ffc531; --g-num: #ffc531; --g-num-side: #6e0a1e; --g-pill: #ffc531; --g-pill-fg: #1b1140; --g-btn: #fff6e6; --g-btn-fg: #8f0f2b; --g-soft: #fff6e6; --g-hard: rgba(80, 6, 24, 0.5); --tilt: -0.8deg; z-index: 2; }
+
+.gday__fly { height: 100%; }
+.gday__card {
+  --e: 0.1rem;                                /* one step of the slab's thickness */
+  position: relative; isolation: isolate; container: gday / inline-size;
+  height: 100%; display: flex; flex-direction: column;
+  --g-r: clamp(1.6rem, 2.6vw, 2.15rem);
+  padding: 1.25rem 1.25rem 1.4rem;
+  border-radius: var(--g-r);
+  background: var(--g-top); color: var(--g-fg);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.16),
+    calc(var(--e) * 1) calc(var(--e) * 1) 0 var(--g-side), calc(var(--e) * 2) calc(var(--e) * 2) 0 var(--g-side), calc(var(--e) * 3) calc(var(--e) * 3) 0 var(--g-side),
+    calc(var(--e) * 4) calc(var(--e) * 4) 0 var(--g-side), calc(var(--e) * 5) calc(var(--e) * 5) 0 var(--g-side), calc(var(--e) * 6) calc(var(--e) * 6) 0 var(--g-side),
+    calc(var(--e) * 7) calc(var(--e) * 7) 0 var(--g-side), calc(var(--e) * 8) calc(var(--e) * 8) 0 var(--g-side), calc(var(--e) * 9) calc(var(--e) * 9) 0 var(--g-side),
+    calc(var(--e) * 10) calc(var(--e) * 10) 0 var(--g-side),
+    1.5rem 2.1rem 2.4rem rgba(8, 3, 30, 0.5);
+  rotate: var(--tilt);
+  transition: rotate 0.6s var(--ease-spring), translate 0.6s var(--ease-spring);
+}
+.gday:focus-within { z-index: 6; }
+.gday:focus-within .gday__card { rotate: 0deg; }
+@media (hover: hover) {
+  .gday:hover { z-index: 6; }
+  .gday:hover .gday__card { rotate: 0deg; translate: 0 -0.5rem; }
+}
+
+/* each island's own tone-on-tone print in the card's top corner: halftone dots for the dance floor, marigold rings
+   (the wedding has its sunburst). Darker on the dark card, lighter on the light ones, so text contrast only gains. */
+.gday__card::before { content: ''; position: absolute; z-index: -1; inset: 2px; border-radius: calc(var(--g-r) - 2px); pointer-events: none;
+  -webkit-mask-image: radial-gradient(120% 78% at 100% 0, #000 0, rgba(0, 0, 0, 0.55) 42%, rgba(0, 0, 0, 0) 72%); mask-image: radial-gradient(120% 78% at 100% 0, #000 0, rgba(0, 0, 0, 0.55) 42%, rgba(0, 0, 0, 0) 72%); }
+.gday--sangeet .gday__card::before { background: radial-gradient(circle, rgba(27, 17, 64, 0.26) 0 23%, rgba(27, 17, 64, 0) 25%) 0.3rem 0.2rem / 1.1rem 1.1rem; }
+.gday--haldi .gday__card::before { background: repeating-radial-gradient(circle at 86% 13%, rgba(255, 255, 255, 0.34) 0 0.5rem, rgba(255, 255, 255, 0) 0.5rem 1.3rem); }
+.gday--wedding .gday__card::before { content: none; }
+
+/* top row: the weekday on a pill, the month opposite */
+.gday__top { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.gday__dow { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0.4rem 0.95rem; border-radius: var(--radius-pill); background: var(--g-pill); color: var(--g-pill-fg); font-size: 0.9375rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1; box-shadow: 0.14rem 0.17rem 0 var(--g-hard); }
+.gday__month { font-size: 0.9375rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+.gday__month b { font-weight: 800; }
+
+/* the giant date: a chunky extruded figure, like the numerals that stand on the islands */
+.gday__date { margin-top: 1rem; margin-top: clamp(0.85rem, 5cqi, 1.3rem); }
+.gday__date time { display: block; }
+.gday__num {
+  --x: 0.0052em;
+  display: inline-block; white-space: nowrap; vertical-align: top;
+  margin-left: -0.045em; padding-bottom: 0.085em;   /* room for the extruded edge under the figures */
+  font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-variant-numeric: lining-nums;
+  font-size: 8rem; font-size: clamp(7rem, 76cqi, 11.5rem); line-height: 0.8; letter-spacing: -0.055em;
+  color: var(--g-num);
+  text-shadow:
+    calc(var(--x) * 1) calc(var(--x) * 1) 0 var(--g-num-side), calc(var(--x) * 2) calc(var(--x) * 2) 0 var(--g-num-side), calc(var(--x) * 3) calc(var(--x) * 3) 0 var(--g-num-side),
+    calc(var(--x) * 4) calc(var(--x) * 4) 0 var(--g-num-side), calc(var(--x) * 5) calc(var(--x) * 5) 0 var(--g-num-side), calc(var(--x) * 6) calc(var(--x) * 6) 0 var(--g-num-side),
+    calc(var(--x) * 7) calc(var(--x) * 7) 0 var(--g-num-side), calc(var(--x) * 8) calc(var(--x) * 8) 0 var(--g-num-side), calc(var(--x) * 9) calc(var(--x) * 9) 0 var(--g-num-side),
+    calc(var(--x) * 10) calc(var(--x) * 10) 0 var(--g-num-side), calc(var(--x) * 11) calc(var(--x) * 11) 0 var(--g-num-side), calc(var(--x) * 12) calc(var(--x) * 12) 0 var(--g-num-side),
+    calc(var(--x) * 13) calc(var(--x) * 13) 0 var(--g-num-side), calc(var(--x) * 14) calc(var(--x) * 14) 0 var(--g-num-side);
+}
+/* built by the module: each digit in its own window, on a reel of copies of itself that spins once as the card lands
+   (so the date is right at every instant) */
+.gnum__col { display: inline-block; vertical-align: top; height: 0.8em; overflow: hidden; overflow: clip; padding: 0 0.085em 0.085em 0; margin: 0 -0.085em -0.085em 0; box-sizing: content-box; }
+.gnum__strip { display: flow-root; will-change: transform; }
+.gnum__strip > span, .gnum__col > span:not(.gnum__strip) { display: block; height: 0.8em; line-height: 0.8; margin-bottom: 0.16em; }   /* the gap keeps one digit's extruded edge out of the next one's window */
+
+/* a little isometric stack of folded silks in the day's colours, beside the numeral when there is room for it.
+   Everything is measured from --s, the side of one folded square in its own plane. */
+.gday__silks { --s: clamp(3.1rem, 22cqi, 4.6rem); display: none; position: relative; flex: none; width: calc(var(--s) * 1.44); height: calc(var(--s) * 1.32); margin-bottom: 1.3rem; pointer-events: none; }
+.gday__silks i { position: absolute; left: 0; right: 0; bottom: calc(var(--s) * 0.12); height: calc(var(--s) * 0.8165); translate: 0 calc(var(--k) * var(--s) * -0.125); }
+.gday__silks i::before {
+  --d: calc(var(--s) * 0.0152); --dark: color-mix(in srgb, var(--c) 68%, #1b1140);
+  content: ''; position: absolute; left: 50%; top: 50%; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border-radius: 20%;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 80%, #fff) 0%, var(--c) 60%);
+  outline: 1.5px dashed rgba(255, 255, 255, 0.55); outline-offset: calc(var(--s) * -0.11);
+  transform: scaleY(0.57735) rotate(45deg);
+  box-shadow:
+    calc(var(--d) * 1) calc(var(--d) * 1) 0 var(--dark), calc(var(--d) * 2) calc(var(--d) * 2) 0 var(--dark), calc(var(--d) * 3) calc(var(--d) * 3) 0 var(--dark),
+    calc(var(--d) * 4) calc(var(--d) * 4) 0 var(--dark), calc(var(--d) * 5) calc(var(--d) * 5) 0 var(--dark), calc(var(--d) * 6) calc(var(--d) * 6) 0 var(--dark),
+    calc(var(--d) * 7) calc(var(--d) * 7) 0 var(--dark), calc(var(--d) * 8) calc(var(--d) * 8) 0 var(--dark), calc(var(--d) * 9) calc(var(--d) * 9) 0 var(--dark);
+}
+.gday.is-in .gday__silks i { animation: gl-breathe 2.8s var(--ease-in-out) infinite alternate; }
+@keyframes gl-breathe { from { translate: 0 calc(var(--k) * var(--s) * -0.125); } to { translate: 0 calc(var(--k) * var(--s) * -0.185); } }
+@supports not (color: color-mix(in srgb, red, blue)) { .gday__silks { display: none !important; } }   /* no tones for the folds: leave the pile out */
+@container gday (min-width: 14.4rem) {
+  .gday__date { display: flex; align-items: flex-end; justify-content: space-between; max-width: 21.5rem; }
+  .gday__silks { display: block; }
+}
+
+.gday__name { margin-top: 0.7rem; margin-top: clamp(0.55rem, 3.6cqi, 0.95rem); display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em 0.35em; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 72; font-size: 2.1rem; font-size: clamp(2rem, 12.4cqi, 2.7rem); line-height: 0.95; letter-spacing: -0.045em; }
+.gday__line { margin-top: 0.65rem; max-width: 32ch; font-size: var(--fs-body); font-weight: 500; line-height: 1.42; color: var(--g-soft); text-wrap: balance; }
+
+/* to wear: a line, and stitched fabric patches */
+.gday__wear { margin-top: auto; padding-top: 1.35rem; }
+.gday__label { display: flex; align-items: center; gap: 0.65rem; font-size: var(--fs-label); font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; line-height: 1.2; color: var(--g-fg); }
+.gday__label::after { content: ''; flex: 1; height: 0; border-top: 2px dashed currentColor; opacity: 0.4; }   /* a running stitch */
+.gday__tip { margin-top: 0.6rem; font-size: 1.0625rem; font-weight: 500; line-height: 1.4; color: var(--g-soft); }
+.gday__tip b { font-weight: 800; color: var(--g-fg); }
+.fabrics + .gday__tip { margin-top: 0.9rem; }
+.fabrics { margin-top: 0.8rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+.fabric {
+  position: relative; overflow: hidden; isolation: isolate;
+  display: flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 0.4rem 0.5rem 0.95rem;
+  border-radius: var(--radius-pill);
+  background: var(--c); color: var(--t);
+  font-size: 0.9375rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap;
+  box-shadow: 0 0 0 2.5px var(--g-ring), 0.16rem 0.2rem 0 2.5px var(--g-hard);
+}
+.fabric > span { position: relative; z-index: 1; }
+.fabric::before { content: ''; position: absolute; inset: 0.26rem; border-radius: inherit; border: 1.5px dashed currentColor; opacity: 0.45; pointer-events: none; }
+/* the light that crosses the cloth, patch after patch, once its card has landed (.is-in is set by the module) */
+.fabric::after { content: ''; position: absolute; z-index: 0; inset: -20% -40%; background: linear-gradient(108deg, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.4) 50%, rgba(255, 255, 255, 0) 62%); transform: translateX(-110%); pointer-events: none; }
+.gday.is-in .fabric::after { animation: gl-sheen 6.5s var(--ease-in-out) calc(0.5s + var(--i, 0) * 0.18s) infinite backwards; }
+@keyframes gl-sheen { 0% { transform: translateX(-110%); } 22%, 100% { transform: translateX(110%); } }
+@media (forced-colors: active) { .fabric { forced-color-adjust: none; } }
+/* a narrow card: a patchwork, two patches to a row, each as wide as its name asks */
+@container gday (max-width: 17.9rem) {
+  .gday__line { max-width: none; }
+  .fabrics { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .fabric { flex: 1 0 auto; min-width: 34%; min-height: 2.65rem; padding: 0.5rem 0.625rem 0.5rem 0.75rem; }   /* never narrower than its name, never three to a row */
+}
+
+/* ---------- the programme: one row per event ---------- */
+.gday__prog { margin-top: 1.15rem; display: grid; }
+.gev { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.9rem; align-items: center; padding-block: 0.95rem; border-top: 2px solid color-mix(in srgb, var(--g-fg) 30%, transparent); }
+.gev:last-child { border-bottom: 2px solid color-mix(in srgb, var(--g-fg) 30%, transparent); }
+.gev > * { grid-column: 1; }
+.gev__time { font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 48; font-size: 1.75rem; line-height: 1; letter-spacing: -0.04em; color: var(--g-time, var(--g-fg)); white-space: nowrap; }
+.gev__time small { font-size: 0.68em; letter-spacing: -0.02em; }
+.gev__from { font-size: 0.68em; letter-spacing: -0.02em; }
+.gev__name { margin-top: 0.4rem; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 36; font-size: 1.3rem; line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; }
+.gev__note { margin-top: 0.3rem; font-size: 1rem; font-weight: 500; line-height: 1.35; color: var(--g-soft); }
+.gday--sangeet { --g-time: #ffd95e; }
+.gday--wedding { --g-time: #ffd95e; }
+/* Friday has the one event: it gets the room */
+.gev--solo { padding-block: 1.2rem; }
+.gev--solo .gev__time { font-size: 2.4rem; }
+.gev--solo .gev__name { font-size: 1.6rem; }
+
+/* add to calendar */
+.gday__cal {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  min-height: 2.75rem; padding: 0.5rem 1rem 0.5rem 0.8rem;
+  border-radius: var(--radius-pill);
+  background: var(--g-btn); color: var(--g-btn-fg);
+  font-size: 1rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap;
+  box-shadow: 0.16rem 0.2rem 0 var(--g-hard);
+  transition: transform 0.35s var(--ease-spring), box-shadow 0.35s var(--ease-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.gev > .gday__cal { grid-column: 2; grid-row: 1 / span 3; }
+.gday__cal-ico { flex: none; width: 1.25rem; height: 1.25rem; }
+.gday__cal-go { flex: none; margin-left: auto; width: 1.9rem; height: 1.9rem; padding: 0.42rem; border-radius: 50%; background: var(--g-btn-fg); color: var(--g-btn); transition: transform 0.45s var(--ease-spring); }
+@media (hover: hover) {
+  .gday__cal:hover { transform: translate(-0.1rem, -0.18rem); box-shadow: 0.3rem 0.4rem 0 var(--g-hard); }
+  .gday__cal:hover .gday__cal-go { transform: rotate(45deg) scale(1.1); }
+}
+.gday__cal:active { transform: translate(0.12rem, 0.16rem); box-shadow: 0.04rem 0.05rem 0 var(--g-hard); }
+.gday__cal:focus-visible { outline: 3px solid var(--g-fg); outline-offset: 3px; border-radius: var(--radius-pill); }
+.gday__cal:focus-visible .gday__cal-go { transform: rotate(45deg) scale(1.1); }
+
+/* the muhurtham: a gold ticket on the red card */
+.gev.gev--muhurtham {
+  --g-fg: var(--g-ink); --g-soft: var(--g-ink); --g-time: var(--g-ink); --g-btn: #8f0f2b; --g-btn-fg: var(--g-cream);
+  margin: 0.35rem -0.5rem 0; padding: 1.1rem 1.1rem 1.2rem; border: 0; border-radius: 1.35rem;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--turmeric); color: var(--g-ink);
+  box-shadow: 0.3rem 0.34rem 0 #6e0a1e;
+}
+.gev__flag { justify-self: start; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; padding: 0.35rem 0.85rem; border-radius: 1.2rem; background: var(--g-ink); color: var(--g-cream); font-size: 0.9375rem; font-weight: 800; line-height: 1.25; }
+.gev__flag .te { color: #ffd95e; font-size: 1.05em; line-height: 1.35; }
+.gev--muhurtham .gev__time { margin-top: 0.8rem; font-size: clamp(3.6rem, 23cqi, 5rem); font-variation-settings: 'opsz' 96; line-height: 0.88; letter-spacing: -0.055em; }
+.gev--muhurtham .gev__time small { font-size: 0.42em; letter-spacing: -0.03em; }
+.gev--muhurtham .gev__name { margin-top: 0.6rem; font-size: clamp(1.75rem, 10.5cqi, 2.3rem); line-height: 1; }
+.gev__when { text-wrap: balance; margin-top: 0.55rem; font-size: 1.0625rem; font-weight: 600; line-height: 1.35; }
+.gev__when b { font-weight: 800; }
+.gev--muhurtham .gev__note { font-weight: 600; }
+.gev--muhurtham > .gday__cal { grid-column: 1; grid-row: auto; justify-self: stretch; margin-top: 0.9rem; min-height: 3rem; padding-right: 0.55rem; }
+.gev--muhurtham .gday__cal { --g-hard: rgba(110, 60, 0, 0.5); }
+
+/* ---------- the wedding card: the hero at every size ---------- */
+/* a thicker slab that stands on a gold plate: the coral edge, then a second edge in turmeric */
+.gday--wedding .gday__card {
+  --e: 0.115rem;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.16),
+    calc(var(--e) * 1) calc(var(--e) * 1) 0 var(--g-side), calc(var(--e) * 2) calc(var(--e) * 2) 0 var(--g-side), calc(var(--e) * 3) calc(var(--e) * 3) 0 var(--g-side),
+    calc(var(--e) * 4) calc(var(--e) * 4) 0 var(--g-side), calc(var(--e) * 5) calc(var(--e) * 5) 0 var(--g-side), calc(var(--e) * 6) calc(var(--e) * 6) 0 var(--g-side),
+    calc(var(--e) * 7) calc(var(--e) * 7) 0 var(--g-side), calc(var(--e) * 8) calc(var(--e) * 8) 0 var(--g-side), calc(var(--e) * 9) calc(var(--e) * 9) 0 var(--g-side),
+    calc(var(--e) * 10) calc(var(--e) * 10) 0 var(--g-side),
+    calc(var(--e) * 11) calc(var(--e) * 11) 0 var(--g-base), calc(var(--e) * 12) calc(var(--e) * 12) 0 var(--g-base), calc(var(--e) * 13) calc(var(--e) * 13) 0 var(--g-base),
+    calc(var(--e) * 14) calc(var(--e) * 14) 0 var(--g-base),
+    1.7rem 2.4rem 2.6rem rgba(8, 3, 30, 0.55);
+}
+/* a slow tone-on-tone sunburst turns behind the type (both reds keep cream text above 4.5:1) */
+.gday__sun { position: absolute; inset: 2px; border-radius: calc(var(--g-r) - 2px); overflow: hidden; pointer-events: none; }   /* inside the card's light rim */
+.gday__sun::before {
+  content: ''; position: absolute; left: 78%; top: 24%; width: 260%; aspect-ratio: 1; margin: -130% 0 0 -130%;
+  background: repeating-conic-gradient(from 0deg, #c41a3a 0deg 11.25deg, rgba(196, 26, 58, 0) 11.25deg 22.5deg);
+  animation: gl-turn 90s linear infinite;
+}
+.gday--wedding .gday__card > :not(.gday__sun) { position: relative; }
+.gday--wedding .gday__num { font-size: 9rem; font-size: clamp(7.5rem, 80cqi, 13.5rem); }
+.gday--wedding .gday__name { font-size: 2.3rem; font-size: clamp(2.1rem, 13.2cqi, 3.1rem); }
+/* "The big day": a scalloped gold seal stuck beside the numeral, hanging off the card's edge */
+.gday--wedding .gday__card > .gday__seal {
+  position: absolute; z-index: 2; right: -1.1rem; top: 4.4rem; top: clamp(3.9rem, 22cqi, 5.8rem);
+  width: 6.2rem; width: clamp(6rem, 37cqi, 8rem); aspect-ratio: 1;
+  display: grid; place-items: center;
+  color: var(--turmeric); rotate: 10deg;
+  filter: drop-shadow(0.18rem 0.22rem 0 rgba(80, 6, 24, 0.55));
+}
+.gday__seal svg { position: absolute; inset: 0; width: 100%; height: 100%; animation: gl-turn 22s linear infinite; }
+.gday__seal b { position: relative; width: min-content; text-align: center; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 36; font-size: 1.15rem; font-size: clamp(1.1rem, 6.8cqi, 1.5rem); line-height: 0.92; letter-spacing: -0.035em; color: var(--g-ink); }
+@keyframes gl-turn { to { transform: rotate(360deg); } }
+
+/* a narrow card (small phones): the figures step down a size so the silks still fit beside them */
+@container gday (max-width: 16.4rem) {
+  .gday__num { font-size: clamp(6rem, 61cqi, 10rem); }
+  .gday--wedding .gday__num { font-size: clamp(6.5rem, 70cqi, 11rem); }
+}
+
+/* ---------- the close ---------- */
+.glance__foot { margin-top: 6.5rem; margin-right: var(--g-lane); }
+.gsave {
+  --e: 0.085rem; --tilt: -1.2deg;
+  position: relative; display: grid; gap: 1.6rem;
+  padding: clamp(1.4rem, 4.4vw, 2.75rem);
+  border-radius: clamp(1.6rem, 2.6vw, 2.15rem);
+  background: var(--lilac); color: var(--g-ink);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.2),
+    calc(var(--e) * 1) calc(var(--e) * 1) 0 var(--violet), calc(var(--e) * 2) calc(var(--e) * 2) 0 var(--violet), calc(var(--e) * 3) calc(var(--e) * 3) 0 var(--violet),
+    calc(var(--e) * 4) calc(var(--e) * 4) 0 var(--violet), calc(var(--e) * 5) calc(var(--e) * 5) 0 var(--violet), calc(var(--e) * 6) calc(var(--e) * 6) 0 var(--violet),
+    calc(var(--e) * 7) calc(var(--e) * 7) 0 var(--violet), calc(var(--e) * 8) calc(var(--e) * 8) 0 var(--violet), calc(var(--e) * 9) calc(var(--e) * 9) 0 var(--violet),
+    calc(var(--e) * 10) calc(var(--e) * 10) 0 var(--violet),
+    1.5rem 2.1rem 2.4rem rgba(8, 3, 30, 0.5);
+  rotate: var(--tilt);
+  transition: rotate 0.6s var(--ease-spring);
+}
+/* the banner is a slab like the cards: tilted, and it straightens when you reach for it */
+.gsave:focus-within { rotate: 0deg; }
+@media (hover: hover) { .gsave:hover { rotate: 0deg; } }
+.gsave__say { display: grid; justify-items: start; gap: 0.85rem; }
+.gsave__label { display: inline-flex; align-items: center; min-height: 2.1rem; padding: 0.4rem 0.95rem; border-radius: var(--radius-pill); background: var(--g-ink); color: var(--lilac); font-size: var(--fs-label); font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1; rotate: -2deg; }
+.gsave__line { max-width: 15em; margin-top: 0.2rem; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 72; font-size: clamp(1.75rem, 1.1rem + 3vw, 3.1rem); line-height: 0.98; letter-spacing: -0.045em; text-wrap: balance; }
+.gsave__addr { font-style: normal; font-size: clamp(1.125rem, 1.05rem + 0.4vw, 1.35rem); font-weight: 700; line-height: 1.35; text-wrap: balance; }
+.gsave__addr .te { display: block; margin-top: 0.35rem; font-size: 1.02em; font-weight: 600; line-height: 1.5; }
+.gsave__times { max-width: 36ch; font-size: 1.0625rem; font-weight: 500; line-height: 1.45; text-wrap: pretty; }
+.gsave__do { display: grid; justify-items: start; gap: 1rem; }
+.gsave__btn {
+  display: inline-flex; align-items: center; gap: 0.85rem;
+  min-height: 4rem; padding: 0.7rem 1.7rem 0.7rem 1.35rem;
+  border-radius: var(--radius-pill);
+  background: var(--pink); color: var(--g-ink);
+  font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 36; font-size: clamp(1.2rem, 1.05rem + 0.6vw, 1.5rem); line-height: 1; letter-spacing: -0.03em; white-space: nowrap;
+  box-shadow: 0.3rem 0.36rem 0 var(--g-ink);
+  transition: transform 0.35s var(--ease-spring), box-shadow 0.35s var(--ease-spring);
+  -webkit-tap-highlight-color: transparent;
+}
+.gsave__ico { flex: none; width: 1.5rem; height: 1.5rem; }
+@media (hover: hover) { .gsave__btn:hover { transform: translate(-0.12rem, -0.2rem); box-shadow: 0.48rem 0.6rem 0 var(--g-ink); } }
+.gsave__btn:active { transform: translate(0.18rem, 0.22rem); box-shadow: 0.08rem 0.1rem 0 var(--g-ink); }
+.gsave__btn:focus-visible { outline: 3px solid var(--g-ink); outline-offset: 4px; border-radius: var(--radius-pill); }
+.gsave__note { max-width: 34ch; font-size: 1rem; font-weight: 500; line-height: 1.45; color: rgba(27, 17, 64, 0.86); text-wrap: pretty; }
+
+/* the map is the first thing to reach for; saving comes second */
+.gsave__btn.glance__all { background: var(--g-cream); min-height: 3.5rem; font-size: clamp(1.1rem, 1.02rem + 0.4vw, 1.3rem); }
+.gsave__file { min-height: 2.75rem; padding: 0.4rem 0; border: 0; background: none; color: var(--g-ink); font: 700 1.0625rem/1.25 var(--font-text); text-align: left; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.25em; cursor: pointer; }
+.gsave__file:hover { text-decoration-thickness: 3px; }
+.gsave__file:focus-visible { outline: 3px solid var(--g-ink); outline-offset: 4px; border-radius: 0.4rem; }
+.gsave__file + .gsave__note { margin-top: -0.7rem; }
+.gsave__file[hidden] + .gsave__note { display: none; }   /* without scripts there is no file to explain */
+
+/* the three dates as an isometric staircase of tiles in the cards' colours: the page's own motif, the way the islands
+   step down the river. Each tile is a square laid flat at the world's angle; --s is its side in its own plane,
+   and the same offset-stack trick as the slabs gives it its thickness (one step up is one tile thick). */
+.gsave__tiles {
+  --s: 2.3rem;
+  position: absolute; z-index: 1; right: clamp(0.5rem, 3.2vw, 2.5rem); top: calc(var(--s) * -1.3);
+  width: calc(var(--s) * 2.8284); height: calc(var(--s) * 2.245);
+  pointer-events: none;
+}
+.gsave__tiles i { position: absolute; left: calc(var(--k) * var(--s) * 0.7071); bottom: calc(var(--s) * 0.204 + var(--k) * var(--s) * 0.6124); z-index: calc(3 - var(--k)); width: calc(var(--s) * 1.4142); height: calc(var(--s) * 0.8165); font-style: normal; }
+.gsave__tiles i:nth-child(1) { --k: 0; --c: #b92792; --w: #6d1a72; --t: #fff6e6; }
+.gsave__tiles i:nth-child(2) { --k: 1; --c: #ffc531; --w: #e2791a; --t: #1b1140; }
+.gsave__tiles i:nth-child(3) { --k: 2; --c: #cf1f3e; --w: #7c0d28; --t: #fff6e6; }
+.gsave__tiles b {
+  --d: calc(var(--s) * 0.025);
+  position: absolute; left: 50%; top: 50%; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  display: grid; place-items: center; padding-top: 0.06em;
+  border-radius: 19%;
+  background: var(--c); color: var(--t);
+  font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 36; font-size: calc(var(--s) * 0.6); letter-spacing: -0.05em; line-height: 1;
+  transform: scaleY(0.57735) rotate(-45deg);
+  box-shadow:
+    inset 0 0 0 calc(var(--s) * 0.035) rgba(255, 255, 255, 0.22),
+    calc(var(--d) * -1) calc(var(--d) * 1) 0 var(--w), calc(var(--d) * -2) calc(var(--d) * 2) 0 var(--w), calc(var(--d) * -3) calc(var(--d) * 3) 0 var(--w),
+    calc(var(--d) * -4) calc(var(--d) * 4) 0 var(--w), calc(var(--d) * -5) calc(var(--d) * 5) 0 var(--w), calc(var(--d) * -6) calc(var(--d) * 6) 0 var(--w),
+    calc(var(--d) * -7) calc(var(--d) * 7) 0 var(--w), calc(var(--d) * -8) calc(var(--d) * 8) 0 var(--w), calc(var(--d) * -9) calc(var(--d) * 9) 0 var(--w),
+    calc(var(--d) * -10) calc(var(--d) * 10) 0 var(--w);
+}
+/* once the banner has arrived (.is-in, set by the module) a little hop runs up the steps, again and again */
+.gsave.is-in .gsave__tiles i { animation: gl-hop 3.6s var(--ease-in-out) calc(var(--k) * 0.16s) infinite; }
+@keyframes gl-hop { 0%, 22%, 100% { translate: 0 0; } 11% { translate: 0 calc(var(--s) * -0.2); } }
+
+/* phones: the slab edge is a little thinner, and the column leaves room for it, so a card never touches the screen's edge */
+@media (max-width: 699.98px) {
+  .gday__card, .gsave { --e: 0.08rem; }
+  .gday--wedding .gday__card { --e: 0.085rem; }
+  .gday--wedding { margin-bottom: 0.35rem; }
+  .gsave { padding-top: 3.3rem; }
+}
+
+/* ==========================================================================
+   The wide card, 620 to 1189px: the numeral on the left with the name and line beside it, then the
+   programme as a timetable across the whole card (time, name and note, calendar) and what to wear.
+   ========================================================================== */
+@media (min-width: 620px) and (max-width: 1189.98px) {
+  .glance__intro { max-width: none; }
+  .glance { --tfs: clamp(4.75rem, 11vw, 7.5rem); }
+  .glance__list { gap: 3.5rem; }
+  .gday--sangeet { --tilt: -0.7deg; }
+  .gday--haldi { --tilt: 0.6deg; }
+  .gday--wedding { --tilt: -0.5deg; }
+  .gday__card { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: clamp(1.5rem, 4vw, 2.75rem); padding: clamp(1.5rem, 3.4vw, 2.1rem); }
+  .gday__top, .gday__prog, .gday__wear { grid-column: 1 / -1; }
+  .gday__date { grid-column: 1; grid-row: 2 / span 2; align-self: center; max-width: none; gap: clamp(1.35rem, 4vw, 2.5rem); margin-top: 1.1rem; }
+  .gday__num, .gday--wedding .gday__num { font-size: 9.5rem; }
+  .gday__silks { --s: 4rem; margin-bottom: 1rem; }
+  .gday__name, .gday--wedding .gday__name { grid-column: 2; grid-row: 2; align-self: end; margin-top: 1.1rem; font-size: clamp(2.3rem, 5vw, 3rem); }
+  .gday__line { grid-column: 2; grid-row: 3; align-self: start; max-width: 30ch; }
+  .gday__prog { margin-top: 1.5rem; }
+
+  .gev, .gev.gev--muhurtham { grid-template-columns: 10rem minmax(0, 1fr) auto; column-gap: 1.25rem; }
+  .gev { padding-block: 1.05rem; }
+  .gev > .gev__time { grid-column: 1; grid-row: 1 / span 2; font-size: 2rem; }
+  .gev > .gev__name { grid-column: 2; margin-top: 0; font-size: 1.5rem; }
+  .gev > .gev__note { grid-column: 2; }
+  .gev > .gday__cal { grid-column: 3; grid-row: 1 / span 2; }
+
+  .gev.gev--muhurtham { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 1.75rem; margin: 0.4rem -0.6rem 0; padding: 1.3rem 1.4rem 1.4rem; }
+  .gev--muhurtham > .gev__flag { grid-column: 1 / 3; grid-row: 1; margin-bottom: 0.9rem; }
+  .gev--muhurtham > .gev__time { grid-row: 2 / span 3; margin-top: 0; font-size: clamp(5rem, 11.5vw, 6.5rem); }
+  .gev--muhurtham > .gev__name { grid-column: 2 / -1; grid-row: 2; margin-top: 0; font-size: clamp(2rem, 4.6vw, 2.6rem); }
+  .gev--muhurtham > .gev__when { grid-column: 2 / -1; grid-row: 3; }
+  .gev--muhurtham > .gev__note { grid-column: 2 / -1; grid-row: 4; }
+  .gev--muhurtham > .gday__cal { grid-column: 3; grid-row: 1; margin: 0 0 0.9rem; min-height: 2.75rem; justify-self: end; }
+
+  .gday__wear { margin-top: 0; }
+  .fabrics { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+  .fabric { flex: 1 0 auto; justify-content: center; padding-inline: 1rem; }
+  /* the seal hangs off the top edge here, between the weekday and the month */
+  .gday--wedding .gday__card > .gday__seal { right: 10rem; top: -1.6rem; width: 7.2rem; }
+  .gday__seal b { font-size: 1.3rem; }
+}
+/* ---------- 700px and up: the banner in two halves, and the chrome's island rail ---------- */
+@media (min-width: 700px) {
+  .glance { --g-lane: 0.6rem; }
+  .glance__foot { margin-top: clamp(7rem, 11vw, 8.5rem); }
+  .gsave { --tilt: -1.2deg; grid-template-columns: minmax(0, 1.2fr) auto; align-items: center; column-gap: clamp(1.75rem, 4vw, 4rem); }
+  .gsave__do { justify-self: end; }
+  .gsave__tiles { --s: 3rem; right: clamp(1.5rem, 5vw, 4rem); top: calc(var(--s) * -1.55); }
+}
+/* the rail runs down the right edge from 768px: its lane is kept clear */
+@media (min-width: 768px) and (min-height: 520px) { .glance { --g-lane: 2.1rem; } }
+
+/* ==========================================================================
+   1190px and up: one staggered, tilted row of three, and the lead hung beside the title's first line
+   ========================================================================== */
+@media (min-width: 1190px) {
+  .glance { --g-cols: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); --g-colgap: clamp(2.6rem, 3.6vw, 3.75rem); --tfs: clamp(4.75rem, 9.4vw, 8.25rem); }
+  .glance__wrap { max-width: min(96rem, 100%); }
+  .glance__head { grid-template-columns: var(--g-cols); column-gap: var(--g-colgap); justify-items: stretch; margin-right: var(--g-lane); }
+  .glance__tags, .glance__title { grid-column: 1 / -1; }
+  .glance__title { grid-row: 2; }
+  .glance__intro { --lfs: clamp(1.45rem, 2.1vw, 2.1rem); position: relative; z-index: 1; grid-row: 2; grid-column: 3; justify-self: end; align-self: start; max-width: 15em; margin: calc(var(--tfs) * 0.085 - var(--lfs) * 0.24) 0 0; font-size: var(--lfs); }
+
+  .glance__list { align-items: start; column-gap: var(--g-colgap); padding-bottom: 1rem; }
+  .gday__fly { height: auto; }
+  .gday__card { height: auto; padding: 1.5rem 1.5rem 1.65rem; }
+  /* the tops climb towards the wedding, like the date tiles; Sunday rises into the space beside the title */
+  .gday--sangeet { --tilt: -1.4deg; margin-top: 7.5rem; }
+  .gday--haldi { --tilt: 1deg; margin-top: 4rem; }
+  .gday--wedding { --tilt: -0.7deg; margin: -2.5rem 0.5rem 0 0; }   /* its thicker edge needs the extra air */
+
+  .gsave { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: clamp(1.5rem, 3.4vw, 4rem); }
+  .gsave__say { grid-column: 1; grid-row: 1; }
+  .gsave__tiles { --s: 4rem; position: relative; right: auto; top: auto; grid-column: 2; grid-row: 1; }
+  .gsave__do { grid-column: 3; grid-row: 1; align-self: center; }
+  .gsave__line { font-size: clamp(2.6rem, 4vw, 3.8rem); }
+  .glance__foot { margin-top: clamp(5rem, 6vw, 6.5rem); }
+}
+
+/* while the module is still bringing a piece in, its CSS transition must not fight the tween */
+html.anim .gday:not(.is-in) .gday__cal, html.anim .gsave:not(.is-in) .gsave__btn { transition: none; }
+
+/* ---------- stillness ---------- */
+html.reduced .gday__sun::before, html.reduced .gday__seal svg, html.reduced .gday .fabric::after, html.reduced .gday__silks i, html.reduced .gsave__tiles i, html.reduced .glance__never { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .gday__sun::before, .gday__seal svg, .gday .fabric::after, .gday__silks i, .gsave__tiles i, .glance__never { animation: none; }
+  .gday__card, .gday__cal, .gsave, .gsave__btn { transition: none; }
+}

@@ -1,0 +1,526 @@
+/* ==========================================================================
+   #travel — Getting there (the cream page between the indigo "at a glance" and the questions)
+
+   A pocket guide in the toy-box's own language. The heading is set as wide as the page, with the
+   river running under its last word, and straight below it the venue as one wide coral ticket. Beside the opening lines: two chunky weather tiles whose
+   numerals roll, and an isometric toy map of the city (inline SVG, drawn with the same blocks as
+   the 3D islands) that builds itself; a boat carries a lamp down its river as you scroll.
+   Then an ink marquee of the three codes, three "ways in" as tickets led by those codes, six
+   numbered places, each with its own little toy, and the practical notes as sticker cards on a
+   turmeric panel, a toy perched on each. Every drawing is flat-shaded inline SVG projected from
+   the same isometric grid as the world.
+
+   Layout   one column on phones · from 620px places in twos · from 700px two tickets and a wide one ·
+            from 820px notes in twos · from 900px the map beside the opening lines and places in threes ·
+            from 1000px the top block squares up · from 1024px three tickets in a row · from 1200px
+            the weather as a hero · from 1240px the notes as three and two
+   Motion   js/ui/travel.js. Nothing here is hidden without it; the loops below are ambient only,
+            and each one rests while its own block is off screen (.tv-rest).
+   ========================================================================== */
+
+.travel {
+  --tv-ink: #1b1140;
+  --tv-cream: #fff6e6;
+  --tv-r: clamp(1.75rem, 4vw, 3rem);
+  --tv-gap: clamp(4.25rem, 8.6vw, 7.75rem);
+  --tv-sticker: 0.1rem 0.14rem 0 rgba(27, 17, 64, 0.26);
+  background: var(--indigo);                 /* seen only behind the page's two round shoulders */
+  padding-block: clamp(5.25rem, 9.5vw, 8.25rem) clamp(4rem, 7.5vw, 6.5rem);
+}
+.travel__ground { position: absolute; inset: 0; background: var(--bg); border-radius: var(--tv-r) var(--tv-r) 0 0; }
+.travel--flat .travel__ground { border-radius: 0; }
+.travel__inner { position: relative; }
+
+/* a word on a colour chip, as in the invitation */
+.tv-chip { display: inline-block; padding: 0.02em 0.28em 0.1em; margin-inline: -0.04em; border-radius: 0.3em; line-height: 1.02; white-space: nowrap; color: var(--tv-ink); }
+.tv-chip--a { background: var(--turmeric); rotate: -2.4deg; }
+.tv-chip--b { background: var(--pink); rotate: 2deg; }
+.tv-chip--c { background: #fff; rotate: -2.2deg; }
+.tv-chip--ink { background: var(--tv-ink); color: var(--tv-cream); rotate: -2deg; margin-right: 0.12em; }
+.tv-nb { white-space: nowrap; }
+
+/* section sub-headings */
+.tv-h {
+  font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96;
+  font-size: clamp(2.35rem, 6.4vw, 4.6rem); line-height: 0.98; letter-spacing: -0.045em;
+  color: var(--tv-ink);
+}
+
+/* ---------- 1 · the heading ---------- */
+.tv-head { display: grid; justify-items: start; container-type: inline-size; }
+.tv-head__tag { background: var(--pink); color: var(--tv-ink); rotate: -4deg; transform-origin: 0 100%; box-shadow: 0.22rem 0.26rem 0 var(--tv-ink); }
+/* The second line is the measure. At -0.045em (and with the K kerned) its ink ends 5.821em from the margin in this
+   face, so 17.18% of the measure per em stands the last letter's stem exactly on the right-hand margin at every
+   size (12.89rem on the widest page). */
+.tv-title {
+  margin: clamp(1rem, 2.2vw, 1.6rem) 0 0 -0.03em;
+  font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96;
+  font-size: min(15.46vw, (100vw - 2.5rem) * 0.1718, 12.89rem); line-height: 0.86; letter-spacing: -0.045em;
+  color: var(--tv-ink);
+}
+@supports (font-size: 1cqi) { .tv-title { font-size: 17.18cqi; } }
+.tv-title:focus { outline: none; }
+/* each line is the mask its letters rise through; the padding keeps the j and y whole and holds the river */
+.tv-title__l { display: block; white-space: nowrap; overflow: hidden; overflow: clip; padding: 0.12em 0.1em 0.3em 0.05em; margin: -0.12em -0.1em -0.3em -0.05em; }
+.tv-w { display: inline-block; }
+.tv-w--river { position: relative; }
+.tv-w__t { display: inline-block; }
+/* two pairs that would touch at this tracking: V and the dot of the i, K and the foot of the r */
+.tv-k { margin-right: 0.025em; }
+.tv-k--v { margin-right: 0.042em; }
+.tv-wave {
+  position: absolute; left: 0.03em; right: 0; top: 0.83em; height: 0.24em; overflow: hidden; transform-origin: 0 50%; letter-spacing: 0;
+  /* the water runs out softly at both ends instead of being cut */
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0, #000 0.16em, #000 calc(100% - 0.16em), rgba(0, 0, 0, 0) 100%);
+          mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0, #000 0.16em, #000 calc(100% - 0.16em), rgba(0, 0, 0, 0) 100%);
+}
+.tv-wave svg { display: block; width: 4em; max-width: none; height: 0.24em; animation: tv-wave 1.7s linear infinite; will-change: transform; }
+@keyframes tv-wave { to { transform: translate3d(-0.5em, 0, 0); } }
+
+/* ---------- the venue: the destination, a wide ticket with a tear-off end ---------- */
+.venue {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0;
+  margin-top: clamp(6.25rem, 8vw, 7.5rem);
+  border-radius: clamp(1.75rem, 3vw, 2.5rem); background: var(--coral); color: var(--tv-ink);
+  box-shadow: 0 0.65rem 0 #c9321c, 0 2.2rem 2.2rem -1.2rem rgba(27, 17, 64, 0.42);
+}
+.venue__toy { position: absolute; right: 0.4rem; top: -5.4rem; width: clamp(8rem, 40vw, 10rem); pointer-events: none; }
+.venue__main { min-width: 0; padding: 1.35rem 1.35rem 1.5rem; }
+.venue__tags { display: grid; justify-items: start; gap: 0.55rem; min-height: 4.6rem; padding-right: clamp(7rem, 36vw, 9rem); }
+.venue__kind { display: inline-flex; align-items: center; min-height: 1.95rem; padding: 0.3rem 0.85rem; border-radius: var(--radius-pill); background: var(--tv-ink); color: var(--tv-cream); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+.venue__te { font-size: 1.3rem; font-weight: 700; line-height: 1.5; white-space: nowrap; }
+.venue__name { margin: 1.1rem 0 0 -0.03em; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: clamp(2.9rem, 14vw, 4.6rem); line-height: 0.92; letter-spacing: -0.045em; text-wrap: balance; }
+.venue__addr { margin-top: 1rem; font-size: clamp(1.1875rem, 1.1rem + 0.5vw, 1.5rem); font-weight: 700; line-height: 1.3; letter-spacing: -0.015em; text-wrap: balance; }
+.venue__addr-te { margin-top: 0.3rem; font-size: 1.125rem; font-weight: 600; line-height: 1.55; text-wrap: balance; }
+.venue__more { position: relative; display: grid; align-content: center; justify-items: start; gap: 0.55rem; padding: 1.5rem 1.35rem 1.8rem; border-top: 0.16rem dashed rgba(27, 17, 64, 0.5); }
+.venue__more::before, .venue__more::after { content: ''; position: absolute; top: -0.78rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--bg); }
+.venue__more::before { left: -0.7rem; }
+.venue__more::after { right: -0.7rem; }
+.venue__one { font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 48; font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem); line-height: 1.04; letter-spacing: -0.038em; text-wrap: balance; }
+.venue__say { font-size: var(--fs-body); font-weight: 600; line-height: 1.45; text-wrap: pretty; }
+.venue__cta { margin-top: 0.6rem; }
+.venue__map { white-space: nowrap; background: var(--tv-ink); color: var(--tv-cream); }
+.venue__map:focus-visible { outline: 3px solid var(--tv-ink); outline-offset: 3px; }
+@media (min-width: 700px) {
+  /* the toy stands on the ticket's left end, the pin well above it; the tear line runs down before the last part */
+  .venue { grid-template-columns: clamp(10rem, 21vw, 17rem) minmax(0, 1fr) minmax(0, clamp(13rem, 25vw, 20rem)); margin-top: clamp(5rem, 7vw, 6.5rem); }
+  .venue__toy { position: relative; right: auto; top: auto; align-self: end; width: auto; margin: -3.5rem -0.5rem 0.4rem 0.9rem; }
+  .venue__main { align-self: center; padding: clamp(1.6rem, 3vw, 2.6rem) clamp(1rem, 2.4vw, 2rem); }
+  .venue__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; min-height: 0; padding-right: 0; }
+  .venue__name { font-size: clamp(2.9rem, 5.9vw, 5.4rem); }
+  .venue__more { padding: clamp(1.4rem, 2.6vw, 2.4rem) clamp(1.2rem, 2.4vw, 2.2rem); border-top: 0; border-left: 0.16rem dashed rgba(27, 17, 64, 0.5); }
+  .venue__more::before, .venue__more::after { left: -0.78rem; right: auto; }
+  .venue__more::before { top: -0.7rem; }
+  .venue__more::after { top: auto; bottom: -0.7rem; box-shadow: none; }
+}
+
+/* ---------- 2 · opening lines, weather, map ---------- */
+.tv-top { margin-top: clamp(2.5rem, 5.4vw, 4.25rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(2.75rem, 6vw, 3.5rem); }
+.tv-say { display: grid; gap: clamp(2rem, 4.4vw, 2.75rem); align-content: start; min-width: 0; }
+.tv-lead {
+  max-width: 19em;
+  font-family: var(--font-display); font-weight: 600; font-variation-settings: 'opsz' 48;
+  font-size: clamp(1.5rem, 1.1rem + 1.75vw, 2.3rem); line-height: 1.16; letter-spacing: -0.032em;
+  color: var(--tv-ink); text-wrap: balance;
+}
+
+.tv-weather { display: grid; gap: 1.15rem; min-width: 0; }
+.tv-weather__say { font-family: var(--font-display); font-weight: 700; font-variation-settings: 'opsz' 36; font-size: clamp(1.2rem, 1.05rem + 0.7vw, 1.5rem); line-height: 1.3; letter-spacing: -0.025em; color: var(--tv-ink); }
+.tv-temps { container-type: inline-size; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(0.8rem, 2.6vw, 1.15rem); max-width: 31rem; padding-bottom: 0.6rem; }
+.tv-temp {
+  --edge: #e8980e;
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end;
+  min-width: 0; min-height: clamp(10.25rem, 44vw, 11.75rem); padding: 1rem 0.9rem 0.85rem 1.05rem;
+  border-radius: clamp(1.35rem, 2.6vw, 1.9rem);
+  background: var(--turmeric); color: var(--tv-ink);
+  box-shadow: 0 0.55rem 0 var(--edge), 0 1.9rem 1.9rem -1.1rem rgba(27, 17, 64, 0.38);
+}
+.tv-temp--day { rotate: -2.2deg; }
+.tv-temp--eve { --edge: #8a6be4; background: var(--lilac); rotate: 1.8deg; top: 0.55rem; }
+.tv-temp__art { position: absolute; right: 0.7rem; top: 0.7rem; display: block; width: clamp(3rem, 13vw, 3.9rem); }
+.tv-temp__art svg { display: block; width: 100%; height: auto; overflow: visible; }
+.tv-temp__label { font-size: var(--fs-small); font-weight: 700; line-height: 1.2; letter-spacing: -0.005em; }
+.tv-temp__val { display: flex; align-items: flex-start; margin-top: 0.2rem; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: clamp(3.9rem, 19vw, 5.6rem); line-height: 0.92; letter-spacing: -0.055em; font-variant-numeric: lining-nums tabular-nums; }
+.tv-temp__deg { margin-top: 0.22em; font-size: 0.33em; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
+@supports (font-size: 1cqi) {
+  .tv-temp { min-height: clamp(9.75rem, 51cqi, 14.5rem); padding: clamp(0.85rem, 4.4cqi, 1.35rem) clamp(0.75rem, 4cqi, 1.25rem) clamp(0.75rem, 3.8cqi, 1.2rem) clamp(0.9rem, 4.8cqi, 1.45rem); }
+  .tv-temp__art { width: clamp(2.4rem, 14cqi, 4.6rem); right: clamp(0.55rem, 3.2cqi, 1rem); top: clamp(0.55rem, 3.2cqi, 1rem); }
+  .tv-temp__label { font-size: clamp(0.9375rem, 5cqi, 1.125rem); }
+  .tv-temp__val { font-size: clamp(3.25rem, 22cqi, 7rem); }
+}
+/* the rolling numerals (built by the module) */
+.tv-roll { display: inline-flex; }
+.tv-roll__col { display: block; height: 0.92em; overflow: hidden; }
+.tv-roll__strip { position: relative; display: block; will-change: transform; }
+.tv-roll__strip span { display: block; height: 0.92em; line-height: 0.92; }
+.tv-roll__strip .tv-roll__spare { position: absolute; left: 0; bottom: 100%; }
+.tv-temp--day .tv-temp__art svg { animation: tv-spin 18s linear infinite; will-change: transform; }     /* the whole sun turns: the compositor's work */
+.tv-star { transform-box: fill-box; transform-origin: 50% 50%; animation: tv-twinkle 1.9s var(--ease-in-out) infinite alternate; }
+.tv-star--b { animation-delay: -0.9s; }
+@keyframes tv-spin { to { transform: rotate(360deg); } }
+@keyframes tv-twinkle { from { transform: scale(0.72) rotate(0deg); } to { transform: scale(1.08) rotate(45deg); } }
+
+/* the toy map: a lilac floor like the world's, three drawings stacked in one box, labels laid over them in real type */
+.tv-map { min-width: 0; margin: 0; }
+.tvm { position: relative; overflow: hidden; isolation: isolate; border-radius: clamp(1.6rem, 3.2vw, 2.6rem); background: var(--lilac); box-shadow: 0 0.65rem 0 #8a6be4, 0 2.3rem 2.4rem -1.2rem rgba(27, 17, 64, 0.45); }
+.tvm__box { position: relative; aspect-ratio: 560 / 474; }
+.tvm__svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tvm__river-name { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.03em; }
+/* an anchor on the map; the sticker inside it is what moves */
+.tvm__at { position: absolute; left: var(--x); top: var(--y); translate: -50% calc(-100% - 0.3rem); display: block; }
+.tvm__at--hyd { left: max(var(--x), 2.55rem); }      /* on a small map the tag keeps clear of the edge, */
+.tvm__at--p5 { left: max(var(--x), 5.75rem); }       /* and pin 05 keeps clear of the tag */
+.tvm__pin, .tvm__tag {
+  position: relative;
+  display: flex; align-items: center; justify-content: center; gap: 0.25rem;
+  height: 1.7rem; min-width: 1.7rem; padding: 0 0.5rem; border-radius: var(--radius-pill);
+  font-family: var(--font-display); font-weight: 800; font-size: 0.8125rem; line-height: 1; letter-spacing: -0.01em; white-space: nowrap;
+  color: var(--tv-ink); box-shadow: 0.1rem 0.14rem 0 rgba(27, 17, 64, 0.34);
+}
+.tvm__pin { padding: 0; background: var(--tv-ink); color: var(--tv-cream); }
+.tvm__pin::after, .tvm__tag::after { content: ''; position: absolute; left: 50%; top: calc(100% - 1px); width: 0.56rem; height: 0.36rem; margin-left: -0.28rem; background: inherit; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.tvm__tag--vga { background: var(--turmeric); }
+.tvm__tag--bza { background: var(--pink); }
+.tvm__tag--hyd { background: var(--teal); }
+.tvm__tag svg { flex: none; width: 0.66rem; height: 0.66rem; }
+/* on a phone the note is a small sentence-case pill, so it never crowds pin 01 */
+.tvm__note { position: absolute; right: 0.65rem; top: 0.65rem; display: inline-flex; align-items: center; height: 1.6rem; padding: 0 0.6rem; border-radius: var(--radius-pill); background: var(--tv-cream); color: var(--tv-ink); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0; line-height: 1; white-space: nowrap; rotate: 3deg; }
+.tv-map__cap { margin-top: 1.6rem; max-width: 34em; text-wrap: balance; font-size: var(--fs-small); line-height: 1.45; font-weight: 500; color: var(--fg-muted); }
+@media (max-width: 349px) {
+  .tvm__pin, .tvm__tag { height: 1.55rem; min-width: 1.55rem; }
+}
+@media (min-width: 600px) {
+  .tvm__pin, .tvm__tag { height: 2rem; min-width: 2rem; padding-inline: 0.65rem; font-size: 0.9375rem; }
+  .tvm__pin { padding: 0; }
+  .tvm__note { right: 1rem; top: 1rem; height: 1.9rem; padding-inline: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; }
+}
+/* The map lives. Its three endless loops each move a drawing of their own, so the compositor carries them and
+   nothing repaints: the river's dashes drift three floor units per loop (13.918% by 9.494% of the box), the boat
+   bobs and the plane hovers (2.6 and 5 units of the 474 the box is tall). Only the flame flickers in place. */
+.tvm__flow { overflow: visible; will-change: transform; animation: tv-flow 3.6s linear infinite; }
+.tvm__boat-layer { will-change: transform; animation: tv-bob-layer 2.3s var(--ease-in-out) infinite alternate; }
+.tvm__plane-layer { will-change: transform; animation: tv-hover-layer 2.6s var(--ease-in-out) infinite alternate; }
+@keyframes tv-bob-layer { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -0.549%, 0); } }
+@keyframes tv-hover-layer { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -1.055%, 0); } }
+
+.tv-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: tv-flame 0.42s var(--ease-in-out) infinite alternate; }
+@keyframes tv-flow { to { transform: translate3d(13.918%, 9.494%, 0); } }
+@keyframes tv-flame { from { transform: scale(1, 1); } to { transform: scale(1.08, 1.16); } }
+
+/* ---------- the marquee: the three codes on an ink band, wider than the page ---------- */
+.tv-band { width: 112vw; margin: var(--tv-gap) 0 0 calc(50% - 56vw); overflow: hidden; background: var(--tv-ink); color: var(--tv-cream); rotate: -2deg; padding-block: clamp(0.65rem, 1.5vw, 1.15rem) clamp(0.75rem, 1.7vw, 1.3rem); }
+.tv-band__rail { width: max-content; }
+.tv-band__track { display: flex; width: max-content; animation: tv-marquee 44s linear infinite; will-change: transform; }
+.tv-band__group { display: flex; flex: none; align-items: center; }
+.tv-band b, .tv-band span { flex: none; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: clamp(2.3rem, 6.4vw, 5rem); line-height: 1; letter-spacing: -0.05em; white-space: nowrap; }
+/* the words between the codes: a chunky cream outline, loose enough that no two letters' outlines cross */
+.tv-band span { margin-left: 0.3em; color: var(--tv-ink); -webkit-text-stroke: 0.085em var(--tv-cream); paint-order: stroke fill; letter-spacing: 0.055em; word-spacing: -0.06em; }
+.tv-band__code--vga { color: var(--turmeric); }
+.tv-band__code--bza { color: var(--pink); }
+.tv-band__code--hyd { color: var(--teal); }
+.tv-band i { flex: none; width: clamp(1.2rem, 2.9vw, 2.4rem); aspect-ratio: 1; margin-inline: clamp(0.9rem, 2.2vw, 1.9rem); background: var(--lilac); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+@keyframes tv-marquee { to { transform: translate3d(-50%, 0, 0); } }
+
+/* ---------- 3 · three ways in ---------- */
+.tv-ways { margin-top: calc(var(--tv-gap) * 0.86); }
+.tv-ways__grid { margin-top: clamp(4rem, 7.4vw, 5.25rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 4.4rem 1.5rem; }
+/* a ticket: the stub carries the code and a toy, the rest sits under a perforation */
+.way {
+  --way: var(--turmeric); --edge: #e8980e;
+  position: relative; display: flex; flex-direction: column; min-width: 0;
+  border-radius: clamp(1.75rem, 3vw, 2.25rem);
+  background: var(--way); color: var(--tv-ink);
+  box-shadow: 0 0.65rem 0 var(--edge), 0 2.2rem 2.2rem -1.2rem rgba(27, 17, 64, 0.42);
+  transition: translate 0.5s var(--ease-spring);
+}
+.way--air { rotate: -0.8deg; }
+.way--rail { --way: var(--pink); --edge: #de3f84; rotate: 0.7deg; }
+.way--abroad { --way: var(--teal); --edge: #0b8f86; rotate: -0.5deg; }
+.way__stub { position: relative; display: grid; justify-items: start; gap: 0.7rem; padding: 1.3rem 1.35rem 1.25rem; }
+.way__kind { display: inline-flex; align-items: center; min-height: 1.95rem; padding: 0.3rem 0.85rem; border-radius: var(--radius-pill); background: var(--tv-ink); color: var(--tv-cream); font-family: var(--font-text); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1; white-space: nowrap; }
+.way__code { margin-left: -0.04em; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 96; font-size: clamp(3.9rem, 21vw, 6.4rem); line-height: 0.8; letter-spacing: -0.06em; white-space: nowrap; }
+.way__toy { position: absolute; right: 0.1rem; top: -2.9rem; width: clamp(7.5rem, 44%, 12rem); pointer-events: none; }
+.toy { display: block; width: 100%; height: auto; overflow: visible; }
+/* A toy with a part that never stops moving (the plane hovering over its runway, the pin and the little moon on
+   the globe, the boat by the island) is a stack: the part is a drawing of its own laid over the base, so its loop
+   is the compositor's work too. The amounts are the same few units as on the map, as a share of the toy's height. */
+.toy--set { position: relative; }
+.toy__base { display: block; width: 100%; height: auto; overflow: visible; }
+.toy__layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
+.toy__plane-layer { will-change: transform; animation: tv-hover-toy 2.6s var(--ease-in-out) infinite alternate; }
+.toy__pin-layer { will-change: transform; animation: tv-hover-toy 1.5s var(--ease-in-out) infinite alternate; }
+.toy__boat-layer { will-change: transform; animation: tv-bob-toy 2.3s var(--ease-in-out) infinite alternate; }
+.toy__orbit-tilt { position: absolute; inset: 0; transform: rotate(-16deg) scaleY(0.36); }
+.toy__orbit { will-change: transform; animation: tv-spin 6.5s linear infinite; }
+@keyframes tv-bob-toy { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -1.41%, 0); } }
+@keyframes tv-hover-toy { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -2.72%, 0); } }
+.way__toy .toy { animation: tv-float 3.4s var(--ease-in-out) infinite alternate; }
+.way--rail .way__toy .toy { animation-delay: -1.1s; }
+.way--abroad .way__toy .toy { animation-delay: -2.2s; }
+@keyframes tv-float { from { transform: translateY(0); } to { transform: translateY(-0.4rem); } }
+
+.way__more { position: relative; flex: 1; display: flex; flex-direction: column; gap: 0.9rem; padding: 1.35rem 1.35rem 1.7rem; border-top: 0.16rem dashed rgba(27, 17, 64, 0.42); }
+.way__more::before, .way__more::after { content: ''; position: absolute; top: -0.78rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--bg); }
+.way__more::before { left: -0.7rem; }
+.way__more::after { right: -0.7rem; }
+.way__body { font-size: var(--fs-body); font-weight: 500; line-height: 1.45; color: var(--tv-ink); text-wrap: pretty; }
+.way__sub { margin-top: 0.15rem; font-size: var(--fs-label); font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.2; text-wrap: balance; }
+.way__chips { display: flex; flex-wrap: wrap; gap: 0.42rem; }
+.way__chips li { display: inline-flex; align-items: center; min-height: 2.3rem; padding: 0.35rem 0.9rem; border-radius: var(--radius-pill); background: var(--tv-cream); font-size: 1rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; box-shadow: 0.1rem 0.14rem 0 rgba(27, 17, 64, 0.24); }
+.way__foot { margin-top: auto; padding-top: 0.35rem; font-size: 1rem; font-weight: 600; line-height: 1.4; text-wrap: pretty; }
+/* two main lines: each a little track with the junction on it. The first column is fixed, so both tracks start
+   together and the two junction dots stand one above the other; the dashes are whole at every width. */
+.way__lines { container-type: inline-size; display: grid; gap: 0.5rem; }
+.way__lines li { display: grid; grid-template-columns: 5.1em minmax(2.25rem, 1fr) auto; align-items: center; gap: 0.6rem; min-height: 2.9rem; padding: 0.5rem 1rem; border-radius: 1rem; background: var(--tv-cream); font-size: 1rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; white-space: nowrap; box-shadow: 0.1rem 0.14rem 0 rgba(27, 17, 64, 0.24); }
+.way__lines i { position: relative; display: block; height: 0.28rem; background: linear-gradient(90deg, rgba(27, 17, 64, 0) 0 19%, var(--tv-ink) 19% 81%, rgba(27, 17, 64, 0) 81%) 0 0 / 0.82rem 100% round; }
+.way__lines i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0.8rem; height: 0.8rem; margin: -0.4rem 0 0 -0.4rem; border-radius: 50%; background: var(--pink); box-shadow: 0 0 0 0.2rem var(--tv-ink); }
+/* on a narrow ticket the row tightens, so the track keeps five dashes or more */
+@container (max-width: 17.5rem) {
+  .way__lines li { grid-template-columns: 4.9em minmax(2.25rem, 1fr) auto; gap: 0.45rem; padding-inline: 0.75rem; font-size: 0.9375rem; }
+  .way__lines i { background-size: 0.6rem 100%; }
+  .way__lines i::after { width: 0.7rem; height: 0.7rem; margin: -0.35rem 0 0 -0.35rem; box-shadow: 0 0 0 0.18rem var(--tv-ink); }
+}
+/* three onward legs */
+.way__legs { display: grid; gap: 0.5rem; }
+.way__legs li { display: grid; gap: 0.12rem; padding: 0.6rem 1rem 0.68rem; border-radius: 1rem; background: var(--tv-cream); box-shadow: 0.1rem 0.14rem 0 rgba(27, 17, 64, 0.24); }
+.way__legs b { font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 36; font-size: 1.4rem; line-height: 1.05; letter-spacing: -0.035em; }
+.way__legs b::first-letter { text-transform: uppercase; }
+.way__legs span { font-size: 1rem; font-weight: 500; line-height: 1.3; color: rgba(27, 17, 64, 0.88); }
+
+/* ---------- 4 · six places ---------- */
+.tv-see { margin-top: var(--tv-gap); }
+.tv-see__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.9rem 2rem; }
+.tv-see__hint { font-size: var(--fs-body); font-weight: 500; line-height: 1.4; color: var(--fg-muted); }
+.places { margin-top: clamp(2.25rem, 4.8vw, 3.5rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.35rem 1.25rem; }
+/* the card lying down: the toy on the left, the words beside it (phones, and wide phones on their side) */
+.place {
+  --stage: #ffe27a; --edge: #ffc531;
+  position: relative; min-width: 0;
+  display: grid; grid-template-columns: clamp(5.9rem, 28vw, 7.75rem) minmax(0, 1fr); grid-template-areas: 'stage name' 'stage body'; grid-template-rows: auto 1fr; column-gap: 1rem; row-gap: 0.35rem;
+  padding: 0.75rem 1.05rem 0.95rem 0.75rem;
+  border-radius: 1.65rem; background: #fff; color: var(--tv-ink);
+  box-shadow: 0 0.5rem 0 var(--edge), 0 1.9rem 1.9rem -1.2rem rgba(27, 17, 64, 0.34);
+  transition: translate 0.5s var(--ease-spring);
+}
+.place--2 { --stage: #c9b6ff; --edge: #8a6be4; }
+.place--3 { --stage: #8fe3cf; --edge: #12b5a6; }
+.place--4 { --stage: #ffc2d4; --edge: #ff5fa2; }
+.place--5 { --stage: #9dd2ff; --edge: #2f8fe0; }
+.place--6 { --stage: #c4eba9; --edge: #2fa866; }
+.place__stage { grid-area: stage; align-self: stretch; display: grid; place-items: center; min-height: 6.5rem; overflow: hidden; border-radius: 1.2rem; background: var(--stage); }
+.place__stage .toy { width: 106%; max-width: none; margin-inline: -3%; transition: scale 0.55s var(--ease-spring); }
+.place__no { position: absolute; z-index: 1; left: -0.5rem; top: -0.6rem; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--tv-ink); color: var(--tv-cream); font-family: var(--font-display); font-weight: 800; font-size: 1rem; line-height: 1; letter-spacing: -0.02em; rotate: -10deg; box-shadow: 0.16rem 0.2rem 0 var(--pink); transition: rotate 0.5s var(--ease-spring), scale 0.5s var(--ease-spring); }
+.place:nth-child(even) .place__no { rotate: 8deg; box-shadow: 0.16rem 0.2rem 0 var(--turmeric); }
+.place__name { grid-area: name; margin-top: 0.4rem; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 40; font-size: clamp(1.35rem, 1.15rem + 0.9vw, 1.7rem); line-height: 1.04; letter-spacing: -0.035em; text-wrap: balance; overflow-wrap: break-word; }
+.place__body { grid-area: body; font-size: var(--fs-body); line-height: 1.45; color: var(--fg-muted); text-wrap: pretty; }
+
+/* ---------- 5 · practical notes ---------- */
+.tv-notes { position: relative; margin-top: var(--tv-gap); padding: clamp(1.6rem, 4.4vw, 3.25rem) clamp(0.9rem, 3.6vw, 3rem) clamp(1.3rem, 3.6vw, 3rem); border-radius: clamp(1.9rem, 4vw, 3rem); background: var(--turmeric); box-shadow: 0 0.65rem 0 #e8980e; }
+.tv-notes .tv-h { padding-inline: 0.35rem; }
+/* a packed suitcase perched on the panel's corner */
+.tv-notes__toy { position: absolute; right: clamp(0.9rem, 4.4vw, 3.6rem); top: -4rem; width: 4.4rem; pointer-events: none; rotate: 5deg; }
+.tv-notes__toy .toy { animation: tv-float 3.8s var(--ease-in-out) infinite alternate; }
+/* five sticker cards, each in its own colour, each with a small toy standing on its top edge */
+.notes { margin-top: clamp(3.4rem, 6vw, 4.4rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.7rem 1rem; }
+.note { --note: var(--pink); --edge: #de3f84; position: relative; min-width: 0; padding: 1.15rem 1.05rem 1.3rem; border-radius: 1.5rem; background: #fff; color: var(--tv-ink); box-shadow: 0 0.42rem 0 var(--edge); }
+.note--pack { --note: var(--turmeric); --edge: #d98a06; }
+.note--eat { --note: var(--coral); --edge: #c9321c; }
+.note--around { --note: var(--teal); --edge: #0b8f86; }
+.note--stay { --note: var(--lilac); --edge: #8a6be4; }
+.note--know { --note: var(--pink); --edge: #de3f84; }
+.note__label { display: inline-flex; align-items: center; min-height: 2rem; padding: 0.3rem 0.9rem; border-radius: var(--radius-pill); background: var(--tv-ink); color: var(--tv-cream); font-size: var(--fs-label); font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1; white-space: nowrap; rotate: -2deg; transform-origin: 0 100%; box-shadow: 0.14rem 0.17rem 0 var(--note); }
+.note__toy { position: absolute; right: 0.7rem; top: -2.5rem; width: 4.7rem; pointer-events: none; }
+.note__toy .toy { animation: tv-float 3.6s var(--ease-in-out) infinite alternate; }
+.note--eat .note__toy .toy { animation-delay: -0.8s; }
+.note--around .note__toy .toy { animation-delay: -1.6s; }
+.note--stay .note__toy .toy { animation-delay: -2.4s; }
+.note--know .note__toy .toy { animation-delay: -3.1s; }
+.note--eat .note__toy { top: -1.75rem; width: 5.5rem; }
+.note--around .note__toy { top: -3.1rem; }
+.note__body { margin-top: 0.95rem; display: grid; gap: 0.8rem; }
+.note__text { font-size: var(--fs-body); font-weight: 500; line-height: 1.45; color: var(--tv-ink); text-wrap: pretty; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem 0.45rem; }
+.chips li { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0.45rem 0.95rem; border-radius: 1.25rem; background: var(--note); font-size: 1.0625rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.008em; box-shadow: var(--tv-sticker); }
+.chips .chips__no { background: var(--tv-ink); color: var(--tv-cream); }      /* the one thing to leave at home */
+/* the one piece of advice in "Stay": a sticker of its own */
+.note__flag { justify-self: start; padding: 0.7rem 1rem 0.8rem; border-radius: 1.15rem; background: var(--note); font-size: 1.0625rem; font-weight: 700; line-height: 1.35; letter-spacing: -0.008em; text-wrap: balance; rotate: -0.8deg; box-shadow: var(--tv-sticker); }
+/* "Good to know": three facts, the figure first and large */
+.facts { display: grid; justify-items: start; gap: 0.5rem; }
+.facts li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.05rem 0.6rem; padding: 0.5rem 0.95rem 0.6rem; border-radius: 1.15rem; background: var(--note); box-shadow: var(--tv-sticker); }
+.facts b { order: -1; font-family: var(--font-display); font-weight: 800; font-variation-settings: 'opsz' 36; font-size: 1.5rem; line-height: 1.1; letter-spacing: -0.035em; white-space: nowrap; }
+.facts span { font-size: 1.0625rem; font-weight: 600; line-height: 1.25; }
+
+/* ---------- hover: tickets and cards lift, toys grow ---------- */
+@media (hover: hover) {
+  .way:hover { translate: 0 -0.45rem; }
+  .place:hover { translate: 0 -0.35rem; }
+  .place:hover .place__no { rotate: 6deg; scale: 1.12; }
+  .place:nth-child(even):hover .place__no { rotate: -8deg; }
+  .place:hover .place__stage .toy { scale: 1.1; }
+}
+
+/* ==========================================================================
+   under 350px: the note toys shrink and stand a little higher, clear of the longest labels
+   ========================================================================== */
+@media (max-width: 349px) {
+  .note__toy { top: -2.6rem; width: 3.9rem; }
+  .note--eat .note__toy { top: -2rem; width: 4.6rem; }
+  .note--around .note__toy { top: -3.2rem; }
+  .facts b { font-size: 1.35rem; }
+}
+@media (min-width: 380px) and (max-width: 619px) {
+  .note__toy { top: -2.7rem; width: 5.1rem; }
+  .note--eat .note__toy { top: -1.9rem; width: 6rem; }
+  .note--around .note__toy { top: -3.4rem; }
+}
+
+/* ==========================================================================
+   620px and up: places in twos; from 700px two tickets and then a wide one; from 820px notes in twos
+   ========================================================================== */
+@media (min-width: 620px) {
+  .tv-notes__toy { top: clamp(-5.4rem, -6.6vw, -4.2rem); width: clamp(5.25rem, 9.4vw, 8.25rem); }
+  .notes { gap: 3rem 1rem; }
+  .note { padding-inline: 1.25rem; }
+  .note__toy { width: 5.8rem; top: -3rem; right: 1.1rem; }
+  .note--eat .note__toy { width: 6.9rem; top: -2.2rem; }
+  .note--around .note__toy { width: 6.2rem; top: -4.1rem; }
+}
+/* Notes in twos, "getting around" across both. The two that share the first row carry four rows of chips each
+   at every width from here up (the chips are a touch smaller while the cards are at their narrowest). */
+@media (min-width: 820px) {
+  .notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .note { padding-inline: 1.05rem; }
+  .note--around { grid-column: 1 / -1; }
+  .note__toy { right: 0.7rem; }
+  .note--around .note__toy { right: 1.2rem; }
+}
+@media (min-width: 820px) and (max-width: 899px) {
+  .chips li { padding-inline: 0.8rem; font-size: 1rem; }
+}
+@media (min-width: 1100px) and (max-width: 1239px) {
+  .note--eat .chips { flex-direction: column; align-items: flex-start; }
+}
+/* two tickets and a wide one, once each of the two has room for its track diagram */
+@media (min-width: 700px) and (max-width: 1023px) {
+  .tv-ways__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4.4rem 1.25rem; }
+  .way__code { font-size: clamp(3.9rem, 11.5vw, 6.4rem); }
+  .way--abroad { grid-column: 1 / -1; }
+  .way--abroad .way__code { font-size: clamp(3.9rem, 14vw, 6.4rem); }
+  .way--abroad .way__legs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .way--abroad .way__toy { width: clamp(9.25rem, 24%, 12rem); }
+}
+/* between phone and desktop, upright: the opening line beside the weather, both hung from the same line */
+@media (min-width: 620px) and (max-width: 899px) {
+  .tv-say { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); column-gap: clamp(1.5rem, 4vw, 2.5rem); align-items: start; }
+  .tv-weather { margin-top: 0.45rem; }
+}
+/* places: stood up (the toy on a stage of its own) wherever the screen is tall enough to show a row of them */
+@media (min-width: 620px) and (min-height: 521px) {
+  .places { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.9rem 1.25rem; }
+  .place { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'stage' 'name' 'body'; grid-template-rows: auto auto 1fr; row-gap: 0.45rem; padding: 0.8rem 0.8rem 1.5rem; }
+  .place__stage { aspect-ratio: 16 / 9.4; min-height: 0; border-radius: 1.25rem; }
+  .place__stage .toy { width: 60%; margin-inline: 0; }
+  .place__name, .place__body { padding-inline: 0.6rem; }
+  .place__name { margin-top: 0.85rem; }
+  .place__no { left: -0.6rem; top: -0.7rem; width: 2.9rem; height: 2.9rem; font-size: 1.125rem; }
+}
+@media (min-width: 900px) and (min-height: 521px) {
+  .places { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem clamp(1rem, 1.8vw, 1.5rem); }
+}
+/* a wide phone on its side: the cards stay lying down, in twos once each has room for its words */
+@media (min-width: 780px) and (max-height: 520px) {
+  .places { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ==========================================================================
+   900px and up (and wide phones on their side): the map sits beside the opening lines
+   ========================================================================== */
+@media (min-width: 900px), (orientation: landscape) and (min-width: 700px) {
+  .tv-top { grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr); column-gap: clamp(2rem, 4.6vw, 4.5rem); row-gap: 0; align-items: start; }
+  .tv-say { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .tv-weather { margin-top: 0; }
+  .tv-lead { font-size: clamp(1.5rem, 0.6rem + 2.3vw, 2.7rem); }
+  .tv-temps { max-width: none; }
+}
+@media (min-width: 1024px) {
+  .tv-ways__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 2vw, 1.75rem); }
+  .way__code { font-size: clamp(4.1rem, 7.6vw, 6.6rem); }
+  .way__toy { width: clamp(7.75rem, 46%, 12rem); }
+}
+/* while the three tickets are still narrow, the globe steps back so the "from abroad" pill always clears it */
+@media (min-width: 1024px) and (max-width: 1139px) {
+  .way--abroad .way__toy { width: clamp(6.5rem, 37%, 12rem); top: -2.2rem; }
+}
+
+/* ==========================================================================
+   1240px and up: the notes sit as three and two
+   ========================================================================== */
+@media (min-width: 1240px) {
+  .notes { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3rem 1rem; }
+  .note--pack, .note--eat, .note--around { grid-column: span 2; }
+  .note--stay, .note--know { grid-column: span 3; }
+  .note__toy { width: 5.6rem; top: -2.9rem; }
+  .note--eat .note__toy { width: 6.8rem; top: -2.2rem; }
+  .note--around .note__toy { width: 5.6rem; top: -3.8rem; right: 0.7rem; }
+  /* the two wide cards: the words on the left, a large toy standing inside on the right */
+  .note--stay, .note--know { padding-right: clamp(10.5rem, 14vw, 12.5rem); }
+  .note--stay .note__toy, .note--know .note__toy { right: clamp(0.9rem, 1.6vw, 1.6rem); }
+  .note--stay .note__toy { top: 50%; width: clamp(8.75rem, 11.6vw, 10.4rem); margin-top: clamp(-5.4rem, -6.05vw, -4.55rem); }
+  .note--know .note__toy { top: 50%; width: clamp(7.4rem, 9.8vw, 8.8rem); margin-top: clamp(-4.55rem, -5.07vw, -3.83rem); }
+}
+@media (min-width: 1240px) and (max-width: 1319px) {
+  .chips li { padding-inline: 0.75rem; font-size: 1rem; }
+}
+@media (min-width: 1320px) {
+  .note__toy { width: 6.2rem; top: -3.2rem; }
+  .note--eat .note__toy { width: 7.4rem; top: -2.4rem; }
+  .note--around .note__toy { width: 6.2rem; top: -4.2rem; }
+}
+
+/* ==========================================================================
+   1000px and up: the top block squares up
+   The map and its caption each take a row of the top grid, so the left column is exactly as tall as the map:
+   the opening lines hang from its top edge, and the two weather tiles grow until they stand on its bottom edge.
+   ========================================================================== */
+@media (min-width: 1000px) {
+  .tv-say { gap: 2.25rem; }
+  @supports (grid-template-rows: subgrid) and (font-size: 1cqi) {
+    .tv-top { align-items: stretch; }
+    .tv-map { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+    .tvm { align-self: start; }
+    .tv-say { grid-template-rows: auto 1fr; }
+    .tv-weather { grid-template-rows: auto 1fr; }
+    .tv-temp { min-height: clamp(9.75rem, 48cqi, 17rem); }
+    .tv-temp__art { width: clamp(2.4rem, 12.5cqi, 4.6rem); }
+  }
+}
+/* ==========================================================================
+   1200px and up: the weather becomes a hero moment
+   Each tile is recomposed for the room it now has: the label up beside the sun or the moon, the numeral as
+   large as the tile is wide.
+   ========================================================================== */
+@media (min-width: 1200px) {
+  .tv-weather__say { font-size: 1.6rem; }
+  @supports (grid-template-rows: subgrid) and (font-size: 1cqi) {
+    .tv-temp { justify-content: space-between; min-height: clamp(9.75rem, 50.5cqi, 17rem); }
+    .tv-temp__art { width: clamp(2.7rem, 17cqi, 5.1rem); }
+    .tv-temp__label { max-width: calc(100% - min(17cqi, 5.1rem) - 0.2rem); font-size: clamp(0.9375rem, 4.4cqi, 1.25rem); line-height: 1.15; }
+    .tv-temp__val { font-size: clamp(3.25rem, 27cqi, 8rem); }
+  }
+}
+
+/* a phone on its side: the heading keeps to a third of the screen's height per line */
+@media (orientation: landscape) and (max-height: 520px) {
+  .tv-title { font-size: min(15.46vw, 31vh, 12.89rem); }
+  @supports (font-size: 1cqi) { .tv-title { font-size: min(17.18cqi, 31vh); } }
+}
+
+/* ---------- stillness ---------- */
+/* Each living block rests until it has been revealed and is on or near the screen: the module watches every one. */
+.travel .tv-rest, .travel .tv-rest *, .travel .tv-rest *::before, .travel .tv-rest *::after { animation-play-state: paused !important; }
+/* on phones and slower machines the smallest loops (which repaint a drawing every frame) are dropped; the flame stays lit */
+.travel.tv-lite .tv-flame, .travel.tv-lite .tv-star { animation: none; }
+html.reduced .travel *, html.reduced .travel *::before, html.reduced .travel *::after { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .travel *, .travel *::before, .travel *::after { animation: none !important; }
+}
