@@ -58,8 +58,7 @@ pricing on /regent-ai" means `regent-ai.html` at `/regent-inbox#pricing`.
 | `/availability` | `public/availability.html` ("Available Now") |
 | `/admin` | `public/admin.html` (session-cookie login) |
 | `/trip`, `/trip/:code`, `/trip/t/:token` | `public/trip.html` guest portal |
-| `/studio` | `public/studio.html` |
-| `/studio/assets`, `/studio/assets/:id` | `studio-assets/` ([docs/studio-assets.md](studio-assets.md)) |
+| `/studio`, `/studio/book`, `/studio/privacy`, `/studio/assets` | Moved to https://regentstudio.dev, see `studio-moved.js`. The booking engine (`/api/studio/*`) and the email pictures (`/studio/emails/*`) stay. The library's source is still `studio-assets/` ([docs/studio-assets.md](studio-assets.md)) |
 | `/management`, `/careers`, `/reward`, `/maintenance` | their matching files |
 | `/privacy-policy` (`/privacy` 301s to it) | `public/privacy-policy.html` |
 | `/robots.txt`, `/sitemap.xml`, `/health`, `/api/version` | generated in `server.js` |

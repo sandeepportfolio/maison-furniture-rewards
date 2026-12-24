@@ -900,7 +900,7 @@ textarea{resize:vertical}
     </div>
 
     <!-- ═══ STUDIO DEMOS ═══ -->
-    <!-- Regent Studio demo calls booked at /studio/book. The booking engine
+    <!-- Regent Studio demo calls booked at regentstudio.dev/book. The booking engine
          (Cal.com, cal.com/regentstudio/demo) is the source of truth; see studio-bookings.js. -->
     <div class="section" id="sec-studio-demos">
       <section class="sd-mail" aria-label="Studio demo email settings">
@@ -908,6 +908,7 @@ textarea{resize:vertical}
           <span id="sdMailStatus" role="status">Loading email settings…</span>
           <button type="button" class="btn btn-sm" id="sdMailRetry" hidden>Try again</button>
         </div>
+        <p class="sd-mail-note">These are chosen in the Regent Studio admin portal now: <a href="https://admin.regentstudio.dev/settings/bookings" target="_blank" rel="noopener" style="color:var(--copper)">Booking emails</a>. Below is what is set there.</p>
         <div id="sdMailControls" hidden>
           <div class="sd-mail-head">
             <label class="sd-mail-row">
@@ -960,7 +961,7 @@ textarea{resize:vertical}
         <span id="sdCount" style="font-size:.82rem;color:var(--text-2)"></span>
         <span id="sdSync" style="font-size:.78rem;color:var(--text-3)"></span>
         <span style="flex:1"></span>
-        <a class="btn" href="/studio/book" target="_blank" rel="noopener">Booking page</a>
+        <a class="btn" href="https://regentstudio.dev/book" target="_blank" rel="noopener">Booking page</a>
         <a class="btn" id="sdEngine" href="https://app.cal.com/availability" target="_blank" rel="noopener" title="Availability, Google Calendar connection and event settings">Manage availability</a>
       </div>
       <div id="sdList">
@@ -1631,7 +1632,7 @@ const sectionMeta = {
   properties: { title: 'Properties', subtitle: 'Configure property details and visibility' },
   invoices: { title: 'Custom Invoice', subtitle: 'Create reservations with custom pricing and send payment links' },
   'pm-inquiries': { title: 'PM Inquiries', subtitle: 'Property management inquiry submissions' },
-  'studio-demos': { title: 'Studio Demos', subtitle: 'Regent Studio demo calls booked at /studio/book (30 min, Google Meet)' },
+  'studio-demos': { title: 'Studio Demos', subtitle: 'Regent Studio demo calls booked at regentstudio.dev/book (30 min, Google Meet)' },
   'guest-messages': { title: 'Guest Messages', subtitle: 'Messages from guests via the Trip Portal' },
   maintenance: { title: 'Maintenance', subtitle: 'Manage guest maintenance requests and work orders' },
   careers: { title: 'Careers', subtitle: 'Review job applications and resumes' },
@@ -2578,7 +2579,7 @@ function renderStudioDemos() {
 
   if (!rows.length) {
     const empty = { upcoming: 'No upcoming demo calls', past: 'No past demo calls', cancelled: 'No cancelled demo calls', all: 'No demo calls yet' }[filter] || 'No demo calls';
-    $('sdList').innerHTML = `<div style="color:var(--text-2);padding:2rem;text-align:center">${empty}. People book at <a href="/studio/book" target="_blank" rel="noopener" style="color:var(--copper)">bookwithregent.com/studio/book</a>.</div>`;
+    $('sdList').innerHTML = `<div style="color:var(--text-2);padding:2rem;text-align:center">${empty}. People book at <a href="https://regentstudio.dev/book" target="_blank" rel="noopener" style="color:var(--copper)">regentstudio.dev/book</a>.</div>`;
     return;
   }
 
@@ -2659,10 +2660,11 @@ function displayStudioEmails(data) {
   $('sdCopyRecipients').textContent = copyRecipients.join(' · ') || 'No copy recipients configured';
   $('sdProviders').textContent = providers.join(' · ') || 'No team inboxes configured';
   $('sdCopyHelp').textContent = copyHelp || 'Send to the same copy recipients.';
-  const disabled = { copyReminders: !!copyHelp, customerCopies: !copyRecipients.length, providerAlerts: !providers.length };
+  // Only shown here. The portal decides, and would set a change made here back within minutes.
+  const none = { copyReminders: !!copyHelp, customerCopies: !copyRecipients.length, providerAlerts: !providers.length };
   for (const input of sdMailInputs) {
-    input.disabled = !!disabled[input.name];
-    input.checked = !input.disabled && settings[input.name];
+    input.disabled = true;
+    input.checked = !none[input.name] && settings[input.name];
   }
   const links = $('sdMailLinks');
   links.replaceChildren();

@@ -278,7 +278,7 @@ function mountStudioBookings(app, { db, requireAuth }) {
       lastGeneratedAt: getMeta(db, 'last_generated_at'),
       resyncRequested,
       engineUrl: CALCOM_APP_URL,
-      bookingPageUrl: '/studio/book',
+      bookingPageUrl: 'https://regentstudio.dev/book',
       calLink: 'https://cal.com/' + BOOKING_LINK,
     });
   });

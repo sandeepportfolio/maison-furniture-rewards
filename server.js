@@ -397,6 +397,8 @@ const resumeUpload = multer({
   }
 });
 
+// Regent Studio's pages moved to regentstudio.dev. Before anything that would still serve them.
+require('./studio-moved').mountStudioMoved(app);
 // Regent Studio demo calls (see studio-bookings.js). Mounted before the JSON
 // parser because the sync route checks a signature over the raw request body.
 const studioBookings = require('./studio-bookings');
@@ -505,9 +507,6 @@ app.get('/sitemap.xml', (req, res) => {
     { loc: '/', priority: '1.0', changefreq: 'daily' },
     { loc: '/availability', priority: '0.9', changefreq: 'daily' },
     { loc: '/management', priority: '0.7', changefreq: 'monthly' },
-    { loc: '/studio', priority: '0.7', changefreq: 'monthly' },
-    { loc: '/studio/book', priority: '0.6', changefreq: 'monthly' },
-    { loc: '/studio/privacy', priority: '0.3', changefreq: 'yearly' },
     { loc: '/regent-inbox', priority: '0.6', changefreq: 'monthly' },
     { loc: '/regent-inbox/privacy', priority: '0.3', changefreq: 'yearly' },
     { loc: '/privacy-policy', priority: '0.3', changefreq: 'yearly' }
@@ -519,7 +518,7 @@ app.get('/sitemap.xml', (req, res) => {
     loc: '/property/' + slug, priority: '0.8', changefreq: 'weekly'
   }));
 
-  const urls = staticPages.concat(studioAssets ? studioAssets.sitemap() : [], propertyPages).map(p =>
+  const urls = staticPages.concat(propertyPages).map(p =>
     '  <url>\n' +
     '    <loc>' + SITE_ORIGIN + p.loc + '</loc>\n' +
     '    <lastmod>' + today + '</lastmod>\n' +
