@@ -188,6 +188,38 @@ test('default off, invalid credentials or missing/malformed required server excl
     const f=fixture(options),r=await f.book();assert.equal(r.body.state,'accepted');assert.equal(r.body.metaConsent,undefined);assert.equal(f.capi.length,0);f.db.close();
   }
 });
+// The switch is the literal string "true". An absent flag, another case, another truthy
+// spelling or surrounding spaces leaves sharing off even when every other setting is valid.
+test('sharing is on only for STUDIO_META_SCHEDULE_ENABLED exactly "true" with the four other required settings valid',async t=>{
+  const {STUDIO_META_SCHEDULE_ENABLED:flag,...others}=env;
+  assert.equal(flag,'true');assert.equal('STUDIO_META_SCHEDULE_ENABLED' in others,false);
+  assert.deepEqual(Object.keys(others).sort(),['STUDIO_META_ACCESS_TOKEN','STUDIO_META_DATASET_ID','STUDIO_META_EXCLUDED_EMAILS','STUDIO_META_INTERNAL_DOMAINS']);
+  const reads=f=>f.provider.filter(c=>new URL(c.url).pathname.startsWith('/v2/bookings/')).length;
+  async function off(config) {
+    const f=fixture({env:config});
+    try {
+      const page=await f.request('/studio/book',{method:'GET'});assert.equal(page.status,200);
+      assert.match(page.text,/id="studio-meta-availability" content="disabled"/);assert.doesNotMatch(page.text,/id="studio-meta-availability" content="enabled"/);
+      const r=await f.book();assert.equal(r.body.state,'accepted');assert.equal(r.body.metaConsent,undefined);
+      // No offer means no reference: a well-formed but unissued one has nothing to act on.
+      const attempt=await f.share({key:r.key,body:{metaConsent:{reference:require('node:crypto').randomUUID()}}});
+      assert.equal(attempt.status,409);assert.equal(attempt.body.state,'unavailable');
+      assert.equal(f.capi.length,0);assert.equal(reads(f),0);assert.equal(f.provider.filter(c=>c.init.method==='POST').length,1);
+    } finally {f.db.close();}
+  }
+  await t.test('off: flag absent, other four present',()=>off(others));
+  for(const value of ['TRUE','1','yes',' true ','True'])await t.test('off: flag '+JSON.stringify(value)+', other four present',()=>off({...others,STUDIO_META_SCHEDULE_ENABLED:value}));
+  for(const name of Object.keys(others))await t.test('off: flag "true" but '+name+' absent',()=>{const config={...env};delete config[name];return off(config);});
+  await t.test('on: flag "true", other four present',async()=>{
+    const f=fixture({env:{...others,STUDIO_META_SCHEDULE_ENABLED:'true'}});
+    try {
+      const page=await f.request('/studio/book',{method:'GET'});assert.equal(page.status,200);
+      assert.match(page.text,/id="studio-meta-availability" content="enabled"/);assert.doesNotMatch(page.text,/id="studio-meta-availability" content="disabled"/);
+      const r=await f.book();assert.equal(r.body.state,'accepted');assert.match(r.body.metaConsent.reference,/^[0-9a-f-]{36}$/);assert.equal(f.capi.length,0);
+      assert.equal((await f.share(r)).body.state,'shared');assert.equal(f.capi.length,1);assert.equal(reads(f),1);
+    } finally {f.db.close();}
+  });
+});
 test('booking HTML exposes only a default-off availability bit and never configuration',async()=>{
   for(const [config,availability] of [[{},'disabled'],[env,'enabled']]) {
     const f=fixture({env:config}),r=await f.request('/studio/book',{method:'GET'});
