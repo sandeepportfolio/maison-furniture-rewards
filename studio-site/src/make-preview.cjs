@@ -10,6 +10,7 @@
  *   - the booking page asks nobody for times: it shows sample times, in the visitor's own time zone, and books nothing
  *   - the contact form sends nothing and says so (the page already does that when <html data-preview>)
  *   - links that leave (log in, privacy) go to the live address
+ *   - the folder of pictures is called assets/ here: the preview's host keeps names that begin with _ for itself
  */
 const fs = require('fs'), path = require('path');
 const HERE = __dirname, SITE = path.resolve(HERE, '../public'), OUT = path.join(HERE, 'out/preview');
@@ -48,7 +49,7 @@ let home = read('index.html');
 home = once(home, '<html lang="en">', '<html lang="en" data-preview>', 'home <html>');
 home = once(home, '</title>', '</title>\n<meta name="claude:search" content="A preview of the Regent Studio home page and its booking page. Scroll or swipe through seven full-screen scenes: custom apps, websites, AI automation, what is included, why prices are low, and example website designs, then questions and a contact form. Dark glass look with coloured light, a 3D logo and a full-screen menu. The contact form and the booking page here send nothing.">', 'home </title>');
 home = home
-  .replace(/(["'(=])\/_site\//g, '$1_site/')
+  .replace(/(["'(=])\/_site\//g, '$1assets/')
   .replace(/href="\/book(["?#])/g, 'href="book/index.html$1')
   .replace(/href="\/(sign-in|admin|privacy|assets)"/g, `href="${LIVE}/$1"`)
   .replace(/(['"])\/(sign-in|admin)\1/g, `$1${LIVE}/$2$1`);
@@ -93,7 +94,7 @@ let book = read('book/index.html');
 book = first(book, '<head>', '<head>' + MOCK, 'booking <head>');
 book = first(book, '<body>', '<body><p class="preview-note">Preview: sample times. Nothing is booked from here.</p>', 'booking <body>');
 book = book
-  .replace(/(["'(=])\/_site\//g, '$1../_site/')
+  .replace(/(["'(=])\/_site\//g, '$1../assets/')
   .replace(/href="\/"/g, 'href="../index.html"')
   .replace(/href="\/(privacy|sign-in|admin|assets)"/g, `href="${LIVE}/$1"`);
 const leftBook = [...book.matchAll(/(?:href|src)="(\/[^"/][^"]*)"/g)].map(m => m[1]);
@@ -106,9 +107,9 @@ for (const name of fs.readdirSync(path.join(SITE, '_site')).sort()) {
   const from = path.join(SITE, '_site', name);
   if (/^share-/.test(name)) continue;                                  // link-preview cards: a preview has no use for them
   if (/\.js$/.test(name)) {
-    let script = fs.readFileSync(from, 'utf8').replace(/(["'(=])\/_site\//g, '$1../_site/');      // only the booking page loads these, from book/
-    write('_site/' + name, script);
-  } else write('_site/' + name, fs.readFileSync(from));
+    let script = fs.readFileSync(from, 'utf8').replace(/(["'(=])\/_site\//g, '$1../assets/');      // only the booking page loads these, from book/
+    write('assets/' + name, script);
+  } else write('assets/' + name, fs.readFileSync(from));
 }
 fs.writeFileSync(path.join(OUT, 'files.json'), JSON.stringify(written.map(file => ({ as: file, path: path.join(OUT, file) })), null, 1));
 const total = written.reduce((sum, file) => sum + fs.statSync(path.join(OUT, file)).size, 0);
