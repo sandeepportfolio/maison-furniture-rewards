@@ -245,8 +245,9 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
   :root{--m:32px;--chip:52px}
   .page{gap:28px;max-width:680px}
   .invite{padding:22px;gap:18px}
-  .inv-rows{gap:12px}
-  .inv-row.wide{display:grid;grid-column:1/-1;grid-template-columns:5.5em minmax(0,1fr);align-items:baseline;gap:12px;padding:12px 14px}
+  /* day, time and with whom: three lines of one shape, so every answer begins at the same edge and none has to break */
+  .inv-rows{grid-template-columns:minmax(0,1fr);gap:8px}
+  .inv-row,.inv-row.wide{display:grid;grid-template-columns:3.25rem minmax(0,1fr);align-items:baseline;gap:12px;padding:12px 14px}
   .inv-row.wide dd{color:var(--ink)}
   .inv-foot{display:block;font-size:.8125rem;line-height:1.4;color:var(--ink3)}
   .sched{padding:10px 28px 28px}
@@ -392,7 +393,8 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
     const dayWords = selected ? say(selected, small ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'long', month: 'long', day: 'numeric' })
       : day && /^\d{4}-\d{2}-\d{2}$/.test(day.value) ? new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', ...(small ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'long', month: 'long', day: 'numeric' }) }).format(new Date(day.value + 'T12:00:00Z')) : '';
     put($('invDay'), dayWords || 'Pick a day', !!dayWords);
-    put($('invTime'), selected ? span(selected) : 'Pick a time', !!selected);
+    // half a phone's width holds when it begins; how long it takes is said above
+    put($('invTime'), selected ? small ? say(selected, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) : span(selected) : 'Pick a time', !!selected);
     // the steps: done, or waiting for the one before
     const done = [!!day, !!selected, state === 'booked'];
     steps.forEach((step, i) => { step.toggleAttribute('data-done', done[i]); step.toggleAttribute('data-wait', i === 2 && !selected && state !== 'locked'); });

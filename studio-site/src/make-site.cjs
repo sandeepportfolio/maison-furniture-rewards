@@ -67,6 +67,7 @@ home = swap(home, '</body>', `<script>
 (() => {
   const note = document.cookie.match(/(?:^|;\\s*)rs_in=(app|admin)(?:;|$)/);
   if (!note) return;
+  document.documentElement.dataset.in = note[1];
   for (const door of document.querySelectorAll('a[data-door]')) {
     door.textContent = note[1] === 'admin' ? 'Open admin' : 'Open my studio';
     if (note[1] === 'admin') door.setAttribute('href', '/admin');
