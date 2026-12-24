@@ -55,10 +55,16 @@ copied, what follows the visitor down the wall, and what the editor is built fro
   colors, says its name and place in the shelf, and does what the tile cannot: try another color on it
   right there, use that color on every piece, save it, or open it. The tile it speaks of has a filled
   Copy button. Saved pieces get a button at the start of the shelves.
-- **The strips around the Dynamic Island and under Safari's bar.** iOS 26 ignores `theme-color`. It takes
-  the color of what is pinned to that edge, and a layer as large as the screen does not count: Safari then keeps
-  the color from before. So the opening and the editor carry `.lid`s: pinned, full width, taller than 10 px and
-  without a transition, in the color of the piece. A new full-screen layer needs them too.
+- **The strips around the Dynamic Island and under Safari's bar.** iOS 26 ignores `theme-color`. It takes the color of the
+  topmost fixed or sticky thing at the middle of that edge, if it is at least 90% as wide as the screen and taller than
+  10 px. Two traps:
+  - **It remembers.** Once such a thing has touched the bottom edge, even for a moment, its color covers the page under Safari's
+    bar for as long as that thing is visible. So nothing on the wall may be 90% wide and pinned near the bottom: the dock is
+    88% and comes on the spot, and the bar of shelves is an 88% core (`.bar`) with full-width paint inside (`.bar-in`).
+  - **A layer as large as the screen does not count,** the color from before stays. So the opening, the wall and the editor lend the
+    edge a thin strip each: `.lid`, `.bar-lid`. They must be the topmost thing there.
+- To see it without an iPhone: a `WKWebView` on macOS 26 with `obscuredContentInsets` paints the same strips
+  (`WKColorExtensionView`), with the feature `TopContentInsetBackgroundCanChangeAfterScrolling` turned on for the top.
 
 ## The desktop frame
 

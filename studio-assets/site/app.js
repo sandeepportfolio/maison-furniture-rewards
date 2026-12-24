@@ -10,6 +10,10 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const small = matchMedia('(max-width: 699px)');
+/** A piece pressing its own button to show what it does. The tile around it must not take that for a visitor: Safari even calls the click
+    that a label passes on to its field a trusted one. */
+let showing = false;
+const showPress = el => { showing = true; try { el.click(); } finally { showing = false; } };
 const wide = matchMedia('(min-width: 1000px)'); // the desktop frame: a side bar, a search on top and a panel in the editor
 const HEX = /^#[0-9a-f]{6}$/i;
 document.documentElement.classList.add('js');
@@ -192,7 +196,7 @@ class Preview {
     if (d.hover || d.cycle || d.type) this.ghost();
     if (d.hover) tick(n => all(d.hover).forEach(e => e.classList.toggle('is-demo', n % 2 === 0)));
     else if (d.cycle) tick(n => { const set = all(d.cycle); set.forEach((e, i) => e.classList.toggle('is-demo', i === n % set.length)); });
-    else if (d.click) tick(n => { const set = all(d.click); const e = set[n % set.length]; if (e) e.click(); });
+    else if (d.click) tick(n => { const set = all(d.click); const e = set[n % set.length]; if (e) showPress(e); });
     else if (d.toggle) tick(n => {
       const set = all(d.toggle); if (!set.length) return;
       const e = set[(n + (set[0].type === 'radio' ? 1 : 0)) % set.length];
@@ -249,7 +253,7 @@ class Preview {
       const range = s.slide ? v => (v - el.min) / (el.max - el.min || 1) : null;
       put(...spot(el, range && range(el.value))); await wait(500); if (!go()) return;
       down(true); el.classList.add('is-press');
-      if (s.press) { await wait(120); if (!go()) return; el.click(); }
+      if (s.press) { await wait(120); if (!go()) return; showPress(el); }
       else if (s.type) {
         await wait(110); lift();
         for (let i = 1; i <= s.text.length; i++) { if (!go()) return; el.value = s.text.slice(0, i); el.dispatchEvent(new Event('input', { bubbles: true })); await wait((s.ms || 1100) / s.text.length); }
@@ -803,6 +807,7 @@ function sayOnTile(tile, piece) {
   const timer = setTimeout(gone, 1700); return () => { clearTimeout(timer); box.remove(); };
 }
 $('#wall').addEventListener('click', e => {
+  if (showing) return;
   const kit = e.target.closest('[data-style]'); // a whole kit, as rules an AI can build from
   if (kit) return void copy(ready.then(() => styles[kit.dataset.style]), kit, 'Style copied', 'Copied');
   const tile = e.target.closest('.tile'); if (!tile) return;
@@ -821,6 +826,8 @@ $('#wall').addEventListener('click', e => {
 const catLinks = new Map($$('.cats a').map(a => [a.dataset.shelf, a]));
 const sideLinks = new Map($$('[data-side]').map(a => [a.dataset.side, a]));
 const cats = $('.cats'), bar = $('#bar');
+const barLid = $('#barLid');
+new IntersectionObserver(([e]) => barLid.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.bottom < 1), { rootMargin: '-1px 0px 0px 0px' }).observe($('.open'));
 /** Where results begin: under the bar on a phone, at the top of the pieces on a desktop. */
 const topOf = () => wide.matches ? $('#wall') : bar;
 let currentShelf;
@@ -829,7 +836,7 @@ function markShelf(id) {
   catLinks.forEach((a, key) => { a.classList.toggle('on', key === id); if (key === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
   sideLinks.forEach((a, key) => { if (key === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
   const a = catLinks.get(id) || $('.cats a'), { ink, soft } = P.inkOf(a.dataset.g.toLowerCase());
-  bar.style.setProperty('--bg', a.dataset.g); bar.style.setProperty('--bi', ink); bar.style.setProperty('--bs', soft);
+  bar.style.setProperty('--bg', a.dataset.g); barLid.style.setProperty('--bg', a.dataset.g); bar.style.setProperty('--bi', ink); bar.style.setProperty('--bs', soft);
   cats.scrollTo({ left: id ? a.offsetLeft - cats.offsetLeft - 16 : 0, behavior: calm.matches ? 'auto' : 'smooth' });
 }
 const shelfSeen = new Set();
