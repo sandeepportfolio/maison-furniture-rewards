@@ -49,6 +49,17 @@ copied, what follows the visitor down the wall, and what the editor is built fro
 - The share images are `public/images/studio/share-studio-assets.png` and `share-studio-assets-flat.png`, 1200 by 630.
 - The logo has two forms, both in `public/images/studio/`. On a light ground that never changes, use `regent-mark.svg`, the mark alone. On a dark ground, or one that changes color like the library's header, use `regent-icon.svg`, the mark on its own light tile, because its blue disappears on dark. `favicon.svg` picks between the two by itself. `apple-touch-icon.png` is square on purpose: the phone rounds it.
 
+## On a phone
+
+- **The dock belongs to the piece in front of you** (`findFront` in `app.js`). It wears that piece's
+  colors, says its name and place in the shelf, and does what the tile cannot: try another color on it
+  right there, use that color on every piece, save it, or open it. The tile it speaks of has a filled
+  Copy button. Saved pieces get a button at the start of the shelves.
+- **The strips around the Dynamic Island and under Safari's bar.** iOS 26 ignores `theme-color`. It takes
+  the color of what is pinned to that edge, and a layer as large as the screen does not count: Safari then keeps
+  the color from before. So the opening and the editor carry `.lid`s: pinned, full width, taller than 10 px and
+  without a transition, in the color of the piece. A new full-screen layer needs them too.
+
 ## The desktop frame
 
 From 1000 px wide, the page has a top bar with the search in the middle, a side bar with
@@ -66,7 +77,7 @@ rows. Below 1000 px it keeps the sentence as its opening, with the bar of shelve
 - `shell.css` loads only from 1000 px. Our own desktop rules are in the Desktop part of `app.css`.
   Astryx sits in cascade layers, so any rule outside a layer wins over it.
 - There are two search boxes, one per layout. `app.js` keeps them the same. The controls for the
-  whole wall (color, pause, saved) move between the dock and the side bar.
+  whole wall (color, pause, saved) are in the side bar.
 - `widePlaces()` in `index.js` picks which pieces take two places at each number of columns, so
   every glass shelf ends on a full row.
 - In the editor a desktop shows every control at once. A phone shows the one for the chosen word.

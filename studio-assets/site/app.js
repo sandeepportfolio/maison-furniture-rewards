@@ -1,6 +1,6 @@
 // Regent Studio Assets: the sentence, the wall and the editor.
-// One sentence runs everything. Its words are the controls, in the opening, in the
-// dock and in the editor, and every change shows first and is saved afterwards.
+// One sentence runs everything. Its words are the controls, in the
+// opening and in the editor, and every change shows first and is saved afterwards.
 (() => {
 'use strict';
 const P = self.RSAPrompt;
@@ -469,16 +469,17 @@ const strip = $('#strip') && (() => {
 /** The strip of pieces measures itself. A single piece is placed by the stylesheet. */
 function fitOpen() { if (strip) strip.lay(); }
 
-// The opening and the dock hold the same sentence, about the same piece.
+// The opening holds one sentence, about one piece.
 const open = { el: $('#open'), say: $('#say'), stage: $('#openStage'), piece: BOOT.hero, view: null, seen: true, show: null };
 if (strip) open.view = strip;
 const openValues = () => ({ ...valuesOf(open.piece), ...(open.show || {}) });
 function syncSays() {
   const piece = open.piece, values = openValues(), ground = groundOf(piece), parts = P.lead(piece, values, ground);
-  sayInto(open.say, parts, piece, values, ground); sayInto($('#dockSay'), parts, piece, values, '#ffffff');
+  sayInto(open.say, parts, piece, values, ground);
   if (!bench.open) fitOpen();
   tone(open.el, ground); if (!bench.open) $('meta[name=theme-color]').content = ground;
   if (bench.open) syncBench();
+  wearDock();
 }
 function fillOpen(again) {
   if (strip) return strip.to(open.piece.id);
@@ -550,7 +551,7 @@ function ladder(scope, key) {
   return null;
 }
 const rung = (l, by) => l.wrap ? l.list[((l.at + by) % l.list.length + l.list.length) % l.list.length] : l.list[Math.min(l.list.length - 1, Math.max(0, l.at + by))];
-const scopeOf = el => el.closest('#say,#dockSay') ? 'wall' : el.closest('.bench-name') && bench.open ? 'bench' : null;
+const scopeOf = el => el.closest('#say') ? 'wall' : el.closest('.bench-name') && bench.open ? 'bench' : null;
 let slid = 0;
 addEventListener('pointerdown', e => {
   const word = e.target.closest && e.target.closest('.w[data-w]'), scope = word && scopeOf(word);
@@ -704,7 +705,7 @@ addEventListener('pointerdown', e => {
   addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
 });
 
-// ── The panel for a word in the opening or the dock ────────────────────────
+// ── The panel for a word in the opening ────────────────────────────────────
 const pop = $('#pop');
 function hidePop() { if (pop.word) { try { pop.hidePopover(); } catch { /* already gone */ } } }
 function openPop(word) {
@@ -715,17 +716,17 @@ function openPop(word) {
   const head = key === '@piece' ? '' : `<div class="ctl-head"><span>${key === '@ground' ? 'Background' : own ? esc(base.label) : main && key === main.var ? 'Your color' : 'Speed'}</span>${own ? '' : '<span style="color:var(--s)">Every piece follows</span>'}</div>`;
   pop.innerHTML = head + picker('wall', key) + '<button class="go" type="button" data-copy><span class="txt">Copy the prompt</span></button>';
   pop.classList.toggle('wide', key === '@piece');
-  const r = word.getClientRects()[0] || word.getBoundingClientRect(), docked = !!word.closest('.dock'), text = word.closest('.say').getBoundingClientRect();
+  const r = word.getClientRects()[0] || word.getBoundingClientRect(), text = word.closest('.say').getBoundingClientRect();
   pop.style.cssText = small.matches ? 'left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto' : 'left:0;top:0';
   if (pop.showPopover) pop.showPopover(); else pop.setAttribute('open', '');
   if (!small.matches) {
     // It opens clear of the sentence and then stays put, so the words can change in plain sight.
     const w = pop.offsetWidth, h = pop.offsetHeight;
-    const top = Math.max(8, docked ? text.top - h - 24 : Math.min(innerHeight - h - 8, text.bottom + 10)), beside = $('.open-intro').getBoundingClientRect();
-    const from = !wide.matches && !docked && top + h > $('#openCopy').getBoundingClientRect().top - 8 ? beside.right + 20 : 8;
+    const top = Math.max(8, Math.min(innerHeight - h - 8, text.bottom + 10)), beside = $('.open-intro').getBoundingClientRect();
+    const from = !wide.matches && top + h > $('#openCopy').getBoundingClientRect().top - 8 ? beside.right + 20 : 8;
     pop.style.cssText = `left:${Math.min(innerWidth - w - 8, Math.max(from, r.left - 14))}px;top:${top}px`;
   }
-  else { const low = word.getBoundingClientRect().bottom - (innerHeight - pop.offsetHeight - 20); if (!docked && low > 0) scrollBy({ top: low, behavior: calm.matches ? 'auto' : 'smooth' }); }
+  else { const low = word.getBoundingClientRect().bottom - (innerHeight - pop.offsetHeight - 20); if (low > 0) scrollBy({ top: low, behavior: calm.matches ? 'auto' : 'smooth' }); }
   pop.word = word; word.setAttribute('aria-expanded', 'true');
   showPicked(pop, 60);
   const first = $('[role=radio][aria-checked=true],input:not([type=color])', pop); if (first) first.focus({ preventScroll: true });
@@ -741,9 +742,9 @@ pop.addEventListener('toggle', e => {
   pop.word.removeAttribute('aria-expanded'); pop.closed = { word: pop.word, at: performance.now() }; pop.word = null;
 });
 pop.addEventListener('input', e => onField(e, 'wall'));
-pop.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) return void copyOpen(b); if (onFieldClick(e, 'wall') && pop.word && !pop.word.isConnected) { const el = $(`.w[data-w="@piece"]`, open.seen ? open.say : $('#dockSay')); if (el) { pop.word = el; el.setAttribute('aria-expanded', 'true'); } } });
+pop.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) return void copyOpen(b); if (onFieldClick(e, 'wall') && pop.word && !pop.word.isConnected) { const el = $(`.w[data-w="@piece"]`, open.say); if (el) { pop.word = el; el.setAttribute('aria-expanded', 'true'); } } });
 pop.addEventListener('keydown', arrows);
-addEventListener('scroll', () => { if (pop.word && !pop.word.closest('.dock') && !small.matches) hidePop(); }, { passive: true });
+addEventListener('scroll', () => { if (pop.word && !small.matches) hidePop(); }, { passive: true });
 
 // ── Copying ────────────────────────────────────────────────────────────────
 function fallbackCopy(text) {
@@ -779,9 +780,8 @@ function copy(text, button, said, word) {
   return writeClipboard(text).then(() => true, () => { flash(button, false); $('#status').textContent = ''; toast('Your browser blocked copying. Open the piece and select the text by hand.'); return false; });
 }
 const promptText = piece => P.prompt(piece, valuesOf(piece), groundOf(piece));
-const copyOpen = button => { const piece = open.piece; return copy(P.prompt(piece, openValues(), groundOf(piece)), button, 'Prompt copied', button.id === 'dockCopy' ? 'Copied' : 'Copied. Now paste it.'); };
+const copyOpen = button => { const piece = open.piece; return copy(P.prompt(piece, openValues(), groundOf(piece)), button, 'Prompt copied', 'Copied. Now paste it.'); };
 $('#openCopy').addEventListener('click', e => copyOpen(e.currentTarget));
-$('#dockCopy').addEventListener('click', e => copyOpen(e.currentTarget));
 
 let toastTimer = 0;
 function toast(text, action, run) {
@@ -917,7 +917,7 @@ function filter() {
   $('#status').textContent = narrowed ? `${shown} ${shown === 1 ? 'piece' : 'pieces'}${over.hidden ? '' : ', ' + $('.say', over).textContent}` : '';
   const url = new URL(location.href); if (query) url.searchParams.set('q', find.value.trim()); else url.searchParams.delete('q');
   if (!bench.open && url.href !== location.href) history.replaceState(history.state, '', url);
-  renderDock();
+  renderDock(); front.next = undefined; lookFront();
 }
 let findTimer = 0;
 boxes.forEach(box => box.addEventListener('input', () => { find.value = box.value; clearTimeout(findTimer); findTimer = setTimeout(() => whenReady(() => {
@@ -934,7 +934,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'Escape' && document.activeElement === find.el && find.value) { find.value = ''; filter(); }
 });
 
-// ── Dock ───────────────────────────────────────────────────────────────────
+// ── The whole wall ─────────────────────────────────────────────────────────
 const dock = $('#dock'), dockWall = $('#dockWall');
 const TINTS = [['Cobalt', '#2034cb'], ['Coral', '#ff5a36'], ['Pine', '#1b7a55'], ['Plum', '#8a2f5c'], ['Honey', '#f2b01e']];
 function renderDock() {
@@ -943,7 +943,7 @@ function renderDock() {
     [['Every piece in its own colors', 'orig'], ...TINTS].map(([n, c]) => `<button class="dot${c === 'orig' ? ' orig' : ''}" type="button" role="radio" data-k="${c}" aria-label="${n}" title="${n}"${c === 'orig' ? '' : ` style="--c:${c}"`}><i></i></button>`).join('') + '</div>' +
     `<button class="tool" type="button" data-k="pause" aria-label="${quiet() ? 'Play motion' : 'Pause motion'}" title="${quiet() ? 'Play motion' : 'Pause motion'}">${icon(quiet() ? 'play' : 'pause')}<span>${quiet() ? 'Play motion' : 'Pause motion'}</span></button>` +
     `<button class="tool" type="button" data-k="saved" aria-pressed="${onlySaved}" aria-label="Show saved pieces (${state.saved.length})" title="Saved pieces">${icon('save')}<span>Saved pieces</span><b>${state.saved.length || ''}</b></button>`;
-  dock.hidden = false; markDots();
+  markDots(); renderMine();
   const still = $('#openStill'); still.innerHTML = icon(quiet() ? 'play' : 'pause'); still.setAttribute('aria-label', quiet() ? 'Play motion' : 'Pause motion'); still.title = quiet() ? 'Play motion' : 'Pause motion';
   if (had) { const el = dockWall.querySelector(`[data-k="${had}"]`); if (el) el.focus({ preventScroll: true }); }
 }
@@ -957,24 +957,123 @@ dockWall.addEventListener('click', e => {
     if (!onlySaved && !state.saved.some(id => tiles.has(id))) return toast('Nothing saved yet. Open a piece and press the bookmark.');
     onlySaved = !onlySaved; return whenReady(() => { filter(); if (onlySaved) $('#wall').scrollIntoView(); });
   }
-  // One color for all of it, the piece in the sentence included.
-  const main = P.mainOf(open.piece), mine = state.edits[open.piece.id]; if (main && mine) { delete mine[main.var]; if (!Object.keys(mine).length) delete state.edits[open.piece.id]; }
-  stopShow(); state.tint = k === 'orig' ? null : k; markDots(); if (open.view) open.view.apply(); previews.forEach((v, id) => { v.apply(); dressTile(id); }); syncSays(); save();
+  paintAll(k === 'orig' ? null : k);
 });
+/** One color for all of it, the piece in the sentence and the one in front of you included. */
+function paintAll(color) {
+  for (const piece of new Set([open.piece, byId.get(front.id)])) {
+    const mine = piece && state.edits[piece.id]; if (!mine) continue;
+    paintKeys(piece).forEach(k => { delete mine[k]; }); if (!Object.keys(mine).length) delete state.edits[piece.id];
+  }
+  stopShow(); state.tint = color; markDots(); if (open.view) open.view.apply(); previews.forEach((v, id) => { v.apply(); dressTile(id); }); syncSays(); save();
+}
+/** What you saved is a shelf of its own on a phone, once there is something in it. A desktop has it at the side. */
+function renderMine() {
+  const n = state.saved.filter(id => tiles.has(id)).length; let b = $('.mine', cats);
+  if (!n && !onlySaved) { if (b) b.remove(); return; }
+  if (!b) { b = Object.assign(document.createElement('button'), { type: 'button', className: 'mine' }); b.dataset.k = 'saved'; cats.prepend(b); b.addEventListener('click', () => { onlySaved = !onlySaved; whenReady(() => { filter(); topOf().scrollIntoView(); cats.scrollTo({ left: 0 }); }); }); }
+  b.textContent = onlySaved ? 'Show all' : `Saved ${n}`; b.setAttribute('aria-pressed', String(onlySaved)); b.classList.toggle('on', onlySaved);
+}
 function arrows(e) {
   if (!/^Arrow/.test(e.key) || e.target.getAttribute('role') !== 'radio') return;
   const set = $$('[role=radio]', e.target.closest('[role=radiogroup]')), next = set[(set.indexOf(e.target) + (/Right|Down/.test(e.key) ? 1 : -1) + set.length) % set.length];
   e.preventDefault(); e.stopPropagation(); next.focus(); next.click();
 }
 dockWall.addEventListener('keydown', arrows);
-/** On a desktop the wall's own controls live in the side bar, and no dock floats over the pieces. */
-const seat = () => (wide.matches ? $('#sideTools') : dock).append(dockWall);
-seat();
-wide.addEventListener('change', () => { hidePop(); seat(); find.value = boxes[wide.matches ? 0 : 1].value; watchShelves(); fitOpen(); if (bench.piece) { bench.fitted = null; renderPanel(); } });
-// The dock takes over when the big copy button leaves, and steps aside for the last page.
-const inView = new Set();
-const dockWatch = (el, margin) => new IntersectionObserver(([e]) => { e.isIntersecting ? inView.add(el) : inView.delete(el); dock.classList.toggle('away', inView.size > 0); }, { rootMargin: margin }).observe(el);
-dock.classList.add('away'); dockWatch($('#openCopy'), '0px'); dockWatch($('.close'), '0px 0px -12% 0px'); dockWatch($('.foot'), '0px');
+$('#sideTools').append(dockWall);
+wide.addEventListener('change', () => { hidePop(); find.value = boxes[wide.matches ? 0 : 1].value; watchShelves(); fitOpen(); lookFront(); if (bench.piece) { bench.fitted = null; renderPanel(); } });
+
+// ── The piece in front of you ──────────────────────────────────────────────
+/** On a phone the dock belongs to the piece you are looking at. It wears that piece's colors, says its name, and
+    can do what the tile cannot: try another color on it right there, keep it, or open it. */
+const front = { id: null, next: null, timer: 0, x: 0, frame: 0, dir: 1, y: scrollY };
+const dockDots = $('.dock-dots', dock), away = new Set();
+function findFront() {
+  const line = innerHeight * .46; let best = null, least = innerHeight * .3;
+  for (const [id, tile] of tiles) {
+    if (!tile.seen || tile.hidden) continue;
+    const r = tile.getBoundingClientRect(), miss = Math.max(0, r.top - line, line - r.bottom);
+    // Two pieces side by side: the one nearer the thumb that is scrolling.
+    const far = miss + Math.abs((r.top + r.bottom) / 2 - line) * .2 + Math.abs((r.left + r.right) / 2 - (front.x || innerWidth / 4)) * .1;
+    if (far < least) { least = far; best = id; }
+  }
+  return best;
+}
+function lookFront() {
+  if (front.frame || wide.matches) return;
+  front.frame = requestAnimationFrame(() => {
+    front.frame = 0; if (bench.open) return;
+    if (scrollY !== front.y) { front.dir = scrollY > front.y ? 1 : -1; front.y = scrollY; }
+    const id = away.size ? null : findFront();
+    if (id === front.next) return; front.next = id; clearTimeout(front.timer);
+    // A piece that only flies past does not get a word in.
+    front.timer = setTimeout(() => setFront(front.next), front.id && id ? 90 : 0);
+  });
+}
+function setFront(id) {
+  const piece = byId.get(id);
+  if (front.id !== id) { const was = tiles.get(front.id); if (was) was.classList.remove('now'); openColors(false); }
+  if (!piece) { front.id = null; dock.classList.add('away'); return; }
+  const fresh = front.id !== id; front.id = id; tiles.get(id).classList.add('now');
+  dock.hidden = false; if (fresh) sayFront(piece); wearDock(); void dock.offsetWidth; dock.classList.remove('away');
+}
+function sayFront(piece) {
+  const shelf = tiles.get(piece.id).closest('.shelf'), list = $$('.tile:not([hidden])', shelf), roll = $('.roll', dock), old = $$('.roll>span', dock);
+  const now = document.createElement('span'); now.innerHTML = `<b>${esc(piece.name)}</b><small>${list.indexOf(tiles.get(piece.id)) + 1} of ${list.length} in ${esc(catLinks.get(shelf.id).textContent)}</small>`;
+  roll.style.setProperty('--d', front.dir); old.forEach(el => { el.className = 'bye'; setTimeout(() => el.remove(), 260); });
+  if (old.length) { now.className = 'come'; } roll.append(now); if (old.length) { void now.offsetWidth; now.className = ''; }
+  $('.dock-name', dock).setAttribute('aria-label', `Open ${piece.name}`); $('.dock-piece .go', dock).setAttribute('aria-label', `Edit ${piece.name}`);
+}
+const paintKeys = piece => [P.mainOf(piece), P.accentOf(piece), P.baseOf(piece)].filter(Boolean).map(c => c.var);
+/** The dock in the colors of the piece, whatever changed them. */
+function wearDock() {
+  const piece = byId.get(front.id); if (!piece) return;
+  const main = P.mainOf(piece), ground = groundOf(piece), kept = state.saved.includes(piece.id), saver = $('[data-do=save]', dock), paint = $('#dockPaint');
+  tone(dock, ground); paint.hidden = !main;
+  if (saver.kept !== kept) { saver.kept = kept; saver.innerHTML = icon('save'); saver.setAttribute('aria-pressed', String(kept)); }
+  saver.setAttribute('aria-label', `Save ${piece.name}`);
+  if (!main) return;
+  const now = P.valueOf(main, valuesOf(piece)).toLowerCase(), own = main.value.toLowerCase();
+  paint.style.setProperty('--c', now); paint.setAttribute('aria-label', `Try a color on ${piece.name}`);
+  const list = [own, ...TINTS.map(t => t[1]).filter(c => P.gap(c, ground) >= .2 && P.gap(c, own) >= .1)], key = list.join();
+  if (dockDots.key !== key) { dockDots.key = key; dockDots.innerHTML = list.map((c, i) => `<button class="dot" type="button" role="radio" data-k="${c}" style="--c:${c}" aria-label="${i ? TINTS.find(t => t[1] === c)[0] : 'Its own color'}"><i></i></button>`).join(''); }
+  const dots = $$('.dot', dockDots), any = list.includes(now); dots.forEach((d, i) => { const on = d.dataset.k === now; d.setAttribute('aria-checked', String(on)); d.tabIndex = on || !any && !i ? 0 : -1; });
+  const all = $('[data-do=all]', dock), whole = !!state.tint && now === state.tint.toLowerCase();
+  $('.txt', all).textContent = whole ? 'Undo all' : 'Use on all'; all.whole = whole; all.color = now; all.disabled = !whole && now === own && !state.tint;
+}
+function openColors(on) {
+  if (dock.classList.contains('painting') === on) return;
+  dock.classList.toggle('painting', on); $('#dockPaint').setAttribute('aria-expanded', String(on));
+  $('.dock-piece', dock).inert = on; $('.dock-colors', dock).inert = !on;
+}
+/** One color on this one piece, with the second color that suits it. */
+function paintFront(color) {
+  const piece = byId.get(front.id), main = P.mainOf(piece), edit = { ...(state.edits[piece.id] || {}) }, keys = paintKeys(piece);
+  keys.forEach(k => { delete edit[k]; });
+  const plain = (shared(piece)[main.var] || main.value).toLowerCase();
+  if (color !== plain) { const set = color === main.value.toLowerCase() ? Object.fromEntries(piece.controls.filter(c => keys.includes(c.var)).map(c => [c.var, c.value])) : shared(piece, color); keys.forEach(k => { if (k in set) edit[k] = set[k]; }); }
+  if (Object.keys(edit).length) state.edits[piece.id] = edit; else delete state.edits[piece.id];
+  applyPiece(piece.id); if (open.piece.id === piece.id) syncSays(); else wearDock(); save();
+}
+dock.addEventListener('click', e => {
+  const b = e.target.closest('button'), piece = byId.get(front.id); if (!b || !piece) return;
+  if (b.id === 'dockPaint') return openColors(!dock.classList.contains('painting'));
+  if (b.classList.contains('dot')) return paintFront(b.dataset.k);
+  switch (b.dataset.do) {
+    case 'open': return whenReady(() => openBench(piece.id, { push: true, from: e.detail ? tiles.get(piece.id) : null }));
+    case 'save': {
+      const has = state.saved.includes(piece.id); state.saved = has ? state.saved.filter(id => id !== piece.id) : [...state.saved, piece.id];
+      renderDock(); wearDock(); save(); $('#status').textContent = has ? 'Removed from saved' : 'Saved'; return; }
+    case 'all': paintAll(b.whole ? null : b.color); $('#status').textContent = b.whole ? 'Every piece wears this color' : 'Every piece is in its own colors again';
+  }
+});
+dock.addEventListener('keydown', e => { if (e.key === 'Escape' && dock.classList.contains('painting')) { e.preventDefault(); openColors(false); $('#dockPaint').focus(); } else arrows(e); });
+$('#wall').addEventListener('pointerdown', e => { front.x = e.clientX; }, { passive: true });
+addEventListener('scroll', lookFront, { passive: true }); addEventListener('resize', lookFront);
+whenReady(lookFront);
+// It comes when the big copy button leaves, and steps aside for the last page.
+const dockWatch = (el, margin) => el && new IntersectionObserver(([e]) => { e.isIntersecting ? away.add(el) : away.delete(el); lookFront(); }, { rootMargin: margin }).observe(el);
+dockWatch($('#openCopy'), '0px'); dockWatch($('.close'), '0px 0px -12% 0px'); dockWatch($('.foot'), '0px');
 
 // ── Editor ─────────────────────────────────────────────────────────────────
 const bench = { el: $('#bench'), open: false, piece: null, view: null, key: null };
@@ -1024,7 +1123,7 @@ function closeBench(fromHistory, still) {
     $('#wall').prepend($('#status')); document.body.append($('#toast'));
     bench.el.close(); bench.el.textContent = ''; document.body.classList.remove('benched'); document.title = baseTitle;
     tiles.forEach((t, key) => { const v = previews.get(key); if (v) v.show(!!t.seen); });
-    if (open.view) open.view.show(open.seen); setPick(id); if (open.stale && open.seen) fillOpen(true);
+    if (open.view) open.view.show(open.seen); setPick(id); if (open.stale && open.seen) fillOpen(true); front.next = undefined; lookFront(); wearDock();
     if (top) $('.w', open.say).focus({ preventScroll: true }); else if (shown) $('h3 a', tile).focus({ preventScroll: true });
   });
 }
@@ -1039,7 +1138,7 @@ function goTo(id) {
 /** The frame is drawn once per visit, so going to the next piece keeps your place and focus. */
 function buildBench() {
   bench.key = null;
-  bench.el.innerHTML = `<div class="bench-stage"></div><div class="bench-panel"><div class="bench-in"><div class="bench-head"><p class="bench-title"></p><p class="bench-sub"></p></div><p class="cue">Your prompt</p><h1 class="bench-name" tabindex="-1"></h1><p class="bench-about"></p>` +
+  bench.el.innerHTML = `<i class="lid" aria-hidden="true"></i><i class="lid low" aria-hidden="true"></i><div class="bench-stage"></div><div class="bench-panel"><div class="bench-in"><div class="bench-head"><p class="bench-title"></p><p class="bench-sub"></p></div><p class="cue">Your prompt</p><h1 class="bench-name" tabindex="-1"></h1><p class="bench-about"></p>` +
     `<div class="code"><div><pre tabindex="0" aria-label="Everything you copy"></pre></div></div><p class="fine"></p></div>` +
     `<div class="tray"><div class="ctl-head"><span id="trayName"></span><button class="text-btn" type="button" data-do="reset">Start over</button></div><div id="trayBody"></div></div>` +
     `<div class="as"><div class="seg" role="radiogroup" aria-label="Copy it as">${[['prompt', 'Prompt'], ['html', 'HTML'], ['react', 'React']].map(([v, n]) => `<label><input type="radio" name="format" value="${v}"${state.format === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div><button class="text-btn" type="button" data-do="look" aria-expanded="false">Read it first</button></div>` +
@@ -1223,7 +1322,7 @@ if (BOOT.piece) {
 } else {
   if (params.get('q') || params.has('saved')) { find.value = (params.get('q') || '').slice(0, 60); onlySaved = params.has('saved'); whenReady(filter); }
   if (BOOT.missing) { history.replaceState(null, '', BOOT.home); toast('That piece is not here any more. This is the whole library.'); }
-  // Coming back part way down the wall, the dock still holds the piece you had.
+  // Coming back part way down the wall, the sentence still holds the piece you had.
   ready.then(() => { if (state.pick && scrollY > innerHeight / 2) setPick(state.pick); }, () => {});
   playShow();
 }

@@ -69,6 +69,9 @@ const inlineJson = value => JSON.stringify(value).replace(/</g, '\\u003c').repla
 const sha = value => crypto.createHash('sha256').update(value).digest('hex').slice(0, 12);
 
 /** Split one piece file into its settings and the three kinds of code. */
+// iPhones color the strips above and below the page after whatever is pinned to those edges, never after a full-screen layer.
+const LIDS = '<i class="lid" aria-hidden="true"></i><i class="lid low" aria-hidden="true"></i>';
+
 function parsePiece(source, id, shelf, plan = {}) {
   const head = source.match(/^\s*<!--\s*(\{[\s\S]*?\})\s*-->/);
   if (!head) throw new Error('missing the JSON comment at the top');
@@ -238,7 +241,7 @@ function build({ only, quick } = {}) {
     const ld = piece
       ? { '@context': 'https://schema.org', '@type': 'SoftwareSourceCode', name: piece.name, description: piece.about, url: canonical, programmingLanguage: ['HTML', 'CSS'].concat(piece.js ? ['JavaScript'] : []), isPartOf: { '@type': 'CollectionPage', name: 'Regent Studio Assets', url: ORIGIN + room.path } }
       : { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Regent Studio Assets', description, url: canonical, publisher: { '@type': 'Organization', name: 'Regent Studio', url: ORIGIN + '/studio', logo: ORIGIN + '/images/studio/regent-studio-mark.png' } };
-    const bench = piece ? `<div class="bench-stage${piece.fill ? ' full' : ''}">${host(piece, shadowTemplate(piece, shadowCss))}</div>` +
+    const bench = piece ? `${LIDS}<div class="bench-stage${piece.fill ? ' full' : ''}">${host(piece, shadowTemplate(piece, shadowCss))}</div>` +
       `<div class="bench-panel"><div class="bench-in"><div class="bench-head"><p class="bench-title">${esc(piece.name)}</p><p class="bench-sub">${esc(piece.about)}</p></div><p class="cue">Your prompt</p><h1 class="bench-name" style="--len:${words.plain(words.sentence(piece, {}, piece.ground)).length}">${sayHtml(words.sentence(piece, {}, piece.ground), piece, false)}</h1><p class="bench-about">${esc(piece.about)} ${esc(piece.motion)}</p><pre class="plain">${esc(words.prompt(piece))}</pre><p><a href="${room.path}">See the whole library</a></p></div></div>` : '';
     const opening = words.lead(hero, {}, hero.ground);
     const slots = {
