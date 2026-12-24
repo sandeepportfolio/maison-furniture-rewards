@@ -163,7 +163,8 @@ fieldset:disabled .field input,fieldset:disabled .field textarea{opacity:.6}
 /* the button, with the chosen time beside it */
 .cta{display:grid;gap:12px;margin-top:4px}
 .chosen{display:grid;gap:2px;font-size:.9375rem;line-height:1.35}
-.chosen b{display:flex;flex-wrap:wrap;gap:0 8px;font-weight:600;color:var(--ink)}
+.chosen b{display:block;font-weight:600;color:var(--ink)}
+.chosen b span+span:not(:empty)::before{content:'\00a0\00b7\00a0'}
 .chosen b span:empty{display:none}
 .chosen>span{color:var(--ink3);font-size:.875rem}
 .chosen[data-todo]>span{color:#FFD08A}
@@ -201,17 +202,30 @@ fieldset:disabled .field input,fieldset:disabled .field textarea{opacity:.6}
 noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px;border-radius:14px;border:1px solid var(--edge2);background:var(--glass)}
 
 /* arriving */
-.intro>*,.sched{animation:rise .7s var(--out) both}
+.intro>*,.sched{animation:rise .7s var(--out) backwards}
 .intro>*:nth-child(2){animation-delay:.05s}.intro>*:nth-child(3){animation-delay:.1s}.intro>*:nth-child(4){animation-delay:.16s}
 .sched{animation-delay:.2s}
 
-/* a phone: once a time is chosen the button comes up as a bar, always within reach */
+/* A phone: once a time is chosen the button comes up as a bar at the foot of the screen, always within reach.
+ * A card with a blurred backdrop would keep the bar inside itself (a fixed box is placed inside such a parent), so on a
+ * phone the card is plain dark glass. The bar says the day and time on one line, what is still missing on the next. */
 @media(max-width:899.98px){
-  html[data-picked] .page{padding-bottom:calc(132px + env(safe-area-inset-bottom))}
-  html[data-picked] #demo:not([data-state="booked"]) .cta{position:fixed;left:0;right:0;bottom:0;z-index:10;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin:0;padding:12px var(--m) calc(12px + env(safe-area-inset-bottom));background:#0C0B13;border-top:1px solid var(--edge2);animation:bar .4s var(--out) both}
-  html[data-picked] #demo:not([data-state="booked"]) #submit{width:auto;height:52px;padding:0 22px}
-  html[data-picked] .chosen b{display:grid}
+  .sched{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(180deg,rgba(38,33,56,.84),rgba(21,19,32,.84))}
+  html[data-picked]:not([data-booked]){scroll-padding-bottom:104px}
+  html[data-picked]:not([data-booked]) .foot{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  html[data-picked] #demo:not([data-state="booked"]) .cta{position:fixed;left:0;right:0;bottom:0;z-index:10;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;margin:0;padding:12px var(--m) calc(12px + env(safe-area-inset-bottom));background:#0C0B13;border-top:1px solid var(--edge2);box-shadow:0 -18px 30px -12px rgba(0,0,0,.7);animation:bar .4s var(--out) backwards}
+  html[data-picked] #demo:not([data-state="booked"]) #submit{width:auto;min-width:0;height:52px;padding:0 22px;font-size:1rem}
+  html[data-picked] #demo:not([data-state="booked"]) .chosen{gap:2px;min-width:0}
+  html[data-picked] #demo:not([data-state="booked"]) .chosen b{display:block;font-size:.9375rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html[data-picked] #demo:not([data-state="booked"]) .chosen>span{font-size:.8125rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   @keyframes bar{from{transform:translate3d(0,100%,0)}}
+}
+/* a narrow phone: the words above, the button across the whole bar */
+@media(max-width:399.98px){
+  html[data-picked]:not([data-booked]){scroll-padding-bottom:152px}
+  html[data-picked]:not([data-booked]) .foot{padding-bottom:calc(152px + env(safe-area-inset-bottom))}
+  html[data-picked] #demo:not([data-state="booked"]) .cta{grid-template-columns:minmax(0,1fr);gap:10px}
+  html[data-picked] #demo:not([data-state="booked"]) #submit{width:100%}
 }
 @media(max-width:359.98px){.days label>span{height:58px;border-radius:13px}.days label>span b{font-size:1.0625rem}.times{grid-template-columns:repeat(2,minmax(0,1fr))}.ghost{grid-template-columns:repeat(2,minmax(0,1fr))}.ghost.d{grid-template-columns:repeat(7,minmax(0,1fr))}.ghost.d i{height:58px}}
 @media(min-width:600px){
@@ -240,14 +254,26 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
   h1{font-size:clamp(3.5rem,6.2vw,5.5rem)}
   .lead{font-size:1.1875rem}
   .invite-hold{margin-top:8px}
-  .sched{padding:6px 28px 12px}
-  .step{padding:20px 0;gap:14px}
-  .days label>span,.ghost.d i{height:70px}
-  .field textarea{min-height:76px}
-  .cta{position:sticky;bottom:12px;z-index:3;margin:6px -14px 0;padding:12px 14px;border-radius:22px;background:rgba(17,15,26,.94);border:1px solid var(--edge);box-shadow:0 -18px 30px -18px rgba(0,0,0,.6);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
-  .small{margin-top:10px}
+  .sched{padding:8px 28px 22px}
+  .step{padding:16px 0;gap:12px}
+  .step-head{min-height:36px}
+  .zone{min-height:36px}.zone select{height:36px}
+  .days label>span,.ghost.d i{height:68px}
+  .field textarea{min-height:64px}
+  .cta{margin-top:2px}
+  .small{margin-top:12px}
 }
-@media(min-width:900px) and (max-height:760px){h1{font-size:clamp(3rem,9vh,4.25rem)}.intro{gap:14px}.invite{padding:18px;gap:14px}}
+/* a short laptop window: everything a little closer, so less of the card is below the fold */
+@media(min-width:900px) and (max-height:820px){
+  h1{font-size:clamp(3rem,9vh,4.25rem)}.intro{gap:14px}.invite{padding:18px;gap:14px}
+  .top{height:64px}.page{padding-top:12px}
+  :root{--chip:46px}
+  .step{padding:12px 0;gap:10px}
+  .days label>span,.ghost.d i{height:60px}
+  .field input{min-height:46px;padding-block:11px}
+  .field textarea{min-height:56px;padding-block:11px}
+  #submit{height:52px}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(forced-colors:active){.days input:checked+span,.times input:checked+span{forced-color-adjust:none;background:Highlight;border-color:Highlight;color:HighlightText}.days input:checked+span b{color:HighlightText}.num,.inv-row,.invite,.sched{border:1px solid CanvasText}}
 </style>
@@ -300,7 +326,7 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
       <fieldset class="fields" id="details" aria-labelledby="details-title" disabled>
         <div class="field"><label for="name">Name</label><input id="name" name="name" autocomplete="name" required maxlength="100" aria-describedby="name-error"><span id="name-error" class="field-error"></span></div>
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" aria-describedby="email-error"><span id="email-error" class="field-error"></span></div>
-        <div class="field full"><label for="notes">What are you trying to build? <small>Optional</small></label><textarea id="notes" name="notes" maxlength="1000" rows="3" aria-describedby="notes-error"></textarea><span id="notes-error" class="field-error"></span></div>
+        <div class="field full"><label for="notes">What are you trying to build? <small>Optional</small></label><textarea id="notes" name="notes" maxlength="1000" rows="2" aria-describedby="notes-error"></textarea><span id="notes-error" class="field-error"></span></div>
       </fieldset>
     </div>
     <div class="cta" id="cta"><p id="chosen" class="chosen"><b><span></span><span></span></b><span></span></p><button id="submit" type="submit" disabled>Book my call</button></div>
