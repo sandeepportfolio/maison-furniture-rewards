@@ -15,10 +15,26 @@ function makeShowcase(root) {
   let clock = 0, base = 0, frameId = 0, auto = false, lastAuto = 0, marked = -1;
   const gap = parseFloat(getComputedStyle(strip).columnGap) || 0;
 
+  /* A card never shows the picture it held before under a new name: when its picture changes, the image is hidden
+   * until the new one has arrived and can be drawn. */
   function fill(card, index) {
-    const item = items[index];
-    if (imgs[card].getAttribute('src') !== item.large) imgs[card].setAttribute('src', item.large);
+    const item = items[index], img = imgs[card];
+    if (img.getAttribute('src') !== item.large) {
+      const show = () => { if (img.getAttribute('src') === item.large) img.style.opacity = '1'; };
+      img.style.opacity = '0';
+      img.setAttribute('src', item.large);
+      if (img.decode) img.decode().then(show, show); else if (img.complete) show(); else img.addEventListener('load', show, { once: true });
+    }
     if (names[card].textContent !== item.label) names[card].textContent = item.label;
+  }
+  /* The neighbours of the design on stage are fetched ahead, so the next and the previous one are there at once. */
+  const kept = {};
+  function warm(index) { const src = items[wrap(index)].large; if (!kept[src]) { const img = new Image(); img.decoding = 'async'; img.src = src; kept[src] = img; } }
+  /** Resolves when a card's picture can be drawn (or after a moment, if the network is slow: then the card comes in dark). */
+  function ready(card) {
+    const img = imgs[card];
+    const arrived = img.decode ? img.decode() : new Promise(done => { if (img.complete) done(); else { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); } });
+    return Promise.race([arrived.then(() => {}, () => {}), new Promise(done => setTimeout(done, 1500))]);
   }
   function mark(index) {
     if (marked === index) return;
@@ -51,13 +67,24 @@ function makeShowcase(root) {
     if (rail.dataset.r !== right) { rail.dataset.r = right; rail.style.setProperty('--sh-r', right); }
     mark(k > .5 ? next : from);
   }
-  function settle() { if (to !== shown) { shown = to; front = 1 - front; } draw(shown, shown, 0); }
+  function settle() { if (to !== shown) { shown = to; front = 1 - front; } draw(shown, shown, 0); warm(shown + 1); warm(shown - 1); }
+  /* A change starts only when the incoming picture is ready to be drawn, so nothing half-loaded ever swings in. */
+  let wanted = -1, asking = 0;
   function begin(index, direction) {
-    if (to !== shown) settle();
     index = wrap(index);
-    if (index === shown) return;
-    to = index; dir = direction || (index > shown ? 1 : -1); turnAt = clock;
-    fill(1 - front, to);
+    if (index === wanted) return;                    // already getting this one ready
+    if (to !== shown) settle();
+    if (index === shown) { wanted = -1; asking++; return; }
+    wanted = index;
+    const ticket = ++asking, back = 1 - front;
+    fill(back, index);
+    ready(back).then(() => {
+      if (ticket !== asking) return;                 // the visitor has asked for another one since, or the picture was stopped
+      wanted = -1;
+      if (to !== shown) settle();
+      if (index === shown) return;
+      to = index; dir = direction || (index > shown ? 1 : -1); turnAt = clock;
+    });
   }
   function tick(now) {
     clock = (now - base) / 1000;
@@ -65,7 +92,7 @@ function makeShowcase(root) {
       const part = (clock - turnAt) / TURN;
       if (part >= 1) { settle(); lastAuto = clock; } else draw(shown, to, part);
     } else if (auto && clock - lastAuto >= HOLD - TURN) begin(shown + 1, 1);
-    else if (auto && clock - lastAuto >= HOLD - TURN - 1.6) fill(1 - front, wrap(shown + 1));      // have the next picture ready
+    else if (auto && wanted < 0 && clock - lastAuto >= HOLD - TURN - 1.6) fill(1 - front, wrap(shown + 1));      // have the next picture ready
     frameId = requestAnimationFrame(tick);
   }
   const run = () => { if (!frameId) { base = performance.now() - clock * 1000; frameId = requestAnimationFrame(tick); } };
@@ -73,30 +100,33 @@ function makeShowcase(root) {
   /** The visitor chose: go there, and stop moving on by itself. */
   function take(index, direction) { auto = false; begin(index, direction); run(); }
 
-  root.querySelector('.sh-prev').addEventListener('click', () => take((to !== shown ? to : shown) - 1, -1));
-  root.querySelector('.sh-fwd').addEventListener('click', () => take((to !== shown ? to : shown) + 1, 1));
-  thumbs.forEach((thumb, i) => thumb.addEventListener('click', () => take(i)));
+  let swipedAt = 0;
+  const here = () => (wanted >= 0 ? wanted : to !== shown ? to : shown);
+  const pressed = () => performance.now() - swipedAt > 400;       // a swipe that ended over a button has not pressed it
+  root.querySelector('.sh-prev').addEventListener('click', () => { if (pressed()) take(here() - 1, -1); });
+  root.querySelector('.sh-fwd').addEventListener('click', () => { if (pressed()) take(here() + 1, 1); });
+  thumbs.forEach((thumb, i) => thumb.addEventListener('click', () => { if (pressed()) take(i); }));
   root.addEventListener('keydown', event => {
-    if (event.key === 'ArrowRight') { event.preventDefault(); take((to !== shown ? to : shown) + 1, 1); }
-    else if (event.key === 'ArrowLeft') { event.preventDefault(); take((to !== shown ? to : shown) - 1, -1); }
+    if (event.key === 'ArrowRight') { event.preventDefault(); take(here() + 1, 1); }
+    else if (event.key === 'ArrowLeft') { event.preventDefault(); take(here() - 1, -1); }
   });
-  // a sideways swipe on the stage; up and down still belongs to the page
+  // a sideways swipe anywhere on the picture (the design, its name, the strip); up and down still belongs to the page
   let downX = 0, downY = 0, held = false;
-  stage.addEventListener('pointerdown', event => { held = true; downX = event.clientX; downY = event.clientY; });
-  stage.addEventListener('pointerup', event => {
+  root.addEventListener('pointerdown', event => { held = true; downX = event.clientX; downY = event.clientY; });
+  root.addEventListener('pointerup', event => {
     if (!held) return; held = false;
     const dx = event.clientX - downX, dy = event.clientY - downY;
-    if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.4) take((to !== shown ? to : shown) + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy) * 1.2) { swipedAt = performance.now(); take(here() + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1); }
   });
-  stage.addEventListener('pointercancel', () => { held = false; });
+  root.addEventListener('pointercancel', () => { held = false; });
 
   return {
-    reset() { halt(); auto = false; clock = 0; lastAuto = 0; front = 0; shown = 0; to = 0; cards[1].removeAttribute('aria-hidden'); cards[1].setAttribute('aria-hidden', 'true'); draw(0, 0, 0); },
+    reset() { halt(); auto = false; wanted = -1; asking++; clock = 0; lastAuto = 0; front = 0; shown = 0; to = 0; cards[1].removeAttribute('aria-hidden'); cards[1].setAttribute('aria-hidden', 'true'); draw(0, 0, 0); warm(1); },
     play() { auto = true; lastAuto = clock; run(); },
-    stop() { halt(); },
+    stop() { halt(); wanted = -1; asking++; },
     seek(time) {
       // what play() would be showing this many seconds in
-      halt(); auto = false;
+      halt(); auto = false; wanted = -1; asking++;
       const step = Math.floor(time / HOLD), into = time - step * HOLD, part = (into - (HOLD - TURN)) / TURN;
       front = 0; shown = wrap(step); to = shown; clock = time; lastAuto = time; dir = 1;
       if (part > 0) draw(shown, wrap(step + 1), part); else draw(shown, shown, 0);

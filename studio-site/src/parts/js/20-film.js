@@ -412,7 +412,9 @@ try {
     if (onSheet && (trip || !inFlow() || !flowTop())) return;
     const touch = event.touches[0], held = !onSheet && !!trip, heading = held ? trip.to : null;
     if (held) halt();                                                   // a finger laid on a moving film takes hold of it
-    drag = { x: touch.clientX, y: touch.clientY, y0: touch.clientY, from: pos, onSheet, axis: held ? 'y' : '', moved: held, slid: false, heading, lastY: touch.clientY, lastT: event.timeStamp, speed: 0 };
+    // on a picture that is itself swiped sideways (the showcase), only a clearly upright stroke moves the film
+    const picky = !onSheet && !!event.target.closest?.('.sh');
+    drag = { x: touch.clientX, y: touch.clientY, y0: touch.clientY, from: pos, onSheet, picky, axis: held ? 'y' : '', moved: held, slid: false, heading, lastY: touch.clientY, lastT: event.timeStamp, speed: 0 };
   }
   function dragMove(event) {
     if (!drag) return;
@@ -420,8 +422,9 @@ try {
     const touch = event.touches[0];
     if (!drag.axis) {
       const dx = touch.clientX - drag.x, dy = touch.clientY - drag.y;
-      if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
-      if (Math.abs(dx) > Math.abs(dy) * 1.1 || (drag.onSheet && dy < 0)) { drag = null; return; }       // sideways is the picture's; up the sheet is the sheet's own scrolling
+      const slop = drag.picky ? 16 : 7;
+      if (Math.abs(dx) < slop && Math.abs(dy) < slop) return;
+      if (Math.abs(dx) > Math.abs(dy) * (drag.picky ? .5 : 1.1) || (drag.onSheet && dy < 0)) { drag = null; return; }       // sideways is the picture's; up the sheet is the sheet's own scrolling
       drag.axis = 'y'; drag.y = touch.clientY; drag.lastY = touch.clientY; drag.lastT = event.timeStamp;   // counted from here, so the film does not start with a jerk
     }
     if (event.cancelable) event.preventDefault();
