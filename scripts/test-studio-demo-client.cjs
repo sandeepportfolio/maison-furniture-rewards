@@ -22,33 +22,42 @@ class Element {
   querySelectorAll(){return this.children.flatMap(c=>c.children).filter(c=>c.type==='radio');}
 }
 function fixture(options={}) {
-  const els=Object.fromEntries(['demo','submit','zone','days','times','status','selection','date-heading','calendar-status','times-recovery','retry-times','dates','time-options','details','name','email','notes','name-error','email-error','notes-error'].map(id=>[id,new Element()]));
+  const els=Object.fromEntries(['demo','submit','zone','days','times','status','selection','date-heading','calendar-status','times-recovery','retry-times','dates','time-options','details','name','email','notes','name-error','email-error','notes-error','meta-consent','meta-options','meta-share','meta-decline','meta-withdraw','meta-status','meta-opt-out','meta-clear-opt-out','meta-privacy-status'].map(id=>[id,new Element()]));
   els['times-recovery'].hidden=true;
+  els['meta-consent'].hidden=true;els['meta-withdraw'].hidden=true;
+  els['studio-meta-availability']=new Element();els['studio-meta-availability'].content=options.metaEnabled===false?'disabled':'enabled';
   const store=options.store || new Map(); const calls=[]; const timers=[];
+  const prefs=options.prefs||new Map();const navigator={globalPrivacyControl:!!options.gpc};
   const location=new URL('https://www.bookwithregent.com/studio/book'+(options.search||''));
   const doc=Object.assign(new Element(),{activeElement:null,hidden:false,getElementById:id=>els[id],createElement:()=>Object.assign(new Element(),{ownerDocument:doc})});
   for(const el of Object.values(els)) el.ownerDocument=doc;
-  const context={document:doc,location,URL,URLSearchParams,Intl,Date:class extends Date {static now(){return Date.now()+(options.clock?.offset || 0);}},AbortSignal,crypto,
+  const context={document:doc,location,URL,URLSearchParams,Intl,navigator,Date:class extends Date {static now(){return Date.now()+(options.clock?.offset || 0);}},AbortSignal,crypto,
+    addEventListener(){},
+    localStorage:{getItem:k=>{if(options.denyPrefs)throw Error('denied');return prefs.get(k)||null;},setItem:(k,v)=>prefs.set(k,v),removeItem:k=>prefs.delete(k)},
     setTimeout(fn){timers.push(fn);return timers.length;},clearTimeout(){},
     sessionStorage:{getItem:k=>{if(options.denyStorage)throw Error('denied');return store.get(k);},setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
     history:{state:{preserved:true},replaceState(state,title,url){location.href=new URL(url,location).href;}},
     fetch:async(url,init)=>{
       calls.push({url,init});
+      if(url==='/api/studio/demo/meta-consent')return options.metaReply?options.metaReply(url,init):new Response(JSON.stringify({state:options.metaFailure?'unavailable':JSON.parse(init.body).decision==='share'?'shared':'withdrawn'}),{status:options.metaFailure?503:200,headers:{'Content-Type':'application/json'}});
       if(init.method==='POST') {
         if(options.reply)return options.reply(url,init);
         const body=JSON.parse(init.body);
-        return new Response(JSON.stringify({state:'accepted',start:body.start,end:END,timeZone:body.timeZone}),{headers:{'Content-Type':'application/json'}});
+        return new Response(JSON.stringify({state:'accepted',start:body.start,end:END,timeZone:body.timeZone,...(options.offer?{metaConsent:{reference:crypto.randomUUID(),expiresAt:Date.now()+299000}}:{})}),{headers:{'Content-Type':'application/json'}});
       }
       if(options.getReply)return options.getReply(url,init);
       return slotReply(options.availability);
     }};
   context.window=context;
   vm.createContext(context);
-  for(const name of ['booking-utm.js','demo.js']) vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/js/studio',name),'utf8'),context);
+  for(const name of ['booking-utm.js',...(options.meta?['meta-consent.js']:[]),'demo.js']) {
+    if(name==='demo.js' && options.metaFault)context.studioMetaConsent[options.metaFault]=()=>{throw Error('optional module failure');};
+    vm.runInContext(fs.readFileSync(path.join(__dirname,'../public/js/studio',name),'utf8'),context);
+  }
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
   async function fill(name='Ada Lovelace',email='ada@example.invalid') {els.name.value=name;els.email.value=email;await els.name.emit('input');await els.email.emit('input');}
   async function pick(){const input=els.times.querySelectorAll()[0];assert.ok(input);input.checked=true;await input.emit('change');}
-  return {els,store,calls,location,doc,fill,pick,settle,refresh:async()=>{await timers.at(-1)();await settle();},posts:()=>calls.filter(c=>c.init.method==='POST')};
+  return {els,store,prefs,navigator,calls,location,doc,fill,pick,settle,refresh:async()=>{await timers.at(-1)();await settle();},posts:()=>calls.filter(c=>c.init.method==='POST')};
 }
 test('client guards keyboard submission until valid details and slot, sends allowlisted fields once',async()=>{
   const f=fixture({search:'?email=private%40example.invalid&utm_source=regent_qa&token=secret'});await f.settle();
@@ -223,4 +232,48 @@ test('empty availability stays an empty state, including after recovery',async()
   assert.equal(f.els['times-recovery'].hidden,true);assert.equal(f.els.times.querySelectorAll().length,0);assert.equal(f.els.submit.disabled,true);assert.equal(f.posts().length,0);
   const empty=fixture({availability:{slots:[]}});await empty.settle();
   assert.equal(empty.els['calendar-status'].textContent,f.els['calendar-status'].textContent);assert.equal(empty.els['times-recovery'].hidden,true);
+});
+
+const PAID='?utm_source=facebook&utm_medium=paid_social&utm_campaign=studio_five_1220&fbclid=AbC_123-click';
+async function confirmedMeta(options={}) {
+  const f=fixture({meta:true,offer:true,search:PAID,...options});await f.settle();
+  assert.equal(f.els['meta-consent'].hidden,true);await f.fill();await f.pick();await f.els.demo.emit('submit');return f;
+}
+test('optional Meta choice extracts no click before acceptance/opt-in and sends once, with no booking dependence',async()=>{
+  const f=await confirmedMeta();assert.equal(f.els['meta-consent'].hidden,false);assert.equal(f.posts().length,1);
+  assert.doesNotMatch(JSON.stringify(f.calls),/fbclid|AbC_123-click/);assert.doesNotMatch(JSON.stringify([...f.store,...f.prefs]),/AbC_123-click/);
+  await f.els['meta-share'].emit('click');await f.els['meta-share'].emit('click');assert.equal(f.posts().length,2);
+  const post=f.posts()[1];const b=JSON.parse(post.init.body);assert.deepEqual(Object.keys(b).sort(),['decision','fbclid','gpc','landingAt','reference']);assert.equal(b.fbclid,'AbC_123-click');assert.equal(b.decision,'share');
+  assert.equal(post.init.headers['Idempotency-Key'],f.posts()[0].init.headers['Idempotency-Key']);assert.equal(post.init.referrerPolicy,'no-referrer');
+  assert.equal(f.location.search.includes('fbclid'),false);assert.match(f.els['meta-status'].textContent,/Shared once/);assert.match(f.els.status.textContent,/Your demo is booked/);assert.equal(f.els.submit.disabled,true);
+  await f.els['meta-withdraw'].emit('click');assert.equal(f.prefs.get('regent-studio-meta-opt-out'),'1');assert.match(f.els['meta-status'].textContent,/cannot recall/);
+});
+test('decline sends no click, clears URL and prevents future sharing choices',async()=>{
+  const f=await confirmedMeta();await f.els['meta-decline'].emit('click');await f.settle();assert.equal(f.posts().length,2);const b=JSON.parse(f.posts()[1].init.body);assert.equal(b.decision,'decline');assert.equal(b.fbclid,undefined);assert.equal(b.landingAt,undefined);assert.equal(f.els['meta-consent'].hidden,true);assert.equal(f.location.search.includes('fbclid'),false);assert.equal(f.prefs.get('regent-studio-meta-opt-out'),'1');
+});
+for(const options of [{metaEnabled:false},{gpc:true},{prefs:new Map([['regent-studio-meta-opt-out','1']])},{denyPrefs:true},{offer:false},{search:''},{search:PAID+'&fbclid=duplicate'},{search:PAID+'&%66bclid=encoded'},{search:PAID.replace('AbC_123-click','bad.id')},{search:PAID.replace('studio_five_1220','internal-demo')},{search:PAID.replace('studio_five_1220','other')}])test('optional sharing fails closed without blocking booking '+JSON.stringify(options),async()=>{
+  const f=await confirmedMeta(options);assert.equal(f.posts().length,1);assert.equal(f.els['meta-consent'].hidden,true);assert.match(f.els.status.textContent,/Your demo is booked/);assert.equal(f.location.search.includes('fbclid'),false);
+});
+test('both supported campaign labels can offer matching without claiming attribution',async()=>{
+  const f=await confirmedMeta({search:PAID.replace('studio_five_1220','studio_calendar')});assert.equal(f.els['meta-consent'].hidden,false);assert.equal(f.posts().length,1);
+});
+test('new GPC, opt-out and expiry after offer prevent sending a click; optional failure never retries',async()=>{
+  for(const mode of ['gpc','opt-out','expired']) {
+    const clock={offset:0};const f=await confirmedMeta({clock});
+    if(mode==='gpc')f.navigator.globalPrivacyControl=true;else if(mode==='opt-out')f.prefs.set('regent-studio-meta-opt-out','1');else clock.offset=300001;
+    await f.els['meta-share'].emit('click');await f.settle();assert.equal(f.posts().filter(c=>JSON.parse(c.init.body).fbclid).length,0);assert.match(f.els.status.textContent,/Your demo is booked/);
+  }
+  const f=await confirmedMeta({metaFailure:true});await f.els['meta-share'].emit('click');await f.els['meta-share'].emit('click');assert.equal(f.posts().length,2);assert.match(f.els['meta-status'].textContent,/could not confirm/);assert.match(f.els.status.textContent,/Your demo is booked/);
+});
+test('withdrawal while a sharing request is pending cannot be overwritten by its late response',async()=>{
+  let resolve;
+  const f=await confirmedMeta({metaReply:(url,init)=>JSON.parse(init.body).decision==='share'?new Promise(done=>{resolve=done;}):new Response('{"state":"withdrawn"}')});
+  const pending=f.els['meta-share'].emit('click');await f.els['meta-opt-out'].emit('click');
+  resolve(new Response('{"state":"shared"}'));await pending;
+  assert.match(f.els['meta-status'].textContent,/cannot recall/);assert.doesNotMatch(f.els['meta-status'].textContent,/Shared once/);assert.match(f.els.status.textContent,/Your demo is booked/);
+});
+test('optional module exceptions at every booking seam cannot break booking',async()=>{
+  for(const metaFault of ['keepLandingUrl','headers','confirm']) {
+    const f=await confirmedMeta({metaFault});assert.equal(f.posts().length,1);assert.match(f.els.status.textContent,/Your demo is booked/);assert.equal(f.els.submit.disabled,true);
+  }
 });

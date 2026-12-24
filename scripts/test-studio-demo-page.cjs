@@ -51,7 +51,7 @@ async function offlinePage(width,reply,fn) {
   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block',reducedMotion:'reduce'});
   context.setDefaultTimeout(3000);
   const gets=[],posts=[],unexpected=[],errors=[];
-  const files=new Map([['/studio/book','studio-book.html'],['/js/studio/booking-utm.js','js/studio/booking-utm.js'],['/js/studio/demo.js','js/studio/demo.js']]);
+  const files=new Map([['/studio/book','studio-book.html'],['/js/studio/booking-utm.js','js/studio/booking-utm.js'],['/js/studio/privacy-return.js','js/studio/privacy-return.js'],['/js/studio/meta-consent.js','js/studio/meta-consent.js'],['/js/studio/demo.js','js/studio/demo.js']]);
   await context.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url());
     if(url.origin===origin && files.has(url.pathname))return route.fulfill({path:require('node:path').join(__dirname,'../public',files.get(url.pathname)),contentType:url.pathname==='/studio/book'?'text/html':'application/javascript'});

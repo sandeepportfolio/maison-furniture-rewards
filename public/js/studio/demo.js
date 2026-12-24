@@ -19,10 +19,16 @@
     message('Check your email for a booking invitation. We could not safely confirm this request here. Contact support if you do not receive an invitation.',true,true);
     update();
   }
+  let keepLandingUrl=false;
+  try {keepLandingUrl=!!window.studioMetaConsent?.keepLandingUrl(utm);} catch { /* optional module failure */ }
   try {
     const safe=''+utm;
-    history.replaceState(history.state,'',location.pathname+(safe?'?'+safe:'')+location.hash);
-    if(location.search !== (safe?'?'+safe:'')) throw new Error('URL cleanup');
+    // On a possible paid landing, keep the click in the address bar only until
+    // the separate choice. No extraction, persistence or booking transmission.
+    if(!keepLandingUrl) {
+      history.replaceState(history.state,'',location.pathname+(safe?'?'+safe:'')+location.hash);
+      if(location.search !== (safe?'?'+safe:'')) throw new Error('URL cleanup');
+    }
     const stored=sessionStorage.getItem(STORAGE);
     if(stored?.startsWith('accepted:') && Number(stored.slice(9))<=Date.now()) sessionStorage.removeItem(STORAGE);
     else locked=!!stored;
@@ -90,7 +96,9 @@
     }
   }
   async function json(url,options={},timeout=12000) {
-    const response=await fetch(url,{...options,credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'X-Studio-Request':'1',...options.headers},signal:AbortSignal.timeout(timeout)});
+    let privacyHeaders={};
+    try {privacyHeaders=window.studioMetaConsent?.headers()||{};} catch { /* optional module failure */ }
+    const response=await fetch(url,{...options,credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'X-Studio-Request':'1',...privacyHeaders,...options.headers},signal:AbortSignal.timeout(timeout)});
     if(!response.headers.get('content-type')?.includes('application/json')) throw new Error('invalid');
     const result=await response.json(); return {response,result};
   }
@@ -163,7 +171,9 @@
         Date.parse(result.start)===Date.parse(request.start) && Date.parse(result.end)===Date.parse(request.start)+1800000 && result.timeZone===request.timeZone) {
         sessionStorage.setItem(STORAGE,'accepted:'+Date.parse(result.end));
         busy=false;locked=true;
-        message('Your demo is booked. '+label(result.start)+'. Check your email for your Google Meet invitation.',false,true);update();return;
+        message('Your demo is booked. '+label(result.start)+'. Check your email for your Google Meet invitation.',false,true);update();
+        try{window.studioMetaConsent?.confirm(result.metaConsent,key);}catch{/* optional sharing never changes confirmation */}
+        return;
       }
       if(['conflict','unavailable','invalid','limited','forbidden'].includes(result.state) && !response.ok) {
         sessionStorage.removeItem(STORAGE); busy=false; selected='';

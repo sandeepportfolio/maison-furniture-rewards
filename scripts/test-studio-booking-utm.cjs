@@ -11,6 +11,8 @@ const publicDir = path.resolve(__dirname, '../public');
 const files = new Map([
   ['/studio', 'studio.html'], ['/studio/book', 'studio-book.html'],
   ['/js/studio/booking-utm.js', 'js/studio/booking-utm.js'],
+  ['/js/studio/privacy-return.js', 'js/studio/privacy-return.js'],
+  ['/js/studio/meta-consent.js', 'js/studio/meta-consent.js'],
   ['/js/studio/demo.js', 'js/studio/demo.js'],
   ['/js/studio/hairline-kernel.js', 'js/studio/hairline-kernel.js'],
   ...['belt', 'layers', 'month'].map(name => [`/js/studio/figures/${name}.js`, `js/studio/figures/${name}.js`]),

@@ -3,6 +3,7 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const path = require('node:path');
+const fs = require('node:fs');
 const ORIGIN = 'https://www.bookwithregent.com';
 const API = 'https://api.cal.com/v2/';
 const EVENT = 8236887;
@@ -40,7 +41,10 @@ const SECURITY = {
   'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'",
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()'
 };
-function mountStudioDemo(app, { db, now = Date.now, providerFetch = globalThis.fetch } = {}) {
+function mountStudioDemo(app, { db, now = Date.now, providerFetch = globalThis.fetch, metaFetch = globalThis.fetch, metaEnv = process.env } = {}) {
+  const meta=require('./studio-meta-schedule').createStudioMetaSchedule({db,now,env:metaEnv,metaFetch,
+    // Same public fixed-origin UID read already used by the relay. No credential.
+    currentBooking:uid=>provider('bookings/'+encodeURIComponent(uid),{method:'GET',cache:'no-store',headers:{'cal-api-version':'2024-08-13','Cache-Control':'no-cache, no-store'}})});
   db.exec(`CREATE TABLE IF NOT EXISTS studio_demo_requests (
     request_key TEXT PRIMARY KEY, identity_hash TEXT NOT NULL, start TEXT NOT NULL,
     state TEXT NOT NULL, created_at INTEGER NOT NULL
@@ -78,13 +82,19 @@ function mountStudioDemo(app, { db, now = Date.now, providerFetch = globalThis.f
   app.get(['/studio/book', '/studio/book/', '/studio-book.html'], (req,res) => {
     res.set(SECURITY);
     if (!host(req)) return res.status(404).end();
-    return res.sendFile(path.join(__dirname, 'public/studio-book.html'));
+    const file=path.join(__dirname,'public/studio-book.html');
+    // Public availability bit only; configuration values never enter the page.
+    // Static/off pages discard click parameters immediately, as before.
+    fs.readFile(file,'utf8',(err,html)=>{
+      if(err)return res.sendFile(file);
+      return res.type('html').send(meta.enabled?html.replace('id="studio-meta-availability" content="disabled"','id="studio-meta-availability" content="enabled"'):html);
+    });
   });
   app.use('/api/studio/demo', (req,res,next) => {
     res.set(SECURITY);
     const site = req.get('sec-fetch-site');
     if (!host(req) || (req.get('origin') !== ORIGIN && !(req.method === 'GET' && !req.get('origin') && site === 'same-origin' && req.get('x-studio-request') === '1')) || (site && site !== 'same-origin') || req.get('authorization')) return res.status(403).json({ state:'forbidden' });
-    if ((req.path !== '/slots' || req.method !== 'GET') && (req.path !== '/bookings' || req.method !== 'POST')) return res.status(405).set('Allow',req.path === '/slots' ? 'GET' : 'POST').json({state:'invalid'});
+    if ((req.path !== '/slots' || req.method !== 'GET') && (!['/bookings','/meta-consent'].includes(req.path) || req.method !== 'POST')) return res.status(405).set('Allow',req.path === '/slots' ? 'GET' : 'POST').json({state:'invalid'});
     next();
   }, rate);
   async function provider(resource, init) {
@@ -96,6 +106,13 @@ function mountStudioDemo(app, { db, now = Date.now, providerFetch = globalThis.f
         const response = await providerFetch(API + resource, { ...init, signal, redirect:'error' });
         if (response.status === 409 && init.method === 'POST') { await response.body?.cancel(); return CONFLICT; }
         if (!response.ok || response.redirected) { await response.body?.cancel(); throw new Error('unavailable'); }
+        if (init.cache === 'no-store') {
+          const age=response.headers.get('age'), date=response.headers.get('date');
+          if ((age!==null && !/^0+$/.test(age)) || (date!==null && (!Number.isFinite(Date.parse(date)) || Date.parse(date)<now()-30000 || Date.parse(date)>now()+10000)) ||
+            /(?:^|,)\s*11[01]\b/.test(response.headers.get('warning')||'')) {
+            await response.body?.cancel(); throw new Error('stale');
+          }
+        }
         const reader = response.body?.getReader();
         if (!reader) throw new Error('invalid');
         const chunks = []; let size = 0;
@@ -146,13 +163,15 @@ function mountStudioDemo(app, { db, now = Date.now, providerFetch = globalThis.f
     catch { return res.status(503).json({ state:'unavailable' }); }
   });
   const parser = express.json({ limit:4096, strict:true, inflate:false });
-  app.post('/api/studio/demo/bookings', (req,res,next) => {
+  function parse(req,res,next) {
     if (!req.is('application/json')) return res.status(415).json({ state:'invalid' });
     parser(req,res,err => {
       if (err) return res.status(err.status === 413 ? 413 : 400).json({ state:'invalid' });
       next();
     });
-  }, async (req,res) => {
+  }
+  app.post('/api/studio/demo/meta-consent',parse,meta.handle);
+  app.post('/api/studio/demo/bookings',parse, async (req,res) => {
     const b=req.body; const key=req.get('idempotency-key');
     if (Object.keys(req.query).length || !validInput(b)) return res.status(400).json({ state:'invalid' });
     // Synchronous consume BEFORE SQLite, provider dispatch, or any await. Never
@@ -193,7 +212,10 @@ function mountStudioDemo(app, { db, now = Date.now, providerFetch = globalThis.f
           d.attendees.find(a => a.email.toLowerCase() === b.email.toLowerCase())?.name === b.name));
       if (!matches) throw new Error('unconfirmed');
       finish.run('accepted',key);
-      return res.json({state:'accepted',start,end:new Date(d.end).toISOString(),timeZone:b.timeZone});
+      let metaConsent;
+      // Optional measurement must never change booking success, even on DB/config errors.
+      try {metaConsent=meta.offer(req,{key,booking:b,accepted:d});} catch { /* fail closed */ }
+      return res.json({state:'accepted',start,end:new Date(d.end).toISOString(),timeZone:b.timeZone,...(metaConsent?{metaConsent}:{})});
     } catch {
       // A failure after dispatch may be an accepted booking. Keep identity locked forever
       // until separately authorized reconciliation; never expire or retry uncertain posts.
