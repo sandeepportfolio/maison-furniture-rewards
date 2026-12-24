@@ -25,7 +25,15 @@ http.createServer((req, res) => {
     req.on('end', () => {
       let body = null; try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || 'null'); } catch { /* not JSON */ }
       if (p === '/api/studio/demo/slots' && req.method === 'GET') return json(res, 200, { requestKey: crypto.randomUUID(), requestKeyExpiresAt: Date.now() + 120000, slots: slots() });
+      // an email that begins with one of these words hears that answer
+      const no = { taken: [409, { state: 'conflict' }], already: [409, { state: 'already' }], away: [503, { state: 'unavailable' }], unsure: [503, { state: 'uncertain' }], many: [429, { state: 'limited' }], phone: [400, { state: 'invalid', field: 'phone' }] }[String(body && body.email || '').split('@')[0]];
+      if (p === '/api/studio/demo/bookings' && no) return json(res, ...no);
       if (p === '/api/studio/demo/bookings' && req.method === 'POST') return json(res, 200, { state: 'accepted', start: body && body.start, end: body && new Date(Date.parse(body.start) + 1800000).toISOString(), timeZone: body && body.timeZone });
+      // from the links in the emails: a name with "gone" in it finds no call, one with "off" a cancelled one, any other a call ahead
+      const uid = String(body && body.uid || ''), start = slots()[8];
+      if (p === '/api/studio/demo/booking') return uid.includes('gone') ? json(res, 410, { state: 'gone' }) : json(res, 200, { state: uid.includes('off') ? 'cancelled' : 'booked', start, end: new Date(Date.parse(start) + 1800000).toISOString(), timeZone: 'America/Chicago' });
+      if (p === '/api/studio/demo/move') return json(res, 200, { state: 'accepted', start: body.start, end: new Date(Date.parse(body.start) + 1800000).toISOString() });
+      if (p === '/api/studio/demo/cancel') return json(res, 200, { state: 'cancelled' });
       if (p === '/api/messages' && req.method === 'POST') {
         if (!body) return json(res, 400, { error: 'Invalid JSON' });
         if (/\[fail\]/i.test(String(body.message || ''))) return json(res, 500, { error: 'Rig forced failure' });

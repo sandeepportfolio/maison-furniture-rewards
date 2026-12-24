@@ -99,7 +99,7 @@ book = book
   .replace(/href="\/(privacy|sign-in|admin|assets)"/g, `href="${LIVE}/$1"`);
 const leftBook = [...book.matchAll(/(?:href|src)="(\/[^"/][^"]*)"/g)].map(m => m[1]);
 if (leftBook.length) throw new Error('booking page still has paths from the root: ' + [...new Set(leftBook)].join(', '));
-book = once(book, `message('Your call is booked. '+label(result.start)+'. Check your email for your Google Meet invitation.',false,true)`, `message('Preview only: nothing was booked. '+label(result.start)+'. On the real page this reads: Your call is booked. Check your email for your Google Meet invitation.',false,true)`, 'the booked message');
+book = once(book, `message('Your call is booked. '+label(result.start)+'. Your invitation with the Google Meet link is on its way to your inbox.',false,true)`, `message('Preview only: nothing was booked. '+label(result.start)+'. On the real page this reads: Your call is booked. Your invitation with the Google Meet link is on its way to your inbox.',false,true)`, 'the booked message');
 write('book/index.html', book);
 
 /* ── the files beside them ── */

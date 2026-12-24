@@ -111,12 +111,9 @@ html[data-booked] .invite{border-color:rgba(124,227,177,.6)}
 .step[data-done] .num::after{transform:rotate(45deg) scale(1)}
 .step-head h2{font-size:1.125rem;line-height:1.25;font-weight:600;letter-spacing:-.015em;white-space:nowrap}
 .step-head .aside{font-size:.875rem;line-height:1.25;font-weight:500;color:var(--ink3);text-align:right;white-space:nowrap}
-/* the last step waits quietly for a time to be chosen; it can still be filled in first */
-.step[data-wait]{opacity:.6}
-.step[data-wait]:focus-within{opacity:1}
 
 /* days */
-.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:6px}
+.days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
 .days label,.times label{position:relative;display:block;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .days input,.times input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .days label>span{display:grid;justify-items:center;align-content:center;gap:2px;height:66px;border-radius:16px;background:var(--glass);border:1px solid var(--edge);font-size:.75rem;line-height:1.1;font-weight:600;color:var(--ink2);transition:background-color .2s var(--out),border-color .2s var(--out),color .2s var(--out),transform .2s var(--out);will-change:transform}
@@ -161,7 +158,8 @@ fieldset:disabled .days input,fieldset:disabled .times input{cursor:default}
 .times-recovery a{font-size:.9375rem;color:var(--ink2)}
 
 /* details */
-.fields{display:grid;gap:12px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.field{grid-column:1/-1}.field.half{grid-column:auto}
 .field{display:grid;gap:6px}
 .field label{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:.875rem;line-height:1.3;font-weight:600;color:var(--ink2)}
 .field label small{font-size:.8125rem;font-weight:500;color:var(--ink3)}
@@ -188,30 +186,49 @@ fieldset:disabled .field input,fieldset:disabled .field textarea{opacity:.6}
 @media(hover:hover) and (pointer:fine){#submit:not(:disabled):hover{transform:translate3d(0,-2px,0);box-shadow:0 24px 50px -18px rgba(247,53,131,.9),0 2px 0 rgba(255,255,255,.5) inset}#submit:not(:disabled):hover::after{transform:translate3d(3px,0,0) rotate(-45deg)}}
 #demo[data-state="booking"] #submit::after{width:16px;height:16px;border:2px solid rgba(11,11,18,.25);border-top-color:#0B0B12;border-radius:50%;transform:none;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.small{font-size:.8125rem;line-height:1.45;color:var(--ink3);text-align:center}
+.small{margin-top:14px;font-size:.8125rem;line-height:1.45;color:var(--ink3);text-align:center}
 .small a{color:var(--ink2)}
 
 /* what the form says back: an error, or the booking itself */
-.status{display:grid;gap:6px;font-size:.9375rem;line-height:1.45;color:var(--ink2);outline:0}
+.status{display:grid;gap:6px;margin-top:14px;font-size:.9375rem;line-height:1.45;color:var(--ink2);outline:0}
 .status:empty{display:none}
 .status[data-error="true"]{padding:14px 16px;border-radius:14px;background:rgba(255,158,158,.1);border:1px solid rgba(255,158,158,.5);color:#FFD9D9}
 .status b{font-size:1.0625rem;font-weight:600;color:var(--ink)}
-.status span{display:block}
+.status span{display:block;text-wrap:balance}
 /* booked: the steps make way for the answer */
-#demo[data-state="booked"] .step,#demo[data-state="booked"] .cta,#demo[data-state="booked"] .small{display:none}
-#demo[data-state="booked"]{padding:28px 20px}
-#demo[data-state="booked"] .status{justify-items:center;text-align:center;gap:10px;padding:8px 0;animation:rise .6s var(--out) both}
-#demo[data-state="booked"] .status::before{content:'';width:76px;height:76px;margin-bottom:6px;border-radius:50%;background:var(--good) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306281A' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/42px no-repeat;box-shadow:0 0 0 10px rgba(124,227,177,.16),0 0 60px rgba(124,227,177,.5);animation:pop .7s cubic-bezier(.2,1.5,.4,1) both}
-#demo[data-state="booked"] .status b{font-size:clamp(1.75rem,6vw,2.25rem);line-height:1.05;letter-spacing:-.03em}
-#demo[data-state="booked"] .status span:first-of-type{font-size:1.0625rem;font-weight:600;color:var(--ink)}
+#demo:is([data-state="booked"],[data-state="cancelled"]) .step,#demo:is([data-state="booked"],[data-state="cancelled"]) .cta,#demo:is([data-state="booked"],[data-state="cancelled"]) .small{display:none}
+#demo:is([data-state="booked"],[data-state="cancelled"]){padding:28px 20px}
+#demo:is([data-state="booked"],[data-state="cancelled"]) .status{justify-items:center;text-align:center;gap:10px;margin-top:0;padding:8px 0;animation:rise .6s var(--out) both}
+#demo:is([data-state="booked"],[data-state="cancelled"]) .status::before{content:'';width:76px;height:76px;margin-bottom:6px;border-radius:50%;background:var(--good) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306281A' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/42px no-repeat;box-shadow:0 0 0 10px rgba(124,227,177,.16),0 0 60px rgba(124,227,177,.5);animation:pop .7s cubic-bezier(.2,1.5,.4,1) both}
+#demo:is([data-state="booked"],[data-state="cancelled"]) .status b{font-size:clamp(1.75rem,6vw,2.25rem);line-height:1.05;letter-spacing:-.03em}
+#demo:is([data-state="booked"],[data-state="cancelled"]) .status span:first-of-type{font-size:1.0625rem;font-weight:600;color:var(--ink)}
 .after{display:none}
-#demo[data-state="booked"] .after{display:flex;justify-content:center;margin-top:18px;animation:rise .6s var(--out) .15s both}
+#demo:is([data-state="booked"],[data-state="cancelled"]) .after{display:flex;justify-content:center;margin-top:18px;animation:rise .6s var(--out) .15s both}
 .after a{display:inline-flex;align-items:center;height:48px;padding:0 22px;border-radius:99px;border:1px solid var(--edge2);background:var(--glass2);font-weight:600;font-size:.9375rem;text-decoration:none}
+.after a[hidden]{display:none}
+.after{flex-wrap:wrap;gap:10px}
+#demo[data-state="cancelled"] .status::before{background-color:rgba(255,255,255,.16);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E");box-shadow:0 0 0 10px rgba(255,255,255,.07)}
+html[data-change="cancel"] .inv-stamp{color:var(--ink);border-color:var(--ink2);background:#16161D}
 @keyframes pop{from{opacity:0;transform:scale(.4)}}
 @keyframes rise{from{opacity:0;transform:translate3d(0,18px,0)}}
 
+/* from the links in the emails: moving a call shows when it is, then the days and times; cancelling it asks once */
+html[data-change] .step[data-step="3"],html[data-change="cancel"] .step,html[data-change="cancel"] .chosen,html[data-change] .small{display:none}
+html[data-change] .status{order:-1;margin-top:0;padding:18px 0 4px;font-size:1.0625rem;font-weight:600;color:var(--ink)}
+html[data-change] #demo:is([data-state="booked"],[data-state="cancelled"]) .status{font-size:.9375rem;font-weight:400;color:var(--ink2)}
+html[data-change] #demo[data-state="cancelled"] .status span{font-size:1rem;font-weight:400;color:var(--ink2)}
+html[data-change] .status[data-error="true"]{margin-top:18px;padding:14px 16px;font-size:.9375rem;font-weight:400}
+html[data-change="cancel"] .cta{grid-template-columns:minmax(0,1fr);margin-top:14px}
+html[data-change="cancel"] #submit{width:100%}
+html[data-change] #demo[data-state="locked"] :is(.step,.cta){display:none}
+html[data-change] #demo[data-state="locked"] .after{display:flex;margin-top:18px}
+html[data-change]:has(#demo[data-state="locked"]) .invite-hold{display:none}
+.others{margin-top:6px;text-align:center}
+.others[hidden]{display:none}
+.others a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;font-size:.9375rem;font-weight:500;color:var(--ink2);text-underline-offset:3px}
+
 .foot{width:min(1160px,100% - 2*var(--m));margin:0 auto;padding:0 0 calc(28px + env(safe-area-inset-bottom));font-size:.8125rem;line-height:1.5;color:var(--ink3);text-align:center}
-.foot a{color:var(--ink2)}
+.foot a{color:var(--ink2);white-space:nowrap}
 noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px;border-radius:14px;border:1px solid var(--edge2);background:var(--glass)}
 
 /* arriving */
@@ -226,21 +243,29 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
   .sched{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(180deg,rgba(38,33,56,.84),rgba(21,19,32,.84))}
   html[data-picked]:not([data-booked]){scroll-padding-bottom:104px}
   html[data-picked]:not([data-booked]) .foot{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
-  html[data-picked] #demo:not([data-state="booked"]) .cta{position:fixed;left:0;right:0;bottom:0;z-index:10;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;margin:0;padding:12px var(--m) calc(12px + env(safe-area-inset-bottom));background:var(--edge-bot);border-top:1px solid var(--edge2);box-shadow:0 -18px 30px -12px rgba(0,0,0,.7);animation:bar .4s var(--out) backwards}
-  html[data-picked] #demo:not([data-state="booked"]) #submit{width:auto;min-width:0;height:52px;padding:0 22px;font-size:1rem}
-  html[data-picked] #demo:not([data-state="booked"]) .chosen{gap:2px;min-width:0}
-  html[data-picked] #demo:not([data-state="booked"]) .chosen b{display:block;font-size:.9375rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  html[data-picked] #demo:not([data-state="booked"]) .chosen>span{font-size:.8125rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html[data-picked] #demo:not([data-state="booked"],[data-state="cancelled"]) .cta{position:fixed;left:0;right:0;bottom:0;z-index:10;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;margin:0;padding:12px var(--m) calc(12px + env(safe-area-inset-bottom));background:var(--edge-bot);border-top:1px solid var(--edge2);box-shadow:0 -18px 30px -12px rgba(0,0,0,.7);animation:bar .4s var(--out) backwards}
+  html[data-picked] #demo:not([data-state="booked"],[data-state="cancelled"]) #submit{width:auto;min-width:0;height:52px;padding:0 22px;font-size:1rem}
+  html[data-picked] #demo:not([data-state="booked"],[data-state="cancelled"]) .chosen{gap:2px;min-width:0}
+  html[data-picked] #demo:not([data-state="booked"],[data-state="cancelled"]) .chosen b{display:block;font-size:.9375rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  html[data-picked] #demo:not([data-state="booked"],[data-state="cancelled"]) .chosen>span{font-size:.8125rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* the button left its place in the card, so what follows is close enough already */
+  html[data-picked] #demo:not([data-state="booked"],[data-state="cancelled"]) .status{margin-top:0}
   @keyframes bar{from{transform:translate3d(0,100%,0)}}
+}
+/* on a phone the form begins on the first screen: the invitation waits until it has something to say */
+@media(max-width:599.98px){
+  h1 span{display:inline}
+  html:not([data-booked],[data-change]) .invite-hold{display:none}
+  .after a{padding:0 16px}
 }
 /* a narrow phone: the words above, the button across the whole bar */
 @media(max-width:399.98px){
   html[data-picked]:not([data-booked]){scroll-padding-bottom:152px}
   html[data-picked]:not([data-booked]) .foot{padding-bottom:calc(152px + env(safe-area-inset-bottom))}
-  html[data-picked] #demo:not([data-state="booked"]) .cta{grid-template-columns:minmax(0,1fr);gap:10px}
-  html[data-picked] #demo:not([data-state="booked"]) #submit{width:100%}
+  html[data-picked] #demo:not([data-state="booked"],[data-state="cancelled"]) .cta{grid-template-columns:minmax(0,1fr);gap:10px}
+  html[data-picked] #demo:not([data-state="booked"],[data-state="cancelled"]) #submit{width:100%}
 }
-@media(max-width:359.98px){.days label>span{height:58px;border-radius:13px}.days label>span b{font-size:1.0625rem}.times{grid-template-columns:repeat(2,minmax(0,1fr))}.ghost{grid-template-columns:repeat(2,minmax(0,1fr))}.ghost.d{grid-template-columns:repeat(7,minmax(0,1fr))}.ghost.d i{height:58px}}
+@media(max-width:359.98px){.days,.ghost.d{gap:4px}.zone svg{display:none}.days label>span{height:58px;border-radius:12px;font-size:.6875rem}.days label>span b{font-size:1.0625rem}.times{grid-template-columns:repeat(2,minmax(0,1fr))}.ghost{grid-template-columns:repeat(2,minmax(0,1fr))}.ghost.d{grid-template-columns:repeat(7,minmax(0,1fr))}.ghost.d i{height:58px}}
 @media(min-width:600px){
   :root{--m:32px;--chip:52px}
   .page{gap:28px;max-width:680px}
@@ -256,8 +281,7 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
   .ghost.d{gap:10px}
   .times,.ghost{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
   .ghost.d{grid-template-columns:repeat(7,minmax(0,1fr))}
-  .fields{grid-template-columns:1fr 1fr;gap:14px}
-  .field.full{grid-column:1/-1}
+  .fields{gap:14px}.field{grid-column:auto}.field.full{grid-column:1/-1}
   .cta{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:20px}
   #submit{width:auto;min-width:220px}
 }
@@ -278,7 +302,7 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
   .small{margin-top:12px}
 }
 /* a short laptop window: everything a little closer, so less of the card is below the fold */
-@media(min-width:900px) and (max-height:820px){
+@media(min-width:900px) and (max-height:940px){
   h1{font-size:clamp(3rem,9vh,4.25rem)}.intro{gap:14px}.invite{padding:18px;gap:14px}
   .top{height:64px}.page{padding-top:12px}
   :root{--chip:46px}
@@ -307,7 +331,7 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
   <section class="intro" aria-labelledby="title">
     <p class="kicker">Free 30-minute call</p>
     <h1 id="title"><span>Pick a time</span> <span>to talk.</span></h1>
-    <p class="lead">Tell us your idea. A real designer or engineer will show you how we’d build it.</p>
+    <p class="lead" id="lead">Tell us your idea. A real designer or engineer will show you how we’d build it.</p>
     <!-- The invitation. It repeats, for the eye, what the form holds: the form's own lines are what a screen reader hears. -->
     <div class="invite-hold" aria-hidden="true">
       <div class="invite" id="invite">
@@ -339,14 +363,17 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
     <div class="step" data-step="3">
       <div class="step-head"><span class="num" aria-hidden="true">3</span><h2 id="details-title">Your details</h2><span class="aside">Takes a moment</span></div>
       <fieldset class="fields" id="details" aria-labelledby="details-title" disabled>
-        <div class="field"><label for="name">Name</label><input id="name" name="name" autocomplete="name" required maxlength="100" aria-describedby="name-error"><span id="name-error" class="field-error"></span></div>
+        <div class="field half"><label for="first">First name</label><input id="first" name="first" autocomplete="given-name" autocapitalize="words" spellcheck="false" required maxlength="50" aria-describedby="first-error"><span id="first-error" class="field-error"></span></div>
+        <div class="field half"><label for="last">Last name</label><input id="last" name="last" autocomplete="family-name" autocapitalize="words" spellcheck="false" required maxlength="50" aria-describedby="last-error"><span id="last-error" class="field-error"></span></div>
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="254" aria-describedby="email-error"><span id="email-error" class="field-error"></span></div>
-        <div class="field full"><label for="notes">What are you trying to build? <small>Optional</small></label><textarea id="notes" name="notes" maxlength="1000" rows="2" aria-describedby="notes-error"></textarea><span id="notes-error" class="field-error"></span></div>
+        <div class="field"><label for="phone">Phone number</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="30" aria-describedby="phone-error"><span id="phone-error" class="field-error"></span></div>
+        <div class="field full"><label for="notes">What are you looking to build? <small>Optional</small></label><textarea id="notes" name="notes" maxlength="1000" rows="2" aria-describedby="notes-error"></textarea><span id="notes-error" class="field-error"></span></div>
       </fieldset>
     </div>
     <div class="cta" id="cta"><p id="chosen" class="chosen"><b><span></span><span></span></b><span></span></p><button id="submit" type="submit" disabled>Book my call</button></div>
     <div id="status" class="status" role="status" aria-live="polite" tabindex="-1"></div>
-    <p class="after"><a href="/">Back to Regent Studio</a></p>
+    <p class="others" id="others" hidden><a id="other" href="/book"></a></p>
+    <p class="after"><a id="again" href="/book" hidden>Book a call</a><a href="/">Back to Regent Studio</a></p>
     <p class="small">Free, with no commitment. Reschedule or cancel from the email. <a href="/privacy">Privacy</a></p>
   </form>
 </main>
@@ -385,8 +412,8 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
     catch { return say(from, { hour: 'numeric', minute: '2-digit' }) + ' – ' + say(to, options); }
   };
   let wasPicked = false;
-  form.addEventListener('studio:state', event => {
-    const { state, selected } = event.detail;
+  const show = ({ detail }) => {
+    const { state } = detail, picked = detail.selected, selected = picked || detail.current;
     const day = days.querySelector('input:checked');
     // the invitation
     const small = matchMedia('(max-width:599.98px)').matches;
@@ -396,15 +423,18 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
     // half a phone's width holds when it begins; how long it takes is said above
     put($('invTime'), selected ? small ? say(selected, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) : span(selected) : 'Pick a time', !!selected);
     // the steps: done, or waiting for the one before
-    const done = [!!day, !!selected, state === 'booked'];
-    steps.forEach((step, i) => { step.toggleAttribute('data-done', done[i]); step.toggleAttribute('data-wait', i === 2 && !selected && state !== 'locked'); });
-    document.documentElement.toggleAttribute('data-booked', state === 'booked');
+    const done = [!!day, !!picked, state === 'booked'];
+    steps.forEach((step, i) => { step.toggleAttribute('data-done', done[i]); });
+    document.documentElement.toggleAttribute('data-booked', state === 'booked' || state === 'cancelled');
+    if (state === 'cancelled') form.ownerDocument.querySelector('.inv-stamp').textContent = 'Cancelled';
     // on a phone, a chosen time brings the last step up (once: nobody is moved about twice)
-    if (selected && !wasPicked && matchMedia('(max-width:899.98px)').matches && !$('name').value) {
-      setTimeout(() => steps[2].scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth', block: 'start' }), 260);
+    if (picked && !wasPicked && matchMedia('(max-width:899.98px)').matches && !$('first').value && !document.documentElement.dataset.change) {
+      setTimeout(() => $('first').value || steps[2].scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth', block: 'start' }), 260);
     }
-    wasPicked = !!selected;
-  });
+    wasPicked = !!picked;
+  };
+  form.addEventListener('studio:state', show);
+  if (form.said) show({ detail: form.said });      // the times can be here before this script is
   // new chips arrive one after another; the minute-by-minute refresh of the same list stays quiet
   const seen = new Map();
   const arrive = list => {
