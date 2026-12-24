@@ -1,0 +1,102 @@
+/* AI automation, "lanes": work comes in on the left, crosses the light of one AI core, and leaves on the right, done.
+   With no script this file alone draws the resting picture: every lane finished. */
+.au{
+  position:absolute;inset:0;
+  --n:3;                                                    /* lanes shown: more as the box gets taller */
+  --fs:max(12px,min(2.5cqw,3.2cqh));                       /* label size: never under 12 px */
+  --chip:min(42.6cqw,14.5em);                               /* one card */
+  --mid:calc(100cqw - 2*var(--chip));                       /* the room between the two columns */
+  --orb:min(var(--mid) - 2*max(3px,.9cqw),17cqw,16cqh);     /* the core fits that room */
+  --head:calc(26px + 2.6cqh);                               /* the label row above the lanes */
+  --lh:calc((100cqh - var(--head))/var(--n));               /* one lane */
+  --ch:min(3.7em,var(--lh) - .5em);                         /* a card's height */
+  --tile:min(2em,6.6cqw);
+  --light:linear-gradient(180deg,#2321FD,#6028EE 20%,#A225C5 40%,#F73583 60%,#FF615E 80%,#FEA02E);
+  --tint:linear-gradient(180deg,#4B49FF,#7C48F6 20%,#B646DA 40%,#F8528F 60%,#FF7566 80%,#FFA53A);
+  font:600 var(--fs)/1.2 var(--font);color:var(--ink);
+  -webkit-user-select:none;user-select:none;
+}
+@container (max-height:259.98px){.au{--chip:min(44cqw,14.5em)}}
+@container (max-width:339.98px){.au{--chip:min(44cqw,14.5em)}}
+@container (min-height:260px){.au{--n:4}}
+@container (min-height:400px){.au{--n:5}}
+@container (min-height:600px){.au{--n:7}}
+@container (min-height:740px){.au{--n:9}}
+.au i{font-style:normal}
+
+/* the label row */
+.au .tag{position:absolute;left:0;top:0;z-index:4;display:flex;align-items:center;height:26px;padding:0 11px;border-radius:99px;background:#101018;border:1px solid var(--glass-edge);font:600 12px/26px var(--font);color:var(--ink);white-space:nowrap}
+.au .au-count{position:absolute;right:0;top:0;z-index:4;display:flex;align-items:center;gap:7px;height:26px;font:500 12px/26px var(--font);color:var(--ink-2);white-space:nowrap}
+.au .au-cn{min-width:1.3em;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right;transform-origin:100% 50%}
+
+/* the lanes */
+.au .au-stage{position:absolute;inset:var(--head) 0 0}
+.au .au-lanes{position:absolute;inset:0;display:grid;grid-auto-rows:minmax(0,1fr);margin:0;padding:0;list-style:none;overflow-x:clip}
+.au .au-lane{position:relative;display:none;grid-template-columns:var(--chip) minmax(0,1fr) minmax(0,1fr) var(--chip);grid-template-rows:minmax(0,1fr);align-items:center;min-height:0}
+.au .au-lane:nth-child(1){--i:0}.au .au-lane:nth-child(2){--i:1}.au .au-lane:nth-child(3){--i:2}.au .au-lane:nth-child(4){--i:3}.au .au-lane:nth-child(5){--i:4}.au .au-lane:nth-child(6){--i:5}.au .au-lane:nth-child(7){--i:6}.au .au-lane:nth-child(8){--i:7}.au .au-lane:nth-child(9){--i:8}
+.au .au-lane:nth-child(-n+3){display:grid}
+@container (min-height:260px){.au .au-lane:nth-child(4){display:grid}}
+@container (min-height:400px){.au .au-lane:nth-child(5){display:grid}}
+@container (min-height:600px){.au .au-lane:nth-child(-n+7){display:grid}}
+@container (min-height:740px){.au .au-lane{display:grid}}
+
+.au .au-slot,.au .au-chip{grid-row:1;height:var(--ch);border-radius:1.15em}
+.au .au-slot-in,.au .au-in{grid-column:1}
+.au .au-slot-out,.au .au-out{grid-column:4}
+.au .au-slot{border:1px dashed rgba(255,255,255,.16);opacity:0}
+
+.au .au-chip{position:relative;display:flex;align-items:center;overflow:hidden;white-space:nowrap}
+.au .tag,.au .au-count,.au .au-orb,.au .au-spin,.au .au-halo,.au .au-bloom,.au .au-run,.au .au-aura,.au .au-flare,.au .au-comet{will-change:transform,opacity}
+.au .au-txt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* a few labels have a shorter wording for narrow boxes and a fuller one for wide boxes */
+.au .au-t0,.au .au-t2{display:none}
+@container (max-width:319.98px){.au .au-t0{display:inline}.au .au-t0~.au-t1{display:none}}
+@container (min-width:520px){.au .au-t2{display:inline}.au .au-t2~.au-t1{display:none}}
+
+/* what comes in: a notification on glass, its icon in the colour of the light at that height. Handled, it dims. */
+.au .au-in{gap:min(.8em,2.4cqw);padding:0 min(.6em,1.8cqw) 0 min(.65em,1.9cqw);background:var(--glass);border:1px solid var(--glass-edge);box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 1.4em 2.6em -1.4em rgba(0,0,0,.75);opacity:.6}
+.au .au-ico{position:relative;flex:none;width:var(--tile);height:var(--tile);border-radius:.62em;background-image:var(--tint);background-size:100% calc(var(--n)*var(--lh));background-position:0 calc(var(--tile)/2 - (var(--i) + .5)*var(--lh));box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 0 0 1px rgba(255,255,255,.14) inset,0 .3em .9em -.3em rgba(0,0,0,.6)}
+.au .au-pic{display:grid;place-items:center;width:100%;height:100%}
+.au .au-ico svg{width:62%;height:62%;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.au .au-ping{position:absolute;inset:0;border-radius:inherit;border:1.5px solid rgba(255,255,255,.9);opacity:0}
+.au .au-new{position:absolute;right:-.2em;top:-.2em;width:.56em;height:.56em;border-radius:50%;background:#fff;box-shadow:0 0 0 .13em rgba(24,22,36,.9),0 0 .6em rgba(255,255,255,.9);opacity:0}
+.au .au-scan{position:absolute;left:0;top:0;bottom:0;width:52%;background-image:var(--tint);background-size:100% calc(var(--n)*var(--lh));background-position:0 calc(var(--ch)/2 - (var(--i) + .5)*var(--lh));-webkit-mask-image:linear-gradient(100deg,rgba(0,0,0,0) 8%,rgba(0,0,0,.62) 50%,rgba(0,0,0,0) 92%);mask-image:linear-gradient(100deg,rgba(0,0,0,0) 8%,rgba(0,0,0,.62) 50%,rgba(0,0,0,0) 92%);opacity:0;pointer-events:none}
+
+/* what was done: solid, with a green tick */
+.au .au-out{gap:min(.6em,1.8cqw);padding:0 min(.6em,1.8cqw) 0 min(.75em,2.1cqw);background:linear-gradient(90deg,rgba(124,227,177,.13),rgba(124,227,177,0) 52%),rgba(16,16,24,.92);border:1px solid rgba(160,235,200,.24);box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 1.4em 2.6em -1.4em rgba(0,0,0,.8)}
+.au .au-tick{flex:none;width:min(1.6em,5.4cqw);height:min(1.6em,5.4cqw)}
+.au .au-tick svg{width:100%;height:100%;overflow:visible}
+.au .au-tick circle{fill:var(--good)}
+.au .au-tick path{fill:none;stroke:#07301C;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:15;stroke-dashoffset:0}
+.au .au-shine{position:absolute;left:0;top:0;bottom:0;width:46%;background:linear-gradient(100deg,rgba(124,227,177,0) 10%,rgba(190,250,220,.3) 50%,rgba(124,227,177,0) 90%);opacity:0;pointer-events:none}
+.au .au-lit{position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 1px rgba(124,227,177,.8) inset,0 0 1.5em rgba(124,227,177,.3) inset;opacity:0;pointer-events:none}
+
+/* the wires between a card and the core */
+.au .au-wire{grid-row:1;position:relative;height:.9em;overflow:hidden}
+.au .au-wire-in{grid-column:2;transform-origin:100% 50%}
+.au .au-wire-out{grid-column:3;transform-origin:0 50%}
+.au .au-wire::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;margin-top:-.5px}
+.au .au-wire-in::before{background:repeating-linear-gradient(90deg,rgba(255,255,255,.36) 0 3px,rgba(255,255,255,0) 3px 7px)}
+.au .au-wire-out::before{background:linear-gradient(90deg,rgba(124,227,177,.25),rgba(124,227,177,.6))}
+.au .au-comet{position:absolute;left:0;top:50%;width:62%;height:max(2px,.16em);margin-top:calc(max(2px,.16em)/-2);border-radius:99px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff);opacity:0}
+.au .au-wire-out .au-comet{background:linear-gradient(90deg,rgba(124,227,177,0),#C9FADF)}
+.au .au-node{position:absolute;z-index:2;left:50%;top:50%;width:.5em;height:.5em;margin:-.25em 0 0 -.25em;border-radius:50%;background:#fff;box-shadow:0 0 .5em rgba(255,255,255,.75)}
+.au .au-aura{position:absolute;inset:-1.9em;border-radius:50%;background-image:var(--tint);background-size:100% calc(var(--n)*var(--lh));background-position:0 calc(2.15em - (var(--i) + .5)*var(--lh));-webkit-mask-image:radial-gradient(closest-side,#000,rgba(0,0,0,.55) 38%,rgba(0,0,0,0));mask-image:radial-gradient(closest-side,#000,rgba(0,0,0,.55) 38%,rgba(0,0,0,0));opacity:0}
+.au .au-flare{position:absolute;inset:-1em;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.98),rgba(255,255,255,.42) 32%,rgba(255,255,255,0));opacity:0}
+.au .au-ring{position:absolute;inset:-.4em;border-radius:50%;border:1px solid rgba(255,255,255,.7);opacity:0}
+
+/* the core: one orb of glass, and its light running through every lane */
+.au .au-axis{position:absolute;z-index:1;left:50%;top:-1.2cqh;bottom:0;width:0}
+.au .au-beam,.au .au-bloom{position:absolute;top:0;bottom:0;border-radius:50%;background:var(--light)}
+.au .au-beam{left:-.3em;width:.6em;overflow:hidden}
+.au .au-beam::after{content:'';position:absolute;left:50%;top:5%;bottom:5%;width:2px;margin-left:-1px;border-radius:2px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.8) 18%,rgba(255,255,255,.8) 82%,rgba(255,255,255,0))}
+.au .au-bloom{left:-1.5em;width:3em;top:3%;bottom:3%;filter:blur(.85em);opacity:.62}
+.au .au-run{position:absolute;left:0;right:0;top:0;height:24%;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.95),rgba(255,255,255,0));opacity:0}
+
+.au .au-orb{position:absolute;z-index:3;left:50%;top:50%;width:var(--orb);height:var(--orb);margin:calc(var(--orb)/-2) 0 0 calc(var(--orb)/-2);border-radius:50%}
+.au .au-orb>*{position:absolute;border-radius:50%}
+.au .au-halo{inset:-48%;background:radial-gradient(closest-side,rgba(162,37,197,.8),rgba(247,53,131,.38) 46%,rgba(247,53,131,0));filter:blur(.35em)}
+.au .au-spin{inset:0;background:conic-gradient(from 200deg,#2321FD,#6028EE,#A225C5,#F73583,#FF615E,#FEA02E,#FF615E,#F73583,#A225C5,#6028EE,#2321FD)}
+.au .au-lens{inset:6.5%;background:radial-gradient(circle at 50% 118%,rgba(254,160,46,.95),rgba(247,53,131,.75) 32%,rgba(162,37,197,.35) 55%,rgba(35,33,253,0) 74%),radial-gradient(circle at 50% -10%,rgba(96,40,238,.9),rgba(35,33,253,0) 60%),#0E0C1E;box-shadow:0 0 0 1px rgba(255,255,255,.14) inset}
+.au .au-gloss{left:16%;right:16%;top:7.5%;height:38%;background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,0));filter:blur(.06em);opacity:.5}
+.au .au-ai{inset:0;display:grid;place-items:center;font-size:max(12px,calc(var(--orb)*.37));font-weight:600;letter-spacing:.01em;line-height:1;color:#fff;text-shadow:0 .04em .3em rgba(14,8,40,.65)}

@@ -1,0 +1,128 @@
+/* The bill: a receipt that prints itself, line by line, out of a glass bar lit by the mark's colours.
+   Every size comes from --bl-u, one hundredth of the paper's width, so the whole picture scales as one object.
+   With no script this is the finished receipt. The script only moves things back to the start. */
+.bl{
+  --bl-u:min(.66cqw,.628cqh);
+  --bl-row:9.4;--bl-bar:7.6;
+  --bl-ink:var(--on-paper);--bl-soft:var(--on-paper-2);--bl-line:rgba(11,11,16,.32);
+  position:absolute;inset:0;display:grid;place-items:center;
+  font-family:var(--font);font-weight:500;color:var(--bl-ink);
+  -webkit-user-select:none;user-select:none;
+}
+.bl .bl-stage{position:relative;display:grid;justify-items:center}
+
+/* the paper path. It leans back in perspective while it feeds; it is cut off along the bar's mouth only,
+   so its shadow stays free on the other three sides */
+.bl .bl-feed{position:relative;z-index:0;margin-bottom:calc(var(--bl-u)*-1);perspective:calc(var(--bl-u)*190);perspective-origin:50% 100%}
+.bl .bl-tilt{position:relative;transform-origin:50% 100%;will-change:transform}
+.bl .bl-mouth{clip-path:inset(-200% -200% 0 -200%)}
+.bl .bl-sheet{position:relative;width:calc(var(--bl-u)*100);will-change:transform}
+/* the paper's shadow, and the light a white sheet throws back into a dark room: it grows with the paper */
+.bl .bl-halo{position:absolute;inset:calc(var(--bl-u)*1.6) 0 0;transform-origin:50% 100%;will-change:transform;
+  box-shadow:0 calc(var(--bl-u)*.8) calc(var(--bl-u)*2.4) rgba(0,0,0,.3),0 calc(var(--bl-u)*6) calc(var(--bl-u)*18) calc(var(--bl-u)*-4) rgba(0,0,0,.62),
+    calc(var(--bl-u)*-10) 0 calc(var(--bl-u)*26) calc(var(--bl-u)*-6) rgba(77,70,255,.6),calc(var(--bl-u)*10) 0 calc(var(--bl-u)*26) calc(var(--bl-u)*-6) rgba(247,53,131,.46)}
+
+/* the paper: white, a serrated top edge where it was torn from the last one, a little grain */
+.bl .bl-paper{
+  --bl-tw:calc(var(--bl-u)*100/34);--bl-th:calc(var(--bl-u)*100/68);
+  position:relative;padding:calc(var(--bl-u)*7) calc(var(--bl-u)*8) calc(var(--bl-u)*4.6);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .05 0 0 0 0 .05 0 0 0 0 .1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23p)'/%3E%3C/svg%3E"),
+    linear-gradient(125deg,rgba(70,80,255,.09),rgba(70,80,255,0) 36%,rgba(247,53,131,0) 64%,rgba(247,53,131,.07)),
+    linear-gradient(90deg,rgba(11,11,30,.05),rgba(11,11,30,0) 7%,rgba(11,11,30,0) 93%,rgba(11,11,30,.05)),
+    linear-gradient(180deg,#FFFFFF,#FBFAF8 55%,#F4F3F0);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 1' preserveAspectRatio='none'%3E%3Cpath d='M0 1L1 0L2 1z'/%3E%3C/svg%3E") 0 0/var(--bl-tw) var(--bl-th) repeat-x,linear-gradient(#000 0 0) 0 100%/100% calc(100% - var(--bl-th) + .6px) no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 1' preserveAspectRatio='none'%3E%3Cpath d='M0 1L1 0L2 1z'/%3E%3C/svg%3E") 0 0/var(--bl-tw) var(--bl-th) repeat-x,linear-gradient(#000 0 0) 0 100%/100% calc(100% - var(--bl-th) + .6px) no-repeat;
+}
+
+/* head: only where there is room for it */
+.bl .bl-head{display:flex;align-items:center;justify-content:center;gap:calc(var(--bl-u)*2.4);height:calc(var(--bl-u)*9);margin-bottom:calc(var(--bl-u)*4)}
+.bl .bl-logo{flex:none;width:auto;height:calc(var(--bl-u)*7.6)}
+.bl .bl-name{font-size:max(13px,calc(var(--bl-u)*5.8));line-height:1;font-weight:600;letter-spacing:-.022em}
+
+/* fine dashed dividers */
+.bl .bl-rule{display:block;height:1px;background:repeating-linear-gradient(90deg,var(--bl-line) 0 max(3px,calc(var(--bl-u)*.9)),transparent 0 max(6px,calc(var(--bl-u)*1.8)))}
+.bl .bl-rule-head{margin-bottom:calc(var(--bl-u)*2)}
+.bl .bl-rule-items{margin-top:calc(var(--bl-u)*2.2)}
+.bl .bl-rule-total{height:calc(2px + max(2px,calc(var(--bl-u)*.7)));background:linear-gradient(var(--bl-ink),var(--bl-ink)) 0 0/100% 1px no-repeat,linear-gradient(var(--bl-ink),var(--bl-ink)) 0 100%/100% 1px no-repeat}
+
+/* what you get */
+.bl .bl-item{display:flex;align-items:baseline;font-size:max(12px,calc(var(--bl-u)*5));line-height:calc(var(--bl-u)*var(--bl-row));letter-spacing:-.006em}
+.bl .bl-what{white-space:nowrap}
+.bl .bl-dots{flex:1;min-width:calc(var(--bl-u)*5);height:max(1.6px,calc(var(--bl-u)*.46));margin:0 calc(var(--bl-u)*2);background:radial-gradient(circle closest-side,rgba(11,11,16,.4) 80%,transparent 100%) 0 0/max(5px,calc(var(--bl-u)*1.5)) 100% round no-repeat}
+.bl .bl-inc{display:inline-flex;align-items:baseline;gap:calc(var(--bl-u)*1.5);color:var(--bl-soft);white-space:nowrap;will-change:transform,opacity}
+.bl .bl-tick{align-self:center;flex:none;width:calc(var(--bl-u)*4.4);height:calc(var(--bl-u)*4.4);overflow:visible;will-change:transform}
+.bl .bl-tick circle{fill:var(--good)}
+.bl .bl-tick path{fill:none;stroke:#07301C;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+
+/* the line that matters */
+.bl .bl-cut{display:flex;align-items:baseline;justify-content:space-between;padding:calc(var(--bl-u)*6) 0 calc(var(--bl-u)*4.4)}
+.bl .bl-label{position:relative;font-size:max(12px,calc(var(--bl-u)*5));line-height:1.2;font-weight:600;white-space:nowrap}
+.bl .bl-label-top{position:absolute;left:0;bottom:100%}
+.bl .bl-pct{position:relative;margin-right:calc(var(--bl-u)*.7);font-size:calc(var(--bl-u)*23);line-height:.74;font-weight:600;letter-spacing:-.055em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bl .bl-pct-a,.bl .bl-pct-b{display:block;padding:.12em .07em .12em .02em;margin:-.12em -.07em -.12em -.02em;background:linear-gradient(90deg,var(--grad));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.bl .bl-pct-b{position:absolute;left:0;top:0;background-image:linear-gradient(90deg,#A225C5,#F73583 30%,#FF615E 55%,#FEA02E 80%,#FF615E);opacity:0;will-change:opacity}
+
+/* what you pay */
+.bl .bl-pay{display:flex;align-items:baseline;justify-content:space-between;padding:calc(var(--bl-u)*4) 0 calc(var(--bl-u)*4.2);line-height:1}
+.bl .bl-pay .bl-label{line-height:1}
+.bl .bl-price{font-size:max(12px,calc(var(--bl-u)*5));white-space:nowrap}
+.bl .bl-price b{font-size:calc(var(--bl-u)*10);font-weight:600;letter-spacing:-.04em;font-variant-numeric:tabular-nums;margin:0 .06em}
+
+/* the confession, and the stamp that finishes the sentence */
+.bl .bl-foot{display:flex;align-items:center;justify-content:space-between;padding-top:calc(var(--bl-u)*4)}
+.bl .bl-say{font-size:max(12px,calc(var(--bl-u)*5));line-height:1.24}
+.bl .bl-stamp{position:relative;flex:none;margin-right:calc(var(--bl-u)*.5);transform:rotate(-7deg);transform-origin:50% 50%}
+/* the ring of ink that jumps out when the stamp lands: gone when it rests */
+.bl .bl-stamp-ring{position:absolute;inset:0;border:max(1px,calc(var(--bl-u)*.3)) solid #E3246C;border-radius:calc(var(--bl-u)*1.5);opacity:0;pointer-events:none;will-change:transform,opacity}
+.bl .bl-stamp-in{display:block;padding:.52em .72em .5em;border:max(1.5px,calc(var(--bl-u)*.5)) solid currentColor;border-radius:calc(var(--bl-u)*1.5);outline:1px solid currentColor;outline-offset:calc(var(--bl-u)*-1.15);color:#E3246C;font-size:max(12px,calc(var(--bl-u)*4.6));line-height:1;font-weight:600;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;will-change:transform,opacity;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.2 0 0 0 -.12'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23s)'/%3E%3C/svg%3E") 0 0/140px 140px;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.2 0 0 0 -.12'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23s)'/%3E%3C/svg%3E") 0 0/140px 140px}
+
+/* the bend where the paper leaves the bar, tinted by the light inside it: it stays at the mouth while the paper moves */
+.bl .bl-curl{position:absolute;inset:0;pointer-events:none;will-change:transform;
+  background:linear-gradient(90deg,rgba(35,33,253,.26),rgba(162,37,197,.24) 38%,rgba(247,53,131,.24) 64%,rgba(254,160,46,.26));
+  -webkit-mask:linear-gradient(0deg,#000,rgba(0,0,0,.35) calc(var(--bl-u)*4),transparent calc(var(--bl-u)*15));
+  mask:linear-gradient(0deg,#000,rgba(0,0,0,.35) calc(var(--bl-u)*4),transparent calc(var(--bl-u)*15))}
+.bl .bl-curl::after{content:'';position:absolute;left:0;right:0;bottom:0;height:calc(var(--bl-u)*3.4);background:linear-gradient(0deg,rgba(11,11,16,.24),rgba(11,11,16,0))}
+
+/* the glass bar the paper comes out of: a tube of the mark's light, and the light it throws under itself */
+.bl .bl-bar,.bl .bl-under{width:calc(var(--bl-u)*114);height:calc(var(--bl-u)*var(--bl-bar));border-radius:calc(var(--bl-u)*2.6)}
+.bl .bl-under{position:absolute;left:50%;bottom:0;margin-left:calc(var(--bl-u)*-57);will-change:opacity;
+  box-shadow:0 calc(var(--bl-u)*-3) calc(var(--bl-u)*14) calc(var(--bl-u)*-1) rgba(162,37,197,.5),
+    calc(var(--bl-u)*-13) calc(var(--bl-u)*3) calc(var(--bl-u)*15) calc(var(--bl-u)*-2) rgba(35,33,253,.85),
+    0 calc(var(--bl-u)*4) calc(var(--bl-u)*15) calc(var(--bl-u)*-2) rgba(162,37,197,.7),
+    calc(var(--bl-u)*13) calc(var(--bl-u)*3) calc(var(--bl-u)*15) calc(var(--bl-u)*-2) rgba(254,160,46,.6)}
+.bl .bl-bar{position:relative;z-index:1;overflow:hidden;background:rgba(22,20,40,.7);border:1px solid rgba(255,255,255,.3);box-shadow:0 calc(var(--bl-u)*3) calc(var(--bl-u)*7) calc(var(--bl-u)*-2) rgba(0,0,0,.55)}
+.bl .bl-wash{position:absolute;inset:0;background:linear-gradient(90deg,var(--grad));opacity:.82;transform-origin:0 50%;will-change:transform,opacity}
+.bl .bl-beam{position:absolute;left:50%;top:50%;width:calc(var(--bl-u)*34);height:calc(var(--bl-u)*8);margin:calc(var(--bl-u)*-4) 0 0 calc(var(--bl-u)*-17);border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,255,255,.45) 50%,rgba(255,255,255,0));filter:blur(calc(var(--bl-u)*1.1));opacity:.78;will-change:transform,opacity}
+/* the glass over the light: a bright lip on top, a clear line of reflection, a darker belly */
+.bl .bl-gloss{position:absolute;inset:0;border-radius:inherit;
+  background:
+    linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.85) 12%,rgba(255,255,255,.85) 88%,rgba(255,255,255,0)) 50% 24%/92% max(1px,calc(var(--bl-u)*.28)) no-repeat,
+    linear-gradient(180deg,rgba(255,255,255,.46),rgba(255,255,255,.1) 34%,rgba(12,8,36,.04) 58%,rgba(12,8,36,.4));
+  box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 -1px 0 rgba(255,255,255,.2) inset,calc(var(--bl-u)*1.4) 0 calc(var(--bl-u)*1.6) calc(var(--bl-u)*-1) rgba(12,8,36,.5) inset,calc(var(--bl-u)*-1.4) 0 calc(var(--bl-u)*1.6) calc(var(--bl-u)*-1) rgba(12,8,36,.5) inset}
+.bl .bl-slit{position:absolute;left:calc(var(--bl-u)*7);right:calc(var(--bl-u)*7);top:0;height:max(1.5px,calc(var(--bl-u)*.55));border-radius:0 0 99px 99px;background:rgba(8,6,24,.6)}
+.bl .bl-lamp{position:absolute;right:calc(var(--bl-u)*3.1);top:50%;width:calc(var(--bl-u)*1.6);height:calc(var(--bl-u)*1.6);margin-top:calc(var(--bl-u)*-.8);border-radius:50%;background:rgba(255,255,255,.9);will-change:opacity}
+.bl .bl-lamp-ok{position:absolute;inset:0;border-radius:50%;background:var(--good);box-shadow:0 0 calc(var(--bl-u)*2.2) var(--good);will-change:opacity}
+
+/* a narrow box: the paper may take more of the width */
+@container (max-width:480px){
+  .bl{--bl-u:min(.8cqw,.628cqh)}
+}
+/* a phone held upright: no head, tighter rows */
+@container (max-height:399px){
+  .bl{--bl-u:min(.8cqw,.866cqh);--bl-row:7.2;--bl-bar:7}
+  .bl .bl-head,.bl .bl-rule-head{display:none}
+  .bl .bl-paper{padding-top:calc(var(--bl-u)*4.2);padding-bottom:calc(var(--bl-u)*3.4)}
+  .bl .bl-rule-items{margin-top:calc(var(--bl-u)*1.6)}
+  .bl .bl-cut{padding:calc(var(--bl-u)*4.2) 0 calc(var(--bl-u)*2.7)}
+  .bl .bl-pay{padding:calc(var(--bl-u)*2.5) 0 calc(var(--bl-u)*2.7)}
+  .bl .bl-price b{font-size:calc(var(--bl-u)*9.4)}
+  .bl .bl-foot{padding-top:calc(var(--bl-u)*2.4)}
+}
+/* a small phone: the three lines that matter */
+@container (max-height:279px){
+  .bl{--bl-u:min(.84cqw,1.31cqh)}
+  .bl .bl-item,.bl .bl-rule-items{display:none}
+}
