@@ -523,6 +523,11 @@ try {
   }
   listen(fits, decide); listen(calm, decide);
   document.addEventListener('focusout', () => setTimeout(decide, 250));
+  /* A phone's keyboard can push the whole page up to show the field being typed in. When the typing is over, the page
+   * goes back to where it belongs, so the film is never left sitting a little too high. */
+  const home = () => { if (page.filming && !typing() && (scrollY || window.visualViewport?.offsetTop)) scrollTo(0, 0); };
+  document.addEventListener('focusout', () => setTimeout(home, 320));
+  window.visualViewport?.addEventListener('resize', () => setTimeout(home, 120));
   if ('ResizeObserver' in window) {
     let widthWas = innerWidth;
     new ResizeObserver(() => {
