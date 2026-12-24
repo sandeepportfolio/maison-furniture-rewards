@@ -1,3 +1,4 @@
+@layer reset,astryx-base,astryx-theme;
 /* Regent Studio Assets. One sentence runs the page: its words are the controls, and
    every surface borrows its color from the piece on it. White is only the gap between. */
 @font-face{font-family:'Schibsted Grotesk';src:url('/studio/assets/_/{{v}}/schibsted.woff2') format('woff2');font-weight:400 900;font-display:swap}
@@ -20,15 +21,25 @@ html{-webkit-text-size-adjust:100%;scroll-padding-top:var(--bar);overflow-x:clip
 body{margin:0;background:var(--white);color:var(--ink);font:400 17px/1.45 var(--face);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:clip}
 ::selection{background:var(--i,var(--ink));color:var(--g,var(--white))}
 [hidden]{display:none!important}
+/* The plain tags sit under Astryx, so its components keep their own type and color. */
+@layer reset{
 h1,h2,h3,p,pre{margin:0;font-weight:inherit;font-size:inherit}
 a{color:inherit;-webkit-tap-highlight-color:transparent;text-decoration-thickness:1.5px;text-underline-offset:.2em}
 button,input,select{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:3px solid var(--i,var(--ink));outline-offset:3px;border-radius:4px}
 svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+}
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 .skip{position:fixed;left:12px;top:-80px;z-index:100;background:var(--ink);color:var(--white);padding:14px 18px;text-decoration:none;font-weight:600;border-radius:12px}
 .skip:focus{top:12px}
+
+/* The desktop frame and its words. A phone keeps the sentence as its opening. */
+[data-testid=skip-to-content]{display:none}
+@media(max-width:999.98px){
+  .astryx-app-shell-header,.astryx-layout-panel,.steps3,.cue,.open-hint,.shelf-head .name,.found,.bench-head,.ctl-name,.tool span,.tool b{display:none!important}
+  .hello{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 
 /* ── The sentence ──────────────────────────────────────────────────────────
    Fixed words are quiet, chosen words are loud. A color wears itself, a speed runs
@@ -78,7 +89,7 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 @media(hover:hover) and (pointer:fine){.top nav a:hover,.foot nav a:hover{text-decoration:underline}}
 .open-in{flex:1;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,31fr) minmax(0,69fr);padding:clamp(8px,2.4svh,30px) var(--pad) var(--pad)}
 .open .say{--W:calc(100vw - 2*var(--pad));--H:43svh;grid-column:1/-1;font-size:clamp(40px,7.6vw,150px);font-size:clamp(38px,var(--W)*sqrt(tan(atan2(var(--H),var(--W)))/(var(--len)*.6)),172px)}
-.open-stage{cursor:pointer;position:relative;grid-column:2;grid-row:2;min-height:0;container-type:size;display:grid;grid-template:100%/100%;place-items:center;margin:calc(-1*var(--lift,0px)) calc(-1*var(--pad)) calc(-1*var(--pad)) var(--push,0px)}
+.open-stage{cursor:pointer;position:relative;grid-column:2;grid-row:2;min-height:0;container-type:size;display:grid;grid-template:100%/100%;place-items:center;margin:0 calc(-1*var(--pad)) calc(-1*var(--pad)) 0}
 .open-stage .host{--cap-scale:2.4;--roomw:88cqw;--roomh:96cqh}
 .open-stage .host.fill{inset:22px 0 0;height:auto}
 .open-do{grid-column:1;grid-row:2;align-self:end;display:grid;gap:20px;justify-items:start}
@@ -449,6 +460,174 @@ html:has(.benched){overflow:hidden}
 ::view-transition-old(piece),::view-transition-new(piece){height:100%;width:100%;object-fit:cover;overflow:clip}
 ::view-transition-old(bench),::view-transition-old(piece){animation-duration:.08s}
 ::view-transition-new(bench),::view-transition-new(piece){animation-duration:.12s}
+
+/* ── Desktop ───────────────────────────────────────────────────────────────
+   Drawn with Astryx: a top bar with the search, a side bar with every kind of piece, and the pieces
+   in the space between. Color comes from the pieces, so the frame around them stays white. */
+@media(min-width:1000px){
+  :root{--pad:28px;--gap:12px;--edge:24px;--r:20px;--head:65px}
+  html{scroll-padding-top:calc(var(--head) + 14px)}
+  .top,.bar,.dock,.open-intro,.open-still,.shelf-head .call{display:none!important}
+  .glyph{display:inline-grid;place-items:center;flex:none;width:20px;height:20px}
+  .glyph svg{width:20px;height:20px;stroke-width:1.75}
+
+  /* The frame */
+  .astryx-app-shell-header{z-index:40}
+  :has(>.astryx-layout-panel){top:var(--head)!important;height:calc(100dvh - var(--head))!important}
+  .astryx-layout-panel,.astryx-side-nav{height:100%!important}
+  .astryx-top-nav{min-height:64px;padding-block:0;padding-inline:8px 8px}
+  .astryx-top-nav-heading{font-size:17px;letter-spacing:-.02em;font-weight:600;gap:10px}
+  .astryx-top-nav-item{font-weight:500}
+  .astryx-top-nav-item[data-selected]{font-weight:600}
+  .find-wide{position:relative;width:min(460px,34vw)}
+  .find-wide .astryx-text-input{height:42px;border-radius:12px;background:var(--wash);box-shadow:none;border-color:transparent}
+  .find-wide .astryx-text-input:focus-within{background:#fff;border-color:var(--ink)}
+  .find-wide input{font-size:15px}
+  .find-wide input::placeholder{color:var(--quiet);opacity:1}
+  .find-wide input::-webkit-search-cancel-button{appearance:none;width:14px;height:14px;margin-right:4px;background:currentColor;mask:linear-gradient(45deg,transparent 46%,#000 46% 54%,transparent 54%),linear-gradient(-45deg,transparent 46%,#000 46% 54%,transparent 54%);cursor:pointer}
+  .find-wide .astryx-kbd{position:absolute;right:10px;top:50%;translate:0 -50%;pointer-events:none}
+  .find-wide:focus-within .astryx-kbd,.find-wide:has(input:not(:placeholder-shown)) .astryx-kbd{display:none}
+  .astryx-side-nav-item{min-height:36px;border-radius:10px;font-weight:500}
+  .astryx-side-nav-item .astryx-text{font-size:13px}
+  .astryx-side-nav-item[aria-current]{background:var(--ink);color:#fff}
+  .astryx-side-nav-item[aria-current] .astryx-text{color:rgb(255 255 255/.72)}
+
+  /* The wall's own controls, in the side bar */
+  #sideTools{padding:2px 8px 8px}
+  #sideTools .dock-wall{display:grid;gap:2px}
+  #sideTools [role=radiogroup]{justify-content:space-between;margin:0 -5px 6px}
+  #sideTools .dot{width:34px;height:36px}#sideTools .dot i{width:24px;height:24px;border-radius:8px}
+  #sideTools .tool{display:flex;align-items:center;justify-content:start;gap:12px;width:calc(100% + 16px);height:36px;margin:0 -8px;padding:0 8px;border-radius:10px;font-weight:500;font-size:15px}
+  #sideTools .tool svg{width:20px;height:20px;stroke-width:1.6}
+  #sideTools .tool b{margin-left:auto;font-weight:400;font-size:13px;color:var(--quiet)}
+  #sideTools .tool[aria-pressed=true]{background:var(--wash)}
+
+  /* The opening: what this is, a prompt you can change, and the piece it makes */
+  .open{min-height:0;margin:var(--edge) var(--edge) 0;border-radius:var(--r);isolation:isolate}
+  .open-in,.in-flat .open-in{display:grid;grid-template:auto auto auto 1fr/minmax(0,1fr) minmax(0,1fr);gap:0 20px;padding:32px;min-height:392px}
+  .hello{grid-area:1/1;display:grid;gap:12px;padding-bottom:26px}
+  .hello h1{font-size:clamp(34px,3.1vw,52px);line-height:1.04;letter-spacing:-.045em}
+  .hello p{max-width:42ch;font-size:17px;line-height:1.42}
+  .open-in::before{content:'';grid-area:2/1/5/2;border-radius:16px;background:var(--p)}
+  .cue{font-weight:600;font-size:13px;letter-spacing:-.005em}
+  .open .cue{grid-area:2/1;padding:16px 18px 4px;position:relative}
+  .open .say,.in-flat .open .say{grid-area:3/1;min-height:0;padding:0 18px;font-size:clamp(19px,1.55vw,24px);line-height:1.36;letter-spacing:-.028em;position:relative}
+  .open-do,.in-flat .open-do{grid-area:4/1;display:flex;align-items:center;gap:16px;width:auto;padding:16px 18px 18px;position:relative;align-self:end}
+  .open-act,.in-flat .open-act{width:auto}
+  .open .go{min-height:44px;padding:0 18px;border-radius:12px;font-size:16px}
+  .open-do p.open-hint{max-width:32ch;font-size:13.5px;line-height:1.36;font-weight:500}
+  .open-stage,.in-flat .open-stage{grid-area:1/2/5/3;margin:-32px -32px -32px 0;overflow:clip}
+  .open-stage .host{--cap-scale:1.9;--roomw:88cqw;--roomh:80cqh}
+  .in-flat .open-stage .strip{--tall:min(88cqh,66cqw)}
+  .in-flat .open-stage{mask-image:linear-gradient(90deg,transparent,#000 9%)}
+  .steps3{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:0;padding:22px calc(var(--edge) + 4px) 2px}
+  .steps3 li{display:flex;gap:12px}
+  .steps3 .n{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:9px;background:var(--ink);color:#fff;font-weight:600;font-size:14px}
+  .steps3 p{display:block;line-height:1.4}
+  .looking .open,.looking .steps3{display:none}
+
+  /* The pieces */
+  .wall{padding:0 var(--edge) var(--edge)}
+  .narrowed{background:none;min-height:0}
+  .shelf+.shelf,.in-flat .shelf+.shelf{margin-top:var(--gap)}
+  .shelf-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:36px 4px 16px;margin:0;background:none;color:var(--ink)}
+  .shelf-head h2,.narrowed .shelf-head h2{font-size:28px;line-height:1.1;letter-spacing:-.035em;margin:0}
+  .shelf-head small{margin-left:2px;font-weight:500;font-size:16px;letter-spacing:-.01em;color:var(--quiet)}
+  .shelf-head p{max-width:none;font-size:16px;color:var(--quiet)}
+  .narrowed .shelf-head{padding-block:24px 14px}
+  .narrowed .shelf-head small{display:none}
+  .narrowed .grid{background:none}
+  /* Even rows, so the eye can run along them. A wide piece takes two places. */
+  .quilt .grid{--cols:4;--ratio:.84;grid-auto-rows:calc(var(--col)*var(--ratio) + var(--cap))}
+  .quilt .tile[data-id]{grid-column:auto;grid-row:auto;border-radius:16px;overflow:clip}
+  .quilt[id$=filters] .grid{--cols:3;--ratio:.78}
+  @container shelf (max-width:859.9px){.quilt .grid{--cols:3}.quilt[id$=filters] .grid{--cols:2}.quilt:not([id$=filters]) [data-wide~="3"],.quilt[id$=filters] [data-wide~="2"]{grid-column:span 2!important}}
+  @container shelf (min-width:860px) and (max-width:1399.9px){.quilt:not([id$=filters]) [data-wide~="4"],.quilt[id$=filters] [data-wide~="3"]{grid-column:span 2!important}}
+  @container shelf (min-width:1400px) and (max-width:1899.9px){.quilt .grid{--cols:5}.quilt[id$=filters] .grid{--cols:4}.quilt:not([id$=filters]) [data-wide~="5"],.quilt[id$=filters] [data-wide~="4"]{grid-column:span 2!important}}
+  @container shelf (min-width:1900px){.quilt .grid{--cols:6}.quilt[id$=filters] .grid{--cols:5}.quilt:not([id$=filters]) [data-wide~="6"],.quilt[id$=filters] [data-wide~="5"]{grid-column:span 2!important}}
+  /* What a search finds stands together in one grid, whichever shelf it came from */
+  .narrowed:has(.quilt){--cols:4;--col:calc((100vw - 260px - 2*var(--edge) - (var(--cols) - 1)*var(--gap))/var(--cols));display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:calc(var(--col)*.84 + var(--cap));grid-auto-flow:dense;gap:var(--gap);align-content:start}
+  .narrowed:has(.quilt)>:is(.found,.empty){grid-column:1/-1}
+  .narrowed .quilt:not([hidden]),.narrowed .quilt .grid{display:contents}
+  .narrowed .quilt .shelf-head{display:none}
+  .narrowed .quilt [data-wide~="4"]{grid-column:span 2!important}
+  @media(max-width:1180px){.narrowed:has(.quilt){--cols:3}}
+  @media(min-width:1700px){.narrowed:has(.quilt){--cols:5}}
+  @media(min-width:2200px){.narrowed:has(.quilt){--cols:6}}
+  .quilt .stage .host{--roomw:86cqw;--roomh:84cqh}
+  /* What a press on a piece does, said while the pointer is on it */
+  .tile .stage::after{content:'Customize';position:absolute;z-index:2;right:10px;top:10px;padding:8px 12px;border-radius:10px;background:var(--i);color:var(--g);font-weight:600;font-size:14px;line-height:1;letter-spacing:-.01em;opacity:0;transform:translateY(-4px);transition:opacity .16s var(--out),transform .16s var(--out);pointer-events:none}
+  .icons .stage::after{display:none}
+  .tile:hover .stage::after,.tile:has(h3 a:focus-visible) .stage::after{opacity:1;transform:none}
+  .cap{padding:0 8px 0 16px}.cap h3{font-size:16px}
+  .copy{height:38px;padding:0 13px;border-radius:11px;font-size:15px}
+  .cap h3 a:focus-visible::before{outline-offset:-5px}
+  .found{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px 4px 16px}
+  .in-flat .found{padding-top:0}
+  .narrowed:has(.quilt) .found{padding-bottom:4px}
+  .found h2{font-size:28px;font-weight:600;letter-spacing:-.035em;line-height:1.1}
+  .found button{min-height:40px;padding:0 14px;border-radius:11px;background:var(--wash);font-weight:600;font-size:15px}
+  .empty{border-radius:var(--r);margin-top:var(--edge);padding:48px}
+  .empty .say{font-size:44px;line-height:1.1}
+
+  /* A kit and the icons are each one sheet */
+  .kit,.icons{border-radius:var(--r);overflow:clip}
+  .in-flat .wall{padding-top:28px}
+  .kit .shelf-head,.icons .shelf-head{padding:28px 28px 14px;color:var(--i)}
+  .kit .shelf-head p,.icons .shelf-head p,.kit .shelf-head small,.icons .shelf-head small{color:var(--s)}
+  .kit .shelf-head>div{flex:1;display:flex;align-items:center;justify-content:space-between;gap:20px}
+  .kit .shelf-head .copy{margin-left:auto;height:42px;padding:0 16px;border-radius:12px;font-size:15px}
+  .icons .grid{padding:6px 24px 28px}
+
+  /* After the pieces */
+  .next,.ai,.close{margin:var(--gap) var(--edge) 0;border-radius:var(--r);padding:44px}
+  .narrowed~.over{margin-top:0;margin-bottom:var(--edge);min-height:0}
+  .next{gap:18px}
+  .next .say{font-size:clamp(26px,2.5vw,38px)}
+  .next b,.ai-line .go,.close .go{min-height:48px;padding:0 20px;border-radius:13px;font-size:16px}
+  .ai{gap:18px;scroll-margin-top:0}
+  .ai .say,.close .say{font-size:clamp(34px,3.4vw,52px);line-height:1.04;letter-spacing:-.045em;margin:0}
+  .ai-line pre{height:48px;line-height:48px;border-radius:13px;font-size:14px}
+  .close{gap:16px}
+  .foot{padding:24px calc(var(--edge) + 4px) 32px;font-size:15px}
+
+  /* The editor: the piece on its ground, and everything you can change in a panel beside it */
+  .bench[open]{grid-template-columns:minmax(0,1fr) 432px}
+  .bench-stage{grid-column:1}
+  .bench-stage .host{--roomw:80cqw;--roomh:78cqh}
+  .bench-top{left:24px;right:auto;top:20px}
+  .bench-top [data-do=close]{order:-1}
+  .bench-panel{grid-column:2;--g:#fff;--i:var(--ink);--s:var(--quiet);--p:var(--wash);background:#fff;color:var(--ink);padding:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+  .bench-in{display:contents}
+  .bench-panel>*,.bench-in>*{margin-inline:24px}
+  .bench-head{order:1;padding:26px 0 18px;display:grid;gap:6px}
+  .bench-title{font-weight:600;font-size:26px;line-height:1.1;letter-spacing:-.035em}
+  .bench-sub{font-size:16px;line-height:1.42;color:var(--quiet)}
+  .bench-about{display:none}
+  .bench .cue{order:2;padding:14px 16px 4px;border-radius:14px 14px 0 0;background:var(--wash)}
+  .bench-name{order:3;padding:0 16px 16px;border-radius:0 0 14px 14px;background:var(--wash);font-size:18px;line-height:1.42;letter-spacing:-.022em}
+  .bench-name .w.color::before{border-radius:.3em}
+  .tray{order:4;padding:20px 0 4px}
+  .tray>.ctl-head{margin-bottom:8px}
+  #trayName{font-size:0}#trayName::before{content:'Change it';font-size:17px}
+  #trayBody{display:flex;flex-direction:column;gap:18px}
+  .tray .ctl{min-height:0;gap:8px;scroll-margin:90px}
+  .tray .ctl[data-key="@piece"]{order:-1}
+  .ctl-name{font-weight:500;font-size:14px;color:var(--quiet)}
+  .tray .ctl.on .ctl-name{color:var(--ink);font-weight:600}
+  .tray .slide{height:44px;border-radius:12px}.tray .txt-in{height:48px;font-size:17px;border-radius:12px;padding:0 14px}
+  .tray .hex{width:86px;height:40px;font-size:14px}.tray .chip{height:40px;width:38px}.tray .paint{height:40px}
+  .tray .steps button,.tray .seg label{min-height:40px;font-size:15px;padding:0 9px}
+  .code{order:5}.fine{order:6;padding-bottom:20px}
+  .as{order:7;position:sticky;bottom:92px;z-index:3;margin:auto 0 0!important;padding:10px 24px 2px;background:#fff;box-shadow:0 -1px 0 var(--line)}
+  .act{order:8;position:sticky;bottom:0;z-index:3;margin:0!important;padding:8px 24px 24px;height:92px;background:#fff}
+  .act .side{border-radius:14px}.act .go{border-radius:14px;font-size:17px}
+  .bench .toast{left:calc((100% - 432px)/2)}
+}
+@media(min-width:1000px) and (max-width:1239.98px){.astryx-top-nav [href$="#work"],.astryx-top-nav [href$="#pricing"]{display:none}
+  .open-do,.in-flat .open-do{flex-wrap:wrap;gap:12px}.open-in,.in-flat .open-in{padding:28px}.open-stage,.in-flat .open-stage{margin:-28px -28px -28px 0}
+  .wall .shelf-head p{flex-basis:100%}
+}
 
 body.still .w.speed i::before{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){

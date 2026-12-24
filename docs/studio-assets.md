@@ -2,7 +2,11 @@
 
 A wall of live, animated pieces. Visitors recolor one and copy it as a prompt, as
 HTML or as a React component. It is served by `studio-assets/index.js`, which
-`server.js` mounts. There is no build step: the module reads the files at boot.
+`server.js` mounts. There is no build step: the module reads the files at boot. The one
+exception is the desktop frame, which is drawn ahead of time (see The desktop frame).
+
+The same page is published at regentstudio.dev/assets. That site is a static copy, made from
+this repository's `main` by the `regent-studio` repository.
 
 It has two rooms. **Glass** is `/studio/assets` and **Flat** is `/studio/assets/flat`.
 Each has its own page, opening and data file, so one never downloads the other. A shelf
@@ -18,6 +22,7 @@ picks its room with `"room": "flat"` in `shelves.json`, and its grid with `"layo
 | `studio-assets/ai.js` | What AI tools read: markdown, the shadcn registry, `llms.txt`, the MCP server |
 | `studio-assets/kits/<kit>.md` | The written rules of each flat UI kit. Visitors copy them and AI tools read them |
 | `studio-assets/site/` | Page template, styles, browser code, fonts |
+| `studio-assets/shell/` | Draws the desktop frame with Astryx. Run by hand, its output is committed |
 | `studio-assets/site/prompt.js` | Builds the prompt, HTML and React text. Used by server and browser |
 | `scripts/studio-iso.cjs` | Drawing kit for isometric glass, used by Glass scenes and both filter shelves |
 | `scripts/studio-assets-dev.cjs` | Local preview on port 4180. Never touches Guesty |
@@ -36,13 +41,35 @@ copied, what follows the visitor down the wall, and what the editor is built fro
   Funnel Sans inside the glass pieces, Mona Sans in the Slab kit, Google Sans Flex in the
   Signal kit. Their license is in `site/OFL.txt` and is part of `/studio/assets/licenses.txt`.
   Mona Sans has a reserved name, so its file must stay exactly as Google Fonts serves it.
-- Every shelf closes without a hole at 2, 3 and 4 columns. `fitSizes()` in `prompt.js`
+- Below 1000 px, every shelf closes without a hole at 2, 3 and 4 columns. `fitSizes()` in `prompt.js`
   resizes a few tiles to make that true, on the server and again in the browser for search. Neighbors should not share a ground; the
   order in `shelves.json` was chosen for that.
 - In `shelves.json`, `say` gives the words for a piece in the sentence ("a folding map
   button"). Without one, the page uses the piece's name and the shelf's `noun`.
 - The share images are `public/images/studio/share-studio-assets.png` and `share-studio-assets-flat.png`, 1200 by 630.
 - The logo has two forms, both in `public/images/studio/`. On a light ground that never changes, use `regent-mark.svg`, the mark alone. On a dark ground, or one that changes color like the library's header, use `regent-icon.svg`, the mark on its own light tile, because its blue disappears on dark. `favicon.svg` picks between the two by itself. `apple-touch-icon.png` is square on purpose: the phone rounds it.
+
+## The desktop frame
+
+From 1000 px wide, the page has a top bar with the search in the middle, a side bar with
+every shelf, a short opening that says what the page is, three steps, and shelves in even
+rows. Below 1000 px it keeps the sentence as its opening, with the bar of shelves and the dock.
+
+- The frame is made of [Astryx](https://github.com/facebook/astryx) components: `AppShell`,
+  `TopNav`, `SideNav`, `TextInput`, `Button`, `Heading`, `Text`, `Kbd`. `studio-assets/shell/shell.tsx`
+  lays them out and `theme.ts` gives them the library's typeface and ink.
+- `cd studio-assets/shell && npm ci && npm run build` writes `site/shell.json` (the markup) and
+  `site/shell.css` (only the Astryx rules that markup uses). Commit both. Visitors get plain HTML
+  and CSS, never React. Its packages are not in the main `package.json`.
+- Words in double braces are filled in by `index.js`, so names and counts always match `shelves.json`.
+  A new shelf needs an icon in `icons` in `shell.tsx`; without one it gets a plain grid.
+- `shell.css` loads only from 1000 px. Our own desktop rules are in the Desktop part of `app.css`.
+  Astryx sits in cascade layers, so any rule outside a layer wins over it.
+- There are two search boxes, one per layout. `app.js` keeps them the same. The controls for the
+  whole wall (color, pause, saved) move between the dock and the side bar.
+- `widePlaces()` in `index.js` picks which pieces take two places at each number of columns, so
+  every glass shelf ends on a full row.
+- In the editor a desktop shows every control at once. A phone shows the one for the chosen word.
 
 ## Caching
 

@@ -38,6 +38,8 @@ const ROOMS = {
     title: 'Animated components, backgrounds and glass illustrations | Regent Studio',
     describe: n => `${n} animated components, backgrounds and isometric glass illustrations you can recolor and copy as a prompt or as code. Free, from Regent Studio.`,
     intro: n => `${n} moving pieces for your website. Change the words, copy, and paste into the AI tool you build with. Free, no account.`,
+    headline: 'Animated components, ready for your site.',
+    lead: n => `${n} live pieces in soft glass. Every one is free, and there is no account to make.`,
     share: 'share-studio-assets.png', shareAlt: 'The sentence “Add a glass stack to my site, in cobalt” beside a floating glass stack, a glass bakery and a glass music player.'
   },
   flat: {
@@ -47,6 +49,8 @@ const ROOMS = {
     title: 'Three flat UI kits and moving icons | Regent Studio',
     describe: n => `Three flat UI kits and a set of moving icons: ${n} working components you can recolor and copy as a prompt or as code. Free, from Regent Studio.`,
     intro: n => `Three UI kits and a set of moving icons, ${n} pieces in all. Swipe to one you like, change the words, copy, and paste into the AI tool you build with. Free, no account.`,
+    headline: 'Flat UI kits that move and work.',
+    lead: n => `Three matching kits and a set of moving icons, ${n} live pieces in all. Free, with no account to make.`,
     share: 'share-studio-assets-flat.png', shareAlt: 'The sentence “Add a Slab table booking to my site, in black on coral” beside flat components: a table booking, a focus timer and a trip sheet.'
   }
 };
@@ -125,6 +129,10 @@ function guideOf(id, log) {
   catch (error) { log(`[studio-assets] no rules for ${id}: ${error.message}`); return ''; }
 }
 
+/** The desktop frame: Astryx components, drawn ahead of time by studio-assets/shell. Phones never load its styles. */
+const SHELL = JSON.parse(fs.readFileSync(path.join(SITE, 'shell.json'), 'utf8'));
+const fill = (text, slots) => text.replace(/\{\{([\w:@-]+)\}\}/g, (all, key) => slots[key] ?? (key.startsWith('icon:') ? SHELL.icons[key.slice(5)] : all));
+
 /** The header changes color with every piece, so the logo wears its own tile there. */
 const MARK = fs.readFileSync(path.join(__dirname, '../public/images/studio/regent-icon.svg'), 'utf8').trim().replace('<svg ', '<svg class="brand-mark" width="30" height="30" aria-hidden="true" focusable="false" ').replace(/(id="|url\(#)r/g, '$1rm-');
 
@@ -135,13 +143,27 @@ const host = (piece, inner) => `<div class="host${piece.fill ? ' fill' : ''}"${p
 /** A ground and the text colors that belong on it. */
 const tone = ground => { const { ink, soft, pill } = words.inkOf(ground.toLowerCase()); return `--g:${ground};--i:${ink};--s:${soft};--p:${pill}`; };
 const COPY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path class="sheets" d="M7.5 7.5h8v8h-8zM12.5 7.5v-3h-8v8h3"/><path class="tick" d="M4.5 10.5l3.8 3.8 7.2-8"/></svg>';
+/** On a desktop every row is one height and a wide piece takes two places. For each number of columns, this picks
+ *  the pieces that go wide: the widest ones, and as many as it takes for the shelf to end on a full row. */
+function widePlaces(pieces) {
+  const shape = p => p.fill ? { w: 2.8, l: 1.8 }[p.size] || .5 : p.frame[0] / p.frame[1];
+  const order = pieces.map((p, i) => ({ i, by: shape(p) })).sort((a, b) => b.by - a.by || a.i - b.i), natural = order.filter(x => x.by > 1.7).length;
+  const out = pieces.map(() => []);
+  for (const cols of [2, 3, 4, 5, 6]) {
+    const full = order.map((_, k) => k).concat(order.length).filter(k => (pieces.length + k) % cols === 0);
+    const count = full.sort((a, b) => Math.abs(a - natural) - Math.abs(b - natural))[0] ?? natural;
+    order.slice(0, count).forEach(x => out[x.i].push(cols));
+  }
+  return out.map(cols => cols.join(' '));
+}
+
 function tile(piece, layout, eager, shadowCss, small, kit) {
   // Icon tiles are narrow, and people look for the noun: icon-coffee reads "Coffee". Under a kit's own heading its name need not be said again.
   const name = small ? piece.id.replace(/^icon-(.)/, (_, c) => c.toUpperCase()).replace(/-/g, ' ') : kit ? piece.name.replace(`${kit} `, '').replace(/^./, c => c.toUpperCase()) : piece.name;
-  return `<article class="tile" data-id="${piece.id}" data-c4="${layout.c4}" data-c3="${layout.c3}" data-c2="${layout.c2}" style="${tone(piece.ground)}${piece.phone ? `;--ph:${piece.phone[1]}` : ''}">` +
+  return `<article class="tile" data-id="${piece.id}" data-c4="${layout.c4}" data-c3="${layout.c3}" data-c2="${layout.c2}"${layout.wide ? ` data-wide="${layout.wide}"` : ''} style="${tone(piece.ground)}${piece.phone ? `;--ph:${piece.phone[1]}` : ''}">` +
     `<div class="stage">${host(piece, eager ? shadowTemplate(piece, shadowCss) : '')}</div>` +
     `<div class="cap"><h3><a href="${BASE}/${piece.id}">${esc(name)}</a></h3>` +
-    `<button class="copy" type="button" aria-label="Copy the sentence for ${esc(piece.name)}">${small ? COPY : '<span class="txt">Copy</span>'}</button></div></article>`;
+    `<button class="copy" type="button" aria-label="Copy the prompt for ${esc(piece.name)}">${small ? COPY : '<span class="txt">Copy</span>'}</button></div></article>`;
 }
 /** The sentence as HTML. The words that can change are real links and buttons. */
 const sayHtml = (parts, piece, live) => words.say(parts, live, `${BASE}/${piece.id}`);
@@ -156,6 +178,7 @@ function build({ only, quick } = {}) {
   const shadowCss = read('shadow.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '');
   const files = {
     'app.css': { type: 'text/css; charset=utf-8', body: read('app.css') },
+    'shell.css': { type: 'text/css; charset=utf-8', body: read('shell.css') },
     'app.js': { type: 'text/javascript; charset=utf-8', body: read('prompt.js') + '\n' + read('app.js') }
   };
   for (const font of ['schibsted', 'funnelsans', 'monasans', 'gsflex']) files[font + '.woff2'] = { type: 'font/woff2', body: fs.readFileSync(path.join(SITE, font + '.woff2')), raw: true };
@@ -178,7 +201,7 @@ function build({ only, quick } = {}) {
       file.gzip = zlib.gzipSync(file.body, { level: 9 });
     }
   }
-  const version = sha(Object.values(files).map(f => f.v).join('') + read('page.html') + shadowCss + fs.readFileSync(__filename, 'utf8'));
+  const version = sha(Object.values(files).map(f => f.v).join('') + read('page.html') + read('shell.json') + shadowCss + fs.readFileSync(__filename, 'utf8'));
 
   const rooms = {};
   for (const [key, plan] of Object.entries(ROOMS)) {
@@ -187,15 +210,15 @@ function build({ only, quick } = {}) {
     let seen = 0;
     const wall = own.map(shelf => {
       const base = shelf.pieces.map(p => p.size), fit = cols => shelf.layout === 'quilt' ? words.fitSizes(base, cols) : base;
-      const c4 = fit(4), c3 = fit(3), c2 = fit(2);
-      return `<section class="shelf ${shelf.layout}"${shelf.layout === 'quilt' ? '' : ` style="${tone(shelf.ground)}"`} id="${shelf.id}" aria-labelledby="h-${shelf.id}" data-find="${esc(shelf.find)}"><header class="shelf-head" style="${tone(shelf.ground)}"><h2 id="h-${shelf.id}">${esc(shelf.add)}</h2><div><p>${esc(shelf.blurb)}</p>${shelf.kit ? `<button class="copy" type="button" data-style="${shelf.id}"><span class="txt">Copy the style</span></button>` : ''}</div></header><div class="grid">` +
-        shelf.pieces.map((p, i) => tile(p, { c4: c4[i], c3: c3[i], c2: c2[i] }, seen++ < (plan.strip ? 0 : EAGER), shadowCss, shelf.layout === 'icons', shelf.kit && shelf.title)).join('') + '</div></section>';
+      const c4 = fit(4), c3 = fit(3), c2 = fit(2), wide = shelf.layout === 'quilt' ? widePlaces(shelf.pieces) : [];
+      return `<section class="shelf ${shelf.layout}"${shelf.layout === 'quilt' ? '' : ` style="${tone(shelf.ground)}"`} id="${shelf.id}" aria-labelledby="h-${shelf.id}" data-find="${esc(shelf.find)}"><header class="shelf-head" style="${tone(shelf.ground)}"><h2 id="h-${shelf.id}"><span class="call">${esc(shelf.add)}</span><span class="name">${esc(shelf.title)} <small>${shelf.pieces.length}</small></span></h2><div><p>${esc(shelf.blurb)}</p>${shelf.kit ? `<button class="copy" type="button" data-style="${shelf.id}"><span class="txt">Copy the style</span></button>` : ''}</div></header><div class="grid">` +
+        shelf.pieces.map((p, i) => tile(p, { c4: c4[i], c3: c3[i], c2: c2[i], wide: wide[i] }, seen++ < (plan.strip ? 0 : EAGER), shadowCss, shelf.layout === 'icons', shelf.kit && shelf.title)).join('') + '</div></section>';
     }).join('\n');
     rooms[key] = { ...plan, key, wall, pieces, shelves: own, count: pieces.length, props: pieces.map(p => p.props).filter(Boolean).join('\n'), hero: plan.hero.map(id => byId.get(id)).find(Boolean) || pieces[0] };
     if (plan.strip) { const first = plan.hero.map(id => byId.get(id)).filter(Boolean); const ends = first.slice(-plan.strip); // the line has no ends, so these stand to the left of the first
       rooms[key].line = [...first.slice(0, -plan.strip), ...pieces.filter(p => !first.includes(p)), ...ends]; }
   }
-  const page = read('page.html');
+  const page = read('page.html').replace('{{shellopen}}', () => fill(SHELL.open, { mark: MARK.replace(/rm-/g, 'rw-') })).replace('{{shellclose}}', () => SHELL.close).replace('{{hello}}', () => SHELL.intro).replace('{{steps}}', () => SHELL.steps);
   const count = all.length;
   /** The flat room opens on a line of pieces. The nearest few are drawn before any script runs. */
   function strip(room) {
@@ -216,14 +239,17 @@ function build({ only, quick } = {}) {
       ? { '@context': 'https://schema.org', '@type': 'SoftwareSourceCode', name: piece.name, description: piece.about, url: canonical, programmingLanguage: ['HTML', 'CSS'].concat(piece.js ? ['JavaScript'] : []), isPartOf: { '@type': 'CollectionPage', name: 'Regent Studio Assets', url: ORIGIN + room.path } }
       : { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Regent Studio Assets', description, url: canonical, publisher: { '@type': 'Organization', name: 'Regent Studio', url: ORIGIN + '/studio', logo: ORIGIN + '/images/studio/regent-studio-mark.png' } };
     const bench = piece ? `<div class="bench-stage${piece.fill ? ' full' : ''}">${host(piece, shadowTemplate(piece, shadowCss))}</div>` +
-      `<div class="bench-panel"><div class="bench-in"><h1 class="bench-name" style="--len:${words.plain(words.sentence(piece, {}, piece.ground)).length}">${sayHtml(words.sentence(piece, {}, piece.ground), piece, false)}</h1><p class="bench-about">${esc(piece.about)} ${esc(piece.motion)}</p><pre class="plain">${esc(words.prompt(piece))}</pre><p><a href="${room.path}">See the whole library</a></p></div></div>` : '';
+      `<div class="bench-panel"><div class="bench-in"><div class="bench-head"><p class="bench-title">${esc(piece.name)}</p><p class="bench-sub">${esc(piece.about)}</p></div><p class="cue">Your prompt</p><h1 class="bench-name" style="--len:${words.plain(words.sentence(piece, {}, piece.ground)).length}">${sayHtml(words.sentence(piece, {}, piece.ground), piece, false)}</h1><p class="bench-about">${esc(piece.about)} ${esc(piece.motion)}</p><pre class="plain">${esc(words.prompt(piece))}</pre><p><a href="${room.path}">See the whole library</a></p></div></div>` : '';
     const opening = words.lead(hero, {}, hero.ground);
     const slots = {
       title: esc(title), description: esc(summary), canonical, robots: missing ? '<meta name="robots" content="noindex">' : '',
-      css: url('app.css'), js: url('app.js'), pieces: url(room.files + 'pieces.js'), catalog: url(room.files + 'catalog.json'),
+      css: url('app.css'), shellcss: url('shell.css'), js: url('app.js'), pieces: url(room.files + 'pieces.js'), catalog: url(room.files + 'catalog.json'),
       fonts: ['schibsted', ...(room.key === 'flat' ? ['monasans'] : [])].map(f => `<link rel="preload" href="${url(f + '.woff2')}" as="font" type="font/woff2" crossorigin>`).join('\n'), ld: inlineJson(ld), props: room.props, share: `${ORIGIN}/images/studio/${room.share}`, sharealt: esc(room.shareAlt),
       mark: MARK, wall: room.wall, home: room.path, intro: esc(room.intro(room.count)),
       rooms: Object.values(rooms).map(r => `<a href="${r.path}"${r === room ? ' aria-current="page"' : ''}>${r.name}</a>`).join(''),
+      headline: esc(room.headline), lead: esc(room.lead(room.count)), searchhint: `Search ${room.count} pieces`,
+      roomitems: Object.values(rooms).map(r => fill(r === room ? SHELL.room.on : SHELL.room.off, { label: r.name, href: r.path })).join(''),
+      sideitems: room.shelves.map(s => fill(SHELL.side, { label: esc(s.title), href: `${room.path}#${s.id}`, icon: SHELL.icons[s.id] || SHELL.icons['@any'], count: s.pieces.length }).replace('<a ', `<a data-side="${s.id}" `)).join(''),
       cats: room.shelves.map(s => `<a href="${room.path}#${s.id}" data-shelf="${s.id}" data-g="${s.ground}">${esc(s.short)}</a>`).join(''),
       opentone: tone(hero.ground), openlong: String(words.plain(opening).length), opensay: sayHtml(opening, hero, true),
       openhost: room.strip ? strip(room) : host(hero, piece ? '' : shadowTemplate(hero, shadowCss)),
@@ -246,6 +272,7 @@ function licenses(library) {
     'These pieces are adapted from open-source work and keep its license:\n\n' +
     borrowed.map(p => `- ${p.name} (${BASE}/${p.id}): ${p.credit.by}, ${p.credit.url}, ${p.credit.license || 'MIT'} License${p.credit.copyright ? ', ' + p.credit.copyright : ''}`).join('\n') +
     '\n\n' + fs.readFileSync(path.join(__dirname, 'MIT.txt'), 'utf8') +
+    '\n\nThe desktop frame of the page is drawn with Astryx (https://github.com/facebook/astryx), Copyright (c) Meta Platforms, Inc. and affiliates, under the same MIT License.' +
     '\n\nISC License\n\nCopyright (c) 2026 Lucide Icons and Contributors\n\n' + words.NOTICE.ISC +
     '\n\nThe typefaces on the page keep their own license:\n\n' + fs.readFileSync(path.join(SITE, 'OFL.txt'), 'utf8');
 }

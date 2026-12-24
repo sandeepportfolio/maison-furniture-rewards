@@ -10,6 +10,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const small = matchMedia('(max-width: 699px)');
+const wide = matchMedia('(min-width: 1000px)'); // the desktop frame: a side bar, a search on top and a panel in the editor
 const HEX = /^#[0-9a-f]{6}$/i;
 document.documentElement.classList.add('js');
 
@@ -465,18 +466,8 @@ const strip = $('#strip') && (() => {
   };
 })();
 
-/** A short last line leaves room beside it. The piece rises into that room. */
-function fitOpen() {
-  if (strip) return strip.lay();
-  const box = open.say, r = document.createRange(); r.selectNodeContents(box);
-  let lift = 0, push = 0;
-  if (innerWidth >= 1000) {
-    const rects = [...r.getClientRects()].filter(x => x.width), size = parseFloat(getComputedStyle(box).fontSize), end = Math.max(...rects.map(x => x.bottom));
-    const right = Math.max(...rects.filter(x => x.bottom > end - size * .5).map(x => x.right)), left = box.offsetLeft + box.offsetWidth * .31;
-    if (right < innerWidth * .66) { lift = size * 1.08; push = Math.max(0, right + size * .2 - left); }
-  }
-  open.stage.style.setProperty('--lift', lift + 'px'); open.stage.style.setProperty('--push', push + 'px');
-}
+/** The strip of pieces measures itself. A single piece is placed by the stylesheet. */
+function fitOpen() { if (strip) strip.lay(); }
 
 // The opening and the dock hold the same sentence, about the same piece.
 const open = { el: $('#open'), say: $('#say'), stage: $('#openStage'), piece: BOOT.hero, view: null, seen: true, show: null };
@@ -722,7 +713,7 @@ function openPop(word) {
   kind = null;
   const main = P.mainOf(piece), base = P.baseOf(piece), own = key === '@ground' || base && key === base.var;
   const head = key === '@piece' ? '' : `<div class="ctl-head"><span>${key === '@ground' ? 'Background' : own ? esc(base.label) : main && key === main.var ? 'Your color' : 'Speed'}</span>${own ? '' : '<span style="color:var(--s)">Every piece follows</span>'}</div>`;
-  pop.innerHTML = head + picker('wall', key) + '<button class="go" type="button" data-copy><span class="txt">Copy this sentence</span></button>';
+  pop.innerHTML = head + picker('wall', key) + '<button class="go" type="button" data-copy><span class="txt">Copy the prompt</span></button>';
   pop.classList.toggle('wide', key === '@piece');
   const r = word.getClientRects()[0] || word.getBoundingClientRect(), docked = !!word.closest('.dock'), text = word.closest('.say').getBoundingClientRect();
   pop.style.cssText = small.matches ? 'left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto' : 'left:0;top:0';
@@ -730,8 +721,8 @@ function openPop(word) {
   if (!small.matches) {
     // It opens clear of the sentence and then stays put, so the words can change in plain sight.
     const w = pop.offsetWidth, h = pop.offsetHeight;
-    const top = Math.max(8, docked ? text.top - h - 24 : Math.min(innerHeight - h - 8, text.bottom + 10)), beside = $('.open-do p').getBoundingClientRect();
-    const from = !docked && top + h > $('#openCopy').getBoundingClientRect().top - 8 ? beside.right + 20 : 8;
+    const top = Math.max(8, docked ? text.top - h - 24 : Math.min(innerHeight - h - 8, text.bottom + 10)), beside = $('.open-intro').getBoundingClientRect();
+    const from = !wide.matches && !docked && top + h > $('#openCopy').getBoundingClientRect().top - 8 ? beside.right + 20 : 8;
     pop.style.cssText = `left:${Math.min(innerWidth - w - 8, Math.max(from, r.left - 14))}px;top:${top}px`;
   }
   else { const low = word.getBoundingClientRect().bottom - (innerHeight - pop.offsetHeight - 20); if (!docked && low > 0) scrollBy({ top: low, behavior: calm.matches ? 'auto' : 'smooth' }); }
@@ -788,7 +779,7 @@ function copy(text, button, said, word) {
   return writeClipboard(text).then(() => true, () => { flash(button, false); $('#status').textContent = ''; toast('Your browser blocked copying. Open the piece and select the text by hand.'); return false; });
 }
 const promptText = piece => P.prompt(piece, valuesOf(piece), groundOf(piece));
-const copyOpen = button => { const piece = open.piece; return copy(P.prompt(piece, openValues(), groundOf(piece)), button, 'Sentence copied', button.id === 'dockCopy' ? 'Copied' : 'Copied. Now paste it.'); };
+const copyOpen = button => { const piece = open.piece; return copy(P.prompt(piece, openValues(), groundOf(piece)), button, 'Prompt copied', button.id === 'dockCopy' ? 'Copied' : 'Copied. Now paste it.'); };
 $('#openCopy').addEventListener('click', e => copyOpen(e.currentTarget));
 $('#dockCopy').addEventListener('click', e => copyOpen(e.currentTarget));
 
@@ -818,7 +809,7 @@ $('#wall').addEventListener('click', e => {
   const id = tile.dataset.id, button = e.target.closest('.copy');
   if (button) {
     const piece = byId.get(id), undo = piece && sayOnTile(tile, piece);
-    copy(piece ? promptText(piece) : ready.then(() => promptText(byId.get(id))), button, 'Sentence copied').then(ok => { if (!ok && undo) undo(); else if (ok) setPick(id); });
+    copy(piece ? promptText(piece) : ready.then(() => promptText(byId.get(id))), button, 'Prompt copied').then(ok => { if (!ok && undo) undo(); else if (ok) setPick(id); });
     return;
   }
   if (e.metaKey || e.ctrlKey || e.shiftKey) { if (!e.target.closest('a')) window.open(`${BOOT.base}/${id}`, '_blank', 'noopener'); return; }
@@ -828,31 +819,46 @@ $('#wall').addEventListener('click', e => {
 
 // Shelves: the bar follows the scroll and wears the color of the shelf under it.
 const catLinks = new Map($$('.cats a').map(a => [a.dataset.shelf, a]));
+const sideLinks = new Map($$('[data-side]').map(a => [a.dataset.side, a]));
 const cats = $('.cats'), bar = $('#bar');
+/** Where results begin: under the bar on a phone, at the top of the pieces on a desktop. */
+const topOf = () => wide.matches ? $('#wall') : bar;
 let currentShelf;
 function markShelf(id) {
   if (id === currentShelf) return; currentShelf = id;
   catLinks.forEach((a, key) => { a.classList.toggle('on', key === id); if (key === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  sideLinks.forEach((a, key) => { if (key === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
   const a = catLinks.get(id) || $('.cats a'), { ink, soft } = P.inkOf(a.dataset.g.toLowerCase());
   bar.style.setProperty('--bg', a.dataset.g); bar.style.setProperty('--bi', ink); bar.style.setProperty('--bs', soft);
   cats.scrollTo({ left: id ? a.offsetLeft - cats.offsetLeft - 16 : 0, behavior: calm.matches ? 'auto' : 'smooth' });
 }
 const shelfSeen = new Set();
-const shelfWatch = new IntersectionObserver(entries => {
-  for (const e of entries) e.isIntersecting ? shelfSeen.add(e.target.id) : shelfSeen.delete(e.target.id);
-  const first = $$('.shelf').find(s => shelfSeen.has(s.id)); markShelf(first ? first.id : null);
-}, { rootMargin: '-8% 0px -88% 0px' });
-$$('.shelf').forEach(s => shelfWatch.observe(s));
-cats.addEventListener('click', e => {
-  const a = e.target.closest('a'); if (!a || e.metaKey || e.ctrlKey) return;
+let shelfWatch;
+/** The shelf at the top of the screen. Search results on a desktop belong to no one shelf. */
+const markNow = () => { const first = wide.matches && (query || onlySaved) ? null : $$('.shelf').find(s => shelfSeen.has(s.id)); markShelf(first ? first.id : null); };
+function watchShelves() {
+  if (shelfWatch) shelfWatch.disconnect(); shelfSeen.clear();
+  shelfWatch = new IntersectionObserver(entries => {
+    for (const e of entries) e.isIntersecting ? shelfSeen.add(e.target.id) : shelfSeen.delete(e.target.id);
+    markNow();
+  }, { rootMargin: wide.matches ? '-100px 0px -72% 0px' : '-8% 0px -88% 0px' });
+  $$('.shelf').forEach(s => shelfWatch.observe(s));
+}
+watchShelves();
+const toShelf = e => {
+  const a = e.target.closest('[data-shelf],[data-side]'); if (!a || e.metaKey || e.ctrlKey) return;
   e.preventDefault(); if (query || onlySaved) { find.value = ''; onlySaved = false; filter(); }
-  const shelf = document.getElementById(a.dataset.shelf);
-  history.replaceState(history.state, '', `${BOOT.home}#${a.dataset.shelf}`);
+  const id = a.dataset.shelf || a.dataset.side, shelf = document.getElementById(id);
+  history.replaceState(history.state, '', `${BOOT.home}#${id}`);
   shelf.scrollIntoView({ behavior: calm.matches || !e.detail ? 'auto' : 'smooth' });
-});
+};
+cats.addEventListener('click', toShelf);
+$('.astryx-side-nav').addEventListener('click', toShelf);
 
 // Search and saved.
-const find = $('#q');
+// A phone and a desktop each have their own search box. They always say the same.
+const boxes = [$('#q'), $('#qw')];
+const find = { get el() { return boxes[wide.matches ? 1 : 0]; }, get value() { return this.el.value; }, set value(v) { boxes.forEach(b => { b.value = v; }); }, focus() { this.el.focus(); }, blur() { this.el.blur(); } };
 let query = '', onlySaved = false;
 const hay = new Map();
 const says = (text, terms) => terms.every(t => P.says(text, t));
@@ -887,7 +893,7 @@ function lookOver(terms, shown) {
   if (!shown) $('#empty').hidden = true;
 }
 /** A shorter page can leave the results above the screen. */
-const keepSeen = () => { if (query && (over.hidden ? $('#wall') : over).getBoundingClientRect().bottom < innerHeight / 2) bar.scrollIntoView(); };
+const keepSeen = () => { if (query && (over.hidden ? $('#wall') : over).getBoundingClientRect().bottom < innerHeight / 2) topOf().scrollIntoView(); };
 function filter() {
   query = find.value.trim().toLowerCase(); $('.find').classList.toggle('has', !!find.value);
   const terms = query.split(/\s+/).filter(Boolean); let shown = 0;
@@ -906,24 +912,26 @@ function filter() {
   });
   $('#empty').hidden = shown > 0; $('#emptyq').textContent = find.value.trim() ? '“' + find.value.trim() + '”' : 'something saved';
   lookOver(terms, shown);
+  document.body.classList.toggle('looking', narrowed); $('#found').hidden = !narrowed || !shown; markNow();
+  $('#foundSay').textContent = `${shown} ${shown === 1 ? 'piece' : 'pieces'} ${terms.length ? 'for “' + find.value.trim() + '”' : 'saved'}`;
   $('#status').textContent = narrowed ? `${shown} ${shown === 1 ? 'piece' : 'pieces'}${over.hidden ? '' : ', ' + $('.say', over).textContent}` : '';
   const url = new URL(location.href); if (query) url.searchParams.set('q', find.value.trim()); else url.searchParams.delete('q');
   if (!bench.open && url.href !== location.href) history.replaceState(history.state, '', url);
   renderDock();
 }
 let findTimer = 0;
-find.addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(() => whenReady(() => {
-  const was = query; filter(); if (query && !was && $('#wall').getBoundingClientRect().top > 160) bar.scrollIntoView(); else keepSeen(); }), 60); });
-$('.find').addEventListener('submit', e => { e.preventDefault(); find.blur(); $('#wall').scrollIntoView(); });
+boxes.forEach(box => box.addEventListener('input', () => { find.value = box.value; clearTimeout(findTimer); findTimer = setTimeout(() => whenReady(() => {
+  const was = query; filter(); if (query && !was && $('#wall').getBoundingClientRect().top > 160) topOf().scrollIntoView(); else keepSeen(); }), 60); }));
+for (const form of ['.find', '.find-wide']) $(form).addEventListener('submit', e => { e.preventDefault(); find.blur(); $('#wall').scrollIntoView(); });
 $('.find').addEventListener('click', () => find.focus());
-$('#clear').addEventListener('click', () => { find.value = ''; onlySaved = false; filter(); });
+for (const id of ['#clear', '#foundClear']) $(id).addEventListener('click', () => { find.value = ''; onlySaved = false; filter(); if (wide.matches) scrollTo(0, 0); });
 addEventListener('keydown', e => {
   if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.composedPath()[0] || {}).tagName || '');
   if (bench.open) {
     if (!typing && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !(e.target.closest && e.target.closest('[role=radiogroup]'))) { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); }
   } else if (e.key === '/' && !typing) { e.preventDefault(); find.focus(); }
-  else if (e.key === 'Escape' && document.activeElement === find && find.value) { find.value = ''; filter(); }
+  else if (e.key === 'Escape' && document.activeElement === find.el && find.value) { find.value = ''; filter(); }
 });
 
 // ── Dock ───────────────────────────────────────────────────────────────────
@@ -933,8 +941,8 @@ function renderDock() {
   const had = dockWall.contains(document.activeElement) ? document.activeElement.dataset.k : null;
   dockWall.innerHTML = `<div role="radiogroup" aria-label="One color for every piece">` +
     [['Every piece in its own colors', 'orig'], ...TINTS].map(([n, c]) => `<button class="dot${c === 'orig' ? ' orig' : ''}" type="button" role="radio" data-k="${c}" aria-label="${n}" title="${n}"${c === 'orig' ? '' : ` style="--c:${c}"`}><i></i></button>`).join('') + '</div>' +
-    `<button class="tool" type="button" data-k="pause" aria-label="${quiet() ? 'Play motion' : 'Pause motion'}" title="${quiet() ? 'Play motion' : 'Pause motion'}">${icon(quiet() ? 'play' : 'pause')}</button>` +
-    `<button class="tool" type="button" data-k="saved" aria-pressed="${onlySaved}" aria-label="Show saved pieces (${state.saved.length})" title="Saved pieces">${icon('save')}</button>`;
+    `<button class="tool" type="button" data-k="pause" aria-label="${quiet() ? 'Play motion' : 'Pause motion'}" title="${quiet() ? 'Play motion' : 'Pause motion'}">${icon(quiet() ? 'play' : 'pause')}<span>${quiet() ? 'Play motion' : 'Pause motion'}</span></button>` +
+    `<button class="tool" type="button" data-k="saved" aria-pressed="${onlySaved}" aria-label="Show saved pieces (${state.saved.length})" title="Saved pieces">${icon('save')}<span>Saved pieces</span><b>${state.saved.length || ''}</b></button>`;
   dock.hidden = false; markDots();
   const still = $('#openStill'); still.innerHTML = icon(quiet() ? 'play' : 'pause'); still.setAttribute('aria-label', quiet() ? 'Play motion' : 'Pause motion'); still.title = quiet() ? 'Play motion' : 'Pause motion';
   if (had) { const el = dockWall.querySelector(`[data-k="${had}"]`); if (el) el.focus({ preventScroll: true }); }
@@ -959,6 +967,10 @@ function arrows(e) {
   e.preventDefault(); e.stopPropagation(); next.focus(); next.click();
 }
 dockWall.addEventListener('keydown', arrows);
+/** On a desktop the wall's own controls live in the side bar, and no dock floats over the pieces. */
+const seat = () => (wide.matches ? $('#sideTools') : dock).append(dockWall);
+seat();
+wide.addEventListener('change', () => { hidePop(); seat(); find.value = boxes[wide.matches ? 0 : 1].value; watchShelves(); fitOpen(); if (bench.piece) { bench.fitted = null; renderPanel(); } });
 // The dock takes over when the big copy button leaves, and steps aside for the last page.
 const inView = new Set();
 const dockWatch = (el, margin) => new IntersectionObserver(([e]) => { e.isIntersecting ? inView.add(el) : inView.delete(el); dock.classList.toggle('away', inView.size > 0); }, { rootMargin: margin }).observe(el);
@@ -1027,10 +1039,10 @@ function goTo(id) {
 /** The frame is drawn once per visit, so going to the next piece keeps your place and focus. */
 function buildBench() {
   bench.key = null;
-  bench.el.innerHTML = `<div class="bench-stage"></div><div class="bench-panel"><div class="bench-in"><h1 class="bench-name" tabindex="-1"></h1><p class="bench-about"></p>` +
+  bench.el.innerHTML = `<div class="bench-stage"></div><div class="bench-panel"><div class="bench-in"><div class="bench-head"><p class="bench-title"></p><p class="bench-sub"></p></div><p class="cue">Your prompt</p><h1 class="bench-name" tabindex="-1"></h1><p class="bench-about"></p>` +
     `<div class="code"><div><pre tabindex="0" aria-label="Everything you copy"></pre></div></div><p class="fine"></p></div>` +
     `<div class="tray"><div class="ctl-head"><span id="trayName"></span><button class="text-btn" type="button" data-do="reset">Start over</button></div><div id="trayBody"></div></div>` +
-    `<div class="as"><div class="seg" role="radiogroup" aria-label="Copy it as">${[['prompt', 'Sentence'], ['html', 'HTML'], ['react', 'React']].map(([v, n]) => `<label><input type="radio" name="format" value="${v}"${state.format === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div><button class="text-btn" type="button" data-do="look" aria-expanded="false">Read it first</button></div>` +
+    `<div class="as"><div class="seg" role="radiogroup" aria-label="Copy it as">${[['prompt', 'Prompt'], ['html', 'HTML'], ['react', 'React']].map(([v, n]) => `<label><input type="radio" name="format" value="${v}"${state.format === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div><button class="text-btn" type="button" data-do="look" aria-expanded="false">Read it first</button></div>` +
     `<div class="act"><button class="go main" type="button" data-do="copy"><span class="txt"></span></button><button class="side" type="button" data-do="save">${icon('save')}</button><button class="side" type="button" data-do="send" aria-label="Send it to your AI tool" title="Send it to your AI tool" aria-haspopup="menu" aria-controls="send">${icon('send')}</button></div></div>` +
     `<div class="bench-top"><button class="round" type="button" data-do="prev" aria-label="Previous piece">${icon('prev')}</button><button class="round" type="button" data-do="next" aria-label="Next piece">${icon('next')}</button><button class="round" type="button" data-do="share" aria-label="Copy a link to your version" title="Copy a link to your version">${icon('link')}</button><button class="round" type="button" data-do="close" aria-label="Back to the wall">${icon('close')}</button></div>`;
 }
@@ -1051,6 +1063,7 @@ function renderPanel() {
   if (!bench.key || !known(bench.key)) bench.key = main ? main.var : '@piece';
   const name = $('.bench-name', bench.el); name.style.setProperty('--len', P.plain(P.sentence(piece, valuesOf(piece), groundOf(piece))).length);
   $('.bench-about', bench.el).textContent = piece.about + ' ' + piece.motion;
+  $('.bench-title', bench.el).textContent = piece.name; $('.bench-sub', bench.el).textContent = piece.about;
   $('.fine', bench.el).innerHTML = `${piece.credit ? `Based on work by <a href="${esc(piece.credit.url)}" target="_blank" rel="noopener">${esc(piece.credit.by)}</a>, ${esc(piece.credit.license || 'MIT')} License. The credit stays in the code you copy.` : 'Drawn by Regent Studio. Free to use on any site.'} The code comes along with the sentence, so it works in Claude, ChatGPT, Cursor, Lovable and v0.`;
   const saved = state.saved.includes(piece.id), side = $('[data-do=save]', bench.el); side.setAttribute('aria-pressed', String(saved)); side.setAttribute('aria-label', 'Save this piece'); side.title = 'Save';
   // Only the control for the word you chose is on show.
@@ -1060,15 +1073,22 @@ function renderPanel() {
 }
 function showTray() {
   const piece = bench.piece, key = bench.key, c = piece.controls.find(x => P.keyOf(x) === key);
-  $$('#trayBody>.ctl').forEach(row => { row.hidden = row.dataset.key !== key; });
+  // A desktop has room for all of them, each under its own name. A phone shows the one for the word you chose.
+  $$('#trayBody>.ctl').forEach(row => {
+    const k = row.dataset.key, own = piece.controls.find(x => P.keyOf(x) === k);
+    row.hidden = wide.matches ? false : k !== key; row.classList.toggle('on', k === key);
+    if (!$('.ctl-name', row)) row.insertAdjacentHTML('afterbegin', `<p class="ctl-name">${k === '@piece' ? 'Pick another piece' : k === '@ground' ? 'Background' : esc(own.label)}</p>`);
+  });
   $('#trayName').textContent = key === '@piece' ? 'Pick another piece' : key === '@ground' ? 'Background' : c.label;
   $$('.bench-name .w', bench.el).forEach(w => w.classList.toggle('on', w.dataset.w === key));
-  const row = $('#trayBody>.ctl:not([hidden])'); if (row) showPicked(row, 50);
+  const row = rowOf(key); if (row) showPicked(row, 50);
 }
+const rowOf = key => $(`#trayBody>.ctl[data-key="${CSS.escape(key)}"]`);
 function selectWord(key, byKey) {
   bench.key = key;
   if (key === '@piece') { kind = null; const old = $('#trayBody [data-key="@piece"]'); if (old) old.remove(); $('#trayBody').insertAdjacentHTML('beforeend', picker('bench', '@piece')); }
-  showTray(); const row = $('#trayBody>.ctl:not([hidden])'); syncField(row, 'bench');
+  showTray(); const row = rowOf(key); syncField(row, 'bench');
+  if (wide.matches) row.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
   const text = $('.txt-in', row); if (text) { text.focus({ preventScroll: true }); text.select(); }
   else if (byKey) { const first = $('[role=radio][aria-checked=true],input:not([type=color])', row); if (first) first.focus({ preventScroll: true }); }
 }
@@ -1081,7 +1101,7 @@ let codeFrame = 0;
 /** The sentence answers in the same moment. The long text under it can wait one frame. */
 /** The whole sentence stays in view. The stylesheet guesses a size; this measures it and steps down if it has to. */
 function fitSentence(again) {
-  const box = $('.bench-in', bench.el), name = $('.bench-name', bench.el), free = box.clientHeight - 54; if (free < 60) return;
+  const box = $('.bench-in', bench.el), name = $('.bench-name', bench.el), free = box.clientHeight - 54; if (wide.matches) { name.style.fontSize = ''; return; } if (free < 60) return;
   if (again || bench.fitted !== bench.piece.id) name.style.fontSize = '';
   bench.fitted = bench.piece.id;
   const floor = innerWidth < 700 ? 21 : 24;
@@ -1095,7 +1115,7 @@ function syncBench() {
   tone(bench.el, ground); $('meta[name=theme-color]').content = ground;
   sayInto(name, P.sentence(piece, values, ground), piece, values, ground); fitSentence();
   $$('.w', name).forEach(w => w.classList.toggle('on', w.dataset.w === bench.key));
-  const row = $('#trayBody>.ctl:not([hidden])'); if (row && !row.contains(document.activeElement)) syncField(row, 'bench');
+  $$('#trayBody>.ctl:not([hidden])').forEach(row => { if (!row.contains(document.activeElement)) syncField(row, 'bench'); });
   $('[data-do=reset]', bench.el).disabled = !Object.keys(state.edits[piece.id] || {}).length && !state.grounds[piece.id];
   if (!codeFrame) codeFrame = requestAnimationFrame(renderCode);
 }
@@ -1105,7 +1125,7 @@ function renderCode() {
   changedKeys(piece).forEach(k => { marked[k] = MARK_IN + values[k] + MARK_OUT; });
   pre.innerHTML = esc(currentText(marked)).replaceAll(MARK_IN, '<mark>').replaceAll(MARK_OUT, '</mark>');
   pre.classList.toggle('wrapped', state.format === 'prompt');
-  const label = { prompt: 'Copy this sentence', html: 'Copy the HTML', react: 'Copy the React code' }[state.format];
+  const label = { prompt: 'Copy the prompt', html: 'Copy the HTML', react: 'Copy the React code' }[state.format];
   if (!main.classList.contains('done')) $('.txt', main).textContent = label;
   labels.set(main, label);
 }
@@ -1167,7 +1187,7 @@ bench.el.addEventListener('click', e => {
     case 'prev': return step(-1);
     case 'next': return step(1);
     case 'look': { const on = $('.code', bench.el).classList.toggle('open'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? 'Hide it' : 'Read it first'; const box = $('.code', bench.el), pane = $('.bench-in', bench.el); pane.scrollTo({ top: on ? box.offsetTop - pane.offsetTop - 12 : 0, behavior: calm.matches || !e.detail ? 'auto' : 'smooth' }); return; }
-    case 'copy': return void copy(currentText(valuesOf(piece)), b, { prompt: 'Sentence copied', html: 'HTML copied', react: 'React component copied' }[state.format], state.format === 'prompt' ? 'Copied. Now paste it.' : 'Copied');
+    case 'copy': return void copy(currentText(valuesOf(piece)), b, { prompt: 'Prompt copied', html: 'HTML copied', react: 'React component copied' }[state.format], state.format === 'prompt' ? 'Copied. Now paste it.' : 'Copied');
     case 'save': {
       const has = state.saved.includes(piece.id); state.saved = has ? state.saved.filter(id => id !== piece.id) : [...state.saved, piece.id];
       b.setAttribute('aria-pressed', String(!has)); renderDock(); save(); return void ($('#status').textContent = has ? 'Removed from saved' : 'Saved'); }
