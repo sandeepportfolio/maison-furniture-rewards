@@ -9,10 +9,10 @@ try {
 
   let marks = [], bottom = 1;
   function layout() {
-    const y = scrollY;
-    // in the film the scenes lie on one stage, so their places come from the film's own timeline
+    const y = page.scrollPos?.() ?? scrollY;
+    // in the film nothing scrolls: the places of its scenes, and of what follows them, come from the film's own count
     marks = order.map((id, i) => page.placeY?.(id) ?? (places[i].getBoundingClientRect().top + y));
-    bottom = Math.max(1, root.scrollHeight - innerHeight);
+    bottom = page.scrollMax?.() ?? Math.max(1, root.scrollHeight - innerHeight);
     marks.push(Math.max(marks[marks.length - 1] + 1, Math.min(bottom, marks[marks.length - 1] + innerHeight * .5)));
     if (wide.matches) root.style.setProperty('--book-w', book.offsetWidth + 'px');
   }
@@ -20,7 +20,7 @@ try {
 
   let seen = {};
   watchers.push(() => {
-    const y = scrollY, eye = y + innerHeight * .4;
+    const y = page.scrollPos?.() ?? scrollY, eye = y + innerHeight * .4;
     let part = 0;
     while (part < order.length - 1 && eye >= marks[part + 1]) part++;
     const way = y >= bottom - 1 ? 1 : clamp((part + span(eye, marks[part], marks[part + 1])) / order.length);

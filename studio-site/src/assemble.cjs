@@ -18,8 +18,8 @@ const font = fs.readFileSync(path.join(REPO, 'public/images/studio/fonts/vend-sa
 const PICTURES = path.join(HERE, 'pictures');
 const piece = (name, file) => { const at = path.join(PICTURES, name, file); return fs.existsSync(at) ? fs.readFileSync(at, 'utf8').replace(/\s+$/, '') : ''; };
 const withRoot = markup => markup.replace(/<([a-z]+)\b/i, '<$1 data-picture');          // the film finds a picture's root by this
-const SLOTS = { AUTOMATION: ['automation', 'makeAutomation'], PRICING: ['pricing', 'makeBill'], SHOWCASE: ['showcase', 'makeShowcase'] };
-const sceneOfSlot = { AUTOMATION: 'automation', PRICING: 'pricing', SHOWCASE: 'work' };
+const SLOTS = { APPS: ['apps', 'makeApps'], AUTOMATION: ['automation', 'makeAutomation'], INCLUDED: ['included', 'makeIncluded'], PRICING: ['pricing', 'makeBill'], SHOWCASE: ['showcase', 'makeShowcase'] };
+const sceneOfSlot = { APPS: 'apps', AUTOMATION: 'automation', INCLUDED: 'included', PRICING: 'pricing', SHOWCASE: 'work' };
 const made = Object.entries(SLOTS).filter(([, [name]]) => piece(name, 'component.js'));
 const menu = { html: piece('menu', 'component.html'), css: piece('menu', 'component.css'), js: piece('menu', 'component.js') };
 // the menu's file holds two pieces: the button for the bar and the dialog itself

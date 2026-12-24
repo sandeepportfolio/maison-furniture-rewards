@@ -25,12 +25,20 @@ copies with fingerprinted names into `public/_site/`.
 ## The home page (`src/parts`, `src/pictures`)
 
 - `parts/page.html`, `parts/style.css`, `parts/js/*.js` (joined in name order into one module).
-- Seven scenes on one fixed stage: start, websites, custom apps, AI automation, everything included, why so
-  cheap, showcase. One push of the wheel, one swipe or one key moves exactly one scene; after the last scene
-  the page scrolls freely (questions, contact form, footer).
-- `pictures/automation`, `pictures/pricing`, `pictures/showcase` are the moving pictures of three scenes;
-  `pictures/menu` is the full-screen menu. Each is `component.html`, `component.css` and one function in
-  `component.js` that returns `{reset, play, stop, seek}` (the menu: `{open, close, setCurrent}`).
+- Seven scenes on one stage that fills the screen: start, websites, custom apps, AI automation, everything
+  included, why so cheap, showcase. Inside the film nothing scrolls: the page is one screen and the film script
+  (`parts/js/20-film.js`) moves it from rest to rest. One push of the wheel, one key or one swipe moves exactly
+  one scene; a finger drags the film while it is down. So no browser bar slides in or out, nothing rubber-bands,
+  and there is no browser snapping to depend on (that is what failed in Safari before).
+- What follows the film (questions, the contact form, the footer) is a sheet that rises over the last scene and
+  scrolls inside itself. A pull down or a push up at its top leads back into the film.
+- The top and the bottom of the screen take each scene's colour (`EDGE` in the film script): the bar, the dock,
+  the page background and the theme colour. A phone's browser tints its status bar, the space around a Dynamic
+  Island and its own bar from those, so the page runs on under them without a seam.
+- `pictures/apps`, `pictures/automation`, `pictures/included`, `pictures/pricing`, `pictures/showcase` are the
+  moving pictures of five scenes; `pictures/menu` is the full-screen menu. Each is `component.html`,
+  `component.css` and one function in `component.js` that returns `{reset, play, stop, seek}` (the menu:
+  `{open, close, setCurrent}`).
 - The showcase shows example designs from webild.io. They are Webild's templates and are labelled as examples.
 - With reduced motion, without script, or where the words would not fit the window, the same content is an
   ordinary page that scrolls.

@@ -1,12 +1,14 @@
 /* ── The film ──────────────────────────────────────────────────────────────────────────────────────────────
- * Seven scenes share one sticky stage, and the visitor is taken from one to the next: one gesture, one scene.
+ * Seven scenes share one stage that fills the screen, and the visitor is taken from one to the next: one gesture,
+ * one scene.
  *
- * Places are counted in hundredths of the screen height from the top of the film. Scene number i is at rest at
- * i * 100. Between two rests, the change from one scene to the next is drawn from the scroll position, so a finger
- * can drag it and a wheel or a key can run it. When a scene comes to rest its picture plays by itself: that part
- * follows the clock, not the scroll. After the last scene the stage lets go and the page scrolls like any page. */
+ * Places are counted in hundredths of a screen from the start of the film. Scene number i is at rest at i * 100.
+ * Between two rests, the change from one scene to the next is drawn from the place, so a finger can drag it and a
+ * wheel or a key can run it. When a scene comes to rest its picture plays by itself: that part follows the clock.
+ * After the last scene, what follows the film rises over it as a sheet that scrolls inside itself. */
 try {
   const reel = $('#reel'), stage = $('#stage'), curtain = $('#curtain'), barEl = $('#bar');
+  const after = $('#after'), main = $('#main'), foot = $('footer.foot'), themeMeta = $('meta[name="theme-color"]'), themeWas = themeMeta?.getAttribute('content');
   const mark = $('#mark3d'), markSvg = $('svg', mark), markCanvas = $('#markCanvas');
   const STEP = 100;                                   // from one rest to the next
   const scenes = $$('.scene', stage).map((el, i) => ({ el, i, id: el.id, rest: i * STEP, box: $('.scene-in', el), copy: $('.copy', el), vis: $('.vis', el), player: null, playing: false, played: false }));
@@ -48,32 +50,20 @@ try {
     { el: $('.f-call'), turn: 'rotateY(-12deg) rotateX(8deg) rotateZ(-1deg)', dx: 10, dy: 11, grow: .34, depth: 30 },
   ];
   const wallCols = $$('.wcol');
-  const appw = $('#appw'), layers = ['.a-base', '.a-kpis', '.a-chart', '.a-list'].map(sel => $(sel, appw));
-  const aPhone = $('.a-phone', appw), aToast = $('.a-toast', appw), chartPlot = $('#chartPlot'), chartArea = $('#chartArea'), chartDot = $('#chartDot');
-  const kpis = [[$('#kpi1'), 12, ''], [$('#kpi2'), 4280, '$'], [$('#kpi3'), 7, '']], appTag = $('.tag', appw);
-  const plates = $$('#stack .plate'), plabs = $$('#plabs li');
   const cue = $('#cue'), ring = $('#ring');
 
   /* Sizes, read once per layout and never inside a frame. */
-  let vh = 1, top0 = 0, markH = 1, appW = 1;
+  let vh = 1, markH = 1;
+  let pos = 0;                                        // where the film is (see "where the film is", further down)
   const unmeasured = new Set();
   function measure() {
     vh = stage.offsetHeight || innerHeight;
-    // Counted from the layout alone. A box's place on screen plus the scroll offset is not safe here: while a page
-    // opened on a link to a scene is still loading, the browser may scroll between those two readings.
-    top0 = 0;
-    for (let box = reel; box; box = box.offsetParent) top0 += box.offsetTop;
     markH = mark.offsetHeight || 1;
     for (const scene of scenes) unmeasured.add(scene.id);
   }
   /* A scene that is far away is not laid out, so its picture's own sizes are read the first time it is. */
   function measureScene(id) {
     unmeasured.delete(id);
-    if (id === 'apps') {
-      appW = appw.offsetWidth || 1;
-      // each layer of the app turns about the middle of the whole window, not its own middle
-      for (const el of layers) el.style.transformOrigin = `${fix(appW / 2 - el.offsetLeft)}px ${fix(appw.offsetHeight / 2 - el.offsetTop)}px`;
-    }
   }
   /* A scene is one screen. If the words of any scene do not fit on it (a very small screen, very large text),
    * the film is the wrong shape for this visit, and the visitor gets the still page, where everything can be read. */
@@ -87,9 +77,15 @@ try {
     }
     return true;
   }
-  const rawNow = () => (scrollY - top0) / vh * 100;
+  const rawNow = () => pos;
   const placeOf = id => (sceneOf[id] ? sceneOf[id].rest : null);
-  page.placeY = id => (page.filming && sceneOf[id] ? top0 + sceneOf[id].rest * vh / 100 : null);
+  // where a part of the page is, counted the way a scrolling page would count it: scenes a screen apart, then the sheet
+  page.placeY = id => {
+    if (!page.filming) return null;
+    if (sceneOf[id]) return sceneOf[id].rest * vh / 100;
+    const el = document.getElementById(id);
+    return el && after.contains(el) ? END * vh / 100 + el.getBoundingClientRect().top - after.getBoundingClientRect().top + after.scrollTop : null;
+  };
 
   /* ── the solid mark ── */
   let solid = null, glOn = false, drawn = '';
@@ -191,38 +187,6 @@ try {
     put(wallCols[1], 'transform', `translate3d(0,${fix(mix(-24, -4, sway(31, 4)))}%,0)`);
     put(wallCols[2], 'transform', `translate3d(0,${fix(mix(0, -22, sway(23, 9)))}%,0)`);
   }
-  function apps(u) {
-    // exploded and seen from a corner, then every layer comes down flat and faces the visitor
-    const flat = across(span(u, .04, .56)), ax = 56 * (1 - flat), az = -32 * (1 - flat);
-    layers.forEach((el, i) => {
-      const lift = i * appW * .13 * (1 - flat);
-      put(el, 'transform', flat >= 1 ? 'none' : `perspective(2200px) rotateX(${fix(ax)}deg) rotateZ(${fix(az)}deg) translate3d(0,0,${fix(lift, 1)}px)`);
-    });
-    put(appw, 'transform', `scale(${fix(.8 + .2 * flat, 3)})`);
-    if (appTag) put(appTag, 'opacity', String(fix(span(flat, .86, 1), 3)));
-    const phoneIn = ease(span(u, .5, .76));
-    put(aPhone, 'opacity', String(fix(span(u, .5, .62), 3)));
-    put(aPhone, 'transform', phoneIn >= 1 ? 'none' : `translate3d(${fix(46 * (1 - phoneIn))}%,${fix(8 * (1 - phoneIn))}%,0) perspective(1200px) rotateY(${fix(-22 * (1 - phoneIn))}deg)`);
-    const toastIn = ease(span(u, .78, .9));
-    put(aToast, 'opacity', String(fix(toastIn, 3)));
-    put(aToast, 'transform', toastIn >= 1 ? 'none' : `translate3d(0,${fix(-14 * (1 - toastIn))}px,0) scale(${fix(.9 + .1 * toastIn, 3)})`);
-    const drawnTo = across(span(u, .34, .8));
-    put(chartPlot, '--drawn', String(fix(drawnTo, 4)));
-    put(chartArea, 'opacity', String(fix(drawnTo, 3)));
-    put(chartDot, 'opacity', drawnTo > .985 ? '1' : '0');
-    const counted = across(span(u, .3, .74));
-    for (const [el, to, unit] of kpis) write(el, unit + Math.round(to * counted).toLocaleString('en-US'));
-  }
-  function included(u) {
-    const swing = -45 + 9 * across(u);
-    plates.forEach((el, i) => {
-      const top = i === 5, level = top ? 5.4 : i, from = top ? .58 : .04 + i * .1;
-      const landed = ease(span(u, from, from + .16));
-      put(el, 'opacity', String(fix(span(u, from, from + .07), 3)));
-      put(el, 'transform', `perspective(2400px) rotateX(58deg) rotateZ(${fix(swing)}deg) translateZ(calc(var(--ps)*${fix(level * .156 - .3 + .7 * (1 - landed), 4)}))`);
-      flag(plabs[i], 'in', u >= from + .08);
-    });
-  }
   /* ── pictures are played, not scrubbed ──
    * `timed` runs a picture that is a function of 0..1 once, over some seconds. `looped` runs a picture that is a
    * function of seconds for as long as its scene is on screen. The newer pictures bring a player of their own
@@ -249,8 +213,6 @@ try {
   }
   const give = (id, player) => { if (sceneOf[id] && player) sceneOf[id].player = player; };
   give('websites', looped(websites));
-  give('apps', timed(apps, 3.2));
-  give('included', timed(included, 2.6));
   for (const [id, make] of Object.entries(page.pictures || {})) { const scene = sceneOf[id], at = scene && $('[data-picture]', scene.el); if (at) give(id, make(at)); }
 
   /* The room's light moves with the film: one arrangement of the four pools for each scene, and one for the rest of the page. Offsets in vmax. */
@@ -273,10 +235,24 @@ try {
     });
   }
 
+  /* The top and the bottom of the screen take the colour of the scene's own light there. The bar and the dock are
+   * painted with it, the page behind them too, and a phone's browser tints its status bar (and what is around a
+   * Dynamic Island) and its own bar from those. One pair for each scene, and one for what follows the film. */
+  const EDGE = [['#140e38', '#28141a'], ['#151468', '#15132c'], ['#31123d', '#1f1019'], ['#1d0e20', '#2b142b'], ['#100d23', '#3a1f1c'], ['#37145f', '#4e2841'], ['#130f38', '#2e161b'], ['#130e30', '#0b0a12']];
+  let edgeAt = -1;
+  function edges(p) {
+    const n = clamp(Math.round(p / STEP), 0, EDGE.length - 1);
+    if (n === edgeAt) return;
+    edgeAt = n;
+    root.style.setProperty('--edge-top', EDGE[n][0]);
+    root.style.setProperty('--edge-bot', EDGE[n][1]);
+    themeMeta?.setAttribute('content', EDGE[n][0]);
+  }
+
   /* ── one frame of the film ── */
   function render(p) {
     page.at = p;
-    const q = Math.min(p, LAST);                        // past the last rest the stage itself scrolls away, as it is
+    const q = Math.min(p, LAST);                        // past the last rest the last scene stays as it is, and the sheet rises over it
     let current = scenes[0].id;
     for (const scene of scenes) {
       const { el, copy, vis, id, i } = scene;
@@ -318,64 +294,81 @@ try {
     if (page.heroShown !== heroShown) { page.heroShown = heroShown; page.book?.(); }
     page.scene = current;
     light(p);
+    // what follows the film rises over the last scene
+    const rise = span(p, LAST, END);
+    put(after, 'transform', rise >= 1 ? 'none' : `translate3d(0,${fix((1 - rise) * 100, 3)}%,0)`);
+    edges(p);
     if (!markAsked && p < 130 && document.readyState === 'complete') wakeMark();
   }
 
-  /* ── following the scroll ── */
-  let shown = 0, lastFrame = 0, fresh = true, lastDir = 1;
+  /* ── where the film is ─────────────────────────────────────────────────────────────────────────────────────
+   * Inside the film nothing scrolls. The page is one screen, and this script alone moves the film from rest to
+   * rest. So no browser bar slides in or out, nothing rubber-bands at the ends, there is no browser snapping to
+   * wait for, and the stage always fills the screen. What follows the film (questions, contact, the footer) is a
+   * sheet that rises over the last scene and scrolls inside itself like any page. */
+  let shown = -1, lastFrame = 0, fresh = true;
+  function place(p) { p = clamp(p, 0, END); if (p !== pos) { pos = p; wake(); } }
+  page.scrollPos = () => (page.filming ? pos * vh / 100 + after.scrollTop : scrollY);
+  page.scrollMax = () => (page.filming ? END * vh / 100 + Math.max(0, after.scrollHeight - after.clientHeight) : Math.max(1, root.scrollHeight - innerHeight));
+  after.addEventListener('scroll', wake, { passive: true });
   watchers.push(now => {
-    if (!page.filming) return;
-    const raw = rawNow();
-    if (raw !== shown) lastDir = raw > shown ? 1 : -1;
+    if (!page.filming || (pos === shown && !fresh)) return;
     // a slow machine gets a softer mark rather than a slow first screen
-    if (glOn && !fresh && raw < HERO_OUT && Math.abs(raw - shown) > .03) { if (now - lastFrame > 42) { if (++slowFrames >= 10) { slowFrames = 0; soften(); } } else if (slowFrames) slowFrames--; }
-    shown = raw; fresh = false; lastFrame = now;
-    render(shown);
-    snapping();
+    if (glOn && !fresh && pos < HERO_OUT && Math.abs(pos - shown) > .03) { if (now - lastFrame > 42) { if (++slowFrames >= 10) { slowFrames = 0; soften(); } } else if (slowFrames) slowFrames--; }
+    shown = pos; fresh = false; lastFrame = now;
+    render(pos);
   });
 
   /* ── one gesture, one scene ──────────────────────────────────────────────────────────────────────────────
-   * A rest is a scene at rest, or the top of what follows the film (number scenes.length). Three things bring the
-   * page to a rest and never leave it between two:
-   *   a finger: the browser's own scroll snapping, on while the visitor is inside the film (class "snaps");
-   *   a wheel or a key: this script runs the journey itself, one rest per gesture;
-   *   anything else that scrolls (a dragged scrollbar, a search in the page): when it ends, the page settles. */
-  const coarse = matchMedia('(pointer:coarse)');
-  const restY = index => top0 + index * STEP * vh / 100;
+   * A rest is a scene at rest, or the sheet that follows the film (number scenes.length). A wheel, a key and a
+   * finger each take the film from one rest to the next, and it is never left between two. */
   const nearest = p => clamp(Math.round(p / STEP), 0, scenes.length);
   const menuOpen = () => !!document.querySelector('dialog[open]');
-  let trip = null, landedAt = 0, touching = false;
-  function snapping(on = true) {
-    const want = on && page.filming && !trip && !held && coarse.matches && rawNow() < END - .5;
-    if (root.classList.contains('snaps') !== want) root.classList.toggle('snaps', want);
-  }
+  const inFlow = () => pos >= END - .5;
+  const flowTop = () => after.scrollTop <= 0;
+  const inOut = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), outOnly = t => 1 - Math.pow(1 - t, 3);
+  let trip = null, landedAt = 0;
   function halt() { if (trip) { cancelAnimationFrame(trip.frame); trip = null; } }
-  /** Take the page to a rest, eased, over about four fifths of a second. */
-  function travel(index, ms = 820) {
+  /** Take the film to a rest. A wheel or a key starts it from standing (slow, fast, slow); a finger has already set
+   *  it moving (fast, then slow). A shorter way takes less time. */
+  function travel(index, ms = 780, curve = inOut) {
     index = clamp(index, 0, scenes.length);
     halt();
-    const from = scrollY, to = restY(index);
-    if (Math.abs(to - from) < 1) { landedAt = performance.now(); return; }
-    const started = performance.now();
-    trip = { to: index, frame: 0 };
-    snapping(false);
+    const from = pos, to = index * STEP, way = Math.abs(to - from);
+    if (way < .05) { place(to); landedAt = performance.now(); return; }
+    const time = ms * clamp(way / STEP, .3, 1.3), started = performance.now(), mine = { to: index, frame: 0 };
+    trip = mine;
     const step = now => {
-      const t = clamp((now - started) / ms), k = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      scrollTo(0, from + (to - from) * k);
-      if (t < 1) trip.frame = requestAnimationFrame(step);
-      else { trip = null; landedAt = now; snapping(); }
+      if (trip !== mine) return;
+      const t = clamp((now - started) / time);
+      place(from + (to - from) * curve(t));
+      if (t < 1) mine.frame = requestAnimationFrame(step);
+      else { trip = null; landedAt = now; }
     };
-    trip.frame = requestAnimationFrame(step);
+    mine.frame = requestAnimationFrame(step);
   }
+  /** Straight to a place, behind the curtain: for a far jump, where flying past every scene would only be noise. */
+  function jump(p) {
+    halt();
+    curtain.classList.add('on');
+    place(p); landedAt = performance.now();
+    requestAnimationFrame(() => requestAnimationFrame(() => curtain.classList.remove('on')));
+  }
+
   /* the wheel: a trackpad goes on sending for a second after the fingers have left, and that must stay one gesture */
-  let wheelAt = 0, wheelLow = 0, wheelDir = 0, armed = true;
+  let wheelAt = 0, wheelLow = 0, wheelDir = 0, armed = true, quietAt = 0;
   addEventListener('wheel', event => {
     if (!page.filming || event.ctrlKey || menuOpen()) return;
     const dy = event.deltaY * (event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? vh : 1);
     if (!dy || Math.abs(event.deltaX) > Math.abs(dy)) return;           // sideways belongs to whatever is under the pointer
-    const p = rawNow(), dir = Math.sign(dy), mag = Math.abs(dy), now = event.timeStamp;
-    // past the film the page scrolls freely; only a push upward at its very top comes back into the film
-    if (p > END + .5 || (p >= END - .5 && dir > 0)) return;
+    const dir = Math.sign(dy), mag = Math.abs(dy), now = event.timeStamp;
+    // The sheet scrolls inside itself. Only a new push upward at its very top (not the tail of the scroll that
+    // brought it there) leads back into the film.
+    if (inFlow() && !trip && (dir > 0 || !flowTop() || now - quietAt < 260)) {
+      if (dir < 0 && flowTop()) event.preventDefault();
+      quietAt = now; wheelAt = now; wheelDir = dir; wheelLow = mag; armed = false;
+      return;
+    }
     event.preventDefault();
     const fresh = now - wheelAt > 200 || dir !== wheelDir;
     if (fresh) wheelLow = mag;
@@ -384,7 +377,7 @@ try {
     wheelLow = Math.min(wheelLow, mag); wheelAt = now; wheelDir = dir;
     if (trip || !armed) return;
     armed = false; wheelLow = mag;
-    const here = p / STEP, at = Math.abs(here - Math.round(here)) < .03 ? Math.round(here) : null;
+    const here = pos / STEP, at = Math.abs(here - Math.round(here)) < .03 ? Math.round(here) : null;
     travel(at != null ? at + dir : dir > 0 ? Math.ceil(here) : Math.floor(here));
   }, { passive: false });
   addEventListener('keydown', event => {
@@ -394,24 +387,73 @@ try {
     if (key === ' ' && el.closest?.('a,button')) return;                // Space on a button presses it
     const down = key === 'PageDown' || key === 'ArrowDown' || (key === ' ' && !event.shiftKey);
     const up = key === 'PageUp' || key === 'ArrowUp' || (key === ' ' && event.shiftKey);
-    const p = rawNow(), here = p / STEP;
-    if (down && p < END - .5) { event.preventDefault(); if (!trip) travel(Math.floor(here + .03) + 1); }
-    else if (up && p > .5 && p <= END + .5) { event.preventDefault(); if (!trip) travel(Math.ceil(here - .03) - 1); }
+    if (!down && !up) return;
+    event.preventDefault();
+    if (trip) return;
+    if (inFlow()) {
+      // the sheet is a page inside the page: the keys scroll it, and from its top they lead back into the film
+      if (up && flowTop()) { travel(scenes.length - 1); return; }
+      const far = key.startsWith('Arrow') ? 72 : after.clientHeight * .86;
+      after.scrollBy({ top: down ? far : -far, behavior: calm.matches ? 'auto' : 'smooth' });
+      return;
+    }
+    const here = pos / STEP;
+    travel(down ? Math.floor(here + .03) + 1 : Math.ceil(here - .03) - 1);
   });
-  addEventListener('touchstart', () => { touching = true; halt(); snapping(); }, { passive: true });
-  addEventListener('touchend', () => { touching = false; }, { passive: true });
-  addEventListener('touchcancel', () => { touching = false; }, { passive: true });
-  /* whatever else moved the page: when it has stopped, go on to the rest it was heading for */
-  let settleTimer = 0, held = false;
-  function settle() {
-    if (!page.filming || trip || touching || held || root.classList.contains('snaps') || typing()) return;
-    const p = rawNow(), here = p / STEP;
-    if (p <= 0 || p >= END - .5 || Math.abs(here - Math.round(here)) < .006) return;
-    const part = here - Math.floor(here);
-    travel(lastDir > 0 ? (part > .12 ? Math.ceil(here) : Math.floor(here)) : (part < .88 ? Math.floor(here) : Math.ceil(here)), 520);
+
+  /* A finger. The film follows it while it is down. On release it goes on to the next rest, or back to the one it
+   * left if the finger neither went far nor was quick. The browser scrolls nothing here, so nothing can bounce.
+   * On the sheet the browser does the scrolling; only a pull down from its very top is the film's again. */
+  let drag = null, draggedAt = 0;
+  const reach = from => [Math.max(0, Math.ceil(from / STEP - 1.001)), Math.min(scenes.length, Math.floor(from / STEP + 1.001))];
+  function dragStart(event, onSheet) {
+    drag = null;
+    if (!page.filming || event.touches.length !== 1 || menuOpen()) return;
+    if (onSheet && (trip || !inFlow() || !flowTop())) return;
+    const touch = event.touches[0], held = !onSheet && !!trip, heading = held ? trip.to : null;
+    if (held) halt();                                                   // a finger laid on a moving film takes hold of it
+    drag = { x: touch.clientX, y: touch.clientY, y0: touch.clientY, from: pos, onSheet, axis: held ? 'y' : '', moved: held, slid: false, heading, lastY: touch.clientY, lastT: event.timeStamp, speed: 0 };
   }
-  addEventListener('scroll', () => { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 170); }, { passive: true });
-  addEventListener('scrollend', () => { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 60); }, { passive: true });
+  function dragMove(event) {
+    if (!drag) return;
+    if (event.touches.length !== 1) { dragEnd(event); return; }
+    const touch = event.touches[0];
+    if (!drag.axis) {
+      const dx = touch.clientX - drag.x, dy = touch.clientY - drag.y;
+      if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.1 || (drag.onSheet && dy < 0)) { drag = null; return; }       // sideways is the picture's; up the sheet is the sheet's own scrolling
+      drag.axis = 'y'; drag.y = touch.clientY; drag.lastY = touch.clientY; drag.lastT = event.timeStamp;   // counted from here, so the film does not start with a jerk
+    }
+    if (event.cancelable) event.preventDefault();
+    drag.moved = true;
+    if (Math.abs(touch.clientY - drag.y0) >= 7) drag.slid = true;
+    const [low, high] = reach(drag.from), span = event.timeStamp - drag.lastT;
+    if (span > 0) { drag.speed = drag.speed * .5 + (-(touch.clientY - drag.lastY) / vh * 100 / span) * .5; drag.lastY = touch.clientY; drag.lastT = event.timeStamp; }
+    place(clamp(drag.from - (touch.clientY - drag.y) / vh * 100, low * STEP, high * STEP));
+  }
+  function dragEnd(event) {
+    const was = drag;
+    drag = null;
+    if (!was || was.axis !== 'y') return;
+    if (was.moved) draggedAt = performance.now();
+    const here = pos / STEP, gone = pos - was.from, speed = event.timeStamp - was.lastT > 90 ? 0 : was.speed;      // a finger that stopped before it lifted is not a flick
+    const [low, high] = reach(was.from);
+    let to = was.heading != null && !was.slid ? was.heading : Math.round(was.from / STEP);       // only touched while it moved: it finishes its way
+    if (was.slid || was.heading == null) {
+      if (speed > .045 || (speed > -.045 && gone > 14)) to = Math.ceil(here - .02);
+      else if (speed < -.045 || gone < -14) to = Math.floor(here + .02);
+    }
+    travel(clamp(to, low, high), 520, outOnly);
+  }
+  stage.addEventListener('touchstart', event => dragStart(event, false), { passive: true });
+  after.addEventListener('touchstart', event => dragStart(event, true), { passive: true });
+  for (const el of [stage, after]) {
+    el.addEventListener('touchmove', dragMove, { passive: false });
+    el.addEventListener('touchend', dragEnd, { passive: true });
+    el.addEventListener('touchcancel', dragEnd, { passive: true });
+  }
+  // a finger that has just moved the film has not pressed what it happened to lift over
+  addEventListener('click', event => { if (performance.now() - draggedAt < 320) { event.preventDefault(); event.stopPropagation(); } }, true);
 
   /* ── the film and the still page are the same markup; this moves between them ── */
   const able = !!window.studioFilm?.able;
@@ -419,47 +461,54 @@ try {
   const fits = matchMedia(window.studioFilm?.fits || 'not all');
   const wanted = () => able && !forcedStill && !window.studioFilm?.gaveUp && !calm.matches && fits.matches;
   const typing = () => !!document.activeElement?.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea');
-  let stops = [], misfit = false, retryTimer = 0;
+  let misfit = false, retryTimer = 0;
   const retry = () => { clearTimeout(retryTimer); retryTimer = setTimeout(() => { if (misfit && !page.filming) { misfit = false; forcedStill = false; decide(); } }, 220); };
   let widthAtRetry = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== widthAtRetry) { widthAtRetry = innerWidth; retry(); } });      // not on every bar that slides away on a phone
   document.fonts?.ready.then(retry);
   function enter() {
     root.classList.add('film');
-    reel.style.setProperty('--film', String(END));
     page.filming = true; fresh = true;
+    if (foot && !after.contains(foot)) after.appendChild(foot);          // what follows the film is one sheet, and the footer is its last part
+    scrollTo(0, 0);
     measure();
     if (!wordsFit()) { forcedStill = true; misfit = true; throw new Error('the words do not fit this screen'); }
-    // where a finger's scroll comes to rest: one marker a screen apart, for the browser's own snapping
-    stops = scenes.map((scene, i) => { const stop = document.createElement('i'); stop.className = 'stop'; stop.style.setProperty('--i', String(i)); stop.setAttribute('aria-hidden', 'true'); return reel.appendChild(stop); });
     for (const scene of scenes) { scene.player?.reset(); scene.playing = false; scene.played = false; }
-    shown = rawNow();
-    render(shown);
+    pos = 0; shown = pos; edgeAt = -1;
+    render(pos);
     stage.classList.add('live');
-    snapping();
     if (solid && !solid.lost) { glOn = true; drawn = ''; drawMark(); mark.classList.add('gl'); }
   }
   function leave() {
     page.filming = false; glOn = false;
     halt();
-    root.classList.remove('film', 'snaps');
+    root.classList.remove('film');
     stage.classList.remove('live');
+    if (foot && after.contains(foot)) main.insertAdjacentElement('afterend', foot);
+    after.scrollTop = 0;
+    root.style.removeProperty('--edge-top'); root.style.removeProperty('--edge-bot'); edgeAt = -1;
+    if (themeMeta && themeWas) themeMeta.setAttribute('content', themeWas);
     mark.classList.remove('gl');
     for (const scene of scenes) { try { scene.player?.stop(); scene.player?.seek(1e6); } catch { /* a picture that cannot rest is left as it is */ } scene.playing = false; scene.played = false; }
     takeBack();
-    for (const el of layers) el.style.removeProperty('transform-origin');
-    for (const stop of stops) stop.remove();
-    stops = [];
-    reel.style.removeProperty('--film');
+    pos = 0;
     page.at = 0; page.heroShown = true; page.scene = null; page.book?.();
   }
-  /* In the film the scenes lie on top of one another, so a link to one of them is a rest to go to. */
+  /* In the film the scenes lie on top of one another, so a link to one of them is a rest to go to. A link to
+   * something on the sheet brings the sheet up, already scrolled to it. */
   function go(id) {
+    if (!page.filming || !id) return false;
     const scene = sceneOf[id];
-    if (!page.filming || !scene) return false;
-    const away = Math.abs(rawNow() - scene.rest);
-    if (away <= STEP * 1.5) travel(scene.i, away > STEP ? 1000 : 820);
-    else { halt(); snapping(false); curtain.classList.add('on'); scrollTo(0, restY(scene.i)); landedAt = performance.now(); requestAnimationFrame(() => requestAnimationFrame(() => { curtain.classList.remove('on'); snapping(); })); }
+    if (scene) {
+      const away = Math.abs(pos - scene.rest);
+      if (away <= STEP * 1.5) travel(scene.i, away > STEP ? 1000 : 820); else jump(scene.rest);
+      return true;
+    }
+    const target = document.getElementById(id);
+    if (!target || !after.contains(target)) return false;
+    if (inFlow()) { halt(); target.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); return true; }
+    target.scrollIntoView({ block: 'start', behavior: 'auto' });
+    if (END - pos <= STEP * 1.5) travel(scenes.length, 820); else jump(END);
     return true;
   }
   page.go = go;
@@ -478,16 +527,10 @@ try {
     let widthWas = innerWidth;
     new ResizeObserver(() => {
       if (!page.filming) return;
-      const was = rawNow(), turned = innerWidth !== widthWas;
       widthWas = innerWidth;
-      halt();
       measure();
       if (!wordsFit()) { forcedStill = true; misfit = true; decide(); return; }
-      // A turned tablet or a resized window keeps the visitor's scene, not the same count of pixels.
-      if (!typing()) {
-        if (was >= 0 && was <= END) { const keep = was < END - .5 ? nearest(was) * STEP : was; if (Math.abs(rawNow() - keep) > .5) scrollTo(0, top0 + keep * vh / 100); }
-        else if (was > END && turned) document.getElementById(page.chapter)?.scrollIntoView();
-      }
+      // nothing to put back: the film is counted in screens, so a turned phone or a resized window keeps its scene
       page.layout?.();
       drawn = ''; fresh = true; wake();
     }).observe(stage);
@@ -515,38 +558,32 @@ try {
   stage.addEventListener('focusin', event => {
     if (!page.filming || event.target.matches?.('h1,h2') || !event.target.matches?.(':focus-visible')) return;
     const scene = sceneOf[event.target.closest('.scene')?.id];
-    if (scene && Math.abs(rawNow() - scene.rest) > 2) { halt(); scrollTo(0, restY(scene.i)); }
+    if (scene && Math.abs(pos - scene.rest) > 2) { halt(); place(scene.rest); }
   });
+  // the same for what follows the film: focus that lands on the sheet brings the sheet up
+  after.addEventListener('focusin', event => { if (page.filming && !inFlow() && event.target.matches?.(':focus-visible')) { halt(); place(END); } });
 
   document.addEventListener('selectionchange', () => {
     if (!page.filming || trip) return;
-    const at = document.getSelection()?.anchorNode, scene = sceneOf[(at?.nodeType === 1 ? at : at?.parentElement)?.closest?.('.scene')?.id];
-    if (scene && !document.getSelection().isCollapsed && Math.abs(rawNow() - scene.rest) > 2) { halt(); snapping(false); scrollTo(0, restY(scene.i)); }
+    const at = document.getSelection()?.anchorNode, el = at?.nodeType === 1 ? at : at?.parentElement, scene = sceneOf[el?.closest?.('.scene')?.id];
+    if (document.getSelection().isCollapsed) return;
+    if (scene && Math.abs(pos - scene.rest) > 2) { halt(); place(scene.rest); }
+    else if (!scene && el && after.contains(el) && !inFlow()) { halt(); place(END); }
   });
 
   try { if (root.classList.contains('film') && wanted()) enter(); else root.classList.remove('film'); } catch { leave(); }
   if (window.studioFilm) {
     window.studioFilm.ready = true;
     /* for checking the page: where it is, and a way to go to a place in the film */
-    window.studioFilm.go = place => { halt(); snapping(false); scrollTo(0, top0 + place * vh / 100); };
-    window.studioFilm.hold = on => { held = !!on; if (held) root.classList.remove('snaps'); };
-    window.studioFilm.where = () => ({ filming: page.filming, at: +page.at.toFixed(2), scene: page.scene, rests: scenes.map(scene => scene.id), step: STEP, end: END, moving: !!trip, snaps: root.classList.contains('snaps'), solid: glOn });
+    window.studioFilm.go = to => { halt(); place(to); };
+    window.studioFilm.where = () => ({ filming: page.filming, at: +pos.toFixed(2), scene: page.scene, rests: scenes.map(scene => scene.id), step: STEP, end: END, moving: !!trip, sheet: Math.round(after.scrollTop), solid: glOn });
   }
-  /* A link straight to a scene. The browser also scrolls to the fragment by itself, sometimes after this script
-   * has run, and a scene has no place of its own in the page for it to find. So the film takes the visitor
-   * there now, and once more when loading ends, unless they have already moved. The curtain covers the wait. */
+  /* A link straight to a scene, or to something on the sheet: the page opens there. */
   const asked = location.hash.slice(1);
-  if (page.filming && placeOf(asked) != null && asked !== 'top') {
-    let moved = false;
-    const stop = () => { moved = true; };
-    for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(type, stop, { once: true, passive: true, capture: true });
-    const arrive = () => { if (!moved && page.filming && location.hash.slice(1) === asked && Math.abs(rawNow() - placeOf(asked)) > 1) { snapping(false); scrollTo(0, top0 + placeOf(asked) * vh / 100); } };
-    curtain.classList.add('on');
-    snapping(false);
-    scrollTo(0, top0 + placeOf(asked) * vh / 100);
-    requestAnimationFrame(() => requestAnimationFrame(() => curtain.classList.remove('on')));
-    if (document.readyState === 'complete') setTimeout(arrive, 60);
-    else addEventListener('load', () => setTimeout(arrive, 60), { once: true });
+  if (page.filming && asked && asked !== 'top') {
+    const target = document.getElementById(asked);
+    if (placeOf(asked) != null) { pos = placeOf(asked); fresh = true; }
+    else if (target && after.contains(target)) { pos = END; fresh = true; render(pos); target.scrollIntoView({ block: 'start', behavior: 'auto' }); addEventListener('load', () => { if (inFlow() && location.hash.slice(1) === asked) target.scrollIntoView({ block: 'start', behavior: 'auto' }); }, { once: true }); }
   }
   addEventListener('load', () => { if (page.filming && page.at < 130) wakeMark(); }, { once: true });
   if (document.readyState === 'complete' && page.filming && page.at < 130) wakeMark();
