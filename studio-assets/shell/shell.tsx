@@ -18,6 +18,7 @@ export const icons: Record<string, string> = {
   'isometric-glass': 'box', glass: 'app-window', 'dashboard-filters': 'sliders-horizontal', 'app-filters': 'smartphone', buttons: 'mouse-pointer-click',
   controls: 'toggle-right', loaders: 'loader', cards: 'wallet-cards', backgrounds: 'image', type: 'type', data: 'chart-column',
   slab: 'square', bright: 'sun', signal: 'activity', 'moving-icons': 'shapes', 'switch-icons': 'arrow-left-right',
+  'soft-screens': 'smartphone', 'soft-controls': 'toggle-right', 'soft-cards': 'wallet-cards', 'soft-icons': 'shapes',
   '@ai': 'plug', '@any': 'layout-grid',
 };
 

@@ -1,0 +1,206 @@
+<!--
+{
+  "name": "Soft voice note",
+  "about": "Record a short voice note, listen to it, jump to any place in it or throw it away. The one big button is record, stop, play and pause.",
+  "motion": "While it records the button lies in the sheet and glows with the voice, and bars run through the well. Stopped, they gather into the note.",
+  "notes": [
+    "It draws a made-up voice. For a real one, send the piece `level` events with { value } from 0 to 1, for example the loudness an AnalyserNode gives you for the microphone.",
+    "It sends `record`, `stop` with { seconds }, `play`, `pause`, `seek` with { seconds } and `delete`, so you can run a MediaRecorder and an audio element beside it. After `most` seconds it stops by itself."
+  ],
+  "tags": ["voice note", "record", "microphone", "audio", "player", "waveform", "neumorphic"],
+  "size": "s",
+  "frame": [340, 96],
+  "phone": [358, 96],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "ask", "label": "Waiting text", "type": "text", "value": "Leave a voice note", "max": 24 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".soft-mic-main", "then": 4200 },
+      { "press": ".soft-mic-main", "then": 1300 },
+      { "press": ".soft-mic-main", "then": 1500 },
+      { "drag": ".soft-mic-scrub", "by": [-50, 0], "then": 700 },
+      { "press": ".soft-mic-main", "then": 700 },
+      { "press": ".soft-mic-bin", "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.soft-mic {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  height: 96px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-mic :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-mic :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-mic :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* One button for everything. While it records it lies in the sheet and glows. */
+.soft-mic-round { position: relative; flex: none; display: grid; place-items: center; width: 82px; height: 82px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 2px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); color: var(--mark); transition: box-shadow calc(.16s / var(--speed)), color calc(.3s / var(--speed)); }
+.soft-mic-round::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-mic-round > * { position: relative; transition: scale calc(.2s / var(--speed)); }
+.soft-mic-round > svg { width: 18px; height: 18px; }
+.soft-mic-round:active, .soft-mic-round.is-down, .soft-mic-round[aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-mic-round:active::before, .soft-mic-round.is-down::before, .soft-mic-round[aria-pressed="true"]::before { opacity: 1; }
+.soft-mic-round:active > *, .soft-mic-round.is-down > * { scale: .92; }
+.soft-mic-round[aria-pressed="true"] { color: var(--c1); }
+.soft-mic .soft-mic-main { position: absolute; left: 2px; top: 6px; }
+.soft-mic .soft-mic-main::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 52%, transparent), color-mix(in srgb, var(--c1) 18%, transparent) 46%, transparent 71%); opacity: 0; scale: calc(.86 + .2 * var(--level, 0)); transition: opacity calc(.35s / var(--speed)); }
+.soft-mic.is-recording .soft-mic-main { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-mic.is-recording .soft-mic-main::before { opacity: 1; }
+.soft-mic.is-recording .soft-mic-main::after { opacity: calc(.45 + .55 * var(--level, 0)); transition-duration: calc(.12s / var(--speed)); }
+.soft-mic .soft-mic-main svg { grid-area: 1 / 1; z-index: 1; width: 27px; height: 27px; color: var(--c1); opacity: 0; scale: .5; transition: opacity calc(.18s / var(--speed)), scale calc(.4s / var(--speed)) var(--pop); }
+.soft-mic .soft-mic-main .is-solid { fill: currentColor; stroke-width: 2.4; }
+.soft-mic.is-empty .soft-mic-as-mic, .soft-mic.is-recording .soft-mic-as-stop, .soft-mic.is-ready .soft-mic-as-play, .soft-mic.is-playing .soft-mic-as-pause { opacity: 1 !important; scale: 1 !important; }
+
+/* The well and what is said */
+.soft-mic-well { position: absolute; left: 104px; right: 0; top: 4px; height: 62px; border-radius: 24px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-mic-window { position: absolute; inset: 4px; overflow: hidden; border-radius: 20px; }
+.soft-mic .soft-mic-window svg { position: absolute; left: 0; top: 0; width: 100%; height: 54px; stroke-width: 2.8; }
+.soft-mic-wave { color: var(--mark); }
+.soft-mic .soft-mic-lit { color: var(--c1); clip-path: inset(0 calc(100% - var(--at, 0) * 1px) 0 0); }
+.soft-mic.is-recording .soft-mic-lit { clip-path: none; }
+.soft-mic.is-empty .soft-mic-wave { opacity: .7; }
+.soft-mic-needle { position: absolute; left: 0; top: 13px; width: 2.500px; height: 36px; margin-left: -1.200px; border-radius: 2px; background: var(--c1); box-shadow: 0 0 7px color-mix(in srgb, var(--c1) 60%, transparent); translate: calc(var(--at, 0) * 1px + 4px) 0; opacity: 0; transition: opacity calc(.25s / var(--speed)); }
+.soft-mic.is-kept .soft-mic-needle { opacity: 1; }
+.soft-mic-scrub { position: absolute; left: 0; right: 56px; top: 0; bottom: 0; border-radius: 24px; cursor: pointer; touch-action: pan-y; visibility: hidden; -webkit-tap-highlight-color: transparent; }
+.soft-mic.is-kept .soft-mic-scrub { visibility: visible; }
+.soft-mic .soft-mic-bin { position: absolute; right: 11px; top: 11px; width: 40px; height: 40px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 5px var(--lite), 3px 4px 8px var(--dark), 1px 1px 3px var(--dark); color: var(--mark); display: grid; place-items: center; opacity: 0; scale: .4; visibility: hidden; transition: opacity calc(.2s / var(--speed)), scale calc(.25s / var(--speed)) var(--out), color calc(.2s / var(--speed)), visibility 0s calc(.25s / var(--speed)); }
+.soft-mic.is-kept .soft-mic-bin { opacity: 1; scale: 1; visibility: visible; transition: opacity calc(.25s / var(--speed)) calc(.2s / var(--speed)), scale calc(.5s / var(--speed)) calc(.2s / var(--speed)) var(--pop), color calc(.2s / var(--speed)), visibility 0s; }
+.soft-mic-bin::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+.soft-mic .soft-mic-bin:active { scale: .92; color: var(--c1); }
+.soft-mic-bin svg { width: 17px; height: 17px; stroke-width: 2.2; }
+.soft-mic-lid { transform-origin: 20px 6px; transition: rotate calc(.3s / var(--speed)) var(--out); }
+.soft-mic-bin:active .soft-mic-lid { rotate: 20deg; }
+
+.soft-mic-says { position: absolute; left: 118px; right: 14px; top: 75px; height: 17px; color: var(--quiet); }
+.soft-mic-says span { position: absolute; left: 0; opacity: 0; translate: 0 6px; white-space: nowrap; transition: opacity calc(.12s / var(--speed)), translate 0s calc(.12s / var(--speed)); }
+.soft-mic.is-empty [data-say="empty"], .soft-mic.is-recording [data-say="recording"], .soft-mic.is-kept [data-say="kept"] { opacity: 1; translate: 0 0; transition: opacity calc(.3s / var(--speed)) calc(.08s / var(--speed)), translate calc(.45s / var(--speed)) calc(.08s / var(--speed)) var(--out); }
+.soft-mic-says [data-say="recording"] { color: var(--c1); }
+.soft-mic-time { position: absolute; right: 0; color: var(--ink); font-weight: 600; font-size: 13px; letter-spacing: -.005em; font-variant-numeric: tabular-nums; transition: color calc(.3s / var(--speed)); }
+.soft-mic.is-empty .soft-mic-time { color: var(--quiet); }
+.soft-mic-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .soft-mic *, .soft-mic *::before, .soft-mic *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-mic is-empty" role="group" aria-label="Voice note">
+  <button class="soft-mic-round soft-mic-main" type="button" aria-label="Record"><svg class="soft-mic-as-mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.700" y="2" width="6.600" height="12.500" rx="3.300"/><path d="M5 11.500a7 7 0 0 0 14 0M12 18.500V22"/></svg><svg class="soft-mic-as-stop is-solid" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><svg class="soft-mic-as-play is-solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13L18.500 12z"/></svg><svg class="soft-mic-as-pause is-solid" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 6h1.500v12H7.500zM15 6h1.500v12H15z"/></svg></button>
+  <div class="soft-mic-well">
+    <div class="soft-mic-window" aria-hidden="true"><svg class="soft-mic-wave"><path/></svg><svg class="soft-mic-lit"><path/></svg></div>
+    <i class="soft-mic-needle"></i>
+    <div class="soft-mic-scrub" role="slider" tabindex="-1" aria-label="Place in the note" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div>
+    <button class="soft-mic-bin" type="button" aria-label="Delete the note"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="soft-mic-lid"><path d="M3.500 6h17M8.500 6V4.500a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V6"/></g><path d="M5.500 9.500l.8 10a2 2 0 0 0 2 1.900h7.400a2 2 0 0 0 2-1.900l.8-10"/></svg></button>
+  </div>
+  <div class="soft-mic-says"><span data-say="empty" data-edit="ask">Leave a voice note</span><span data-say="recording" aria-hidden="true">Recording</span><span data-say="kept" aria-hidden="true">Your note</span><b class="soft-mic-time">0:00</b></div>
+  <output class="soft-mic-heard"></output>
+</div>
+
+<script>
+document.querySelectorAll('.soft-mic').forEach(root => {
+  const most = 60, gap = 5.6, tall = 42, low = .02; // seconds, distance of the bars, their height
+  const $ = name => root.querySelector('.soft-mic-' + name);
+  const main = $('main'), scrub = $('scrub'), shape = [...root.querySelectorAll('.soft-mic-window path')];
+  const wide = $('window').offsetWidth, room = Math.floor((wide - 18) / gap) + 1, kept = Math.floor((wide - 18 - 52) / gap) + 1;
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  let state = 'empty', real = null, long = 0, at = 0, said = [], bars = Array(room).fill(0), goal = bars.slice(), slip = 0, frame = 0, last = 0, held = false;
+
+  /** A voice from smooth noise: words that swell and fade, syllables inside them. */
+  const wave = (t, seed) => Math.sin(t * 1.9 + seed) * .5 + Math.sin(t * 3.1 + seed * 2.3) * .32 + Math.sin(t * 7.7 + seed * 1.7) * .18;
+  const voice = t => Math.min(1, Math.max(.05, (.42 + wave(t * 1.35, 1.2) * .9) * (.62 + .38 * Math.abs(Math.sin(t * 9.3 + wave(t, 4) * 2)))));
+
+  function draw() {
+    let d = '';
+    bars.forEach((v, i) => { const x = 9 + i * gap - slip * gap, h = Math.max(low, v) * tall / 2; if (x > 2 && (i < kept || v > .03 || !root.classList.contains('is-kept'))) d += `M${x.toFixed(1)} ${(27 - h).toFixed(1)}v${(h * 2).toFixed(1)}`; });
+    shape.forEach(path => path.setAttribute('d', d));
+  }
+  const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s) % 60).padStart(2, '0');
+  function show() {
+    const now = state === 'recording' ? long : state === 'empty' ? 0 : at > 0 ? at : long;
+    $('time').textContent = clock(now);
+    root.style.setProperty('--at', state === 'ready' || state === 'playing' ? 5 + at / (long || 1) * (kept - 1) * gap : 0);
+    scrub.setAttribute('aria-valuemax', Math.round(long)); scrub.setAttribute('aria-valuenow', Math.round(at)); scrub.setAttribute('aria-valuetext', clock(at) + ' of ' + clock(long));
+  }
+  function go(next) {
+    state = next; const note = next === 'ready' || next === 'playing';
+    for (const name of ['empty', 'recording', 'ready', 'playing']) root.classList.toggle('is-' + name, name === next);
+    root.classList.toggle('is-kept', note); scrub.tabIndex = note ? 0 : -1;
+    main.setAttribute('aria-label', { empty: 'Record', recording: 'Stop', ready: 'Play', playing: 'Pause' }[next]);
+    if (!frame) { last = 0; frame = requestAnimationFrame(tick); } show();
+  }
+  /** Runs only while something moves. */
+  function tick(time) {
+    frame = 0; if (!root.isConnected) return;
+    const dt = last ? Math.min(.06, (time - last) / 1000) : 0; last = time; let busy = state === 'recording' || state === 'playing' && !held;
+    if (state === 'recording') {
+      long += dt; const level = real === null ? voice(long) : real; root.style.setProperty('--level', level.toFixed(2));
+      slip += dt * 12; // twelve bars a second
+      while (slip >= 1) { slip--; said.push(level); bars.shift(); bars.push(0); }
+      bars[room - 1] = level * slip; bars[room - 2] += (said.at(-1) || 0) * .35 - bars[room - 2] * .35;
+      if (long >= most) stop();
+    } else {
+      if (state === 'playing' && !held) { at += dt; if (at >= long) { at = 0; go('ready'); tell('pause'); } }
+      slip *= .8; let far = slip > .01; if (!far) slip = 0;
+      bars = bars.map((v, i) => { const left = goal[i] - v; if (Math.abs(left) > .004) far = true; else return goal[i]; return v + left * (1 - Math.exp(-dt * 13)); });
+      busy = busy || far;
+    }
+    draw(); show();
+    if (busy && !frame) frame = requestAnimationFrame(tick);
+  }
+  function stop() {
+    // All that was said, gathered into the bars there is room for. The loudest one stands full.
+    const peak = Math.max(.2, ...said), n = said.length;
+    goal = bars.map((_, i) => { if (i >= kept) return 0; const part = said.slice(Math.floor(i * n / kept), Math.max(Math.floor(i * n / kept) + 1, Math.floor((i + 1) * n / kept))); return Math.max(.06, part.reduce((a, b) => Math.max(a, b), 0) / peak); });
+    at = 0; root.style.setProperty('--level', 0); go('ready'); $('heard').textContent = 'Recorded ' + clock(long); tell('stop', { seconds: long });
+  }
+  main.addEventListener('click', () => {
+    if (state === 'empty') { long = at = slip = 0; said = []; go('recording'); tell('record'); }
+    else if (state === 'recording') stop();
+    else if (state === 'ready') { go('playing'); tell('play'); }
+    else { go('ready'); tell('pause'); }
+  });
+  $('bin').addEventListener('click', () => { goal = bars.map(() => 0); at = long = 0; go('empty'); $('heard').textContent = ''; tell('delete'); main.focus({ preventScroll: true }); });
+
+  const jump = seconds => { at = Math.min(long - .01, Math.max(0, seconds)); show(); };
+  const seek = event => { const box = scrub.getBoundingClientRect(), k = box.width / scrub.offsetWidth || 1; jump(((event.clientX - box.left) / k - 13) / ((kept - 1) * gap) * long); };
+  scrub.addEventListener('pointerdown', event => { if (event.button) return; try { scrub.setPointerCapture(event.pointerId); } catch {} held = true; seek(event); });
+  scrub.addEventListener('pointermove', event => { if (held) seek(event); });
+  const drop = () => { if (!held) return; held = false; tell('seek', { seconds: at }); if (state === 'playing' && !frame) { last = 0; frame = requestAnimationFrame(tick); } };
+  scrub.addEventListener('pointerup', drop); scrub.addEventListener('pointercancel', drop);
+  scrub.addEventListener('keydown', event => {
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, Home: -most, End: most }[event.key]; if (!by) return;
+    event.preventDefault(); jump(at + by); tell('seek', { seconds: at });
+  });
+  root.addEventListener('level', event => { real = Math.min(1, Math.max(0, +event.detail.value || 0)); });
+  draw(); show();
+});
+</script>

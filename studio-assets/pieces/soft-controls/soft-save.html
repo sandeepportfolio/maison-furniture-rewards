@@ -1,0 +1,166 @@
+<!--
+{
+  "name": "Soft save button",
+  "about": "A save button that waits for the real answer. It says when it is saving, when it is done and when it did not work, and then lets you try again.",
+  "motion": "The button sinks into its groove while a light runs round it. Done closes the ring and draws a check, a failure turns it red with a short shake. The width follows the words.",
+  "notes": [
+    "It sends `save` with { until }. Give it your promise: event.detail.until(fetch('/save', …)). Resolved shows the check, rejected shows “Try again”.",
+    "Without a promise it plays by itself, and every third save in a row fails once so you can see it.",
+    "Afterwards it sends `saved` or `failed` with { error }."
+  ],
+  "tags": ["button", "save", "loading", "progress", "success", "error", "async", "neumorphic"],
+  "size": "s",
+  "frame": [340, 128],
+  "phone": [358, 128],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "label", "label": "Label", "type": "text", "value": "Save changes", "max": 20 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".soft-save-button", "then": 900 },
+      { "wait": 3400 },
+      { "press": ".soft-save-button", "then": 4300 },
+      { "press": ".soft-save-button", "then": 3300 },
+      { "press": ".soft-save-button", "then": 4600 }
+    ]
+  }
+}
+-->
+<style>
+.soft-save {
+  --c1: #7c6bff;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 340px;
+  height: 128px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-save :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-save :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-save :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The groove, as wide as the words need it */
+.soft-save-button { --hot: var(--c1); position: relative; display: block; width: calc(var(--w, 95px) + 104px); height: 72px; border-radius: 36px; background: var(--base); box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 6px var(--dark), -3px -3px 7px var(--lite), 4px 5px 10px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); transition: width calc(.5s / var(--speed)) var(--out); }
+.soft-save-button[data-state="fail"] { --hot: #e4574e; animation: soft-save-shake calc(.45s / var(--speed)) ease-in-out; }
+.soft-save-button[aria-busy="true"] { cursor: default; }
+
+/* The light that runs in it */
+.soft-save-ring { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--hot) 60%, transparent)); }
+.soft-save-ring rect { x: 4.5px; y: 4.5px; width: calc(100% - 9px); height: calc(100% - 9px); rx: 31.5px; stroke: var(--hot); stroke-width: 4; opacity: 0; transition: opacity calc(.3s / var(--speed)), stroke-dashoffset calc(.6s / var(--speed)) var(--out); }
+.soft-save-full { stroke-dasharray: 100 100; stroke-dashoffset: 100; }
+.soft-save-light { stroke-dasharray: 17 83; }
+.soft-save [data-state="busy"] .soft-save-light { opacity: 1; animation: soft-save-run calc(1.15s / var(--speed)) linear infinite; }
+.soft-save [data-state="done"] .soft-save-full, .soft-save [data-state="fail"] .soft-save-full { opacity: 1; stroke-dashoffset: 0; }
+.soft-save [data-state="rest"] .soft-save-full, .soft-save [data-state="busy"] .soft-save-full { transition: opacity calc(.35s / var(--speed)), stroke-dashoffset 0s calc(.35s / var(--speed)); }
+
+/* The raised part. It stays down for as long as it is busy. */
+.soft-save-face { position: absolute; inset: 9px; border-radius: 27px; background: var(--dome); box-shadow: -3px -3px 5px 1px var(--lite), 5px 6px 9px 1px var(--dark), 1px 2px 4px var(--deep); transition: box-shadow calc(.2s / var(--speed)); }
+.soft-save-face::before, .soft-save-face::after { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-save-face::before { background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); }
+.soft-save-face::after { background: radial-gradient(110px 60px at 32px 50%, color-mix(in srgb, var(--hot) 26%, transparent), transparent 72%); transition-duration: calc(.45s / var(--speed)); }
+.soft-save-button:active .soft-save-face, .soft-save [data-state="busy"] .soft-save-face { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-save-button:active .soft-save-face::before, .soft-save [data-state="busy"] .soft-save-face::before, .soft-save [data-state="done"] .soft-save-face::after { opacity: 1; }
+
+.soft-save-icon { position: absolute; z-index: 1; left: 24px; top: 17px; display: grid; width: 20px; height: 20px; color: var(--mark); transition: color calc(.3s / var(--speed)), scale calc(.2s / var(--speed)); }
+.soft-save-icon svg { grid-area: 1 / 1; width: 20px; height: 20px; stroke-width: 2.1; opacity: 0; scale: .5; transition: opacity calc(.2s / var(--speed)), scale calc(.4s / var(--speed)) var(--pop), rotate calc(.55s / var(--speed)) var(--out); }
+.soft-save [data-state="rest"] .soft-save-disk, .soft-save [data-state="busy"] .soft-save-disk, .soft-save [data-state="done"] .soft-save-check, .soft-save [data-state="fail"] .soft-save-again { opacity: 1; scale: 1; }
+.soft-save-check { stroke-width: 2.6; }
+.soft-save-check path { stroke-dasharray: 100 100; stroke-dashoffset: 100; }
+.soft-save [data-state="done"] .soft-save-check path { stroke-dashoffset: 0; transition: stroke-dashoffset calc(.4s / var(--speed)) calc(.12s / var(--speed)) ease-out; }
+.soft-save-again { rotate: 200deg; }
+.soft-save [data-state="fail"] .soft-save-again { rotate: 0deg; }
+.soft-save [data-state="busy"] .soft-save-icon, .soft-save [data-state="done"] .soft-save-icon, .soft-save [data-state="fail"] .soft-save-icon { color: var(--hot); }
+.soft-save [data-state="busy"] .soft-save-icon { scale: .94; }
+.soft-save [data-state="busy"] .soft-save-shutter { animation: soft-save-shutter calc(.62s / var(--speed)) ease-in-out infinite alternate; }
+
+.soft-save-words { position: absolute; z-index: 1; left: 54px; top: 17px; display: grid; justify-items: start; }
+.soft-save-words b { grid-area: 1 / 1; font-weight: 600; font-size: 14.5px; line-height: 20px; letter-spacing: -.012em; white-space: nowrap; opacity: 0; translate: 0 9px; transition: opacity calc(.12s / var(--speed)), translate 0s calc(.12s / var(--speed)); }
+.soft-save-words b.is-said { opacity: 1; translate: 0 0; transition: opacity calc(.3s / var(--speed)) calc(.1s / var(--speed)), translate calc(.45s / var(--speed)) calc(.08s / var(--speed)) var(--out); }
+
+.soft-save-why { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; color: var(--quiet); text-align: center; opacity: 0; translate: 0 -5px; transition: opacity calc(.3s / var(--speed)), translate calc(.45s / var(--speed)) var(--out); }
+.soft-save [data-state="fail"] + .soft-save-why { opacity: 1; translate: 0 0; }
+.soft-save-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@keyframes soft-save-run { to { stroke-dashoffset: -100; } }
+@keyframes soft-save-shutter { to { translate: 3.4px 0; } }
+@keyframes soft-save-shake { 15% { translate: -6px 0; } 35% { translate: 5px 0; } 55% { translate: -3px 0; } 75% { translate: 2px 0; } }
+@media (prefers-reduced-motion: reduce) { .soft-save *, .soft-save *::before, .soft-save *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-save">
+  <button class="soft-save-button" type="button" data-state="rest">
+    <span class="soft-save-face">
+      <span class="soft-save-icon" aria-hidden="true">
+        <svg class="soft-save-disk" viewBox="0 0 24 24"><path d="M5.2 3h10.4L21 8.4v10.4a2.2 2.2 0 0 1-2.2 2.2H5.2A2.2 2.2 0 0 1 3 18.8V5.2A2.2 2.2 0 0 1 5.2 3z"/><path d="M7 21v-7.5h10V21"/><path class="soft-save-shutter" d="M7.5 3v4.7h5.5V3"/></svg>
+        <svg class="soft-save-check" viewBox="0 0 24 24"><path pathLength="100" d="M4 12.8l5.2 5.2L20 6.5"/></svg>
+        <svg class="soft-save-again" viewBox="0 0 24 24"><path d="M3.5 4v5.5H9M4 9.3A8.7 8.7 0 1 1 3.5 14"/></svg>
+      </span>
+      <span class="soft-save-words"><b class="is-said" data-say="rest" data-edit="label">Save changes</b><b data-say="busy" aria-hidden="true">Saving…</b><b data-say="done" aria-hidden="true">Saved</b><b data-say="fail" aria-hidden="true">Try again</b></span>
+    </span>
+    <svg class="soft-save-ring" aria-hidden="true"><rect class="soft-save-full" pathLength="100"/><rect class="soft-save-light" pathLength="100"/></svg>
+  </button>
+  <p class="soft-save-why" aria-hidden="true">That did not go through. Nothing is lost.</p>
+  <output class="soft-save-heard"></output>
+</div>
+
+<script>
+document.querySelectorAll('.soft-save').forEach(root => {
+  const button = root.querySelector('.soft-save-button'), words = [...root.querySelectorAll('[data-say]')], heard = root.querySelector('.soft-save-heard');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const wait = ms => new Promise(done => setTimeout(done, ms / speed()));
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  let row = 0;
+
+  // Without your promise: a short wait, and the third save in a row does not get through.
+  const pretend = async () => { await wait(1700); if (++row === 3) { row = 0; throw new Error('No connection'); } };
+
+  const fit = () => button.style.setProperty('--w', words.find(b => b.classList.contains('is-said')).offsetWidth + 'px');
+  const show = state => {
+    button.dataset.state = state; button.setAttribute('aria-busy', state === 'busy');
+    words.forEach(b => { const on = b.dataset.say === state; b.classList.toggle('is-said', on); b.setAttribute('aria-hidden', !on); });
+    heard.textContent = { busy: 'Saving', done: 'Saved', fail: 'Not saved. Try again.' }[state] || '';
+    fit();
+  };
+
+  button.addEventListener('click', async () => {
+    if (button.dataset.state === 'busy' || button.dataset.state === 'done') return;
+    let promise = null;
+    tell('save', { until: given => { promise = given; } });
+    show('busy');
+    try { await Promise.all([promise || pretend(), wait(700)]); }
+    catch (error) { show('fail'); return tell('failed', { error }); }
+    show('done'); tell('saved');
+    await wait(1700); if (button.dataset.state === 'done') show('rest');
+  });
+  new ResizeObserver(fit).observe(words[0]);
+  fit();
+});
+</script>

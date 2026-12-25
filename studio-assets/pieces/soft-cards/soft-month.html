@@ -1,0 +1,268 @@
+<!--
+{
+  "name": "Soft month",
+  "about": "A month calendar with its events. Today stands up, the chosen day is pressed in and glows, and the list below shows what is planned. The plus adds an event and reads the time from your words.",
+  "motion": "Months slide past in the direction you go, a chosen day sinks and lights up, events drop in one after the other and close the gap when one leaves.",
+  "notes": [
+    "Fill `plans` at the top of the script. Today is data-today on the root: take it away and the real date is used. data-chosen is the day it opens on, data-first the first day of the week, 0 for Sunday.",
+    "It sends `change` with { date } for a chosen day, and `add` or `remove` with { date, title, time } for an event."
+  ],
+  "tags": ["calendar", "month", "events", "date", "schedule", "agenda", "neumorphic", "card"],
+  "size": "t",
+  "frame": [340, 560],
+  "phone": [358, 560],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-date='2026-05-22']", "then": 1200 },
+      { "press": ".soft-month-plus", "then": 700 },
+      { "type": ".soft-month-input", "text": "Picnic at 2", "then": 300 },
+      { "key": "Enter", "on": ".soft-month-input", "then": 1500 },
+      { "press": ".soft-month-event:last-child .soft-month-gone", "then": 1000 },
+      { "press": ".soft-month-next", "then": 1100 },
+      { "press": "[data-date='2026-06-11']", "then": 1200 },
+      { "press": ".soft-month-prev", "then": 1000 },
+      { "press": "[data-date='2026-05-19']", "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.soft-month {
+  --c1: #7c6bff;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-month :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-month :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-month :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-month-card { position: relative; box-sizing: border-box; height: 560px; padding: 24px 24px 0; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-month-round { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 2px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); color: var(--mark); transition: box-shadow calc(.16s / var(--speed)), color calc(.3s / var(--speed)); }
+.soft-month-round::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-month-round > * { position: relative; transition: scale calc(.2s / var(--speed)); }
+.soft-month-round > svg { width: 18px; height: 18px; }
+.soft-month-round:active, .soft-month-round.is-down, .soft-month-round[aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-month-round:active::before, .soft-month-round.is-down::before, .soft-month-round[aria-pressed="true"]::before { opacity: 1; }
+.soft-month-round:active > *, .soft-month-round.is-down > * { scale: .92; }
+.soft-month-round[aria-pressed="true"] { color: var(--c1); }
+.soft-month-top { display: flex; align-items: center; gap: 10px; height: 40px; }
+.soft-month-top h3 { flex: 1; margin: 0 0 0 5px; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
+.soft-month-top h3 span { margin-left: .28em; color: var(--quiet); font-weight: 500; }
+.soft-month-round > svg { width: 17px; height: 17px; stroke-width: 2.3; }
+
+/* The month */
+.soft-month-week { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 16px; color: var(--quiet); font-size: 10.5px; line-height: 14px; text-align: center; }
+.soft-month-pane { position: relative; height: 218px; margin-top: 5px; }
+.soft-month-days { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: calc(100% / var(--rows)); }
+.soft-month-day { position: relative; text-align: center; border-radius: 19px; }
+.soft-month-day::before, .soft-month-day::after { content: ""; position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px; border-radius: 50%; transition: opacity calc(.3s / var(--speed)), scale calc(.45s / var(--speed)) var(--out); }
+.soft-month-day::before { background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); opacity: 0; }
+.soft-month-day::after { background: radial-gradient(circle, color-mix(in srgb, var(--c1) 30%, transparent), color-mix(in srgb, var(--c1) 8%, transparent) 62%, transparent 76%), var(--base); box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 5px var(--dark); opacity: 0; scale: .8; }
+.soft-month-day.is-today::before { opacity: 1; }
+.soft-month-day[aria-pressed="true"]::before { opacity: 0; }
+.soft-month-day[aria-pressed="true"]::after { opacity: 1; scale: 1; }
+.soft-month-day b { position: relative; z-index: 1; display: block; font-weight: 500; font-size: 13.5px; line-height: 17px; font-variant-numeric: tabular-nums; transition: color calc(.3s / var(--speed)), translate calc(.3s / var(--speed)) var(--out); }
+.soft-month-day.is-today b, .soft-month-day[aria-pressed="true"] b { font-weight: 600; }
+.soft-month-day[aria-pressed="true"] b { color: var(--c1); }
+.soft-month-day.has-dots b { translate: 0 -2px; }
+.soft-month-day i { position: absolute; z-index: 1; left: 0; right: 0; top: calc(50% + 8px); display: flex; justify-content: center; gap: 2.5px; }
+.soft-month-day u { width: 4px; height: 4px; border-radius: 50%; background: var(--c1); animation: soft-month-pop calc(.4s / var(--speed)) var(--pop) backwards; }
+@keyframes soft-month-pop { from { scale: 0; } }
+
+/* The day below, and the field that takes its place */
+.soft-month-add { position: relative; display: flex; align-items: center; gap: 12px; height: 40px; margin-top: 12px; }
+.soft-month-add h4 { flex: 1; margin: 0 0 0 5px; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; transition: opacity calc(.2s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }
+.soft-month-field { position: absolute; left: 0; right: 52px; top: 0; height: 40px; border-radius: 14px; box-shadow: var(--well); opacity: 0; translate: 16px 0; visibility: hidden; transition: opacity calc(.2s / var(--speed)), translate calc(.45s / var(--speed)) var(--out), visibility 0s calc(.2s / var(--speed)); }
+.soft-month-field::after { content: ""; position: absolute; inset: -1.3px; border: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); border-radius: 15.3px; pointer-events: none; }
+.soft-month-field.is-wrong { animation: soft-month-shake calc(.4s / var(--speed)) ease-in-out; }
+.soft-month-field.is-wrong::after { border-color: #e4574e; }
+/* 16px, so that a phone does not zoom in, drawn at 13. */
+.soft-month-field .soft-month-input { position: absolute; left: 0; top: 0; box-sizing: border-box; width: 123.1%; height: 49.2px; margin: 0; border: 0; padding: 0 17px; background: none; color: var(--ink); caret-color: var(--c1); font: 500 16px/20px "Inter", system-ui, sans-serif; font-feature-settings: "cv11"; outline: none; scale: .8125; transform-origin: 0 0; appearance: none; }
+.soft-month-field .soft-month-input::placeholder { color: var(--quiet); opacity: 1; }
+.soft-month-field .soft-month-input:focus-visible { outline: none; }
+.soft-month .is-adding h4 { opacity: 0; translate: -16px 0; }
+.soft-month .is-adding .soft-month-field { opacity: 1; translate: 0 0; visibility: visible; transition-delay: 0s; }
+.soft-month-plus svg { transition: rotate calc(.45s / var(--speed)) var(--out), scale calc(.2s / var(--speed)); }
+.soft-month .is-adding .soft-month-plus svg { rotate: 45deg; }
+.soft-month-plus { color: var(--c1); }
+@keyframes soft-month-shake { 20% { translate: -5px 0; } 45% { translate: 4px 0; } 70% { translate: -3px 0; } }
+
+/* What is planned */
+.soft-month-list { box-sizing: border-box; height: 160px; margin: 8px -4px 0; padding: 4px 4px 0; overflow-y: auto; list-style: none; scrollbar-width: none; }
+.soft-month-list.is-long { -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+.soft-month-event { position: relative; display: flex; align-items: center; height: 44px; margin-bottom: 8px; padding-left: 18px; border-radius: 16px; box-shadow: var(--well); overflow: hidden; }
+.soft-month .is-long .soft-month-event { height: 40px; margin-bottom: 6px; }
+.soft-month-event.is-new { animation: soft-month-drop calc(.45s / var(--speed)) calc(var(--i) * .06s / var(--speed)) var(--out) backwards; }
+.soft-month-event::before { content: ""; flex: none; width: 7px; height: 7px; margin-right: 12px; border-radius: 50%; background: var(--c1); box-shadow: 0 0 6px color-mix(in srgb, var(--c1) 60%, transparent); }
+.soft-month-event b { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; white-space: nowrap; text-overflow: ellipsis; }
+.soft-month-event span { margin-left: 8px; color: var(--quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.soft-month-event .soft-month-gone { display: grid; place-items: center; width: 42px; height: 44px; border-radius: 16px; color: var(--mark); transition: color calc(.2s / var(--speed)); }
+.soft-month-event .soft-month-gone:hover { color: var(--ink); }
+.soft-month-event .soft-month-gone:focus-visible { outline-offset: -4px; }
+.soft-month-gone svg { width: 13px; height: 13px; stroke-width: 2.6; }
+.soft-month-none { margin: 40px 0 0; color: var(--quiet); text-align: center; animation: soft-month-drop calc(.45s / var(--speed)) var(--out); }
+@keyframes soft-month-drop { from { opacity: 0; translate: 0 -8px; } }
+.soft-month-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .soft-month *, .soft-month *::before, .soft-month *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-month" data-today="2026-05-14" data-chosen="2026-05-19" data-first="1">
+  <section class="soft-month-card" aria-label="Calendar">
+    <div class="soft-month-top"><h3></h3>
+      <button class="soft-month-round soft-month-prev" type="button" aria-label="Month before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+      <button class="soft-month-round soft-month-next" type="button" aria-label="Month after"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg></button>
+    </div>
+    <div class="soft-month-week" aria-hidden="true"></div>
+    <div class="soft-month-pane"></div>
+    <form class="soft-month-add"><h4></h4>
+      <div class="soft-month-field"><input class="soft-month-input" maxlength="32" placeholder="Lunch at 1" aria-label="New event, with a time if you like" autocomplete="off" enterkeyhint="done"></div>
+      <button class="soft-month-round soft-month-plus" type="button" aria-expanded="false" aria-label="Add an event"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    </form>
+    <ul class="soft-month-list"></ul>
+    <output class="soft-month-heard"></output>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.soft-month').forEach(root => {
+  // Your events: the date, then the minute of the day (−1 for all day) and what it is.
+  const plans = {
+    '2026-05-05': [[570, 'Dentist']],
+    '2026-05-08': [[1140, 'Dinner at the harbor']],
+    '2026-05-14': [[570, 'Plan the week'], [780, 'Site visit, Hill Street'], [1110, 'Swim']],
+    '2026-05-19': [[600, 'Call with the bank'], [750, 'Lunch on the pier'], [990, 'Haircut']],
+    '2026-05-22': [[-1, 'Cabin weekend']], '2026-05-23': [[-1, 'Cabin weekend']], '2026-05-24': [[-1, 'Cabin weekend']],
+    '2026-05-28': [[1080, 'Choir']],
+    '2026-06-03': [[660, 'Car service']],
+    '2026-06-11': [[840, 'Paint the hallway'], [1170, 'Film night']],
+    '2026-06-20': [[-1, 'Summer party']],
+    '2026-06-25': [[1080, 'Choir']]
+  };
+  const $ = name => root.querySelector('.soft-month-' + name);
+  const card = $('card'), pane = $('pane'), list = $('list'), form = $('add'), input = $('input'), field = $('field'), plus = $('plus'), title = root.querySelector('h3'), head = root.querySelector('h4');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  const slide = (el, frames, ms) => calm.matches ? { finished: Promise.resolve() } : el.animate(frames, { duration: ms / speed(), easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' });
+  const hear = text => { $('heard').textContent = text; setTimeout(() => { $('heard').textContent = ''; }, 900); };
+
+  // Days are counted in UTC, so that no clock change can move one.
+  const first = +root.dataset.first || 0, local = new Date();
+  const key = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+  const words = (date, how) => new Date(date + 'T00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', ...how });
+  const today = root.dataset.today || key(local.getFullYear(), local.getMonth(), local.getDate());
+  const clock = at => at < 0 ? 'All day' : (Math.floor(at / 60) % 12 || 12) + (at % 60 ? ':' + String(at % 60).padStart(2, '0') : '') + (at < 720 ? ' am' : ' pm');
+  let chosen = root.dataset.chosen || today, [year, month] = chosen.split('-').map(Number), page; month--;
+
+  $('week').innerHTML = Array.from({ length: 7 }, (_, i) => `<span>${words(key(2026, 1, 1 + first + i), { weekday: 'short' }).slice(0, 2)}</span>`).join('');
+
+  const dress = day => {
+    const date = day.dataset.date, count = (plans[date] || []).length, on = date === chosen;
+    day.setAttribute('aria-pressed', on); day.tabIndex = on ? 0 : -1;
+    day.classList.toggle('has-dots', count > 0);
+    const dots = day.lastChild; while (dots.children.length > Math.min(3, count)) dots.lastChild.remove(); while (dots.children.length < Math.min(3, count)) dots.append(document.createElement('u'));
+    day.setAttribute('aria-label', words(date, { weekday: 'long', month: 'long', day: 'numeric' }) + (date === today ? ', today' : '') + (count ? `, ${count} event${count > 1 ? 's' : ''}` : ''));
+  };
+  const dressAll = () => { const days = [...page.children]; days.forEach(dress); if (!days.some(day => day.tabIndex === 0)) days[0].tabIndex = 0; };
+
+  function show(way) {
+    const old = page, lead = (new Date(Date.UTC(year, month, 1)).getUTCDay() - first + 7) % 7, length = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    page = document.createElement('div'); page.className = 'soft-month-days'; page.setAttribute('role', 'group');
+    page.style.setProperty('--rows', Math.ceil((lead + length) / 7));
+    page.innerHTML = Array.from({ length }, (_, i) => `<button class="soft-month-day" type="button" data-date="${key(year, month, i + 1)}"${i ? '' : ` style="grid-column:${lead + 1}"`}><b>${i + 1}</b><i></i></button>`).join('');
+    const now = page.querySelector(`[data-date="${today}"]`); if (now) now.classList.add('is-today');
+    const name = words(key(year, month, 1), { month: 'long' }); page.setAttribute('aria-label', `${name} ${year}`);
+    title.innerHTML = `${name}<span>${year}</span>`;
+    dressAll(); pane.append(page);
+    if (!way) return;
+    old.inert = true; old.setAttribute('aria-hidden', 'true');
+    slide(title, [{ opacity: 0, translate: `${way * 14}px 0` }, { opacity: 1, translate: '0 0' }], 450);
+    slide(page, [{ opacity: 0, translate: `${way * 46}px 0` }, { opacity: 1, translate: '0 0' }], 520);
+    slide(old, [{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: `${way * -46}px 0` }], 380).finished.then(() => old.remove(), () => old.remove());
+  }
+  const turn = way => { const to = new Date(Date.UTC(year, month + way, 1)); year = to.getUTCFullYear(); month = to.getUTCMonth(); show(way); hear(page.getAttribute('aria-label')); };
+
+  function fill(only) {
+    head.textContent = words(chosen, { weekday: 'long', month: 'long', day: 'numeric' });
+    const items = plans[chosen] || []; list.classList.toggle('is-long', items.length > 3);
+    list.replaceChildren(...items.map((item, i) => {
+      const line = document.createElement('li'); line.className = 'soft-month-event'; line.style.setProperty('--i', only ? 0 : i);
+      if (!only || only === item) line.classList.add('is-new');
+      line.innerHTML = '<b></b><span></span><button class="soft-month-gone" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>';
+      const [name, time, gone] = line.children; name.textContent = item[1]; time.textContent = clock(item[0]); gone.setAttribute('aria-label', 'Remove ' + item[1]);
+      gone.addEventListener('click', async () => {
+        if (line.inert) return; line.inert = true;
+        const date = chosen; plans[date] = plans[date].filter(other => other !== item); dressAll(); tell('remove', { date, title: item[1], time: item[0] });
+        try { await slide(line, [{ height: line.offsetHeight + 'px', marginBottom: '8px', opacity: 1 }, { height: 0, marginBottom: 0, opacity: 0 }], 380).finished; } catch {}
+        if (date === chosen) { line.remove(); if (!plans[date].length) fill(); }
+      });
+      return line;
+    }));
+    if (!items.length) { const none = document.createElement('li'); none.className = 'soft-month-none'; none.textContent = 'Nothing planned. A free day.'; list.append(none); }
+    if (only) { const line = list.children[items.indexOf(only)]; list.scrollTop = line.offsetTop - list.offsetTop - 60; }
+  }
+  function choose(date, focus) {
+    const [y, m] = date.split('-').map(Number), way = Math.sign((y - year) * 12 + m - 1 - month), same = date === chosen;
+    chosen = date; if (way) { year = y; month = m - 1; show(way); } else dressAll();
+    if (!same) { fill(); tell('change', { date }); }
+    if (focus) page.querySelector('[tabindex="0"]').focus();
+  }
+  pane.addEventListener('click', event => { const day = event.target.closest('button'); if (day) choose(day.dataset.date); });
+  pane.addEventListener('keydown', event => {
+    const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key], day = event.target.closest('button'); if (!by || !day) return;
+    event.preventDefault(); const [y, m, d] = day.dataset.date.split('-').map(Number); choose(key(y, m - 1, d + by), true);
+  });
+  $('prev').addEventListener('click', () => turn(-1)); $('next').addEventListener('click', () => turn(1));
+
+  // “Lunch at 1” becomes Lunch, 1 pm.
+  const read = text => {
+    let at = -1;
+    text = text.replace(/\s*(?:\bat )?\b(\d{1,2})(?::(\d\d))?\s*(am|pm)\b|\s*\bat (\d{1,2})(?::(\d\d))?\b/i, (all, h, m, half, h2, m2) => {
+      h = +(h || h2); m = +(m || m2 || 0); if (h > 23 || m > 59) return all;
+      if (h < 13) { h %= 12; if (half ? /pm/i.test(half) : h < 8) h += 12; }
+      at = h * 60 + m; return '';
+    });
+    return [at, text.trim()];
+  };
+  const open = on => { form.classList.toggle('is-adding', on); plus.setAttribute('aria-expanded', on); plus.setAttribute('aria-label', on ? 'Close' : 'Add an event'); input.value = ''; field.classList.remove('is-wrong'); if (on) setTimeout(() => input.focus({ preventScroll: true }), 30); };
+  plus.addEventListener('click', () => { const on = !form.classList.contains('is-adding'); open(on); });
+  input.addEventListener('keydown', event => { if (event.key === 'Escape') { open(false); plus.focus(); } if (event.key === 'Enter') { event.preventDefault(); add(); } });
+  input.addEventListener('input', () => field.classList.remove('is-wrong'));
+  form.addEventListener('submit', event => { event.preventDefault(); add(); });
+  function add() {
+    const item = read(input.value);
+    if (!item[1]) { field.classList.remove('is-wrong'); void field.offsetWidth; field.classList.add('is-wrong'); return hear('Write what it is'); }
+    plans[chosen] = [...(plans[chosen] || []), item].sort((a, b) => a[0] - b[0]);
+    open(false); plus.focus({ preventScroll: true }); dressAll(); fill(item); hear(`${item[1]} added, ${clock(item[0])}`); tell('add', { date: chosen, title: item[1], time: item[0] });
+  }
+  show(0); fill();
+});
+</script>

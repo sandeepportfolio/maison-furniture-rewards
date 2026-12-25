@@ -1,0 +1,315 @@
+<!--
+{
+  "name": "Soft onboarding",
+  "about": "Three permissions, one at a time, and a last page that shows what was allowed. Press the arrow or drag the card sideways. The switch above turns the page from day to night.",
+  "motion": "The bell swings, the pin drops and bounces, the camera flashes. Steps slide under the edge of the card, a ring draws itself when all is done, and night spreads from the switch in a circle.",
+  "notes": [
+    "Ask for the real permission in `ask` at the top of the script. It gets the name of the step and returns true, false or a promise of one.",
+    "It sends `allow` with { step, on } for every switch, and `done` with the list of what was allowed when the last arrow is pressed.",
+    "The theme switch sends `ground` with { color }. Listen for it and give the page behind the same color, so that card and page stay one surface."
+  ],
+  "tags": ["onboarding", "permissions", "notifications", "welcome", "steps", "carousel", "neumorphic", "dark mode", "mobile"],
+  "size": "t",
+  "frame": [340, 620],
+  "phone": [358, 620],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "First title", "type": "text", "value": "Stay in the loop", "max": 22 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-step='notifications']", "then": 1500 },
+      { "press": ".soft-onboarding-next", "then": 1000 },
+      { "press": "[data-step='location']", "then": 1500 },
+      { "press": ".soft-onboarding-next", "then": 900 },
+      { "press": ".soft-onboarding-theme", "then": 1300 },
+      { "press": "[data-step='camera']", "then": 1400 },
+      { "press": ".soft-onboarding-next", "then": 3000 },
+      { "press": ".soft-onboarding-theme", "then": 1300 },
+      { "press": ".soft-onboarding-next", "then": 1300 }
+    ]
+  }
+}
+-->
+<style>
+.soft-onboarding {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 340px;
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+/* One surface, lit from the top left. Every color but the accent is that surface, a little lighter or darker. */
+.soft-onboarding-face {
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  position: relative;
+  padding-top: 42px;
+  color: var(--ink);
+}
+.soft-onboarding-face.is-turned { --base: oklab(from var(--surface) calc(.96 - .764 * var(--day)) calc(a * .4 + .0014 * var(--day)) calc(b * .4 + .007 - .0143 * var(--day))); }
+.soft-onboarding-old { position: absolute; z-index: -1; inset: 0; }
+.soft-onboarding-old * { transition: none !important; animation-delay: -30s !important; }
+.soft-onboarding button { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.soft-onboarding button:focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-onboarding svg { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Day and night */
+.soft-onboarding-face .soft-onboarding-theme { position: absolute; z-index: 1; right: 5px; top: 0; width: 68px; height: 32px; border-radius: 16px; background: var(--base); box-shadow: var(--well); }
+.soft-onboarding-theme::before { content: ""; position: absolute; inset: -6px; }
+.soft-onboarding-theme i { position: absolute; left: 2px; top: 2.5px; width: 27px; height: 27px; border-radius: 50%; background: linear-gradient(145deg, var(--lite), var(--base) 85%); box-shadow: -2px -2px 4px var(--lite), 3px 3px 6px var(--dark); color: var(--c1); transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-onboarding-theme svg { position: absolute; left: 5.5px; top: 5.5px; width: 16px; height: 16px; stroke-width: 1.05; transition: rotate calc(.5s / var(--speed)) var(--out), scale calc(.5s / var(--speed)) var(--out), opacity calc(.2s / var(--speed)); }
+.soft-onboarding-theme svg + svg { rotate: -90deg; scale: .4; opacity: 0; }
+.soft-onboarding-theme[aria-checked="true"] i { translate: 37px 0; }
+.soft-onboarding-theme[aria-checked="true"] svg { rotate: 90deg; scale: .4; opacity: 0; }
+.soft-onboarding-theme[aria-checked="true"] svg + svg { rotate: 0deg; scale: 1; opacity: 1; }
+
+/* The card */
+.soft-onboarding-card { position: relative; height: 578px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-onboarding-label { position: absolute; left: 24px; top: 25.5px; height: 14px; margin: 0; overflow: hidden; color: var(--quiet); font-weight: 600; font-size: 10.6px; line-height: 14px; letter-spacing: .02em; text-transform: uppercase; }
+.soft-onboarding-label span { display: block; translate: 0 calc(var(--at, 0) * -14px); transition: translate calc(.55s / var(--speed)) var(--out); }
+.soft-onboarding-card .soft-onboarding-skip { position: absolute; right: 27px; top: 15px; padding: 8px 10px; border-radius: 10px; color: var(--quiet); font-size: 11px; transition: opacity calc(.25s / var(--speed)); }
+.soft-onboarding-skip::before { content: ""; position: absolute; inset: -6px; }
+.soft-onboarding-view { position: absolute; inset: 0; overflow: hidden; border-radius: 46px; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.soft-onboarding-view:active { cursor: grabbing; }
+.soft-onboarding-track { display: flex; height: 100%; translate: calc(var(--at, 0) * -100cqw + var(--drag, 0px)) 0; transition: translate calc(.62s / var(--speed)) cubic-bezier(.3, .86, .2, 1); }
+.soft-onboarding-track.is-held { transition: none; }
+.soft-onboarding-step { flex: 0 0 100cqw; position: relative; text-align: center; }
+
+/* The dial: a disc standing in a groove */
+.soft-onboarding-dial { position: absolute; left: 50%; top: 86.6px; width: 170px; height: 170px; margin-left: -85px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 3px 3px 7px var(--dark), -3px -3px 9px var(--lite), 5px 6px 12px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
+.soft-onboarding-disc { position: absolute; inset: 12.5px; display: grid; place-items: center; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 6px 1px var(--lite), 8px 9px 13px 1px var(--dark), 2px 3px 6px var(--deep); color: var(--mark); transition: color calc(.35s / var(--speed)); }
+.soft-onboarding-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
+.soft-onboarding-disc > svg { width: 45px; height: 45px; stroke-width: 2.28; }
+.soft-onboarding .is-on .soft-onboarding-disc { color: var(--c1); }
+.soft-onboarding .is-on .soft-onboarding-disc::before { opacity: 1; }
+.soft-onboarding h3 { position: absolute; left: 0; right: 0; top: 279px; margin: 0; font-weight: 600; font-size: 21.6px; line-height: 28px; letter-spacing: -.03em; }
+.soft-onboarding-step p { position: absolute; left: 80px; right: 80px; top: 314px; margin: 0; color: var(--quiet); }
+.soft-onboarding-step:last-child p { left: 20px; right: 20px; }
+
+/* The switch in its trough */
+.soft-onboarding-step .soft-onboarding-row { position: absolute; left: 27px; right: 27px; top: 367px; height: 56px; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); color: var(--mark); text-align: left; }
+.soft-onboarding-row svg { position: absolute; left: 18px; top: 20px; width: 16px; height: 16px; stroke-width: 2.6; transition: color calc(.3s / var(--speed)); }
+.soft-onboarding-row b { position: absolute; left: 47.5px; top: 12px; color: var(--ink); font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
+.soft-onboarding-row span { position: absolute; left: 47.5px; top: 30px; color: var(--quiet); font-size: 10px; line-height: 14px; transition: color calc(.3s / var(--speed)), opacity calc(.3s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }
+.soft-onboarding-row span + span { color: var(--c1); opacity: 0; translate: 0 5px; }
+.soft-onboarding-row i { position: absolute; right: 15px; top: 13.5px; width: 53px; height: 29px; border-radius: 15px; box-shadow: var(--well); }
+.soft-onboarding-row i::before { content: ""; position: absolute; inset: 0; border-radius: 15px; background: linear-gradient(100deg, var(--c1) 20%, color-mix(in oklab, var(--c1), #fff 22%)); box-shadow: inset 1px 2px 4px color-mix(in oklab, var(--c1), #000 22%); opacity: 0; transition: opacity calc(.3s / var(--speed)); }
+.soft-onboarding-row i::after { content: ""; position: absolute; left: 1.5px; top: 1.5px; width: 25px; height: 25px; border-radius: 13px; background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); transition: translate calc(.45s / var(--speed)) cubic-bezier(.3, 1.35, .5, 1), box-shadow calc(.3s / var(--speed)), width calc(.2s / var(--speed)); }
+.soft-onboarding-row:active i::after { width: 29px; }
+.soft-onboarding-row[aria-checked="true"] svg { color: var(--c1); }
+.soft-onboarding-row[aria-checked="true"] span { opacity: 0; translate: 0 -5px; }
+.soft-onboarding-row[aria-checked="true"] span + span { opacity: 1; translate: 0 0; }
+.soft-onboarding-row[aria-checked="true"] i::before { opacity: 1; }
+.soft-onboarding-row[aria-checked="true"] i::after { translate: 25px 0; box-shadow: -2px 1px 6px color-mix(in oklab, var(--c1), #000 25%); }
+.soft-onboarding-row[aria-checked="true"]:active i::after { translate: 21px 0; }
+
+/* What each picture does when it is allowed */
+.soft-onboarding-badge { position: absolute; left: 88px; top: 36px; width: 20px; height: 20px; border-radius: 50%; background: var(--c1); box-shadow: 0 3px 7px color-mix(in srgb, var(--c1) 45%, transparent); color: #fff; font-weight: 600; font-size: 10.5px; line-height: 20px; scale: 0; }
+.soft-onboarding .is-on .soft-onboarding-badge { scale: 1; animation: soft-onboarding-pop calc(.5s / var(--speed)) calc(.42s / var(--speed)) cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.soft-onboarding-ripple { position: absolute; left: 50%; top: 107px; width: 96px; height: 28px; margin: -14px 0 0 -48px; border: 1.5px solid var(--c1); border-radius: 50%; opacity: 0; }
+.soft-onboarding .is-on .soft-onboarding-bell { transform-origin: 50% 8%; animation: soft-onboarding-swing calc(1.1s / var(--speed)) ease-in-out; }
+.soft-onboarding .is-on .soft-onboarding-pin { animation: soft-onboarding-drop calc(.72s / var(--speed)) cubic-bezier(.5, 0, .6, 1); }
+.soft-onboarding .is-on .soft-onboarding-ripple { animation: soft-onboarding-ring calc(1s / var(--speed)) calc(.26s / var(--speed)) ease-out 2 backwards; }
+.soft-onboarding .is-on .soft-onboarding-ripple + .soft-onboarding-ripple { animation-delay: calc(.46s / var(--speed)); }
+.soft-onboarding-flash { position: absolute; inset: 0; border-radius: 50%; background: #fff; opacity: 0; }
+.soft-onboarding .is-on .soft-onboarding-flash { animation: soft-onboarding-flash calc(.6s / var(--speed)) ease-out; }
+.soft-onboarding-disc .soft-onboarding-check { stroke-width: 2.6; }
+.soft-onboarding-camera circle { transform-origin: 15px 17.4px; fill: transparent; transition: fill calc(.4s / var(--speed)); }
+.soft-onboarding .is-on .soft-onboarding-camera { animation: soft-onboarding-click calc(.5s / var(--speed)) ease-out; }
+.soft-onboarding .is-on .soft-onboarding-camera circle { fill: color-mix(in srgb, var(--c1) 22%, transparent); animation: soft-onboarding-lens calc(.75s / var(--speed)) ease-out; }
+
+/* All done */
+.soft-onboarding-round { position: absolute; inset: 0; width: 170px; height: 170px; rotate: -90deg; color: var(--c1); filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c1) 38%, transparent)); }
+.soft-onboarding-round stop { stop-color: var(--c1); }
+.soft-onboarding-round stop + stop { stop-color: color-mix(in oklab, var(--c1), var(--base) 34%); }
+.soft-onboarding-round circle { stroke: url(#soft-onboarding-fade); stroke-width: 4.6; stroke-dasharray: 100 100; stroke-dashoffset: 100; opacity: 0; }
+.soft-onboarding-disc .soft-onboarding-check { color: var(--c1); }
+.soft-onboarding-check path { stroke-dasharray: 100 100; stroke-dashoffset: 100; opacity: 0; }
+.soft-onboarding .is-now .soft-onboarding-round circle { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset calc(.95s / var(--speed)) calc(.3s / var(--speed)) cubic-bezier(.5, 0, .2, 1), opacity 1ms calc(.3s / var(--speed)); }
+.soft-onboarding .is-now .soft-onboarding-check path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset calc(.4s / var(--speed)) calc(.75s / var(--speed)) ease-out, opacity 1ms calc(.75s / var(--speed)); }
+.soft-onboarding-got { position: absolute; left: 0; right: 0; top: 356.6px; display: flex; justify-content: center; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.soft-onboarding-got li { position: relative; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 21px; background: var(--dome); box-shadow: -6px -6px 9px var(--lite), 6px 7px 14px var(--dark); color: var(--mark); scale: .5; opacity: 0; }
+.soft-onboarding-got svg { width: 16.5px; height: 16.5px; stroke-width: 2.6; }
+.soft-onboarding-got li::after { content: ""; position: absolute; right: -1.5px; top: -4px; width: 20px; height: 20px; border-radius: 50%; background: var(--c1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.4 10.3l2.5 2.4 4.7-5'/%3E%3C/svg%3E"); box-shadow: 0 3px 7px color-mix(in srgb, var(--c1) 40%, transparent); scale: 0; }
+.soft-onboarding-got .is-on { color: var(--c1); }
+.soft-onboarding .is-now .soft-onboarding-got li { scale: 1; opacity: 1; transition: scale calc(.5s / var(--speed)) calc((.95s + var(--i) * .13s) / var(--speed)) cubic-bezier(.3, 1.5, .5, 1), opacity calc(.2s / var(--speed)) calc((.95s + var(--i) * .13s) / var(--speed)); }
+.soft-onboarding .is-now .soft-onboarding-got .is-on::after { scale: 1; transition: scale calc(.4s / var(--speed)) calc((1.12s + var(--i) * .13s) / var(--speed)) cubic-bezier(.3, 1.7, .5, 1); }
+
+/* Where you are, and on to the next */
+.soft-onboarding-dots { position: absolute; left: 50%; top: 459px; display: flex; gap: 7px; translate: -50% 0; transition: opacity calc(.3s / var(--speed)); }
+.soft-onboarding-dots i { width: 6.5px; height: 6.5px; border-radius: 4px; background: oklab(from var(--base) calc(l + .1 - .19 * var(--day)) a b); transition: width calc(.5s / var(--speed)) var(--out), background-color calc(.35s / var(--speed)); }
+.soft-onboarding-dots .is-now { width: 22px; background: var(--c1); }
+.soft-onboarding-card .soft-onboarding-next { position: absolute; left: 50%; top: 486px; width: 54.5px; height: 54.5px; margin-left: -27.25px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 2px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); color: var(--c1); transition: box-shadow calc(.16s / var(--speed)); }
+.soft-onboarding-next::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-onboarding-next svg { position: absolute; left: 19.25px; top: 19.25px; width: 16px; height: 16px; stroke-width: 1.5; transition: scale calc(.2s / var(--speed)); }
+.soft-onboarding-next:active, .soft-onboarding-next.is-down { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-onboarding-next:active::before, .soft-onboarding-next.is-down::before { opacity: 1; }
+.soft-onboarding-next:active svg, .soft-onboarding-next.is-down svg { scale: .92; }
+.soft-onboarding .is-done .soft-onboarding-dots { opacity: 0; }
+.soft-onboarding .is-done .soft-onboarding-skip { opacity: 0; visibility: hidden; }
+.soft-onboarding-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@keyframes soft-onboarding-swing { 12% { rotate: 15deg; } 30% { rotate: -13deg; } 48% { rotate: 10deg; } 66% { rotate: -6deg; } 84% { rotate: 3deg; } }
+@keyframes soft-onboarding-pop { from { scale: 0; } }
+@keyframes soft-onboarding-drop { 0% { translate: 0 0; animation-timing-function: ease-out; } 20% { translate: 0 -26px; animation-timing-function: ease-in; } 42% { translate: 0 4px; scale: 1.08 .9; animation-timing-function: ease-out; } 64% { translate: 0 -9px; scale: 1; animation-timing-function: ease-in; } 84% { translate: 0 1px; } }
+@keyframes soft-onboarding-ring { from { scale: .15; opacity: .9; } to { scale: 1.08; opacity: 0; } }
+@keyframes soft-onboarding-flash { 0% { opacity: 0; } 14% { opacity: .95; } }
+@keyframes soft-onboarding-click { 22% { scale: .88; } 60% { scale: 1.05; } }
+@keyframes soft-onboarding-lens { 25% { scale: .35; } 60% { scale: 1.12; } }
+@media (prefers-reduced-motion: reduce) { .soft-onboarding *, .soft-onboarding *::before, .soft-onboarding *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-onboarding">
+  <div class="soft-onboarding-face">
+    <button class="soft-onboarding-theme" type="button" role="switch" aria-checked="false" aria-label="Night"><i>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><path d="M8 2.4v1.3M8 12.3v1.3M2.4 8h1.3M12.3 8h1.3M4.04 4.04l.92.92M11.04 11.04l.92.92M4.04 11.96l.92-.92M11.04 4.96l.92-.92"/></svg>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.4a5 5 0 1 0 6.2 6.2 4.6 4.6 0 0 1-6.2-6.2z"/></svg>
+    </i></button>
+    <section class="soft-onboarding-card" aria-label="Set up">
+      <div class="soft-onboarding-view"><div class="soft-onboarding-track">
+        <article class="soft-onboarding-step is-now">
+          <div class="soft-onboarding-dial"><div class="soft-onboarding-disc"><svg class="soft-onboarding-bell" viewBox="0 0 30 30" aria-hidden="true"><path d="M6.06 22.1v-8.53a8.94 8.94 0 0 1 17.88 0v8.55l2.47 2.1H3.59zM11.9 27.9h6.2"/></svg><b class="soft-onboarding-badge" aria-hidden="true">3</b></div></div>
+          <h3 data-edit="title">Stay in the loop</h3>
+          <p>Allow notifications so nothing important slips by.</p>
+          <button class="soft-onboarding-row" type="button" role="switch" aria-checked="false" data-step="notifications"><b>Notifications</b><span>Not allowed</span><span aria-hidden="true">Allowed</span><i></i></button>
+        </article>
+        <article class="soft-onboarding-step">
+          <div class="soft-onboarding-dial"><div class="soft-onboarding-disc"><i class="soft-onboarding-ripple"></i><i class="soft-onboarding-ripple"></i><svg class="soft-onboarding-pin" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 27.5C10.6 23.4 5.1 17 5.1 10.5a9.9 9.9 0 0 1 19.8 0c0 6.5-5.5 12.9-9.9 17z"/><circle cx="15" cy="10.6" r="3.5"/></svg></div></div>
+          <h3>Find what’s near</h3>
+          <p>Allow location to discover places around you.</p>
+          <button class="soft-onboarding-row" type="button" role="switch" aria-checked="false" data-step="location"><b>Location</b><span>Not allowed</span><span aria-hidden="true">Allowed</span><i></i></button>
+        </article>
+        <article class="soft-onboarding-step">
+          <div class="soft-onboarding-dial"><div class="soft-onboarding-disc"><svg class="soft-onboarding-camera" viewBox="0 0 30 30" aria-hidden="true"><path d="M9.9 7.4l2-3.7h6.2l2 3.7"/><rect x="1.3" y="7.5" width="27.4" height="19.8" rx="4.6"/><circle cx="15" cy="17.4" r="5.3"/></svg><i class="soft-onboarding-flash"></i></div></div>
+          <h3>Capture the moment</h3>
+          <p>Allow camera to scan, snap and share in a tap.</p>
+          <button class="soft-onboarding-row" type="button" role="switch" aria-checked="false" data-step="camera"><b>Camera</b><span>Not allowed</span><span aria-hidden="true">Allowed</span><i></i></button>
+        </article>
+        <article class="soft-onboarding-step">
+          <div class="soft-onboarding-dial"><div class="soft-onboarding-disc"><svg class="soft-onboarding-check" viewBox="0 0 30 30" aria-hidden="true"><path pathLength="100" d="M3.4 15.7l7.7 8.1L26.6 7.5"/></svg></div><svg class="soft-onboarding-round" viewBox="0 0 170 170" aria-hidden="true"><linearGradient id="soft-onboarding-fade" gradientUnits="userSpaceOnUse" x1="130" y1="60" x2="30" y2="150"><stop/><stop offset="1"/></linearGradient><circle pathLength="100" cx="85" cy="85" r="79"/></svg></div>
+          <h3>You’re all set</h3>
+          <p>Everything’s ready. Enjoy the calm.</p>
+          <ul class="soft-onboarding-got" aria-label="Allowed"></ul>
+        </article>
+      </div></div>
+      <p class="soft-onboarding-label" aria-hidden="true"></p>
+      <button class="soft-onboarding-skip" type="button">Skip</button>
+      <div class="soft-onboarding-dots" aria-hidden="true"></div>
+      <button class="soft-onboarding-next" type="button" aria-label="Next"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 8h10.6M8.8 3.3L13.4 8l-4.6 4.7"/></svg></button>
+      <output class="soft-onboarding-heard"></output>
+    </section>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.soft-onboarding').forEach(root => {
+  // Ask for the real permission here, for example: step === 'notifications' ? await Notification.requestPermission() === 'granted' : true
+  const ask = async step => true;
+
+  const $ = name => root.querySelector('.soft-onboarding-' + name);
+  const face = $('face'), card = $('card'), track = $('track'), view = $('view'), next = $('next'), theme = $('theme'), dots = $('dots');
+  const steps = [...track.children], last = steps.length - 1, rows = [...root.querySelectorAll('.soft-onboarding-row')];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
+  let at = 0;
+
+  // The small copies of each picture are taken from the large ones.
+  rows.forEach((row, i) => {
+    const art = steps[i].querySelector('.soft-onboarding-disc > svg').cloneNode(true); art.removeAttribute('class');
+    row.prepend(art);
+    const got = document.createElement('li'); got.style.setProperty('--i', i); got.setAttribute('aria-label', row.querySelector('b').textContent); got.append(art.cloneNode(true)); $('got').append(got);
+    dots.append(document.createElement('i'));
+  });
+  steps.forEach((step, i) => { const line = document.createElement('span'); line.textContent = i < last ? `Step ${i + 1} of ${last}` : 'All done'; $('label').append(line); });
+
+  function go(to) {
+    at = Math.min(last, Math.max(0, to));
+    card.style.setProperty('--at', at); card.classList.toggle('is-done', at === last);
+    steps.forEach((step, i) => { step.classList.toggle('is-now', i === at); step.inert = i !== at; });
+    [...dots.children].forEach((dot, i) => dot.classList.toggle('is-now', i === at));
+    next.setAttribute('aria-label', at === last ? 'Finish' : 'Next');
+    $('heard').textContent = `${$('label').children[at].textContent}. ${steps[at].querySelector('h3').textContent}`;
+  }
+  async function allow(i, on) {
+    const row = rows[i];
+    if (on && !await ask(row.dataset.step)) on = false;
+    row.setAttribute('aria-checked', on); steps[i].classList.toggle('is-on', on); $('got').children[i].classList.toggle('is-on', on);
+    tell('allow', { step: row.dataset.step, on });
+  }
+  const start = () => { rows.forEach((row, i) => { row.setAttribute('aria-checked', false); steps[i].classList.remove('is-on'); $('got').children[i].classList.remove('is-on'); }); go(0); };
+  rows.forEach((row, i) => row.addEventListener('click', () => { if (!moved) allow(i, row.getAttribute('aria-checked') !== 'true'); }));
+  $('skip').addEventListener('click', () => go(last));
+  next.addEventListener('click', () => {
+    next.classList.add('is-down'); setTimeout(() => next.classList.remove('is-down'), 170 / speed());
+    if (at < last) return go(at + 1);
+    tell('done', { allowed: rows.filter(row => row.getAttribute('aria-checked') === 'true').map(row => row.dataset.step) });
+    start(); // take this out when your own page comes next
+  });
+
+  // Drag the card sideways. It gives a little at both ends.
+  let held = null, moved = false;
+  view.addEventListener('pointerdown', event => { if (event.button) return; held = { x: event.clientX, by: 0, time: performance.now(), wide: view.getBoundingClientRect().width }; moved = false; });
+  view.addEventListener('pointermove', event => {
+    if (!held) return;
+    const by = event.clientX - held.x;
+    if (!moved) { if (Math.abs(by) < 7) return; moved = true; track.classList.add('is-held'); try { view.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } }
+    held.by = by; const end = at === 0 && by > 0 || at === last && by < 0;
+    track.style.setProperty('--drag', (by * (view.offsetWidth / held.wide) * (end ? .25 : 1)).toFixed(1) + 'px');
+  });
+  const drop = () => {
+    if (!held) return;
+    const { by, time, wide } = held, fast = Math.abs(by) / (performance.now() - time) > .45; held = null;
+    if (!moved) return;
+    track.classList.remove('is-held'); track.style.removeProperty('--drag');
+    if (Math.abs(by) > wide * .28 || fast && Math.abs(by) > 24) go(at - Math.sign(by));
+    setTimeout(() => { moved = false; }, 0);
+  };
+  view.addEventListener('pointerup', drop); view.addEventListener('pointercancel', drop);
+
+  // Night spreads from the switch. The old look stays behind it with a hole that grows, so both casts of shadow are right.
+  // The switch shows the moon whenever the sheet is dark, also when you give the piece a dark `--surface` yourself.
+  const moon = () => { const c = getComputedStyle(root.querySelector('.soft-onboarding-card')).backgroundColor, n = c.match(/[\d.]+/g).map(Number), night = String(c.startsWith('rgb') ? n[0] + n[1] + n[2] < 400 : n[0] < .6); if (theme.getAttribute('aria-checked') !== night) theme.setAttribute('aria-checked', night); };
+  moon(); new MutationObserver(moon).observe(root, { attributes: true, attributeFilter: ['style', 'class'] });
+  let turning = null;
+  theme.addEventListener('click', () => {
+    if (turning) turning();
+    const box = root.getBoundingClientRect(), knob = theme.getBoundingClientRect(), k = box.width / root.offsetWidth || 1, ms = calm.matches ? 0 : 820 / speed();
+    const x = (knob.left + knob.width / 2 - box.left) / k, y = (knob.top + knob.height / 2 - box.top) / k, far = Math.hypot(Math.max(x, root.offsetWidth - x), root.offsetHeight - y) + 90;
+    const old = face.cloneNode(true); old.classList.add('soft-onboarding-old'); old.inert = true; old.setAttribute('aria-hidden', 'true');
+    face.classList.toggle('is-turned'); moon();
+    tell('ground', { color: getComputedStyle(card).backgroundColor, x: knob.left + knob.width / 2, y: knob.top + knob.height / 2, ms });
+    if (!ms || !face.animate) return;
+    root.append(old);
+    const hole = r => `path(evenodd, "M-300 -300H900V1300H-300zM${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z")`;
+    const time = { duration: ms, easing: 'cubic-bezier(.45, .05, .3, 1)', fill: 'forwards' };
+    const runs = [old.animate({ clipPath: [hole(.1), hole(far)] }, time), face.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] }, time)];
+    const end = turning = () => { runs.forEach(run => run.cancel()); old.remove(); if (turning === end) turning = null; };
+    runs[1].finished.then(end, () => {});
+  });
+  go(0);
+});
+</script>

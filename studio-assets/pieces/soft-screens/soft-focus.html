@@ -1,0 +1,282 @@
+<!--
+{
+  "name": "Soft focus timer",
+  "about": "A kitchen timer for work. Wind the dial up to an hour, start, and it runs back to zero. Breaks come by themselves, and four round marks count the sessions of the day.",
+  "motion": "Ticks sink one by one as you wind the dial and come up again as the minutes pass. A mark pops in after each session, the light breathes on a break, and the last ring closes slowly.",
+  "notes": [
+    "Set the lengths with `data-minutes`, `data-break` and `data-rounds` on the first element. For show, `data-fast` runs it 300 times faster: take it off and a minute is a minute.",
+    "It sends `change` with { state, left, done } when it starts, holds, goes on a break or ends. `left` is in seconds, `done` counts the sessions."
+  ],
+  "tags": ["focus timer", "countdown", "work sessions", "break", "dial", "productivity", "neumorphic", "dark mode", "mobile"],
+  "size": "t",
+  "frame": [340, 620],
+  "phone": [358, 620],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "value": "One thing at a time", "max": 24 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": ".soft-focus-grip", "by": [27, -100], "then": 1400 },
+      { "press": ".soft-focus-main", "then": 1100 },
+      { "press": ".soft-focus-main", "then": 1000 },
+      { "press": ".soft-focus-main", "then": 2300 },
+      { "press": ".soft-focus-theme", "then": 1700 },
+      { "press": ".soft-focus-skip", "then": 1500 },
+      { "press": ".soft-focus-theme", "then": 6600 },
+      { "press": ".soft-focus-main", "then": 1700 }
+    ]
+  }
+}
+-->
+<style>
+.soft-focus {
+  --c1: #7c6bff;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+
+  container-type: inline-size;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 340px;
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-focus-face {
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+}
+.soft-focus :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-focus :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-focus :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-focus-face { position: relative; padding-top: 42px; color: var(--ink); }
+.soft-focus-face.is-turned { --base: oklab(from var(--surface) calc(.96 - .764 * var(--day)) calc(a * .4 + .0014 * var(--day)) calc(b * .4 + .007 - .0143 * var(--day))); }
+.soft-focus-old { position: absolute; z-index: -1; inset: 0; }
+.soft-focus-old * { transition: none !important; animation-delay: -30s !important; }
+/* Day and night */
+.soft-focus-face .soft-focus-theme { position: absolute; z-index: 1; right: 5px; top: 0; width: 68px; height: 32px; border-radius: 16px; background: var(--base); box-shadow: var(--well); }
+.soft-focus-theme::before { content: ""; position: absolute; inset: -6px; }
+.soft-focus-theme i { position: absolute; left: 2px; top: 2.5px; width: 27px; height: 27px; border-radius: 50%; background: linear-gradient(145deg, var(--lite), var(--base) 85%); box-shadow: -2px -2px 4px var(--lite), 3px 3px 6px var(--dark); color: var(--c1); transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-focus-theme svg { position: absolute; left: 5.5px; top: 5.5px; width: 16px; height: 16px; stroke-width: 1.05; transition: rotate calc(.5s / var(--speed)) var(--out), scale calc(.5s / var(--speed)) var(--out), opacity calc(.2s / var(--speed)); }
+.soft-focus-theme svg + svg { rotate: -90deg; scale: .4; opacity: 0; }
+.soft-focus-theme[aria-checked="true"] i { translate: 37px 0; }
+.soft-focus-theme[aria-checked="true"] svg { rotate: 90deg; scale: .4; opacity: 0; }
+.soft-focus-theme[aria-checked="true"] svg + svg { rotate: 0deg; scale: 1; opacity: 1; }
+.soft-focus-card { position: relative; height: 578px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-focus-dial { position: relative; width: 200px; height: 200px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 3px 3px 7px var(--dark), -3px -3px 9px var(--lite), 5px 6px 12px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
+.soft-focus-disc { position: absolute; inset: 14.7px; display: grid; place-items: center; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 6px 1px var(--lite), 8px 9px 13px 1px var(--dark), 2px 3px 6px var(--deep); color: var(--mark); transition: color calc(.35s / var(--speed)); }
+.soft-focus-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
+.soft-focus .is-on .soft-focus-disc { color: var(--c1); }
+.soft-focus .is-on .soft-focus-disc::before { opacity: 1; }
+.soft-focus-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-focus-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-focus-key > * { position: relative; }
+.soft-focus-key:active::before, .soft-focus-key.is-down::before, .soft-focus-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+.soft-focus-card { text-align: center; }
+.soft-focus-label { position: absolute; left: 24px; top: 25.5px; margin: 0; color: var(--quiet); font-weight: 600; font-size: 10.6px; line-height: 14px; letter-spacing: .02em; text-transform: uppercase; }
+
+/* Sixty little keys round the dial, one for each minute. The light stays top left, so each works out its own shadow. */
+.soft-focus-card .soft-focus-dial { position: absolute; left: 70px; top: 86px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.soft-focus-card .soft-focus-dial:active { cursor: grabbing; }
+.soft-focus-ticks { position: absolute; inset: 0; pointer-events: none; }
+.soft-focus-ticks i { --a: calc(var(--i) * 6deg); --x: calc(cos(var(--a)) + sin(var(--a))); --y: calc(cos(var(--a)) - sin(var(--a))); position: absolute; left: 98px; top: -29px; width: 4px; height: 12px; border-radius: 2px; background: var(--base); box-shadow: calc(var(--x) * -1px) calc(var(--y) * -1px) 1.5px var(--lite), calc(var(--x) * 1.2px) calc(var(--y) * 1.2px) 2.5px var(--dark), 0 0 1.5px var(--deep); transform-origin: 2px 129px; rotate: var(--a); transition: background-color calc(.25s / var(--speed)), box-shadow calc(.25s / var(--speed)); }
+.soft-focus-ticks i:nth-child(5n + 1) { top: -32px; height: 15px; transform-origin: 2px 132px; }
+.soft-focus-ticks .is-down { background: var(--c1); box-shadow: inset calc(var(--x) * .8px) calc(var(--y) * .8px) 1.5px color-mix(in oklab, var(--c1), #000 34%), 0 0 5px color-mix(in srgb, var(--c1) 45%, transparent), 0 0 0 transparent; }
+
+/* The ring and the hollow for your finger run back together */
+.soft-focus-ring { position: absolute; inset: 0; width: 200px; height: 200px; rotate: -90deg; pointer-events: none; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c1) 50%, transparent)); }
+.soft-focus-ring stop { stop-color: color-mix(in oklab, var(--c1), #fff 16%); }
+.soft-focus-ring stop + stop { stop-color: color-mix(in oklab, var(--c1), var(--base) 12%); }
+.soft-focus-ring circle { stroke: url(#soft-focus-fade); stroke-width: 4.8; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - 100 * var(--part, 0)); }
+.soft-focus-arm { position: absolute; inset: 0; rotate: calc(var(--part, 0) * 360deg); pointer-events: none; }
+.soft-focus-grip { position: absolute; left: 89px; top: 19px; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(145deg, var(--low), var(--top)); box-shadow: inset 1.5px 1.5px 3px var(--dark), inset -1.5px -1.5px 2px var(--lite); rotate: calc(var(--part, 0) * -360deg); pointer-events: auto; transition: opacity calc(.3s / var(--speed)); }
+.soft-focus-disc > svg { position: absolute; left: calc(50% - 10px); top: 41px; width: 20px; height: 20px; stroke-width: 2.1; transition: opacity calc(.25s / var(--speed)), scale calc(.4s / var(--speed)) var(--pop); }
+.soft-focus .is-break .soft-focus-target, .soft-focus-card:not(.is-break) .soft-focus-cup, .soft-focus .is-done .soft-focus-target { opacity: 0; scale: .5; }
+.soft-focus-left { position: absolute; left: 0; right: 0; top: 65px; color: var(--ink); font-weight: 600; font-size: 41px; line-height: 48px; letter-spacing: -.035em; font-variant-numeric: tabular-nums; transition: opacity calc(.3s / var(--speed)); }
+.soft-focus-word { position: absolute; left: 0; right: 0; top: 115px; color: var(--quiet); }
+.soft-focus .is-break.is-on .soft-focus-disc::before { animation: soft-focus-breathe calc(3s / var(--speed)) ease-in-out infinite; }
+
+/* Words */
+.soft-focus h3 { position: absolute; left: 0; right: 0; top: 334px; margin: 0; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
+.soft-focus h3 span + span { position: absolute; left: 0; right: 0; }
+.soft-focus h3 span { transition: opacity calc(.3s / var(--speed)), translate calc(.45s / var(--speed)) var(--out), visibility calc(.3s / var(--speed)); }
+.soft-focus .is-set h3 span + span, .soft-focus-card:not(.is-set) h3 span:first-child { opacity: 0; translate: 0 6px; visibility: hidden; }
+.soft-focus-sub { position: absolute; left: 0; right: 0; top: 365px; margin: 0; color: var(--quiet); }
+
+/* One round mark for each session */
+.soft-focus-marks { position: absolute; left: 0; right: 0; top: 404px; display: flex; justify-content: center; gap: 13px; }
+.soft-focus-marks i { position: relative; width: 27px; height: 27px; border-radius: 50%; box-shadow: var(--well); }
+.soft-focus-marks i::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: linear-gradient(145deg, color-mix(in oklab, var(--c1), #fff 26%), var(--c1) 70%); box-shadow: 0 2px 7px color-mix(in srgb, var(--c1) 50%, transparent); scale: 0; transition: scale calc(.5s / var(--speed)) var(--pop); }
+.soft-focus-marks i::after { content: ""; position: absolute; inset: -1.4px; border: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); border-radius: 50%; opacity: 0; transition: opacity calc(.3s / var(--speed)); }
+.soft-focus-marks .is-full::before { scale: 1; }
+.soft-focus-marks .is-now::after { opacity: 1; }
+
+/* Start, and on to the break */
+.soft-focus-card .soft-focus-key { position: absolute; left: 24px; top: 476px; width: 214px; height: 56px; border-radius: 20px; font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
+.soft-focus-card .soft-focus-skip { left: auto; right: 24px; width: 68px; color: var(--mark); transition: opacity calc(.3s / var(--speed)); }
+.soft-focus-skip:disabled { opacity: .45; cursor: default; }
+.soft-focus-main { display: flex; align-items: center; justify-content: center; gap: 9px; }
+.soft-focus-main svg, .soft-focus-skip svg { width: 18px; height: 18px; color: var(--c1); fill: currentColor; }
+.soft-focus-skip svg { margin: auto; color: inherit; }
+.soft-focus-main svg path { transition: opacity calc(.2s / var(--speed)), scale calc(.35s / var(--speed)) var(--pop); transform-origin: 12px 12px; }
+.soft-focus-main path + path, .soft-focus .is-on .soft-focus-main path { opacity: 0; scale: .5; }
+.soft-focus .is-on .soft-focus-main path + path { opacity: 1; scale: 1; }
+
+/* Four are done */
+.soft-focus-check { position: absolute; inset: 0; margin: auto; width: 46px; height: 46px; color: var(--c1); }
+.soft-focus-disc > .soft-focus-check { left: 0; top: 0; width: 46px; height: 46px; stroke-width: 2.1; }
+.soft-focus-check path { stroke-dasharray: 100 100; stroke-dashoffset: 100; opacity: 0; transition: stroke-dashoffset calc(.2s / var(--speed)), opacity calc(.2s / var(--speed)); }
+.soft-focus .is-done .soft-focus-check path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset calc(.6s / var(--speed)) calc(1s / var(--speed)) ease-out, opacity 1ms calc(1s / var(--speed)); }
+.soft-focus .is-done .soft-focus-left, .soft-focus .is-done .soft-focus-word, .soft-focus .is-done .soft-focus-grip { opacity: 0; }
+.soft-focus .is-done .soft-focus-dial { cursor: default; }
+.soft-focus-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@keyframes soft-focus-breathe { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .soft-focus *, .soft-focus *::before, .soft-focus *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-focus" data-minutes="25" data-break="5" data-rounds="4" data-fast="300">
+  <div class="soft-focus-face">
+    <button class="soft-focus-theme" type="button" role="switch" aria-checked="false" aria-label="Night"><i>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><path d="M8 2.4v1.3M8 12.3v1.3M2.4 8h1.3M12.3 8h1.3M4.04 4.04l.92.92M11.04 11.04l.92.92M4.04 11.96l.92-.92M11.04 4.96l.92-.92"/></svg>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.4a5 5 0 1 0 6.2 6.2 4.6 4.6 0 0 1-6.2-6.2z"/></svg>
+    </i></button>
+    <section class="soft-focus-card is-set" aria-label="Focus timer">
+      <p class="soft-focus-label"></p>
+      <div class="soft-focus-dial" role="slider" tabindex="0" aria-label="Minutes" aria-valuemin="5" aria-valuemax="60">
+        <div class="soft-focus-ticks"></div>
+        <div class="soft-focus-disc">
+          <svg class="soft-focus-target" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/><path d="M12 12h.01"/></svg>
+          <svg class="soft-focus-cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 11.5h1.5a2.7 2.7 0 0 1 0 5.5H17M7.5 3v3M12 3v3"/></svg>
+          <svg class="soft-focus-check" viewBox="0 0 30 30" aria-hidden="true"><path pathLength="100" d="M5.4 15.7l6.5 6.7L24.7 8.9"/></svg>
+          <span class="soft-focus-left" role="timer"></span><span class="soft-focus-word"></span>
+        </div>
+        <svg class="soft-focus-ring" viewBox="0 0 200 200" aria-hidden="true"><linearGradient id="soft-focus-fade" gradientUnits="userSpaceOnUse" x1="170" y1="30" x2="30" y2="170"><stop/><stop offset="1"/></linearGradient><circle pathLength="100" cx="100" cy="100" r="92.7"/></svg>
+        <i class="soft-focus-arm"><i class="soft-focus-grip"></i></i>
+      </div>
+      <h3><span data-edit="title">One thing at a time</span><span class="soft-focus-title"></span></h3>
+      <p class="soft-focus-sub"></p>
+      <div class="soft-focus-marks" role="img"></div>
+      <button class="soft-focus-key soft-focus-main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5v14L19 12z"/><path d="M8 5.5v13M16 5.5v13" stroke-width="4"/></svg><span></span></button>
+      <button class="soft-focus-key soft-focus-skip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5v13L15.5 12zM19 5.5v13"/></svg></button>
+      <output class="soft-focus-heard"></output>
+    </section>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.soft-focus').forEach(root => {
+  const own = (name, usual) => +root.dataset[name] || usual;
+  const rest = own('break', 5), rounds = own('rounds', 4), fast = own('fast', 1);
+  const $ = name => root.querySelector('.soft-focus-' + name);
+  const card = $('card'), dial = $('dial'), main = $('main'), skip = $('skip'), marks = $('marks');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  // state is one of set, focus, break and done. While `on`, time runs.
+  let state = 'set', on = false, minutes = own('minutes', 25), left = minutes * 60, done = 0, spent = 0;
+  let shown = left, held = null, frame = 0, last = 0, pace = 1;
+
+  $('ticks').innerHTML = Array.from({ length: 60 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+  marks.innerHTML = '<i></i>'.repeat(rounds);
+  const ticks = [...$('ticks').children];
+  const tell = () => root.dispatchEvent(new CustomEvent('change', { bubbles: true, composed: true, detail: { state: on || state === 'set' || state === 'done' ? state : 'hold', left: Math.round(left), done } }));
+  const say = (line, text) => { if (line.textContent === text) return; line.textContent = text; if (line.animate && !calm.matches) line.animate({ opacity: [0, 1], translate: ['0 6px', '0 0'] }, { duration: 400 / speed(), easing: 'ease-out' }); };
+
+  /** The words, marks and keys of a state. */
+  function show() {
+    const hold = !on && (state === 'focus' || state === 'break'), end = state === 'done', plain = state === 'set';
+    for (const name of ['set', 'break', 'done']) card.classList.toggle('is-' + name, state === name);
+    card.classList.toggle('is-on', on || end);
+    if (end) card.classList.remove('is-on');
+    say($('label'), end ? 'All done' : state === 'break' ? 'Break' : `Session ${done + 1} of ${rounds}`);
+    if (!plain) say($('title'), end ? 'That is enough for now' : hold ? 'On hold' : state === 'break' ? 'Look up for a while' : 'Stay with it');
+    say($('sub'), end ? `${Math.round(spent / 60)} minutes of focus. Rest well.` : plain ? 'Turn the dial to set the minutes' : hold ? 'The time waits for you' : state === 'break' ? 'Stretch, drink some water, breathe' : done + 1 < rounds ? `Then a break of ${rest} minutes` : 'The last one for now');
+    say($('word'), hold ? 'Paused' : { set: 'Ready', focus: 'Focus', break: 'Break', done: '' }[state]);
+    main.lastElementChild.textContent = end ? 'Start over' : plain ? 'Start' : on ? 'Pause' : 'Carry on';
+    skip.disabled = plain || end; skip.setAttribute('aria-label', state === 'break' ? 'Skip the break' : 'Skip to the break');
+    marks.setAttribute('aria-label', `${done} of ${rounds} sessions done`);
+    [...marks.children].forEach((mark, i) => { mark.classList.toggle('is-full', i < done); mark.classList.toggle('is-now', i === done && state === 'focus'); });
+    run();
+  }
+  function paint() {
+    const end = state === 'done', s = Math.ceil(shown - .01), now = Math.ceil(left / 60);
+    dial.style.setProperty('--part', (shown / 3600).toFixed(5));
+    $('left').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    ticks.forEach((tick, i) => tick.classList.toggle('is-down', !end && i * 60 < shown - .5));
+    if (dial.getAttribute('aria-valuenow') !== String(now)) dial.setAttribute('aria-valuenow', now);
+  }
+  // Runs only while time passes or the dial is on its way. Once it is settled, five looks a second are enough.
+  function step(now) {
+    frame = 0; if (!root.isConnected) return;
+    const gone = (now - last) / 1000, goal = state === 'done' ? 3600 : left; last = now;
+    if (on && !held) { const was = left; left = Math.max(0, left - gone * fast); if (state === 'focus') spent += was - left; if (!left) return next(); }
+    shown += (goal - shown) * (calm.matches ? 1 : 1 - Math.exp(-Math.min(.05, gone) * pace * (state === 'done' ? 3.2 : fast > 1 && on ? 16 : 10)));
+    const near = Math.abs(goal - shown) < 1.2; if (near) shown = goal;
+    paint();
+    if (!near || on && fast > 1) frame = requestAnimationFrame(step); else if (on) frame = setTimeout(() => step(performance.now()), 200);
+  }
+  function run() { pace = speed(); if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
+  function next() {
+    if (state === 'focus') { done++; state = done < rounds ? 'break' : 'done'; } else state = 'focus';
+    on = state !== 'done'; left = on ? (state === 'break' ? rest : minutes) * 60 : 0;
+    show(); $('heard').textContent = `${$('label').textContent}. ${$('title').textContent}`; tell();
+  }
+  function start() { state = 'set'; on = false; minutes = own('minutes', 25); left = minutes * 60; done = spent = 0; show(); $('heard').textContent = `Set to ${minutes} minutes`; }
+
+  main.addEventListener('click', () => {
+    if (state === 'done') start(); else { if (state === 'set') state = 'focus'; on = !on; show(); }
+    tell();
+  });
+  skip.addEventListener('click', next);
+
+  // Wind the dial from wherever you take hold of it. While time runs, this adds or takes minutes.
+  const wind = to => { to = Math.round(Math.min(60, Math.max(5, to))); if (to * 60 === left) return; left = to * 60; if (state !== 'break') minutes = to; run(); };
+  const angle = event => { const box = dial.getBoundingClientRect(); return Math.atan2(event.clientX - box.left - box.width / 2, box.top + box.height / 2 - event.clientY) * 180 / Math.PI; };
+  dial.addEventListener('pointerdown', event => { if (event.button || state === 'done') return; held = { a: angle(event), to: left / 60 }; try { dial.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } });
+  dial.addEventListener('pointermove', event => { if (!held) return; const a = angle(event); held.to = Math.min(60, Math.max(5, held.to + (((a - held.a + 540) % 360) - 180) / 6)); held.a = a; wind(held.to); });
+  const drop = () => { if (held) { held = null; tell(); } };
+  dial.addEventListener('pointerup', drop); dial.addEventListener('pointercancel', drop);
+  dial.addEventListener('keydown', event => { const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -60, End: 60 }[event.key]; if (!by || state === 'done') return; event.preventDefault(); wind(Math.ceil(left / 60) + by); tell(); });
+
+  // Night spreads from the switch. The old look stays behind it with a hole that grows, so both casts of shadow are right.
+  const face = root.querySelector('.soft-focus-face'), theme = root.querySelector('.soft-focus-theme');
+  // The switch shows the moon whenever the sheet is dark, also when you give the piece a dark `--surface` yourself.
+  const moon = () => { const c = getComputedStyle(root.querySelector('.soft-focus-card')).backgroundColor, n = c.match(/[\d.]+/g).map(Number), night = String(c.startsWith('rgb') ? n[0] + n[1] + n[2] < 400 : n[0] < .6); if (theme.getAttribute('aria-checked') !== night) theme.setAttribute('aria-checked', night); };
+  moon(); new MutationObserver(moon).observe(root, { attributes: true, attributeFilter: ['style', 'class'] });
+  let turning = null;
+  theme.addEventListener('click', () => {
+    if (turning) turning();
+    const box = root.getBoundingClientRect(), knob = theme.getBoundingClientRect(), k = box.width / root.offsetWidth || 1, ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 820 / (parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1);
+    const x = (knob.left + knob.width / 2 - box.left) / k, y = (knob.top + knob.height / 2 - box.top) / k, far = Math.hypot(Math.max(x, root.offsetWidth - x), root.offsetHeight - y) + 90;
+    const old = face.cloneNode(true); old.classList.add('soft-focus-old'); old.inert = true; old.setAttribute('aria-hidden', 'true');
+    face.classList.toggle('is-turned'); moon();
+    root.dispatchEvent(new CustomEvent('ground', { bubbles: true, composed: true, detail: { color: getComputedStyle(root.querySelector('.soft-focus-card')).backgroundColor, x: knob.left + knob.width / 2, y: knob.top + knob.height / 2, ms } }));
+    if (!ms || !face.animate) return;
+    root.append(old);
+    const hole = r => `path(evenodd, "M-300 -300H900V1300H-300zM${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z")`;
+    const time = { duration: ms, easing: 'cubic-bezier(.45, .05, .3, 1)', fill: 'forwards' };
+    const runs = [old.animate({ clipPath: [hole(.1), hole(far)] }, time), face.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] }, time)];
+    const end = turning = () => { runs.forEach(run => run.cancel()); old.remove(); if (turning === end) turning = null; };
+    runs[1].finished.then(end, () => {});
+  });
+  start(); paint();
+});
+</script>

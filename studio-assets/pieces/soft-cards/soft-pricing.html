@@ -1,0 +1,246 @@
+<!--
+{
+  "name": "Soft pricing card",
+  "about": "One plan with its price worked out as you choose: monthly or yearly, and how many seats. Lines that need more seats or a year say so, and check themselves when you get there.",
+  "motion": "The raised pill slides, the price rolls to its new figure and each check draws or takes itself back. The button sinks, runs a light round a ring and comes to rest on a check.",
+  "notes": [
+    "Set the two prices with data-month and data-year on the card. A line with data-seats or data-yearly is only checked when that fits.",
+    "Put your checkout in `join` at the top of the script. It gets { yearly, seats, total } and returns true, or a promise of it.",
+    "It sends `change` with the same detail on every choice, and `joined` when it is done."
+  ],
+  "tags": ["pricing", "plan", "subscription", "billing toggle", "stepper", "checkout", "neumorphic"],
+  "size": "t",
+  "frame": [340, 566],
+  "phone": [358, 566],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "plan", "label": "Plan", "type": "text", "value": "Studio", "max": 14 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".soft-pricing-year", "then": 1300 },
+      { "press": ".soft-pricing-more", "then": 700 },
+      { "press": ".soft-pricing-more", "then": 1300 },
+      { "press": ".soft-pricing-join", "then": 3600 },
+      { "press": ".soft-pricing-again", "then": 900 },
+      { "press": ".soft-pricing-less", "then": 500 },
+      { "press": ".soft-pricing-less", "then": 800 },
+      { "press": ".soft-pricing-month", "then": 1300 }
+    ]
+  }
+}
+-->
+<style>
+.soft-pricing {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  height: 566px;
+  border-radius: 46px;
+  background: var(--base);
+  box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark);
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-pricing :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-pricing :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-pricing :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-pricing-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-pricing-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-pricing-key > * { position: relative; }
+.soft-pricing-key:active::before, .soft-pricing-key.is-down::before, .soft-pricing-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+.soft-pricing-round { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 2px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); color: var(--mark); transition: box-shadow calc(.16s / var(--speed)), color calc(.3s / var(--speed)); }
+.soft-pricing-round::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-pricing-round > * { position: relative; transition: scale calc(.2s / var(--speed)); }
+.soft-pricing-round > svg { width: 18px; height: 18px; }
+.soft-pricing-round:active, .soft-pricing-round.is-down, .soft-pricing-round[aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-pricing-round:active::before, .soft-pricing-round.is-down::before, .soft-pricing-round[aria-pressed="true"]::before { opacity: 1; }
+.soft-pricing-round:active > *, .soft-pricing-round.is-down > * { scale: .92; }
+.soft-pricing-round[aria-pressed="true"] { color: var(--c1); }
+.soft-pricing h3 { position: absolute; left: 27px; top: 32px; margin: 0; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
+
+/* Monthly or yearly */
+.soft-pricing-bill { position: absolute; right: 27px; top: 25px; display: grid; grid-template-columns: 78px 78px; height: 42px; padding: 4px; border-radius: 16px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-pricing-bill::before { content: ""; position: absolute; left: 4px; top: 4px; width: 78px; height: 42px; border-radius: 13px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 7px var(--dark); transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-pricing.is-yearly .soft-pricing-bill::before { translate: 78px 0; }
+.soft-pricing-bill button { position: relative; color: var(--quiet); font-weight: 600; text-align: center; transition: color calc(.3s / var(--speed)); }
+.soft-pricing-bill [aria-checked="true"] { color: var(--ink); }
+
+/* The price */
+.soft-pricing-price { position: absolute; left: 27px; top: 91px; display: flex; align-items: flex-start; height: 60px; font-weight: 600; font-size: 54px; line-height: 60px; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.soft-pricing-price small { margin: 5px 3px 0 0; color: var(--quiet); font-size: 23px; line-height: 30px; letter-spacing: 0; }
+.soft-pricing-roll { display: flex; height: 60px; overflow: hidden; padding-right: 3px; }
+.soft-pricing-roll i { display: block; height: 60px; font-style: normal; animation: soft-pricing-in calc(.5s / var(--speed)) var(--out); }
+.soft-pricing-roll u { display: block; text-decoration: none; translate: 0 calc(var(--n) * -60px); transition: translate calc(.8s / var(--speed)) var(--out); }
+.soft-pricing-per { margin: 22px 0 0 7px; color: var(--quiet); font-weight: 500; font-size: 11.5px; line-height: 15px; letter-spacing: 0; }
+.soft-pricing-per span, .soft-pricing-sum span { display: block; animation: soft-pricing-in calc(.45s / var(--speed)) var(--out); }
+.soft-pricing-off { position: absolute; right: 27px; top: 108px; height: 26px; padding: 0 11px; border-radius: 13px; box-shadow: var(--well); color: var(--c1); font-weight: 600; font-size: 11px; line-height: 26px; opacity: 0; scale: .7; transition: opacity calc(.25s / var(--speed)), scale calc(.45s / var(--speed)) var(--pop); }
+.soft-pricing.is-yearly .soft-pricing-off { opacity: 1; scale: 1; }
+.soft-pricing-sum { position: absolute; left: 27px; right: 27px; top: 154px; margin: 0; color: var(--quiet); }
+
+/* Seats */
+.soft-pricing-seats { position: absolute; left: 27px; right: 27px; top: 188px; height: 60px; border-radius: 20px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-pricing-seats > svg { position: absolute; left: 18px; top: 21px; width: 18px; height: 18px; color: var(--mark); stroke-width: 2.2; }
+.soft-pricing-seats b { position: absolute; left: 47px; top: 21px; font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
+.soft-pricing-step { position: absolute; right: 12px; top: 12px; display: flex; align-items: center; }
+.soft-pricing-round.soft-pricing-round { box-shadow: -2px -2px 4px var(--lite), 3px 3px 7px var(--dark), 1px 1px 3px var(--dark); color: var(--ink); transition: box-shadow calc(.16s / var(--speed)), opacity calc(.3s / var(--speed)); }
+.soft-pricing-round.soft-pricing-round:active { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-pricing-round::after { content: ""; position: absolute; inset: -5px; }
+.soft-pricing-round > svg { width: 15px; height: 15px; stroke-width: 2.6; }
+.soft-pricing-round:disabled { cursor: default; opacity: .38; }
+.soft-pricing-n { display: grid; width: 38px; height: 24px; overflow: hidden; font-weight: 600; font-size: 17px; line-height: 24px; text-align: center; font-variant-numeric: tabular-nums; }
+.soft-pricing-n span { grid-area: 1 / 1; animation: soft-pricing-up calc(.35s / var(--speed)) var(--out); }
+.soft-pricing-n.is-down span { animation-name: soft-pricing-down; }
+
+/* What is in it */
+.soft-pricing-list { position: absolute; left: 27px; right: 27px; top: 268px; margin: 0; padding: 0; list-style: none; }
+.soft-pricing-list li { position: relative; display: flex; align-items: center; height: 32px; padding-left: 34px; color: var(--quiet); font-size: 12.5px; transition: color calc(.35s / var(--speed)); }
+.soft-pricing-list li > i { position: absolute; left: 0; top: 5px; width: 22px; height: 22px; border-radius: 50%; box-shadow: var(--well); }
+.soft-pricing-list svg { position: absolute; left: 5px; top: 5px; width: 12px; height: 12px; color: var(--c1); stroke-width: 3.6; }
+.soft-pricing-list path { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset calc(.25s / var(--speed)) ease-in, opacity 1ms calc(.25s / var(--speed)); }
+.soft-pricing-list .is-in { color: var(--ink); }
+.soft-pricing-list .is-in path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset calc(.4s / var(--speed)) calc(var(--i, 0) * .07s / var(--speed)) ease-out, opacity 1ms calc(var(--i, 0) * .07s / var(--speed)); }
+.soft-pricing-list small { margin-left: auto; font-size: 10.5px; transition: opacity calc(.3s / var(--speed)), translate calc(.45s / var(--speed)) var(--out); }
+.soft-pricing-list .is-in small { opacity: 0; translate: 8px 0; }
+
+/* The button: sinks, runs, rests on a check */
+.soft-pricing-join.soft-pricing-key { position: absolute; left: 27px; right: 27px; top: 446px; height: 54px; width: auto; border-radius: 19px; font-weight: 600; font-size: 14px; letter-spacing: -.01em; transition: box-shadow calc(.2s / var(--speed)); }
+.soft-pricing.is-busy .soft-pricing-join, .soft-pricing.is-done .soft-pricing-join { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; cursor: default; }
+.soft-pricing.is-busy .soft-pricing-join::before, .soft-pricing.is-done .soft-pricing-join::before { opacity: 1; }
+.soft-pricing-join::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(60% 130% at 50% 50%, color-mix(in srgb, var(--c1) 24%, transparent), transparent 74%); opacity: 0; transition: opacity calc(.6s / var(--speed)); }
+.soft-pricing.is-done .soft-pricing-join::after { opacity: 1; }
+.soft-pricing-join > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 9px; transition: opacity calc(.25s / var(--speed)), translate calc(.45s / var(--speed)) var(--out); }
+.soft-pricing-join > span svg { width: 17px; height: 17px; stroke-width: 2.5; color: var(--c1); }
+.soft-pricing-in { opacity: 0; translate: 0 9px; color: var(--c1); }
+.soft-pricing.is-busy .soft-pricing-go, .soft-pricing.is-done .soft-pricing-go { opacity: 0; translate: 0 -9px; }
+.soft-pricing.is-done .soft-pricing-in { opacity: 1; translate: 0 0; transition-delay: calc(.12s / var(--speed)); }
+.soft-pricing-in path { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+.soft-pricing.is-done .soft-pricing-in path { stroke-dashoffset: 0; transition: stroke-dashoffset calc(.4s / var(--speed)) calc(.25s / var(--speed)) ease-out; }
+.soft-pricing-join > .soft-pricing-spin { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px; color: var(--c1); opacity: 0; stroke-width: 2.8; transition: opacity calc(.2s / var(--speed)); }
+.soft-pricing-spin circle:first-child { opacity: .2; }
+.soft-pricing-spin circle + circle { stroke-dasharray: 26 74; }
+.soft-pricing.is-busy .soft-pricing-spin { opacity: 1; animation: soft-pricing-round calc(.9s / var(--speed)) linear infinite; }
+.soft-pricing-foot { position: absolute; left: 27px; right: 27px; top: 510px; height: 30px; margin: 0; color: var(--quiet); text-align: center; }
+.soft-pricing-foot > * { position: absolute; left: 50%; top: 0; height: 30px; padding: 0 14px; translate: -50% 0; line-height: 30px; white-space: nowrap; transition: opacity calc(.3s / var(--speed)), visibility 0s; }
+.soft-pricing-foot .soft-pricing-again { border-radius: 12px; color: var(--ink); font-weight: 600; opacity: 0; visibility: hidden; }
+.soft-pricing-again::before { content: ""; position: absolute; inset: -8px; }
+.soft-pricing.is-done .soft-pricing-foot > span { opacity: 0; }
+.soft-pricing.is-done .soft-pricing-again { opacity: 1; visibility: visible; }
+.soft-pricing-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@keyframes soft-pricing-in { from { opacity: 0; translate: 0 7px; } }
+@keyframes soft-pricing-up { from { opacity: 0; translate: 0 14px; } }
+@keyframes soft-pricing-down { from { opacity: 0; translate: 0 -14px; } }
+@keyframes soft-pricing-round { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .soft-pricing *, .soft-pricing *::before, .soft-pricing *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<section class="soft-pricing" aria-label="Plan" data-month="15" data-year="12">
+  <h3 data-edit="plan">Studio</h3>
+  <div class="soft-pricing-bill" role="radiogroup" aria-label="Billing">
+    <button class="soft-pricing-month" type="button" role="radio" aria-checked="true">Monthly</button>
+    <button class="soft-pricing-year" type="button" role="radio" aria-checked="false" tabindex="-1">Yearly</button>
+  </div>
+  <div class="soft-pricing-price"><small aria-hidden="true">$</small><span class="soft-pricing-roll" aria-hidden="true"></span><div class="soft-pricing-per" aria-hidden="true"></div></div>
+  <span class="soft-pricing-off"></span>
+  <p class="soft-pricing-sum"></p>
+  <div class="soft-pricing-seats" role="group" aria-label="Seats">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20.500c0-4 3-6.500 7-6.500s7 2.500 7 6.500M16 4.300a4 4 0 0 1 0 7.400M18.500 14.500c2.200.9 3.500 3 3.500 6"/></svg><b>Seats</b>
+    <div class="soft-pricing-step"><button class="soft-pricing-round soft-pricing-less" type="button" aria-label="One seat less"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button><span class="soft-pricing-n"></span><button class="soft-pricing-round soft-pricing-more" type="button" aria-label="One seat more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button></div>
+  </div>
+  <ul class="soft-pricing-list">
+    <li><i></i>As many projects as you like</li>
+    <li><i></i>Go back to any older version</li>
+    <li data-seats="2"><i></i>Work in the same file<small>from 2 seats</small></li>
+    <li data-seats="5"><i></i>An answer within the hour<small>from 5 seats</small></li>
+    <li data-yearly><i></i>This price for a whole year<small>paid yearly</small></li>
+  </ul>
+  <button class="soft-pricing-key soft-pricing-join" type="button"><span class="soft-pricing-go"><span class="soft-pricing-label"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13.500 5.500L20 12l-6.500 6.500"/></svg></span><svg class="soft-pricing-spin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle pathLength="100" cx="12" cy="12" r="10"/></svg><span class="soft-pricing-in" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3.500 12.600l5.500 5.500L20.500 6.500"/></svg>You’re in</span></button>
+  <p class="soft-pricing-foot"><span>Stop whenever you want</span><button class="soft-pricing-again" type="button">Change the plan</button></p>
+  <output class="soft-pricing-heard"></output>
+</section>
+
+<script>
+document.querySelectorAll('.soft-pricing').forEach(root => {
+  // Put your checkout here. It may return a promise.
+  const join = async choice => true;
+
+  const $ = name => root.querySelector('.soft-pricing-' + name);
+  const month = $('month'), year = $('year'), less = $('less'), more = $('more'), n = $('n'), most = 20;
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const wait = ms => new Promise(done => setTimeout(done, ms / speed()));
+  const line = (box, text) => { if (box.textContent === text) return; const s = document.createElement('span'); s.textContent = text; box.replaceChildren(s); };
+  let yearly = false, seats = 3, open = true, quiet;
+  const hear = text => { $('heard').textContent = text; clearTimeout(quiet); quiet = setTimeout(() => $('heard').textContent = '', 1000); };
+  root.querySelectorAll('.soft-pricing-list li > i').forEach(i => { i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3 12.800l6 6L21 6"/></svg>'; });
+  $('off').textContent = '−' + Math.round((1 - root.dataset.year / root.dataset.month) * 100) + '%';
+
+  // Every digit is a strip from 0 to 9 that slides to its place.
+  const roll = (box, text) => {
+    while (box.children.length > text.length) box.firstElementChild.remove();
+    while (box.children.length < text.length) box.prepend(document.createElement('i'));
+    [...text].forEach((c, k) => {
+      const cell = box.children[k];
+      if (!/\d/.test(c)) { cell.textContent = c; return; }
+      if (!cell.firstElementChild) cell.innerHTML = '<u>' + [...'0123456789'].join('<br>') + '</u>';
+      cell.firstElementChild.style.setProperty('--n', c);
+    });
+  };
+  const choice = () => ({ yearly, seats, total: seats * root.dataset[yearly ? 'year' : 'month'] * (yearly ? 12 : 1) });
+  function show(tell) {
+    const each = +root.dataset[yearly ? 'year' : 'month'], money = v => v.toLocaleString('en-US'), some = seats + (seats === 1 ? ' seat' : ' seats');
+    root.classList.toggle('is-yearly', yearly);
+    [[month, !yearly], [year, yearly]].forEach(([b, on]) => { b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
+    roll($('roll'), money(seats * each)); line($('per'), 'a month');
+    line($('sum'), yearly ? `$${each} a seat, $${money(seats * each * 12)} once a year` : `$${each} a seat, paid every month`);
+    line(n, String(seats)); less.disabled = seats === 1; more.disabled = seats === most;
+    let i = 0;
+    root.querySelectorAll('.soft-pricing-list li').forEach(li => { const on = seats >= (li.dataset.seats || 1) && (yearly || !('yearly' in li.dataset)); li.style.setProperty('--i', tell ? 0 : i++); li.classList.toggle('is-in', on); });
+    $('label').textContent = 'Start with ' + some;
+    if (tell) { hear(`${some}, $${money(seats * each)} a month`); root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: choice() })); }
+  }
+  const bill = on => { if (open && on !== yearly) { yearly = on; show(true); } };
+  const step = by => { const next = Math.min(most, Math.max(1, seats + by)); if (!open || next === seats) return; n.classList.toggle('is-down', by < 0); seats = next; show(true); };
+  month.addEventListener('click', () => bill(false)); year.addEventListener('click', () => bill(true));
+  $('bill').addEventListener('keydown', event => { if (!/^Arrow/.test(event.key)) return; event.preventDefault(); bill(!yearly); (yearly ? year : month).focus(); });
+  less.addEventListener('click', () => step(-1)); more.addEventListener('click', () => step(1));
+
+  const lock = on => { open = !on; $('bill').inert = $('seats').inert = on; };
+  $('join').addEventListener('click', async () => {
+    if (!open) return;
+    lock(true); root.classList.add('is-busy'); hear('One moment');
+    const [good] = await Promise.all([join(choice()), wait(1500)]);
+    root.classList.remove('is-busy');
+    if (!good) return lock(false);
+    root.classList.add('is-done'); hear('You’re in');
+    root.dispatchEvent(new CustomEvent('joined', { bubbles: true, detail: choice() }));
+  });
+  $('again').addEventListener('click', () => { root.classList.remove('is-done'); lock(false); $('join').focus({ preventScroll: true }); });
+  show();
+});
+</script>

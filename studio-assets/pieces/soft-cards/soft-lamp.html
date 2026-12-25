@@ -1,0 +1,169 @@
+<!--
+{
+  "name": "Soft lamp",
+  "about": "A hanging lamp that lights the card it hangs on. Pull its cord to switch it, and set how bright and how warm the light is with two sliders.",
+  "motion": "The cord stretches under your finger and springs back with a click, the lamp sways once and its cone of light sways with it.",
+  "notes": [
+    "It sends `change` with { on, brightness, kelvin } after every pull and every move of a slider.",
+    "Moving a slider while the lamp is off switches it on. The range of the light is data-cool and data-warm, in kelvin."
+  ],
+  "tags": ["lamp", "smart home", "light", "dimmer", "slider", "pull cord", "neumorphic"],
+  "size": "s",
+  "frame": [340, 220],
+  "phone": [358, 220],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "name", "label": "Name", "type": "text", "value": "Kitchen table", "max": 16 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": ".soft-lamp-pull", "by": [0, 30], "then": 1700 },
+      { "drag": ".soft-lamp-pull", "by": [0, 30], "then": 1700 },
+      { "slide": ".soft-lamp-warm input", "to": 10, "then": 900 },
+      { "slide": ".soft-lamp-bright input", "to": 35, "then": 900 },
+      { "slide": ".soft-lamp-bright input", "to": 80, "then": 700 },
+      { "slide": ".soft-lamp-warm input", "to": 78, "then": 1200 }
+    ]
+  }
+}
+-->
+<style>
+.soft-lamp {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  height: 220px;
+  border-radius: 40px;
+  background: var(--base);
+  box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark);
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-lamp :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-lamp :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-lamp :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The room behind the lamp: it hangs from the top edge and sways around that point */
+.soft-lamp-room { position: absolute; inset: 0; overflow: hidden; border-radius: 40px; pointer-events: none; }
+.soft-lamp-sway { position: absolute; left: 0; top: 0; width: 340px; height: 260px; transform-origin: 92px -30px; }
+.soft-lamp.is-swaying .soft-lamp-sway { animation: soft-lamp-sway calc(2s / var(--speed)) ease-in-out; }
+.soft-lamp-cone { --beam: color-mix(in oklab, #ffb14e calc(var(--warm) * 100%), #cfe2ff); position: absolute; inset: 0; background: conic-gradient(from 134deg at 92px 44px, transparent, var(--beam) 13deg, var(--beam) 79deg, transparent 92deg); -webkit-mask: radial-gradient(circle at 92px 44px, #000 40px, rgba(0, 0, 0, .62) 100px, rgba(0, 0, 0, .16) 168px, transparent 212px); mask: radial-gradient(circle at 92px 44px, #000 40px, rgba(0, 0, 0, .62) 100px, rgba(0, 0, 0, .16) 168px, transparent 212px); opacity: 0; transition: opacity calc(.3s / var(--speed)); }
+.soft-lamp.is-on .soft-lamp-cone { opacity: calc(.16 + .72 * var(--bright)); }
+.soft-lamp-lamp { position: absolute; left: 32px; top: -4px; width: 120px; height: 110px; }
+.soft-lamp-lamp .soft-lamp-wire { stroke: var(--mark); stroke-width: 2.4; }
+.soft-lamp-lamp g { stroke: none; filter: drop-shadow(-3px -3px 4px var(--lite)) drop-shadow(5px 6px 7px var(--dark)); }
+.soft-lamp-lamp stop { stop-color: var(--top); }
+.soft-lamp-lamp stop + stop { stop-color: var(--base); }
+.soft-lamp-lamp stop + stop + stop { stop-color: color-mix(in oklab, var(--low), var(--dark) 45%); }
+.soft-lamp.is-on .soft-lamp-lamp g { filter: drop-shadow(-3px -3px 4px var(--lite)) drop-shadow(3px 1px 5px var(--dark)); }
+.soft-lamp-bulb { fill: color-mix(in oklab, #ffb14e calc(var(--warm) * 60%), #fff); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-lamp-rim { fill: oklab(from var(--base) calc(l - .09 * var(--depth)) a b); transition: fill calc(.3s / var(--speed)); }
+.soft-lamp.is-on .soft-lamp-bulb { opacity: 1; filter: drop-shadow(0 0 7px color-mix(in oklab, #ffb14e calc(var(--warm) * 100%), #fff)); }
+.soft-lamp.is-on .soft-lamp-rim { fill: color-mix(in oklab, #ffb14e calc(var(--warm) * 80%), #fff); }
+
+/* The cord */
+.soft-lamp-pull { position: absolute; left: 107px; top: 96px; width: 44px; height: 92px; border-radius: 20px; touch-action: none; cursor: grab; }
+.soft-lamp-pull:active { cursor: grabbing; }
+.soft-lamp-pull::before { content: ""; position: absolute; left: 21px; top: -2px; width: 2px; height: 44px; border-radius: 1px; background: var(--mark); transform: scaleY(calc(1 + var(--by, 0) / 44)); transform-origin: 0 0; }
+.soft-lamp-pull i { position: absolute; left: 13px; top: 40px; width: 18px; height: 24px; border-radius: 9px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 4px 7px var(--dark), 1px 1px 3px var(--deep); translate: 0 calc(var(--by, 0) * 1px); }
+.soft-lamp-pull i::after { content: ""; position: absolute; left: 7px; top: 9px; width: 4px; height: 4px; border-radius: 50%; background: var(--mark); transition: background-color calc(.25s / var(--speed)), box-shadow calc(.25s / var(--speed)); }
+.soft-lamp.is-on .soft-lamp-pull i::after { background: var(--c1); box-shadow: 0 0 6px var(--c1); }
+.soft-lamp-pull:not(.is-held)::before { transition: transform calc(.45s / var(--speed)) var(--pop); }
+.soft-lamp-pull:not(.is-held) i { transition: translate calc(.45s / var(--speed)) var(--pop); }
+
+/* Words and sliders */
+.soft-lamp h3 { position: absolute; left: 186px; right: 22px; top: 30px; margin: 0; font-weight: 600; font-size: 16px; line-height: 22px; letter-spacing: -.02em; }
+.soft-lamp-state { position: absolute; left: 186px; right: 22px; top: 52px; margin: 0; color: var(--quiet); }
+.soft-lamp-state span { display: block; animation: soft-lamp-in calc(.4s / var(--speed)) var(--out); }
+.soft-lamp-slide { position: absolute; left: 186px; right: 26px; top: 88px; height: 44px; }
+.soft-lamp-slide + .soft-lamp-slide { top: 145px; }
+.soft-lamp-slide span { position: absolute; left: 0; top: 0; color: var(--quiet); }
+.soft-lamp-slide output { position: absolute; right: 0; top: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.soft-lamp-bar { position: absolute; left: 0; right: 0; top: 27px; height: 12px; border-radius: 6px; box-shadow: var(--well); }
+.soft-lamp-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(12px + var(--v) * (100% - 24px)); border-radius: 6px; background: linear-gradient(90deg, color-mix(in oklab, var(--c1), var(--base) 34%), var(--c1)); }
+.soft-lamp:not(.is-on) .soft-lamp-bright .soft-lamp-bar i { background: linear-gradient(90deg, color-mix(in oklab, var(--mark), var(--base) 55%), color-mix(in oklab, var(--mark), var(--base) 25%)); }
+.soft-lamp-warm .soft-lamp-bar i { width: 100%; background: linear-gradient(90deg, #c3d9fb, #f6eedd 52%, #ffb35a); box-shadow: inset 1px 2px 3px color-mix(in srgb, var(--deep) 60%, transparent); }
+.soft-lamp-bar b { position: absolute; left: calc(var(--v) * (100% - 24px)); top: -6px; width: 24px; height: 24px; border-radius: 50%; background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); }
+.soft-lamp-bar i, .soft-lamp-bar b { transition: left calc(.25s / var(--speed)) var(--out), width calc(.25s / var(--speed)) var(--out); }
+.soft-lamp-slide.is-held i, .soft-lamp-slide.is-held b { transition: none; }
+.soft-lamp-slide input { position: absolute; left: 0; bottom: -10px; width: 100%; height: 42px; margin: 0; opacity: 0; cursor: pointer; }
+.soft-lamp-slide:has(:focus-visible) b { outline: 2px solid var(--c1); outline-offset: 3px; }
+@keyframes soft-lamp-in { from { opacity: 0; translate: 0 6px; } }
+@keyframes soft-lamp-sway { 18% { rotate: 2.6deg; } 40% { rotate: -1.8deg; } 62% { rotate: 1deg; } 82% { rotate: -.4deg; } }
+@media (prefers-reduced-motion: reduce) { .soft-lamp *, .soft-lamp *::before, .soft-lamp *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<section class="soft-lamp is-on" aria-label="Lamp" data-cool="6500" data-warm="2200">
+  <div class="soft-lamp-room" aria-hidden="true"><div class="soft-lamp-sway"><div class="soft-lamp-cone"></div>
+    <svg class="soft-lamp-lamp" viewBox="0 0 120 110"><linearGradient id="soft-lamp-shade" x1="0" y1="0" x2="1" y2=".55"><stop offset=".1"/><stop offset=".5"/><stop offset="1"/></linearGradient><path class="soft-lamp-wire" d="M60-6v42"/><g><path fill="url(#soft-lamp-shade)" d="M51 38a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v7c22 3 39 22 41 47a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5c2-25 19-44 41-47z"/></g><rect class="soft-lamp-rim" x="15" y="93.500" width="90" height="3.500" rx="1.750" stroke="none"/><path class="soft-lamp-bulb" stroke="none" d="M45 97h30a15 10 0 0 1-30 0z"/></svg></div></div>
+  <button class="soft-lamp-pull" type="button" role="switch" aria-checked="true" aria-label="Light, pull the cord"><i></i></button>
+  <h3 data-edit="name">Kitchen table</h3>
+  <p class="soft-lamp-state" aria-live="polite"></p>
+  <label class="soft-lamp-slide soft-lamp-bright"><span>Brightness</span><output></output><div class="soft-lamp-bar"><i></i><b></b></div><input type="range" min="1" max="100" value="80" aria-label="Brightness"></label>
+  <label class="soft-lamp-slide soft-lamp-warm"><span>Warmth</span><output></output><div class="soft-lamp-bar"><i></i><b></b></div><input type="range" min="0" max="100" value="78" aria-label="Warmth"></label>
+</section>
+
+<script>
+document.querySelectorAll('.soft-lamp').forEach(root => {
+  const $ = name => root.querySelector('.soft-lamp-' + name);
+  const pull = $('pull'), state = $('state'), slides = [$('bright'), $('warm')], [bright, warm] = slides.map(s => s.querySelector('input'));
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const cool = +root.dataset.cool, hot = +root.dataset.warm, kelvin = () => Math.round((cool + (hot - cool) * warm.value / 100) / 100) * 100;
+  let on = root.classList.contains('is-on'), hold = null, done = false;
+
+  function show() {
+    root.classList.toggle('is-on', on); pull.setAttribute('aria-checked', on);
+    slides.forEach((s, i) => { const v = [bright, warm][i].value / 100; s.style.setProperty('--v', v); root.style.setProperty(['--bright', '--warm'][i], v); });
+    slides[0].querySelector('output').textContent = bright.value + '%'; slides[1].querySelector('output').textContent = kelvin().toLocaleString('en-US') + ' K';
+    warm.setAttribute('aria-valuetext', kelvin() + ' kelvin');
+    const text = !on ? 'Off, pull the cord' : warm.value > 66 ? 'On, like a candle' : warm.value > 33 ? 'On, like the morning' : 'On, like a clear noon';
+    if (state.textContent !== text) { const s = document.createElement('span'); s.textContent = text; state.replaceChildren(s); }
+  }
+  const tell = () => root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { on, brightness: +bright.value, kelvin: kelvin() } }));
+  function click() { on = !on; root.classList.remove('is-swaying'); void root.offsetWidth; root.classList.add('is-swaying'); show(); tell(); }
+  const stretch = by => pull.style.setProperty('--by', by);
+
+  // Pull the bead down far enough and it clicks, once a pull.
+  pull.addEventListener('pointerdown', event => { if (event.button) return; try { pull.setPointerCapture(event.pointerId); } catch {} hold = event.clientY; done = false; pull.classList.add('is-held'); });
+  pull.addEventListener('pointermove', event => {
+    if (hold === null) return;
+    const by = Math.max(0, event.clientY - hold), soft = 30 * (1 - Math.exp(-by / 26)); stretch(soft.toFixed(1));
+    if (!done && soft > 14) { done = true; click(); }
+  });
+  ['pointerup', 'pointercancel'].forEach(name => pull.addEventListener(name, () => { hold = null; pull.classList.remove('is-held'); stretch(0); }));
+  pull.addEventListener('click', () => { if (done) { done = false; return; } stretch(20); click(); setTimeout(() => stretch(0), 170 / speed()); });
+  pull.addEventListener('keydown', event => { if (event.key === 'ArrowDown') { event.preventDefault(); pull.click(); } });
+
+  slides.forEach((s, i) => {
+    const input = [bright, warm][i];
+    input.addEventListener('pointerdown', () => s.classList.add('is-held')); ['pointerup', 'pointercancel'].forEach(name => input.addEventListener(name, () => s.classList.remove('is-held')));
+    input.addEventListener('input', () => { on = true; show(); }); input.addEventListener('change', tell);
+  });
+  show();
+});
+</script>

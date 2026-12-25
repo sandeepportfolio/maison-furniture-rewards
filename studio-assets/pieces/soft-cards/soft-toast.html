@@ -1,0 +1,205 @@
+<!--
+{
+  "name": "Soft notifications",
+  "about": "Notices that lie on each other like slips of paper. Swipe one off to either side or press its cross, bring it back with undo, and have them all again when the place is empty.",
+  "motion": "A slip follows your finger, leaves with a small tilt and the ones below step forward. A new one drops in from above and pushes the pile back.",
+  "notes": [
+    "Call `root.dispatchEvent(new CustomEvent('push', { detail: { title, text, icon } }))` on the element to drop in your own. Icons are door, chat, wash, rain and bread.",
+    "It sends `away` with { title } when a slip is put away, and `undo` when it comes back."
+  ],
+  "tags": ["toast", "notification", "alert", "stack", "swipe", "undo", "neumorphic"],
+  "size": "s",
+  "frame": [340, 200],
+  "phone": [358, 200],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": ".is-front .soft-toast-words", "by": [150, 6], "then": 1100 },
+      { "press": ".soft-toast-undo", "then": 1100 },
+      { "press": ".soft-toast-new", "then": 1400 },
+      { "press": ".is-front .soft-toast-off", "then": 800 },
+      { "press": ".is-front .soft-toast-off", "then": 700 },
+      { "press": ".is-front .soft-toast-off", "then": 700 },
+      { "press": ".is-front .soft-toast-off", "then": 1300 },
+      { "press": ".soft-toast-all", "then": 1900 }
+    ]
+  }
+}
+-->
+<style>
+.soft-toast {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  height: 200px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-toast :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-toast :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-toast :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-toast-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-toast-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-toast-key > * { position: relative; }
+.soft-toast-key:active::before, .soft-toast-key.is-down::before, .soft-toast-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+
+/* An empty place, pressed into the sheet */
+.soft-toast-none { position: absolute; left: 4px; right: 4px; top: 4px; display: flex; align-items: center; justify-content: center; gap: 11px; height: 76px; margin: 0; border-radius: 26px; box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 7px var(--dark); color: var(--quiet); font-size: 12.5px; opacity: 0; scale: .97; transition: opacity calc(.35s / var(--speed)), scale calc(.5s / var(--speed)) var(--out); }
+.soft-toast-none svg { width: 19px; height: 19px; color: var(--mark); stroke-width: 2.1; }
+.soft-toast.is-empty .soft-toast-none { opacity: 1; scale: 1; transition-delay: calc(.15s / var(--speed)); }
+.soft-toast.is-empty .soft-toast-none svg { animation: soft-toast-doze calc(1.1s / var(--speed)) calc(.25s / var(--speed)) var(--out); transform-origin: 50% 10%; }
+
+/* The slips */
+.soft-toast-list { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.soft-toast-slip { position: absolute; left: 0; right: 0; top: 0; z-index: calc(20 - var(--i)); height: 84px; border-radius: 28px; background: var(--dome); box-shadow: -9px -9px 14px var(--lite), 10px 12px 20px var(--dark), 1px 2px 5px var(--dark); transform-origin: 50% 100%; translate: var(--x, 0px) calc(var(--i) * 11px); scale: calc(1 - var(--i) * .065); rotate: var(--tilt, 0deg); touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; transition: translate calc(.55s / var(--speed)) var(--out), scale calc(.55s / var(--speed)) var(--out), rotate calc(.55s / var(--speed)) var(--out), opacity calc(.35s / var(--speed)); }
+.soft-toast-slip.is-deep { opacity: 0; }
+.soft-toast-slip.is-held { cursor: grabbing; transition: none; }
+.soft-toast-slip.is-gone { opacity: 0; pointer-events: none; transition-timing-function: cubic-bezier(.3, .6, .5, 1); transition-duration: calc(.4s / var(--speed)); }
+.soft-toast-slip.is-high { translate: 0 -74px; opacity: 0; scale: .94; }
+.soft-toast-slip > * { transition: opacity calc(.3s / var(--speed)); }
+.soft-toast-slip:not(.is-front) > * { opacity: 0; }
+.soft-toast-slip.is-gone > * { opacity: 1; }
+.soft-toast-icon { position: absolute; left: 18px; top: 19px; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; box-shadow: var(--well); color: var(--c1); }
+.soft-toast-icon svg { width: 21px; height: 21px; stroke-width: 2.1; }
+.soft-toast-words { position: absolute; left: 80px; right: 60px; top: 22px; height: 40px; margin: 0; }
+.soft-toast-words b { display: block; overflow: hidden; font-weight: 600; font-size: 14px; line-height: 20px; letter-spacing: -.015em; white-space: nowrap; text-overflow: ellipsis; }
+.soft-toast-words span { display: block; overflow: hidden; color: var(--quiet); line-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+.soft-toast-slip .soft-toast-off { position: absolute; right: 12px; top: 20px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 15px; color: var(--mark); }
+.soft-toast-off svg { width: 16px; height: 16px; stroke-width: 2.3; }
+.soft-toast-off:focus-visible { outline-offset: -4px; }
+@media (hover: hover) { .soft-toast-off:hover { color: var(--ink); } }
+
+/* What you can do */
+.soft-toast-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; }
+.soft-toast-say { position: absolute; left: 20px; top: 13px; margin: 0; color: var(--quiet); }
+.soft-toast-say span { display: block; animation: soft-toast-in calc(.4s / var(--speed)) var(--out); }
+.soft-toast-foot .soft-toast-key { position: absolute; right: 0; top: 2px; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 17px 0 14px; border-radius: 15px; font-weight: 600; font-size: 12px; letter-spacing: -.005em; white-space: nowrap; transition: opacity calc(.25s / var(--speed)), translate calc(.45s / var(--speed)) var(--out), visibility 0s; }
+.soft-toast-foot svg { width: 15px; height: 15px; color: var(--c1); stroke-width: 2.5; }
+.soft-toast-foot .soft-toast-undo { right: 116px; }
+.soft-toast-foot .is-off { opacity: 0; translate: 0 8px; visibility: hidden; transition-delay: 0s, 0s, calc(.25s / var(--speed)); }
+.soft-toast-foot .soft-toast-undo.is-off { translate: 10px 0; }
+.soft-toast-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@keyframes soft-toast-in { from { opacity: 0; translate: 0 6px; } }
+@keyframes soft-toast-doze { 30% { rotate: 14deg; } 60% { rotate: -9deg; } 80% { rotate: 4deg; } }
+@media (prefers-reduced-motion: reduce) { .soft-toast *, .soft-toast *::before, .soft-toast *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<section class="soft-toast" aria-label="Notifications">
+  <p class="soft-toast-none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.500a6 6 0 0 1 12 0c0 6 2.500 7 2.500 7h-17s2.500-1 2.500-7M10.300 20a2 2 0 0 0 3.400 0"/></svg>Nothing new, all quiet</p>
+  <ol class="soft-toast-list"></ol>
+  <div class="soft-toast-foot">
+    <p class="soft-toast-say" aria-live="polite"></p>
+    <button class="soft-toast-key soft-toast-undo is-off" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 4L4 8.500 8.500 13M4 8.500h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button>
+    <button class="soft-toast-key soft-toast-new" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New one</span></button>
+    <button class="soft-toast-key soft-toast-all is-off" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.600-5.900M20.500 2.500v4.300h-4.300"/></svg><span>Show again</span></button>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.soft-toast').forEach(root => {
+  const first = [
+    { icon: 'door', title: 'Parcel at the back door', text: 'Left under the blue bench, 9:12' },
+    { icon: 'chat', title: 'Ilse said yes to Friday', text: 'She brings the plum cake' },
+    { icon: 'wash', title: 'The washing is done', text: 'Still warm, if you hurry' }
+  ];
+  const more = [
+    { icon: 'rain', title: 'Rain in ten minutes', text: 'Your sheets are on the line' },
+    { icon: 'bread', title: 'The oven is hot', text: 'Time to put the bread in' }
+  ];
+  const icons = {
+    door: '<path d="M3.500 8L12 3.500 20.500 8v8.500L12 21l-8.500-4.500zM3.500 8l8.500 4.500L20.500 8M12 12.500V21"/>',
+    chat: '<path d="M4 11.500a8 7.500 0 1 1 4.300 6.700L4 19.500l1.200-3.700A7 7 0 0 1 4 11.500zM8.800 11.500h.01M12 11.500h.01M15.200 11.500h.01"/>',
+    wash: '<rect x="4" y="3" width="16" height="18" rx="4"/><circle cx="12" cy="13.500" r="4.200"/><path d="M8 6.800h.01M11 6.800h2"/>',
+    rain: '<path d="M7 14.500a4.300 4.300 0 0 1 .3-8.500 5.600 5.600 0 0 1 10.600 1.600A3.600 3.600 0 0 1 17.500 14.500M9 14l-1.200 3M13 14l-2 5M17 14.500l-1.200 3"/>',
+    bread: '<path d="M7 5.500h10a4 4 0 0 1 2 7.400V18a1.500 1.500 0 0 1-1.500 1.500h-11A1.500 1.500 0 0 1 5 18v-5.100a4 4 0 0 1 2-7.400zM10 10v4M14 10v4"/>'
+  };
+  const $ = name => root.querySelector('.soft-toast-' + name);
+  const list = $('list'), undo = $('undo'), fresh = $('new'), all = $('all'), say = $('say');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  const numbers = ['', 'One new', 'Two new', 'Three new', 'Four new', 'Five new'];
+  let slips = [], gone = null, turn = 0, later;
+
+  const words = text => { if (say.textContent === text) return; const s = document.createElement('span'); s.textContent = text; say.replaceChildren(s); };
+  function show() {
+    slips.forEach(({ el }, i) => {
+      el.style.setProperty('--i', i); el.classList.toggle('is-front', !i); el.classList.toggle('is-deep', i > 2); el.inert = i > 0;
+    });
+    root.classList.toggle('is-empty', !slips.length);
+    undo.classList.toggle('is-off', !gone || !slips.length); fresh.classList.toggle('is-off', !slips.length); all.classList.toggle('is-off', !!slips.length);
+    words(!slips.length ? 'You are up to date' : gone ? 'Put away' : numbers[slips.length] || slips.length + ' new');
+  }
+  function make(data) {
+    const el = document.createElement('li'), slip = { data, el }; el.className = 'soft-toast-slip';
+    el.innerHTML = `<i class="soft-toast-icon"><svg viewBox="0 0 24 24" aria-hidden="true">${icons[data.icon] || icons.chat}</svg></i><p class="soft-toast-words"><b></b><span></span></p><button class="soft-toast-off" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+    el.querySelector('b').textContent = data.title; el.querySelector('span').textContent = data.text;
+    const off = el.querySelector('button'); off.setAttribute('aria-label', 'Put away: ' + data.title);
+    off.addEventListener('click', () => { away(slip, 1); const next = slips[0]; if (next) next.el.querySelector('button').focus({ preventScroll: true }); else all.focus({ preventScroll: true }); });
+    let hold = null;
+    const move = x => { el.style.setProperty('--x', x + 'px'); el.style.setProperty('--tilt', x * .022 + 'deg'); };
+    el.addEventListener('pointerdown', event => {
+      if (event.button || event.target.closest('button') || slips[0] !== slip) return;
+      try { el.setPointerCapture(event.pointerId); } catch {}
+      hold = { x: event.clientX, k: el.getBoundingClientRect().width / el.offsetWidth || 1, to: 0, at: event.timeStamp }; el.classList.add('is-held');
+    });
+    el.addEventListener('pointermove', event => { if (hold) { hold.to = (event.clientX - hold.x) / hold.k; move(hold.to); } });
+    const drop = event => {
+      if (!hold) return; const { to, at } = hold, quick = Math.abs(to) / Math.max(1, event.timeStamp - at) > .5; hold = null; el.classList.remove('is-held');
+      if (event.type === 'pointerup' && (Math.abs(to) > 100 || quick && Math.abs(to) > 24)) away(slip, Math.sign(to)); else move(0);
+    };
+    ['pointerup', 'pointercancel'].forEach(name => el.addEventListener(name, drop));
+    slip.move = move; return slip;
+  }
+  function away(slip, side) {
+    if (!slips.includes(slip)) return;
+    slips = slips.filter(s => s !== slip); gone = slip; slip.side = side;
+    slip.el.classList.add('is-gone'); slip.el.inert = true; slip.move(side * 330);
+    clearTimeout(slip.timer); slip.timer = setTimeout(() => slip.el.remove(), 420 / speed());
+    clearTimeout(later); later = setTimeout(() => { gone = null; show(); }, 4200 / speed());
+    show(); tell('away', { title: slip.data.title });
+  }
+  function drop(slip) { // in from above, on top of the rest
+    slip.el.classList.remove('is-gone'); slip.move(0); slip.el.style.setProperty('--i', 0); slip.el.classList.add('is-high'); list.append(slip.el);
+    slips.unshift(slip); void slip.el.offsetWidth; slip.el.classList.remove('is-high'); show();
+  }
+  undo.addEventListener('click', () => {
+    if (!gone) return; const slip = gone; gone = null; clearTimeout(later); clearTimeout(slip.timer);
+    if (!slip.el.isConnected) list.append(slip.el);
+    void slip.el.offsetWidth; slip.el.classList.remove('is-gone'); slip.move(0); slips.unshift(slip); show();
+    slip.el.querySelector('button').focus({ preventScroll: true }); tell('undo', { title: slip.data.title });
+  });
+  const push = data => { gone = null; clearTimeout(later); drop(make(data)); };
+  fresh.addEventListener('click', () => push(more[turn++ % more.length]));
+  root.addEventListener('push', event => event.detail && push(event.detail));
+  all.addEventListener('click', () => { gone = null; clearTimeout(later); [...first].reverse().forEach((data, i) => setTimeout(() => push(data), i * 190 / speed())); });
+
+  [...first].reverse().forEach(data => { const slip = make(data); slips.unshift(slip); list.append(slip.el); }); show();
+});
+</script>

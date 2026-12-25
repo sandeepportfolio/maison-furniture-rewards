@@ -1,0 +1,235 @@
+<!--
+{
+  "name": "Soft flight card",
+  "about": "A flight on one card. Drag the plane along its groove or press a stage, and the time left counts with it. The tear-off end holds gate and seat and turns over to a bar code.",
+  "motion": "The plane climbs and tips along the arc and leaves a line of light in the groove. The end of the ticket loosens at the holes, turns over and settles.",
+  "notes": [
+    "Set where the plane is with data-at on the card, from 0 to 100. The minutes in the air are data-minutes.",
+    "It sends `stage` with { name, at } when the plane comes into another stage and `turn` with { back } when the end is turned over.",
+    "The bar code is drawn from data-code. Put your own scannable code there if a machine has to read it."
+  ],
+  "tags": ["flight", "boarding pass", "ticket", "travel", "progress", "stepper", "barcode", "neumorphic"],
+  "size": "w",
+  "frame": [700, 220],
+  "phone": [358, 424],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "gate", "label": "Gate", "type": "text", "value": "B14", "max": 4 },
+    { "key": "seat", "label": "Seat", "type": "text", "value": "12A", "max": 4 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-stage='1']", "then": 1300 },
+      { "press": ".soft-flight-end", "then": 1700 },
+      { "press": "[data-stage='2']", "then": 2100 },
+      { "drag": ".soft-flight-plane", "by": [70, 10], "then": 900 },
+      { "press": "[data-stage='3']", "then": 1900 },
+      { "press": ".soft-flight-end", "then": 1200 },
+      { "press": "[data-stage='0']", "then": 2100 }
+    ]
+  }
+}
+-->
+<style>
+.soft-flight {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 700px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-flight :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-flight :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-flight :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-flight-card { position: relative; height: 220px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+
+/* From and to */
+.soft-flight-port { position: absolute; top: 26px; left: 30px; }
+.soft-flight-port + .soft-flight-port { left: auto; right: 198px; text-align: right; }
+.soft-flight-port b { display: block; font-weight: 600; font-size: 38px; line-height: 42px; letter-spacing: -.045em; transition: color calc(.4s / var(--speed)); }
+.soft-flight-port time { display: block; margin-top: 3px; font-weight: 600; font-size: 14px; line-height: 19px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.soft-flight-port span { display: block; color: var(--quiet); }
+.soft-flight-port.is-here b { color: var(--c1); }
+
+/* The groove, and the plane in it */
+.soft-flight-sky { position: absolute; left: 132px; right: 300px; top: 14px; height: 104px; }
+.soft-flight-sky > svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.soft-flight-sky > svg path { stroke-width: 9; }
+.soft-flight-sky .soft-flight-hi { stroke: var(--lite); translate: 1px 1.2px; }
+.soft-flight-sky .soft-flight-lo { stroke: var(--dark); translate: -.8px -.9px; }
+.soft-flight-sky > svg .soft-flight-in { stroke: oklab(from var(--base) calc(l - .022 * var(--depth)) a b); stroke-width: 8; }
+.soft-flight-sky > svg .soft-flight-way { stroke: var(--c1); stroke-width: 4; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c1) 55%, transparent)); transition: opacity calc(.3s / var(--speed)); }
+.soft-flight-plane { position: absolute; left: 0; top: 0; width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 5px 9px var(--dark), 1px 1px 3px var(--deep); color: var(--c1); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; transition: scale calc(.25s / var(--speed)) var(--out); }
+.soft-flight-plane::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+.soft-flight-plane:active { cursor: grabbing; scale: 1.1; }
+.soft-flight-plane svg { position: absolute; left: 10px; top: 10px; width: 20px; height: 20px; fill: currentColor; stroke-width: 1; }
+.soft-flight-plane.is-down svg { animation: soft-flight-down calc(.5s / var(--speed)) var(--out); }
+.soft-flight-left { position: absolute; left: 0; right: 0; top: 76px; margin: 0; color: var(--quiet); text-align: center; font-variant-numeric: tabular-nums; }
+.soft-flight-left span { display: block; }
+.soft-flight-left.is-new span { animation: soft-flight-rise calc(.4s / var(--speed)) var(--out); }
+
+/* Four stages in a trough */
+.soft-flight-stages { position: absolute; left: 27px; right: 195px; top: 144px; display: grid; grid-template-columns: repeat(4, 1fr); height: 50px; padding: 4px; box-sizing: border-box; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-flight-stages::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 4); border-radius: 14.5px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 7px var(--dark); translate: calc(var(--stage, 0) * 100%) 0; transition: translate calc(.55s / var(--speed)) var(--out); }
+.soft-flight-stages button { position: relative; border-radius: 14px; color: var(--quiet); font-weight: 600; font-size: 12px; letter-spacing: -.005em; text-align: center; white-space: nowrap; transition: color calc(.3s / var(--speed)); }
+.soft-flight-stages [aria-checked="true"] { color: var(--ink); }
+
+/* The end you tear off */
+.soft-flight-holes { position: absolute; right: 174px; top: 20px; bottom: 20px; width: 5px; background: radial-gradient(circle at 2px 2.500px, var(--deep) 1.500px, transparent 2.200px) 0 0 / 5px 10px; }
+.soft-flight .soft-flight-end { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 146px; border-radius: 32px; perspective: 800px; transform-origin: 0 100%; }
+.soft-flight-end.is-loose { animation: soft-flight-tear calc(.9s / var(--speed)) var(--out); }
+.soft-flight-turn { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform calc(.8s / var(--speed)) calc(.08s / var(--speed)) var(--out); }
+.soft-flight-end[aria-pressed="true"] .soft-flight-turn { transform: rotateY(180deg); }
+.soft-flight-side { position: absolute; inset: 0; border-radius: 32px; background: var(--dome); box-shadow: -4px -4px 7px var(--lite), 5px 6px 12px var(--dark), 1px 1px 4px var(--dark); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.soft-flight-side + .soft-flight-side { transform: rotateY(180deg); }
+.soft-flight-fact { position: absolute; left: 24px; top: 22px; }
+.soft-flight-fact + .soft-flight-fact { top: 84px; }
+.soft-flight-fact small { display: block; color: var(--quiet); font-size: 11px; line-height: 15px; }
+.soft-flight-fact b { display: block; font-weight: 600; font-size: 27px; line-height: 33px; letter-spacing: -.035em; }
+.soft-flight-when { position: absolute; left: 24px; bottom: 21px; color: var(--quiet); font-size: 11px; line-height: 15px; font-variant-numeric: tabular-nums; }
+.soft-flight-flip { position: absolute; right: 20px; top: 22px; width: 17px; height: 17px; color: var(--mark); }
+.soft-flight-bars { position: absolute; left: 24px; top: 26px; width: calc(100% - 48px); height: 112px; }
+.soft-flight-bars path { fill: var(--ink); stroke: none; }
+.soft-flight-code { position: absolute; left: 0; right: 0; bottom: 21px; color: var(--quiet); font-size: 11px; line-height: 15px; text-align: center; letter-spacing: .06em; }
+
+@container (max-width: 560px) {
+  .soft-flight-card { height: 424px; }
+  .soft-flight-sky { left: 40px; right: 40px; top: 22px; height: 92px; }
+  .soft-flight-left { top: 74px; }
+  .soft-flight-port { top: 119px; left: 28px; }
+  .soft-flight-port + .soft-flight-port { right: 28px; }
+  .soft-flight-port b { font-size: 34px; line-height: 36px; }
+  .soft-flight-stages { left: 24px; right: 24px; top: 204px; }
+  .soft-flight-stages button { font-size: 11.5px; }
+  .soft-flight-holes { left: 30px; right: 30px; top: 266px; bottom: auto; width: auto; height: 5px; background: radial-gradient(circle at 2.500px 2px, var(--deep) 1.500px, transparent 2.200px) 0 0 / 10px 5px; }
+  .soft-flight .soft-flight-end { left: 16px; right: 16px; top: 282px; bottom: 16px; width: auto; }
+  .soft-flight-fact { left: 26px; top: 24px; }
+  .soft-flight-fact + .soft-flight-fact { left: 126px; top: 24px; }
+  .soft-flight-when { left: 26px; bottom: 22px; }
+  .soft-flight-bars { left: 40px; top: 24px; width: calc(100% - 80px); height: 66px; }
+  .soft-flight-code { bottom: 18px; }
+}
+.soft-flight-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@keyframes soft-flight-rise { from { opacity: 0; translate: 0 6px; } }
+@keyframes soft-flight-tear { 25% { transform: translate(5px, 2px) rotate(2.4deg); } 60% { transform: translate(5px, 1px) rotate(1.4deg); } }
+@keyframes soft-flight-down { 30% { translate: 0 3px; } 60% { translate: 0 -2px; } }
+@media (prefers-reduced-motion: reduce) { .soft-flight *, .soft-flight *::before, .soft-flight *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<section class="soft-flight" aria-label="Flight SO 218" data-at="0" data-minutes="215" data-code="SO 218 12A"><div class="soft-flight-card">
+  <div class="soft-flight-port"><b>LIS</b><time>09:40</time><span>Lisbon</span></div>
+  <div class="soft-flight-port"><b>CPH</b><time>14:15</time><span>Copenhagen</span></div>
+  <div class="soft-flight-sky">
+    <svg aria-hidden="true"><path class="soft-flight-hi"/><path class="soft-flight-lo"/><path class="soft-flight-in"/><path class="soft-flight-way"/></svg>
+    <div class="soft-flight-plane" role="slider" tabindex="0" aria-label="Where the plane is" aria-valuemin="0" aria-valuemax="100"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.800 19.200L16 11l3.500-3.500C21 6 21.500 4 21 3c-1-.5-3 0-4.500 1.500L13 8 4.800 6.200l-1.500 1.500L10 11.500 6.500 15H4l-1 1 3.500 1.500L8 21l1-1v-2.500l3.500-3.500 3.800 6.700z"/></svg></div>
+    <p class="soft-flight-left"><span></span></p>
+  </div>
+  <div class="soft-flight-stages" role="radiogroup" aria-label="Stage">
+    <button type="button" role="radio" data-stage="0">Check-in</button><button type="button" role="radio" data-stage="1">Boarding</button><button type="button" role="radio" data-stage="2">In the air</button><button type="button" role="radio" data-stage="3">Landed</button>
+  </div>
+  <i class="soft-flight-holes" aria-hidden="true"></i>
+  <button class="soft-flight-end" type="button" aria-pressed="false" aria-label="Turn the ticket over"><span class="soft-flight-turn">
+    <span class="soft-flight-side"><span class="soft-flight-fact"><small>Gate</small><b data-edit="gate">B14</b></span><span class="soft-flight-fact"><small>Seat</small><b data-edit="seat">12A</b></span><span class="soft-flight-when">Boards at 09:05</span><svg class="soft-flight-flip" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.600-5.900M20.500 2.500v4.300h-4.300"/></svg></span>
+    <span class="soft-flight-side" aria-hidden="true"><svg class="soft-flight-bars" viewBox="0 0 100 60" preserveAspectRatio="none"><path/></svg><span class="soft-flight-code"></span></span>
+  </span></button>
+</div></section>
+
+<script>
+document.querySelectorAll('.soft-flight').forEach(root => {
+  const $ = name => root.querySelector('.soft-flight-' + name);
+  const sky = $('sky'), plane = $('plane'), way = $('way'), left = $('left'), end = $('end'), stages = [...root.querySelectorAll('[data-stage]')], ports = [...root.querySelectorAll('.soft-flight-port')];
+  const names = ['check-in', 'boarding', 'air', 'landed'], places = [0, 4, 50, 100], minutes = +root.dataset.minutes;
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  let at = +root.dataset.at || 0, stage = -1, long = 0, run = 0, hold = false, said = '';
+
+  // The arc is drawn at its real size, so the groove is as thick on a phone.
+  function draw() {
+    const w = sky.clientWidth, h = sky.clientHeight; if (!w) return;
+    sky.firstElementChild.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    root.querySelectorAll('.soft-flight-sky > svg path').forEach(p => p.setAttribute('d', `M22 ${h - 24}Q${w / 2} ${24 - h * .52} ${w - 22} ${h - 24}`));
+    long = way.getTotalLength(); way.style.strokeDasharray = `${long} ${long}`; show();
+  }
+  function show() {
+    const s = at / 100 * long, p = way.getPointAtLength(s), a = way.getPointAtLength(Math.max(0, s - 1)), b = way.getPointAtLength(Math.min(long, s + 1));
+    const flat = Math.min(1, Math.min(at, 100 - at) / 8), tip = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI * flat; // level on the ground
+    plane.style.transform = `translate(${p.x}px, ${p.y}px)`; plane.firstElementChild.style.rotate = 45 + tip + 'deg';
+    way.style.strokeDashoffset = long - s; way.style.opacity = at < 1 ? 0 : 1;
+    const next = at >= 99.5 ? 3 : at > 8 ? 2 : at >= 2 ? 1 : 0, togo = Math.round(minutes * (100 - at) / 100), hm = m => (m >= 60 ? `${Math.floor(m / 60)} h ` : '') + `${m % 60} min`;
+    const text = [hm(minutes), 'Doors are open', hm(togo) + ' left', 'On the ground'][next];
+    if (text !== said) { said = text; left.firstElementChild.textContent = text; }
+    plane.setAttribute('aria-valuenow', Math.round(at)); plane.setAttribute('aria-valuetext', text);
+    if (next === stage) return;
+    const first = stage < 0; stage = next;
+    left.classList.remove('is-new'); void left.offsetWidth; left.classList.add('is-new');
+    $('stages').style.setProperty('--stage', stage);
+    stages.forEach((b, i) => { b.setAttribute('aria-checked', i === stage); b.tabIndex = i === stage ? 0 : -1; });
+    ports[0].classList.toggle('is-here', stage < 2); ports[1].classList.toggle('is-here', stage === 3);
+    plane.classList.toggle('is-down', stage === 3);
+    if (!first) tell('stage', { name: names[stage], at: Math.round(at) });
+  }
+  function fly(to) {
+    cancelAnimationFrame(run);
+    const from = at, far = Math.abs(to - from), ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : (500 + far * 11) / speed(); let start;
+    const step = now => {
+      if (!root.isConnected) return; start ??= now;
+      const t = Math.min(1, (now - start) / ms), e = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+      at = from + (to - from) * e; show(); if (t < 1) run = requestAnimationFrame(step);
+    };
+    run = requestAnimationFrame(step);
+  }
+  stages.forEach((b, i) => b.addEventListener('click', () => fly(places[i])));
+  $('stages').addEventListener('keydown', event => {
+    const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key], to = stages[stages.indexOf(event.target) + by];
+    if (by) { event.preventDefault(); if (to) { to.focus(); to.click(); } }
+  });
+  plane.addEventListener('pointerdown', event => { if (event.button) return; cancelAnimationFrame(run); hold = true; try { plane.setPointerCapture(event.pointerId); } catch {} });
+  plane.addEventListener('pointermove', event => {
+    if (!hold) return;
+    const box = sky.getBoundingClientRect(), x = (event.clientX - box.left) / box.width * sky.clientWidth; let lo = 0, hi = long;
+    for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (way.getPointAtLength(mid).x < x) lo = mid; else hi = mid; }
+    at = lo / long * 100; show();
+  });
+  ['pointerup', 'pointercancel'].forEach(name => plane.addEventListener(name, () => { if (hold) { hold = false; if (at < 2) fly(0); else if (at > 96) fly(100); } }));
+  plane.addEventListener('keydown', event => {
+    const to = { ArrowRight: at + 5, ArrowUp: at + 5, ArrowLeft: at - 5, ArrowDown: at - 5, Home: 0, End: 100 }[event.key];
+    if (to !== undefined) { event.preventDefault(); cancelAnimationFrame(run); at = Math.max(0, Math.min(100, to)); show(); }
+  });
+
+  end.addEventListener('click', () => {
+    const back = end.getAttribute('aria-pressed') !== 'true'; end.setAttribute('aria-pressed', back);
+    end.classList.remove('is-loose'); void end.offsetWidth; end.classList.add('is-loose'); tell('turn', { back });
+  });
+  // A pattern of bars that is the same for the same code.
+  let x = 0, seed = 7, d = ''; [...root.dataset.code].forEach(c => seed = (seed * 31 + c.charCodeAt()) % 99991);
+  while (x < 100) { seed = (seed * 171 + 11) % 30269; const w = [1.3, 1.3, 2.6, 3.9][seed % 4], gap = [1.3, 1.9, 2.6][seed % 3]; if (x + w <= 100.2) d += `M${x.toFixed(1)} 0h${w}v60h-${w}z`; x += w + gap; }
+  $('bars').firstElementChild.setAttribute('d', d); $('code').textContent = root.dataset.code;
+
+  new ResizeObserver(draw).observe(sky); draw();
+});
+</script>

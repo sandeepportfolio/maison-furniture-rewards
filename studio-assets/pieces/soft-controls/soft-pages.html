@@ -1,0 +1,181 @@
+<!--
+{
+  "name": "Soft page numbers",
+  "about": "Page numbers in a long trough with arrows below. Long lists fold with a gap that you can press too, and the line in the middle says what you are looking at.",
+  "motion": "The raised disc glides to the page and stretches with the distance. When the list folds, the numbers pass under it in the direction you go. At the ends an arrow lies down.",
+  "notes": [
+    "Set data-pages, data-current, data-size (items on a page), data-total and data-of (the word for them) on the first element.",
+    "It sends `change` with { page, from, to }. Arrow keys, Home and End work in the trough."
+  ],
+  "tags": ["pagination", "pages", "list", "navigation", "table", "neumorphic"],
+  "size": "s",
+  "frame": [340, 126],
+  "phone": [358, 126],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-page='3']", "then": 1100 },
+      { "press": ".soft-pages-next", "then": 900 },
+      { "press": ".soft-pages-gap", "then": 1300 },
+      { "press": ".soft-pages-next", "then": 1000 },
+      { "press": "[data-page='12']", "then": 1300 },
+      { "key": "ArrowLeft", "on": "[aria-current]", "times": 2, "then": 1000 },
+      { "press": "[data-page='1']", "then": 1400 }
+    ]
+  }
+}
+-->
+<style>
+.soft-pages {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+  --slot: calc((100cqw - 10px) / var(--n, 7));
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+  font-variant-numeric: tabular-nums;
+}
+.soft-pages :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-pages :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-pages :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The trough, the disc in it and the numbers over both */
+.soft-pages-trough { position: relative; height: 56px; border-radius: 28px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-pages-disc { position: absolute; left: 5px; top: 6px; width: calc((100cqw - 10px) / var(--n, 7)); height: 44px; translate: calc(var(--at, 0) * var(--slot)) 0; transition: translate calc(.55s / var(--speed)) var(--out); }
+.soft-pages-disc i { position: absolute; left: 50%; top: 0; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 4px 5px 9px 1px var(--dark), 1px 2px 3px var(--deep); }
+.soft-pages-disc i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 26%, transparent), color-mix(in srgb, var(--c1) 9%, transparent) 45%, transparent 70%); }
+.soft-pages-slots { position: absolute; inset: 0 5px; display: flex; }
+.soft-pages-slot { position: relative; width: calc((100cqw - 10px) / var(--n, 7)); height: 44px; margin-top: 6px; border-radius: 22px; color: var(--quiet); transition: color calc(.3s / var(--speed)); }
+.soft-pages-slot::before { content: ""; position: absolute; inset: -6px 0; }
+.soft-pages-slot:hover { color: var(--ink); }
+.soft-pages-slot[aria-current] { color: var(--c1); cursor: default; }
+.soft-pages-slot span { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600; font-size: 14.5px; letter-spacing: -.01em; animation: soft-pages-in calc(.45s / var(--speed)) var(--out) backwards; }
+.soft-pages-slot span.is-gone { opacity: 0; translate: calc(var(--way) * -15px) 0; transition: opacity calc(.2s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }
+.soft-pages-slot:active span:not(.is-gone) { scale: .92; }
+.soft-pages-slot svg { width: 16px; height: 16px; stroke-width: 2.8; }
+
+/* Below: the arrows and what is shown */
+.soft-pages-foot { position: relative; display: flex; justify-content: space-between; margin-top: 18px; height: 52px; align-items: center; }
+.soft-pages-round { position: relative; flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 2px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); color: var(--mark); transition: box-shadow calc(.16s / var(--speed)), color calc(.3s / var(--speed)); }
+.soft-pages-round::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-pages-round > * { position: relative; transition: scale calc(.2s / var(--speed)); }
+.soft-pages-round > svg { width: 18px; height: 18px; }
+.soft-pages-round:active, .soft-pages-round.is-down, .soft-pages-round[aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-pages-round:active::before, .soft-pages-round.is-down::before, .soft-pages-round[aria-pressed="true"]::before { opacity: 1; }
+.soft-pages-round:active > *, .soft-pages-round.is-down > * { scale: .92; }
+.soft-pages-round[aria-pressed="true"] { color: var(--c1); }
+.soft-pages-round > svg { width: 19px; height: 19px; stroke-width: 2.3; color: var(--c1); transition: color calc(.3s / var(--speed)), translate calc(.35s / var(--speed)) var(--pop); }
+.soft-pages-round:active > svg { translate: calc(var(--to) * 3px) 0; }
+.soft-pages-round[aria-disabled="true"] { cursor: default; box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; background: none; transition: box-shadow calc(.4s / var(--speed)); }
+.soft-pages-round[aria-disabled="true"]::before { opacity: 0; }
+.soft-pages-round[aria-disabled="true"] > svg { color: var(--mark); translate: 0 0; scale: 1; opacity: .7; }
+.soft-pages-now { position: absolute; left: 60px; right: 60px; top: 5px; height: 42px; margin: 0; text-align: center; }
+.soft-pages-now b { display: flex; justify-content: center; height: 22px; font-weight: 600; font-size: 15.5px; line-height: 22px; letter-spacing: -.02em; white-space: pre; }
+.soft-pages-roll { position: relative; display: block; width: var(--w, 10px); transition: width calc(.4s / var(--speed)) var(--out); }
+.soft-pages-line { position: relative; display: block; height: 17px; margin-top: 3px; color: var(--quiet); }
+.soft-pages-line > span { position: absolute; left: 0; right: 0; top: 0; }
+.soft-pages-roll > span { position: absolute; left: 0; top: 0; }
+.soft-pages-roll > span, .soft-pages-line > span { animation: soft-pages-up calc(.45s / var(--speed)) var(--out) backwards; }
+.soft-pages-roll > span.is-gone, .soft-pages-line > span.is-gone { opacity: 0; translate: 0 calc(var(--way) * -9px); transition: opacity calc(.18s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
+.soft-pages-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@keyframes soft-pages-in { from { opacity: 0; translate: calc(var(--way) * 15px) 0; } }
+@keyframes soft-pages-up { from { opacity: 0; translate: 0 calc(var(--way) * 9px); } }
+@media (prefers-reduced-motion: reduce) { .soft-pages *, .soft-pages *::before, .soft-pages *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<nav class="soft-pages" aria-label="Pages" data-pages="12" data-current="1" data-size="9" data-total="104" data-of="recipes">
+  <div class="soft-pages-trough"><span class="soft-pages-disc"><i></i></span><div class="soft-pages-slots"></div></div>
+  <div class="soft-pages-foot">
+    <button class="soft-pages-round soft-pages-prev" type="button" aria-label="Page before" style="--to:-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5.5L8.5 12l6.5 6.5"/></svg></button>
+    <p class="soft-pages-now" aria-hidden="true"><b>Page <span class="soft-pages-roll"></span> of <span class="soft-pages-all"></span></b><span class="soft-pages-line"></span></p>
+    <button class="soft-pages-round soft-pages-next" type="button" aria-label="Next page" style="--to:1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.5l6.5 6.5L9 18.5"/></svg></button>
+  </div>
+  <output class="soft-pages-heard"></output>
+</nav>
+
+<script>
+document.querySelectorAll('.soft-pages').forEach(root => {
+  const $ = name => root.querySelector('.soft-pages-' + name), set = root.dataset;
+  const pages = +set.pages, size = +set.size, total = +set.total, slots = $('slots'), count = Math.min(pages, 7);
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const dots = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>';
+  let page = 0, at = 0, said = 0;
+
+  /** Seven places at the most: [first, … , last], or two numbers for a gap. */
+  const fold = p => {
+    if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+    if (p <= 4) return [1, 2, 3, 4, 5, [6, pages - 1], pages];
+    if (p >= pages - 3) return [1, [2, pages - 5], ...[4, 3, 2, 1, 0].map(n => pages - n)];
+    return [1, [2, p - 2], p - 1, p, p + 1, [p + 2, pages - 1], pages];
+  };
+  /** The old words leave the way you go, the new ones follow. */
+  const swap = (box, html) => {
+    const old = box.querySelector('span:not(.is-gone)');
+    if (old && old.dataset.is === html) return old;
+    if (old) { old.classList.add('is-gone'); setTimeout(() => old.remove(), 420 / speed()); }
+    const fresh = document.createElement('span'); fresh.innerHTML = html; fresh.dataset.is = html; box.append(fresh); return fresh;
+  };
+
+  root.style.setProperty('--n', count); $('all').textContent = pages;
+  const places = Array.from({ length: count }, () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'soft-pages-slot'; slots.append(b); return b; });
+
+  function go(next, quiet) {
+    next = Math.min(pages, Math.max(1, next)); if (next === page) return;
+    const inside = slots.contains(root.getRootNode().activeElement), list = fold(next), was = at;
+    root.style.setProperty('--way', next > page ? 1 : -1); page = next; at = list.indexOf(page);
+    places.forEach((b, i) => {
+      const it = list[i], gap = Array.isArray(it), on = it === page;
+      b.classList.toggle('soft-pages-gap', gap); b.jump = gap ? Math.round((it[0] + it[1]) / 2) : it;
+      b.setAttribute('aria-label', gap ? `Pages ${it[0]} to ${it[1]}` : `Page ${it}`);
+      gap ? b.removeAttribute('data-page') : b.setAttribute('data-page', it);
+      on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); b.tabIndex = on ? 0 : -1;
+      swap(b, gap ? dots : String(it)); if (on && inside) b.focus();
+    });
+    root.style.setProperty('--at', at);
+    const far = Math.abs(at - was);
+    if (!quiet && far && $('disc').animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) $('disc').firstElementChild.animate([{ scale: '1 1' }, { scale: `${1.06 + far * .07} ${.97 - far * .015}`, offset: .3 }, { scale: '1 1' }], { duration: 520 / speed(), easing: 'ease-out' });
+    const from = (page - 1) * size + 1, to = Math.min(total, page * size), line = `${from} to ${to} of ${total} ${set.of}`;
+    $('roll').style.setProperty('--w', swap($('roll'), String(page)).offsetWidth + 'px'); swap($('line'), line);
+    $('prev').setAttribute('aria-disabled', page === 1); $('next').setAttribute('aria-disabled', page === pages);
+    if (quiet) return;
+    $('heard').textContent = `Page ${page}, ${line}`; clearTimeout(said); said = setTimeout(() => { $('heard').textContent = ''; }, 1000);
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { page, from, to } }));
+  }
+
+  slots.addEventListener('click', event => { const b = event.target.closest('button'); if (b) go(b.jump); });
+  $('prev').addEventListener('click', () => go(page - 1)); $('next').addEventListener('click', () => go(page + 1));
+  slots.addEventListener('keydown', event => {
+    const next = { ArrowLeft: page - 1, ArrowRight: page + 1, Home: 1, End: pages }[event.key];
+    if (next === undefined) return; event.preventDefault(); go(next);
+  });
+  go(+set.current || 1, true);
+});
+</script>

@@ -75,22 +75,35 @@ function check(shelf, id) {
   }
   if (piece.credit) need(piece.credit.by && /^https:\/\//.test(piece.credit.url) && /^(MIT|ISC|BSD|Apache-2\.0|CC0)/.test(piece.credit.license || ''), 'credit needs by, url and an open license');
   if (piece.demo) need(['hover', 'cycle', 'toggle', 'click', 'type', 'play'].some(k => piece.demo[k]), 'demo must be hover, cycle, toggle, click, type or play');
-  const flat = plan[shelf] && plan[shelf].room === 'flat', kit = flat && plan[shelf].kit;
+  const room = plan[shelf] && plan[shelf].room, flat = room === 'flat', soft = room === 'soft', kit = plan[shelf] && plan[shelf].kit;
   if (kit) {
     // A kit only looks like one if every piece follows the same few rules.
-    need(id.startsWith(shelf + '-'), `an id on this shelf starts with ${shelf}-`);
+    need(id.startsWith((kit.id || shelf) + '-'), `an id on this shelf starts with ${kit.id || shelf}-`);
     const shell = [...rules(css)].filter(([head]) => head === '.' + id).map(([, body]) => body).join(';').replace(/\s+/g, ' ');
     for (const line of ['container-type: inline-size', 'width: 100%', 'max-width: ', `"${kit.font}"`]) need(shell.includes(line), `.${id} needs "${line}"`);
-    need(['--c1', '--c2', '--surface', '--speed'].every(v => piece.controls.some(c => c.var === v)), 'the controls are --c1, --c2, --surface, --speed and up to two texts');
+    if (flat) need(['--c1', '--c2', '--surface', '--speed'].every(v => piece.controls.some(c => c.var === v)), 'the controls are --c1, --c2, --surface, --speed and up to two texts');
+    if (soft) need(['--c1', '--surface', '--depth', '--speed'].every(v => piece.controls.some(c => c.var === v)), 'the controls are --c1, --surface, --depth, --speed and up to two texts');
     need(piece.controls.find(c => c.var === '--surface')?.role === 'surface', '--surface needs "role": "surface", so the sentence can name the color of the card');
-    const [w, h] = piece.frame || [], most = { s: [340, 240], w: [700, 240], t: [340, 580], l: [700, 580] }[piece.size];
+    const [w, h] = piece.frame || [], most = { s: [340, 240], w: [700, 240], t: [340, soft ? 620 : 580], l: [700, soft ? 620 : 580] }[piece.size];
     need(w <= most[0] && h <= most[1], `size ${piece.size} is shown in a frame of up to ${most.join(' by ')}, found ${piece.frame}`);
     need(Array.isArray(piece.phone) && piece.phone[0] === 358 && piece.phone[1] >= 60 && piece.phone[1] <= 660, '"phone" is [358, height], up to 660 high');
-    need(!/gradient\(|backdrop-filter|blur\(|text-shadow|text-transform\s*:\s*uppercase|monospace/.test(css.replace(/mask(-image)?\s*:[^;}]+/g, '')), 'flat color only: no gradient (but in a mask), blur, uppercase or monospace');
-    need(![...css.matchAll(/box-shadow\s*:\s*([^;}]+)/g)].some(([, v]) => !/^none|^(inset )?0 0 0 /.test(v.trim())), 'no shadows');
+    if (flat) need(!/gradient\(|backdrop-filter|blur\(|text-shadow|text-transform\s*:\s*uppercase|monospace/.test(css.replace(/mask(-image)?\s*:[^;}]+/g, '')), 'flat color only: no gradient (but in a mask), blur, uppercase or monospace');
+    if (flat) need(![...css.matchAll(/box-shadow\s*:\s*([^;}]+)/g)].some(([, v]) => !/^none|^(inset )?0 0 0 /.test(v.trim())), 'no shadows');
     need(piece.demo && Array.isArray(piece.demo.play) && piece.demo.play.length >= 2, 'a kit piece shows itself being used: demo.play');
     need(piece.js, 'a kit piece really works, so it has a script');
     need(!/\b(watch|wrist)\b/i.test(piece.name + piece.about + piece.motion + piece.tags), 'these are website components, not watch screens');
+  }
+  if (soft) {
+    // One sheet, one light: every piece works its colors out of --surface in the same way.
+    need(css.includes('font-feature-settings: "cv11"') || !kit, 'Inter is set with its round a: font-feature-settings: "cv11"');
+    for (const line of ['--base: var(--surface)', '--day: clamp(0, (l - .6) * 99, 1)', '--lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b)', '--dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth))', '--dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%)']) need(css.includes(line), `the soft material needs "${line}"`);
+    need(!/backdrop-filter|monospace|[\s:]filter:\s*blur|text-shadow/.test(css), 'no blur, text shadow or monospace');
+    need(['#f3f2ee', '#151518'].includes(piece.ground.toLowerCase()) && piece.ground.toLowerCase() === piece.controls.find(c => c.role === 'surface')?.value.toLowerCase(), 'the ground is the surface: #f3f2ee by day or #151518 by night');
+  }
+  if (soft && plan[shelf].layout === 'icons') {
+    need(id.startsWith('soft-icon-') && piece.frame && piece.frame.join() === '120,120', 'a soft icon id starts with soft-icon- and its frame is [120, 120]');
+    need(/<svg viewBox="0 0 24 24" aria-hidden="true">/.test(piece.html), 'the drawing is one svg on a 24 by 24 grid, hidden from screen readers');
+    need(/^<button[^>]*aria-label="[^"]+"/.test(piece.html) && piece.demo && piece.demo.click === '.' + id, 'a soft icon is a button with an aria-label and demo.click on itself');
   }
   if (flat && plan[shelf].layout === 'icons') {
     // One family: the same grid, size, thickness and ends, and the same few lines that play a moving one.
@@ -102,7 +115,7 @@ function check(shelf, id) {
     if (shelf === 'switch-icons') need(/^<button[^>]*aria-pressed="false"/.test(piece.html) && piece.demo && piece.demo.click === '.' + id, 'a switching icon is a button with aria-pressed="false" and demo.click on itself');
   }
   if (piece.demo && piece.demo.play) for (const step of piece.demo.play) need(step && (step.wait > 0 || step.key && step.on || ['press', 'slide', 'hold', 'type', 'drag'].filter(k => typeof step[k] === 'string').length === 1 && (!step.slide || typeof step.to === 'number') && (!step.type || typeof step.text === 'string') && (!step.drag || step.onto || step.by)), 'each demo.play step is {press}, {type, text}, {drag, onto or by}, {slide, to}, {hold}, {key, on} or {wait}');
-  const limit = flat ? (plan[shelf].layout === 'icons' ? 6000 : 26000) : shelf === 'isometric-glass' ? 26000 : shelf.endsWith('-filters') ? 32000 : 12000; // a filter is a scene and its controls
+  const limit = soft ? (kit ? (shelf === 'soft-screens' ? 34000 : 32000) : 8400) : flat ? (plan[shelf].layout === 'icons' ? 6000 : 26000) : shelf === 'isometric-glass' ? 26000 : shelf.endsWith('-filters') ? 32000 : 12000; // a filter is a scene and its controls
   need(source.length <= limit, `${source.length} bytes, limit ${limit}`);
   return bad;
 }
@@ -152,7 +165,7 @@ if (want.length) process.exit(failed ? 1 : 0);
   const parts = [...code.matchAll(/class="([^"{$]+)"/g)].flatMap(m => m[1].split(/\s+/));
   for (const state of states) assert.ok(!parts.includes(state), `.${state} is a state of the whole page and also the class of a part`);
   assert.deepEqual(['email daily', 'an AI box', 'date-picker', 'calendar'].map(t => words.says(t.toLowerCase(), 'ai')), [false, true, false, false], 'a short search word matches the start of a word');
-  for (const shelf of library.shelves.filter(s => s.kit)) for (const cols of [2, 4]) assert.equal(holes(shelf.pieces.map(p => p.size), cols), 0, `${shelf.id}: the order in shelves.json leaves a hole at ${cols} columns`);
+  for (const shelf of library.shelves.filter(s => s.kit)) for (const cols of shelf.room === 'soft' ? [2, 3, 4] : [2, 4]) assert.equal(holes(shelf.pieces.map(p => p.size), cols), 0, `${shelf.id}: the order in shelves.json leaves a hole at ${cols} columns`);
   for (const cols of [2, 3, 4]) for (const sizes of [['l', 's', 's', 's'], ['s', 's', 's'], ['l', 't', 's', 'w', 's']]) assert.ok(holes(fitSizes(sizes, cols), cols) <= holes(sizes, cols));
 
   const app = require('express')();
@@ -193,7 +206,16 @@ if (want.length) process.exit(failed ? 1 : 0);
   assert.match(flatPage.body, /<link rel="canonical" href="https:\/\/www\.bookwithregent\.com\/studio\/assets\/flat">/);
   assert.doesNotMatch(flatPage.body, /\{\{\w+\}\}/, 'no unfilled slots');
   assert.match((await get('/studio/assets/' + flat.pieces[0].id)).body, /flat-catalog\.json/);
-  for (const id of ['flat', 'mcp', 'r', 'llms', '_']) assert.ok(!library.byId.has(id), `${id} is an address, not a piece`);
+  for (const id of ['flat', 'soft', 'mcp', 'r', 'llms', '_']) assert.ok(!library.byId.has(id), `${id} is an address, not a piece`);
+
+  const softRoom = library.rooms.soft, softPage = await get('/studio/assets/soft');
+  assert.equal((softPage.body.match(/class="tile[ "]/g) || []).length, softRoom.count);
+  assert.match(softPage.body, /<link rel="canonical" href="https:\/\/www\.bookwithregent\.com\/studio\/assets\/soft">/);
+  assert.doesNotMatch(softPage.body, /\{\{\w+\}\}/, 'no unfilled slots');
+  assert.match((await get('/studio/assets/' + softRoom.pieces[0].id)).body, /soft-catalog\.json/);
+  for (const room of Object.values(library.rooms)) for (const other of Object.values(library.rooms)) if (room !== other) assert.ok((await get(room.path)).body.includes(`data-room="${other.key}"`), `${room.key} can show what a search finds in ${other.key}`);
+  assert.match(words.prompt(softRoom.pieces[0]), /rsms\.me\/inter/, 'a soft piece says where its typeface comes from');
+  assert.doesNotMatch(words.plain(words.sentence(softRoom.pieces[0], {}, softRoom.pieces[0].ground)), /page behind it/, 'a soft piece and its page are one surface');
 
   // What an AI tool sees.
   const main = one.controls.find(c => c.type === 'color'), short = main.var.replace(/^--/, '');
@@ -224,10 +246,10 @@ if (want.length) process.exit(failed ? 1 : 0);
   assert.deepEqual([hello.status, hello.body.result.resultType, hello.body.result.supportedVersions, hello.body.result.cacheScope], [200, 'complete', [now], 'public']);
   assert.equal((await rpc('tools/list')).body.result.tools.length, 3);
   // Each kit can be handed over whole: its rules, then every piece in it.
-  for (const shelf of library.shelves.filter(s => s.kit)) {
-    const sheet = await get(`/studio/assets/flat/${shelf.id}.md`), tool = await rpc('tools/call', { name: 'get_style', arguments: { kit: shelf.id } });
-    assert.ok(shelf.kit.rules.length > 1200, `kits/${shelf.id}.md holds the rules of the kit`);
-    for (const text of [sheet.body, tool.body.result.content[0].text]) assert.ok(text.includes(shelf.kit.rules) && shelf.pieces.every(p => text.includes(`/studio/assets/${p.id}.md)`)), `${shelf.id} is handed over whole`);
+  for (const kit of library.kits) {
+    const sheet = await get(`/studio/assets${kit.at}/${kit.id}.md`), tool = await rpc('tools/call', { name: 'get_style', arguments: { kit: kit.id } });
+    assert.ok(kit.rules.length > 1200, `kits/${kit.id}.md holds the rules of the kit`);
+    for (const text of [sheet.body, tool.body.result.content[0].text]) assert.ok(text.includes(kit.rules) && kit.pieces.every(p => text.includes(`/studio/assets/${p.id}.md)`)), `${kit.id} is handed over whole`);
   }
   assert.equal((await rpc('tools/call', { name: 'get_style', arguments: { kit: 'nope' } })).body.result.isError, true);
   assert.equal((await get('/studio/assets/flat/nope.md')).status, 404);

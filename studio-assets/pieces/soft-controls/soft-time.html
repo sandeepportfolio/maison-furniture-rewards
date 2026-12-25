@@ -1,0 +1,216 @@
+<!--
+{
+  "name": "Soft time picker",
+  "about": "Set an alarm on three wheels in one long well: hour, minute, and before or after noon. It tells you how long you can sleep.",
+  "motion": "The wheels roll on when you let go and stop softly on a number. Past noon the last wheel turns by itself. Press Set and the bell swings.",
+  "notes": [
+    "It sends `change` with { hour, minute } in 24 hours when a wheel stops, and `set` with { on, hour, minute } from the button.",
+    "Start at another time with data-time=\"06:45\". Drag, scroll, tap a number or use the arrow keys, Page Up and Page Down."
+  ],
+  "tags": ["time picker", "alarm", "wheel", "clock", "drag", "inertia", "neumorphic", "dark mode"],
+  "size": "s",
+  "frame": [340, 232],
+  "phone": [358, 232],
+  "ground": "#151518",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "off", "label": "Words when off", "type": "text", "value": "No alarm yet", "max": 20 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": "[data-wheel='hour']", "by": [0, -74], "then": 900 },
+      { "key": "ArrowDown", "on": "[data-wheel='minute']", "times": 5, "then": 900 },
+      { "press": ".soft-time-set", "then": 2600 },
+      { "drag": "[data-wheel='hour']", "by": [0, 74], "then": 900 },
+      { "key": "ArrowUp", "on": "[data-wheel='minute']", "times": 5, "then": 1100 }
+    ]
+  }
+}
+-->
+<style>
+.soft-time {
+  --c1: #f96149;
+  --surface: #151518;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-time :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-time :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-time :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-time-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-time-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-time-key > * { position: relative; }
+.soft-time-key:active::before, .soft-time-key.is-down::before, .soft-time-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+.soft-time-well { position: relative; display: flex; justify-content: center; height: 160px; border-radius: 30px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-time-band { position: absolute; left: 10px; right: 10px; top: 56px; height: 48px; border-radius: 17px; background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 5px 10px var(--dark), 1px 1px 3px var(--deep); }
+.soft-time-colon { position: absolute; left: 50%; top: 62px; width: 10px; margin-left: -53px; font-weight: 600; font-size: 25px; line-height: 32px; text-align: center; transition: color calc(.35s / var(--speed)); }
+.soft-time-wheel { position: relative; width: 96px; height: 160px; border-radius: 16px; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-time-wheel:active { cursor: grabbing; }
+.soft-time .soft-time-wheel:focus-visible { outline-offset: -13px; }
+.soft-time-wheel b { position: absolute; left: 0; right: 0; top: 60px; height: 40px; font-weight: 600; font-size: 27px; line-height: 40px; letter-spacing: -.03em; text-align: center; font-variant-numeric: tabular-nums; transition: color calc(.35s / var(--speed)); }
+.soft-time-wheel[data-wheel="half"] b { font-size: 19px; letter-spacing: -.01em; }
+.soft-time.is-set .soft-time-wheel .is-mid, .soft-time.is-set .soft-time-colon { color: var(--c1); }
+
+.soft-time-foot { display: flex; align-items: center; height: 48px; margin-top: 24px; }
+.soft-time-bell { position: relative; flex: none; width: 21px; height: 21px; margin: 0 13px 0 9px; color: var(--mark); stroke-width: 2.1; transition: color calc(.35s / var(--speed)); }
+.soft-time-bell path { transform-origin: 12px 3px; }
+.soft-time-bell path + path { transform-origin: 12px 6px; }
+.soft-time.is-set .soft-time-bell { color: var(--c1); filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c1) 45%, transparent)); }
+.soft-time.is-set .soft-time-bell path { animation: soft-time-swing calc(1.1s / var(--speed)) ease-in-out; }
+.soft-time.is-set .soft-time-bell path + path { animation-name: soft-time-clap; }
+.soft-time-say { position: relative; flex: 1; height: 20px; margin: 0; font-weight: 600; font-size: 14px; line-height: 20px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.soft-time-say span { position: absolute; left: 0; top: 0; opacity: 0; translate: 0 8px; transition: opacity calc(.2s / var(--speed)), translate calc(.45s / var(--speed)) var(--out); }
+.soft-time-say span:first-child { color: var(--quiet); font-weight: 500; }
+.soft-time:not(.is-set) .soft-time-say span:first-child, .soft-time.is-set .soft-time-say span + span { opacity: 1; translate: 0 0; transition-delay: calc(.08s / var(--speed)); }
+.soft-time.is-set .soft-time-say span:first-child { translate: 0 -8px; }
+.soft-time .soft-time-set { flex: none; width: 100px; height: 48px; font-weight: 600; font-size: 14px; letter-spacing: -.01em; transition: color calc(.3s / var(--speed)), box-shadow calc(.2s / var(--speed)); }
+.soft-time .soft-time-set[aria-pressed="true"] { color: var(--c1); box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+@keyframes soft-time-swing { 15% { transform: rotate(20deg); } 35% { transform: rotate(-17deg); } 55% { transform: rotate(11deg); } 75% { transform: rotate(-6deg); } }
+@keyframes soft-time-clap { 15% { transform: rotate(-6deg); } 35% { transform: rotate(8deg); } 55% { transform: rotate(-5deg); } 75% { transform: rotate(3deg); } }
+.soft-time-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .soft-time *, .soft-time *::before, .soft-time *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-time" role="group" aria-label="Alarm" data-time="06:45">
+  <div class="soft-time-well">
+    <i class="soft-time-band"></i>
+    <div class="soft-time-wheel" data-wheel="hour" role="spinbutton" tabindex="0" aria-label="Hour" aria-valuemin="1" aria-valuemax="12"></div>
+    <div class="soft-time-wheel" data-wheel="minute" role="spinbutton" tabindex="0" aria-label="Minute" aria-valuemin="0" aria-valuemax="59"></div>
+    <div class="soft-time-wheel" data-wheel="half" role="spinbutton" tabindex="0" aria-label="Before or after noon" aria-valuemin="0" aria-valuemax="1"></div>
+    <b class="soft-time-colon" aria-hidden="true">:</b>
+  </div>
+  <div class="soft-time-foot">
+    <svg class="soft-time-bell" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.500 7.500 2.500 7.500h-17S6 15 6 9z"/><path d="M10.200 20.500a2.100 2.100 0 0 0 3.600 0"/></svg>
+    <p class="soft-time-say"><span data-edit="off">No alarm yet</span><span class="soft-time-left" aria-hidden="true"></span></p>
+    <button class="soft-time-set soft-time-key" type="button" aria-pressed="false"><span>Set</span></button>
+  </div>
+  <output class="soft-time-heard">Alarm off</output>
+</div>
+
+<script>
+document.querySelectorAll('.soft-time').forEach(root => {
+  const $ = name => root.querySelector('.soft-time-' + name);
+  const button = $('set'), left = $('left'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const [h, m] = (root.dataset.time || '06:45').split(':').map(Number), two = n => String(n).padStart(2, '0');
+  const ROW = 37, TURN = .43, R = ROW / Math.sin(TURN), SLOTS = 7;
+  let set = false, frame = 0, last = 0, pace = 1, ticking = 0;
+
+  /** A wheel knows where it is (`at`, in rows), how fast it goes and where it wants to stop. */
+  const wheel = (name, count, at, word, ring) => {
+    const el = root.querySelector(`[data-wheel="${name}"]`);
+    const slots = Array.from({ length: SLOTS }, () => { const b = document.createElement('b'); b.setAttribute('aria-hidden', 'true'); el.append(b); return b; });
+    return { name, el, slots, count, word, ring, at, goal: at, v: 0, soft: 14, held: null, turn: Math.floor(at / count) };
+  };
+  const mod = (n, k) => (n % k + k) % k;
+  const hour = wheel('hour', 12, h % 12, i => String(i || 12), true), minute = wheel('minute', 60, m, two, true), half = wheel('half', 2, h < 12 ? 0 : 1, i => ['AM', 'PM'][i], false);
+  const wheels = [hour, minute, half];
+  const now24 = () => mod(hour.goal, 12) + 12 * half.goal, clock = () => ({ hour: now24(), minute: mod(minute.goal, 60) });
+
+  const paint = w => {
+    const mid = Math.round(w.at);
+    for (let i = mid - 3; i <= mid + 3; i++) {
+      const b = w.slots[mod(i, SLOTS)], a = (i - w.at) * TURN, on = w.ring || i >= 0 && i < w.count, face = Math.max(0, Math.cos(a));
+      const text = on ? w.word(mod(i, w.count)) : ''; if (b.textContent !== text) b.textContent = text;
+      // Numbers lie on a drum: towards the edge they turn away and grow dim.
+      b.style.transform = Math.abs(a) < 1.5 ? `translateY(${(R * Math.sin(a)).toFixed(2)}px) scale(${(.72 + .28 * face).toFixed(3)}, ${(face * (.72 + .28 * face)).toFixed(3)})` : 'scale(0)';
+      b.style.opacity = i === mid ? 1 : (face ** 2 * .5).toFixed(3); b.classList.toggle('is-mid', i === mid);
+    }
+    // Eleven to twelve is noon or midnight, and the last wheel follows.
+    const turn = Math.floor(mid / 12); if (w === hour && turn !== w.turn) { if ((turn - w.turn) % 2) aim(half, 1 - half.goal); w.turn = turn; }
+  };
+  const name = w => { const i = mod(Math.round(w.held ? w.at : w.goal), w.count), value = w === hour ? i || 12 : i; if (w.el.getAttribute('aria-valuenow') !== String(value)) { w.el.setAttribute('aria-valuenow', value); w.el.setAttribute('aria-valuetext', w.word(i)); } };
+  const step = time => {
+    frame = 0; if (!root.isConnected) return;
+    const dt = Math.min(.032, Math.max(0, time - last) / 1000) * pace; last = time; let busy = false;
+    wheels.forEach(w => {
+      if (w.held) { busy = true; paint(w); name(w); return; }
+      if (w.at === w.goal && !w.v) return;
+      const gap = w.at - w.goal, k = Math.abs(gap) < 1.2 ? 14 : w.soft; // a long roll slows down by itself, the last row holds on
+      w.v += (-k * k * gap - 2 * k * w.v) * dt; w.at += w.v * dt;
+      if (calm.matches || Math.abs(w.at - w.goal) < .004 && Math.abs(w.v) < .02) { w.at = w.goal; w.v = 0; if (!wheels.some(o => o.held || o.v)) root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: clock() })); }
+      else busy = true;
+      paint(w); name(w);
+    });
+    if (!frame && (busy || wheels.some(w => !w.held && w.at !== w.goal))) frame = requestAnimationFrame(step);
+  };
+  const wake = () => { pace = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1; if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } };
+  function aim(w, goal, soft = 14) { w.goal = w.ring ? goal : Math.max(0, Math.min(w.count - 1, goal)); w.soft = soft; name(w); if (set) turn(false); wake(); }
+
+  /** How long until then, in words. */
+  const until = () => { const now = new Date(), t = clock(), gap = mod(t.hour * 60 + t.minute - now.getHours() * 60 - now.getMinutes(), 1440) || 1440, a = Math.floor(gap / 60), b = gap % 60; return 'Alarm in ' + [a && a + ' h', b && b + ' min'].filter(Boolean).join(' '); };
+  const count = () => { clearTimeout(ticking); if (!root.isConnected) return; if (!set) { ticking = setTimeout(() => { left.textContent = ''; }, 300 / pace); return; } left.textContent = until(); ticking = setTimeout(count, 60050 - Date.now() % 60000); };
+  function turn(on) {
+    set = on; root.classList.toggle('is-set', on); button.setAttribute('aria-pressed', on); button.firstChild.textContent = on ? 'Turn off' : 'Set';
+    count(); $('heard').textContent = on ? left.textContent : 'Alarm off';
+    root.dispatchEvent(new CustomEvent('set', { bubbles: true, detail: { on, ...clock() } }));
+  }
+  button.addEventListener('click', () => turn(!set));
+
+  wheels.forEach((w, n) => {
+    const scale = () => w.el.getBoundingClientRect().height / w.el.offsetHeight || 1;
+    let sure = false, rest = 0;
+    w.el.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      try { w.el.setPointerCapture(e.pointerId); } catch {}
+      w.held = { y: e.clientY, at: w.at, moved: false, trail: [[performance.now(), w.at]], k: scale() }; w.v = 0; wake();
+    });
+    w.el.addEventListener('pointermove', e => {
+      if (e.movementX || e.movementY) sure = true;
+      const held = w.held; if (!held) return;
+      const by = (held.y - e.clientY) / held.k; if (!held.moved && Math.abs(by) < 4) return;
+      if (!held.moved && set) turn(false);
+      held.moved = true; let at = held.at + by / ROW;
+      if (!w.ring) { const end = Math.max(0, Math.min(w.count - 1, at)); at = end + (at - end) * .3; } // it gives a little at the ends
+      w.at = at; held.trail.push([performance.now(), at]); if (held.trail.length > 6) held.trail.shift();
+    });
+    const drop = e => {
+      const held = w.held; if (!held) return; w.held = null;
+      if (!held.moved) { // a tap on a number brings it to the middle
+        const box = w.el.getBoundingClientRect(), y = (e.clientY - box.top - box.height / 2) / held.k;
+        aim(w, Math.round(held.at + (e.type === 'pointerup' ? Math.asin(Math.max(-1, Math.min(1, y / R))) / TURN : 0))); return;
+      }
+      const [t0, a0] = held.trail[0], [t1, a1] = held.trail[held.trail.length - 1], v = performance.now() - t1 < 60 && t1 > t0 ? Math.max(-45, Math.min(45, (a1 - a0) / (t1 - t0) * 1000)) : 0;
+      w.v = v; aim(w, Math.round(w.at + v * .36), 1 / .36);
+    };
+    ['pointerup', 'pointercancel'].forEach(type => w.el.addEventListener(type, drop));
+    // The mouse wheel turns it once the pointer has really moved here, so a page that scrolls past is left alone.
+    w.el.addEventListener('pointerleave', () => { sure = false; });
+    w.el.addEventListener('wheel', e => {
+      if (!sure && root.getRootNode().activeElement !== w.el || !e.deltaY || e.ctrlKey) return;
+      e.preventDefault(); rest += e.deltaMode ? e.deltaY * 18 : e.deltaY; const rows = Math.trunc(rest / 30); if (rows) { rest -= rows * 30; aim(w, w.goal + rows, 11); }
+    }, { passive: false });
+    w.el.addEventListener('keydown', e => {
+      const by = { ArrowUp: 1, ArrowDown: -1, PageUp: n === 1 ? 10 : 3, PageDown: n === 1 ? -10 : -3 }[e.key];
+      if (by) { e.preventDefault(); aim(w, w.goal + by); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const next = wheels[n + (e.key === 'ArrowRight' ? 1 : -1)]; if (next) { e.preventDefault(); if (w.el === root.getRootNode().activeElement) next.el.focus({ preventScroll: true }); } }
+      else if (w === half && /^[ap]$/i.test(e.key)) aim(w, /a/i.test(e.key) ? 0 : 1);
+    });
+    paint(w); name(w);
+  });
+});
+</script>

@@ -1,0 +1,168 @@
+<!--
+{
+  "name": "Soft storage",
+  "about": "What fills a phone, as solid parts in a groove. Press one to lift it out and read its size. The short end of each part is what can go, Clean up takes it away.",
+  "motion": "A chosen part rises out of the groove. On Clean up the loose ends drop away and what is left slides together, while the number runs down.",
+  "notes": [
+    "Set the parts in `parts` at the top of the script: a name, its size and what can go, in GB. `room` is the size of the whole. Every part is as wide as it is large.",
+    "It sends `clean` with { freed } and `change` with { name, size } when a part is lifted. Put back brings the last state again."
+  ],
+  "tags": ["storage", "disk", "usage", "clean up", "meter", "device", "neumorphic", "card"],
+  "size": "s",
+  "frame": [340, 226],
+  "phone": [358, 226],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-part='0']", "then": 1300 },
+      { "press": "[data-part='1']", "then": 1300 },
+      { "press": "[data-part='1']", "then": 900 },
+      { "press": ".soft-storage-clean", "then": 2300 },
+      { "press": "[data-part='2']", "then": 1300 },
+      { "press": "[data-part='2']", "then": 900 },
+      { "press": ".soft-storage-clean", "then": 1700 }
+    ]
+  }
+}
+-->
+<style>
+.soft-storage {
+  --c1: #7c6bff;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-storage :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-storage :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-storage :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-storage-card { position: relative; height: 226px; border-radius: 40px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-storage-sum { position: absolute; left: 28px; top: 20px; display: flex; align-items: baseline; font-weight: 600; font-size: 38px; line-height: 44px; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.soft-storage-sum span { margin-left: 5px; color: var(--quiet); font-size: 17px; letter-spacing: -.02em; }
+.soft-storage-of { position: absolute; left: 29px; top: 64px; margin: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.soft-storage-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-storage-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-storage-key > * { position: relative; }
+.soft-storage-key:active::before, .soft-storage-key.is-down::before, .soft-storage-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+.soft-storage-card .soft-storage-clean { position: absolute; right: 24px; top: 26px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 116px; height: 46px; font-weight: 600; font-size: 12.5px; letter-spacing: -.005em; }
+.soft-storage-clean > svg { width: 17px; height: 17px; stroke-width: 2.2; color: var(--c1); }
+.soft-storage-clean svg path { transition: opacity calc(.25s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }
+.soft-storage-clean .soft-storage-undo, .soft-storage .is-clean .soft-storage-broom { opacity: 0; translate: 0 5px; }
+.soft-storage .is-clean .soft-storage-undo { opacity: 1; translate: 0 0; }
+
+/* The groove. Each part is as wide as its share of the whole. */
+.soft-storage-groove { position: absolute; left: 24px; right: 24px; top: 98px; box-sizing: border-box; display: flex; height: 44px; padding: 6px; border-radius: 17px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-storage-part { position: relative; flex: none; display: flex; box-sizing: border-box; width: calc(var(--w) * 100%); height: 32px; padding-right: 3px; cursor: pointer; transition: width calc(.7s / var(--speed)) var(--out), translate calc(.45s / var(--speed)) var(--out); }
+.soft-storage-part::before { content: ""; position: absolute; inset: -8px 0; }
+.soft-storage-part b, .soft-storage-part i { position: relative; height: 32px; border-radius: 10px; background: linear-gradient(160deg, color-mix(in oklab, var(--tint), #fff 20%), var(--tint) 62%); box-shadow: inset 1px 1px 1.5px color-mix(in srgb, #fff 45%, transparent), 2px 2px 4px var(--dark); transition: box-shadow calc(.35s / var(--speed)), opacity calc(.3s / var(--speed)), translate calc(.45s / var(--speed)) cubic-bezier(.5, 0, .8, .5), flex-grow calc(.7s / var(--speed)) var(--out); }
+.soft-storage-part b { flex: var(--keep) 1 0; border-radius: 10px 3px 3px 10px; }
+.soft-storage-part i { flex: var(--loose) 1 0; margin-left: 1.5px; border-radius: 3px 10px 10px 3px; opacity: .72; }
+.soft-storage-part.is-up { translate: 0 -9px; }
+.soft-storage-part.is-up b, .soft-storage-part.is-up i { box-shadow: inset 1px 1px 1.5px color-mix(in srgb, #fff 45%, transparent), 5px 9px 12px color-mix(in oklab, var(--dark), var(--c1) 26%); }
+.soft-storage .is-loose .soft-storage-part i { opacity: 0; translate: 0 16px; transition-delay: calc(var(--n) * .07s / var(--speed)); }
+.soft-storage .is-clean .soft-storage-part i { flex-grow: 0; margin: 0; }
+.soft-storage .is-clean .soft-storage-part b { border-radius: 10px; }
+
+/* The words */
+.soft-storage-list { position: absolute; left: 24px; right: 24px; bottom: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.soft-storage-list .soft-storage-pick { position: relative; height: 48px; padding-left: 27px; border-radius: 16px; }
+.soft-storage-pick::before { content: ""; position: absolute; inset: 0; border-radius: 16px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); opacity: 0; scale: .94; transition: opacity calc(.3s / var(--speed)), scale calc(.45s / var(--speed)) var(--out); }
+.soft-storage-pick[aria-pressed="true"]::before { opacity: 1; scale: 1; }
+.soft-storage-pick::after { content: ""; position: absolute; left: 11px; top: 12px; width: 9px; height: 9px; border-radius: 3px; background: var(--tint); }
+.soft-storage-pick b { position: relative; display: block; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
+.soft-storage-pick span { position: relative; display: block; color: var(--quiet); font-size: 10.5px; line-height: 14px; font-variant-numeric: tabular-nums; }
+.soft-storage-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .soft-storage *, .soft-storage *::before, .soft-storage *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-storage">
+  <section class="soft-storage-card" aria-label="Storage">
+    <div class="soft-storage-sum"><b style="font-weight:inherit"></b><span>GB</span></div><p class="soft-storage-of"></p>
+    <button class="soft-storage-key soft-storage-clean" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="soft-storage-broom" d="M12 2v8M6.500 15a5.500 5 0 0 1 11 0zM6.500 15L5 22h14l-1.500-7M10 22v-3M14 22v-3"/><path class="soft-storage-undo" d="M9 14L4 9l5-5M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg><span></span></button>
+    <div class="soft-storage-groove" aria-hidden="true"></div>
+    <div class="soft-storage-list" role="group" aria-label="Parts"></div>
+    <output class="soft-storage-heard"></output>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.soft-storage').forEach(root => {
+  // Your storage, in GB: the size of the whole, then each part with what can go.
+  const room = 128, parts = [{ name: 'Photos', size: 42.6, loose: 8.2 }, { name: 'Apps', size: 27.4, loose: 6.1 }, { name: 'Mail', size: 13.8, loose: 4.7 }];
+
+  const $ = name => root.querySelector('.soft-storage-' + name);
+  const card = $('card'), clean = $('clean'), groove = $('groove'), list = $('list'), number = $('sum').firstChild, of = $('of');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  const hear = text => { $('heard').textContent = text; setTimeout(() => { $('heard').textContent = ''; }, 800); };
+  const tints = ['var(--c1)', 'color-mix(in oklab, var(--c1) 64%, var(--base))', 'color-mix(in oklab, var(--c1) 38%, var(--base))'];
+  let up = -1, tidy = false, shown = 0, run = 0, busy = false;
+  const size = p => tidy ? p.size - p.loose : p.size, total = () => parts.reduce((sum, p) => sum + size(p), 0), loose = parts.reduce((sum, p) => sum + p.loose, 0);
+
+  parts.forEach((p, i) => {
+    p.block = document.createElement('div'); p.block.className = 'soft-storage-part'; p.block.innerHTML = '<b></b><i></i>';
+    p.block.style.cssText = `--tint:${tints[i % 3]};--keep:${p.size - p.loose};--loose:${p.loose};--n:${i}`;
+    p.pick = document.createElement('button'); p.pick.className = 'soft-storage-pick'; p.pick.type = 'button'; p.pick.dataset.part = i; p.pick.innerHTML = '<b></b><span></span>'; p.pick.style.setProperty('--tint', tints[i % 3]); p.pick.firstChild.textContent = p.name;
+    [p.block, p.pick].forEach(el => el.addEventListener('click', () => lift(up === i ? -1 : i)));
+    groove.append(p.block); list.append(p.pick);
+  });
+
+  const count = to => {
+    const mine = ++run, from = shown, start = performance.now(), ms = calm.matches ? 1 : 650 / speed();
+    const step = now => { if (mine !== run || !root.isConnected) return; const k = Math.min(1, Math.max(0, (now - start) / ms)); shown = from + (to - from) * (1 - (1 - k) ** 3); number.textContent = shown.toFixed(1); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  };
+  const say = text => { if (of.textContent === text) return; of.textContent = text; if (!calm.matches) of.animate([{ opacity: 0, translate: '0 5px' }, { opacity: 1, translate: '0 0' }], { duration: 380 / speed(), easing: 'cubic-bezier(.22, 1, .36, 1)' }); };
+  function draw() {
+    parts.forEach((p, i) => {
+      p.block.style.setProperty('--w', size(p) / room); p.block.classList.toggle('is-up', i === up);
+      p.pick.setAttribute('aria-pressed', i === up); p.pick.lastChild.textContent = size(p).toFixed(1) + ' GB';
+    });
+    const p = parts[up];
+    say(p ? `${p.name}, ${Math.round(size(p) / room * 100)}% of ${room} GB` : `of ${room} GB used, ${(room - total()).toFixed(1)} free`);
+    clean.lastChild.textContent = tidy ? 'Put back' : 'Clean up'; clean.setAttribute('aria-label', tidy ? `Put back ${loose.toFixed(1)} GB` : `Clean up ${loose.toFixed(1)} GB`);
+    count(p ? size(p) : total());
+  }
+  function lift(i) { up = i; draw(); const p = parts[i]; if (p) { hear(`${p.name}, ${size(p).toFixed(1)} GB`); tell('change', { name: p.name, size: +size(p).toFixed(1) }); } }
+
+  // First the loose ends drop out, then the rest slides together.
+  clean.addEventListener('click', () => {
+    if (busy) return; busy = true; up = -1;
+    const to = !tidy, wait = calm.matches ? 0 : 430 / speed();
+    if (to) { parts.forEach(p => p.block.classList.remove('is-up')); card.classList.add('is-loose'); }
+    setTimeout(() => {
+      tidy = to; card.classList.toggle('is-clean', tidy); draw(); busy = false;
+      if (!tidy) setTimeout(() => card.classList.remove('is-loose'), wait / 2);
+      hear(tidy ? `${loose.toFixed(1)} GB free again` : 'Everything is back'); if (tidy) tell('clean', { freed: +loose.toFixed(1) });
+    }, to ? wait : 0);
+  });
+  shown = total(); number.textContent = shown.toFixed(1); draw();
+});
+</script>

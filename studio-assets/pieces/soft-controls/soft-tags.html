@@ -1,0 +1,175 @@
+<!--
+{
+  "name": "Soft tags field",
+  "about": "Write what is in the fridge, one tag at a time. Enter or a comma turns the word into a raised tag. Six is the most.",
+  "motion": "A new tag pops up out of the well and the others make room. Backspace first lifts the last one, then takes it out. A word that is there already shakes.",
+  "notes": [
+    "It sends `change` with { tags }, the list as it is now. Set the most it takes with data-most.",
+    "Pasted lists are split at commas and lines. Start with your own tags in the markup: one .soft-tags-tag for each."
+  ],
+  "tags": ["tags", "tokens", "input", "multi value", "keywords", "form", "neumorphic"],
+  "size": "s",
+  "frame": [340, 196],
+  "phone": [358, 196],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "label", "label": "Label", "type": "text", "value": "In the fridge", "max": 24 }
+  ],
+  "demo": {
+    "play": [
+      { "type": ".soft-tags-input", "text": "basil,", "ms": 800, "then": 1100 },
+      { "type": ".soft-tags-input", "text": "lemon,", "ms": 800, "then": 1700 },
+      { "key": "Backspace", "on": ".soft-tags-input", "then": 1000 },
+      { "key": "Backspace", "on": ".soft-tags-input", "then": 1600 }
+    ]
+  }
+}
+-->
+<style>
+.soft-tags {
+  --c1: #7c6bff;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-tags :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-tags :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-tags :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-tags-top { display: flex; justify-content: space-between; align-items: center; height: 20px; margin-bottom: 10px; padding: 0 5px 0 3px; }
+.soft-tags-top label { font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
+.soft-tags-count { display: flex; gap: 4px; }
+.soft-tags-count i { width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 1px 1px 2px var(--deep), 1px 1px 1px var(--lite); }
+.soft-tags-count i::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--c1); box-shadow: 0 0 5px color-mix(in srgb, var(--c1) 50%, transparent); scale: 0; transition: scale calc(.35s / var(--speed)) var(--pop); }
+.soft-tags-count i.is-in::before { scale: 1; }
+.soft-tags-count.is-over { animation: soft-tags-shake calc(.45s / var(--speed)) ease-in-out; }
+
+.soft-tags-well { position: relative; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 9px; box-sizing: border-box; height: 136px; padding: 11px; border-radius: 21px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); cursor: text; }
+.soft-tags-well::after { content: ""; position: absolute; inset: -1.4px; border: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); border-radius: 22.4px; opacity: 0; transition: opacity calc(.25s / var(--speed)); pointer-events: none; }
+.soft-tags-well.is-live::after { opacity: 1; }
+.soft-tags-tag { position: relative; flex: none; display: flex; align-items: center; height: 32px; padding: 0 3px 0 13px; border-radius: 11.5px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 6px var(--dark), 1px 1px 2px var(--dark); font-weight: 600; font-size: 12.5px; letter-spacing: -.005em; white-space: nowrap; cursor: default; transition: scale calc(.35s / var(--speed)) var(--pop), box-shadow calc(.3s / var(--speed)), color calc(.25s / var(--speed)); }
+.soft-tags-tag button { position: relative; display: grid; place-items: center; width: 25px; height: 32px; color: var(--mark); transition: color calc(.2s / var(--speed)); }
+.soft-tags-tag button::before { content: ""; position: absolute; inset: -4px -8px -5px; }
+.soft-tags-tag button:active, .soft-tags-tag.is-up button { color: var(--c1); }
+.soft-tags-tag svg { width: 11px; height: 11px; stroke-width: 3.2; }
+.soft-tags-tag.is-up { z-index: 1; color: var(--c1); scale: 1.09; box-shadow: -4px -4px 7px var(--lite), 7px 9px 14px var(--dark), 1px 2px 4px var(--deep); }
+.soft-tags-tag.is-new { animation: soft-tags-in calc(.45s / var(--speed)) var(--pop); }
+.soft-tags-tag.is-same { color: var(--c1); animation: soft-tags-shake calc(.5s / var(--speed)) ease-in-out; }
+.soft-tags-tag.is-gone { position: absolute; z-index: 1; opacity: 0; scale: .7; translate: 0 -10px; box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; transition: opacity calc(.2s / var(--speed)), scale calc(.25s / var(--speed)) ease-in, translate calc(.25s / var(--speed)) ease-in, box-shadow calc(.2s / var(--speed)); pointer-events: none; }
+.soft-tags-input { flex: 1 1 74px; min-width: 74px; box-sizing: border-box; height: 40.8px; margin: -4.4px 0; border: 0; border-radius: 0; padding: 0 0 0 5px; background: none; color: var(--ink); caret-color: var(--c1); font: inherit; font-size: 13px; font-weight: 600; font-feature-settings: inherit; letter-spacing: -.005em; outline: none; }
+.soft-tags-input::placeholder { color: var(--quiet); font-weight: 500; opacity: 1; }
+.soft-tags-input:focus-visible { outline: none; }
+.soft-tags.is-full .soft-tags-input { flex-basis: 12px; min-width: 12px; }
+
+.soft-tags-say { position: relative; height: 17px; margin: 11px 3px 0; color: var(--quiet); }
+.soft-tags-say span { position: absolute; left: 0; top: 0; white-space: nowrap; animation: soft-tags-word calc(.4s / var(--speed)) var(--out); }
+.soft-tags-say .is-loud { color: var(--c1); }
+@keyframes soft-tags-in { from { opacity: 0; scale: .5; } }
+@keyframes soft-tags-word { from { opacity: 0; translate: 0 6px; } }
+@keyframes soft-tags-shake { 15% { translate: -5px 0; } 35% { translate: 5px 0; } 55% { translate: -3px 0; } 75% { translate: 2px 0; } }
+@media (pointer: coarse) { .soft-tags-input { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .soft-tags *, .soft-tags *::before, .soft-tags *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-tags" data-most="6">
+  <div class="soft-tags-top"><label for="soft-tags-field" data-edit="label">In the fridge</label><span class="soft-tags-count" aria-hidden="true"></span></div>
+  <div class="soft-tags-well">
+    <span class="soft-tags-tag">eggs<button type="button" aria-label="Take out eggs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></span>
+    <span class="soft-tags-tag">lemon<button type="button" aria-label="Take out lemon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></span>
+    <span class="soft-tags-tag">spinach<button type="button" aria-label="Take out spinach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></span>
+    <span class="soft-tags-tag">feta<button type="button" aria-label="Take out feta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></span>
+    <input class="soft-tags-input" id="soft-tags-field" type="text" aria-label="Add a tag" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="Add more">
+  </div>
+  <p class="soft-tags-say" role="status"><span>Enter or a comma adds it</span></p>
+</div>
+
+<script>
+document.querySelectorAll('.soft-tags').forEach((root, copy) => {
+  const most = Number(root.dataset.most) || 6, longest = 14, first = 'Enter or a comma adds it';
+  const well = root.querySelector('.soft-tags-well'), input = root.querySelector('.soft-tags-input'), say = root.querySelector('.soft-tags-say'), dots = root.querySelector('.soft-tags-count');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const all = () => [...well.querySelectorAll('.soft-tags-tag:not(.is-gone)')], name = tag => tag.firstChild.textContent.trim();
+  const again = (el, mark) => { el.classList.remove(mark); void el.offsetWidth; el.classList.add(mark); setTimeout(() => el.classList.remove(mark), 1100 / speed()); };
+  const tell = (text, loud) => { if (say.textContent === text) return; const line = document.createElement('span'); line.textContent = text; line.classList.toggle('is-loud', !!loud); say.replaceChildren(line); };
+  dots.innerHTML = '<i></i>'.repeat(most); input.id = root.querySelector('label').htmlFor = 'soft-tags-field-' + copy;
+
+  /** Do something to the tags and let the others slide to their new places. */
+  const slide = act => {
+    const parts = [...all(), input], was = parts.map(p => [p.offsetLeft, p.offsetTop]);
+    act();
+    const tags = all(); root.classList.toggle('is-full', tags.length >= most); input.placeholder = tags.length >= most ? '' : 'Add more';
+    [...dots.children].forEach((dot, i) => dot.classList.toggle('is-in', i < tags.length));
+    if (!calm.matches) parts.forEach((p, i) => {
+      const x = was[i][0] - p.offsetLeft, y = was[i][1] - p.offsetTop;
+      if ((x || y) && p.isConnected && !p.classList.contains('is-gone')) p.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 420 / speed(), easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    });
+    return tags;
+  };
+  const changed = tags => root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { tags: tags.map(name) } }));
+  const lower = () => all().forEach(tag => tag.classList.remove('is-up'));
+
+  const add = word => {
+    word = word.trim().replace(/\s+/g, ' ').slice(0, longest); if (!word) return;
+    const tags = all(), same = tags.find(tag => name(tag).toLowerCase() === word.toLowerCase());
+    if (same) { again(same, 'is-same'); tell(`Already in there: ${name(same)}`, true); return; }
+    if (tags.length >= most) { again(dots, 'is-over'); tell('It is full. Take one out first', true); return; }
+    const tag = document.createElement('span'), out = document.createElement('button');
+    tag.className = 'soft-tags-tag is-new'; tag.textContent = word; out.type = 'button'; out.setAttribute('aria-label', 'Take out ' + word);
+    out.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>'; tag.append(out);
+    changed(slide(() => input.before(tag))); setTimeout(() => tag.classList.remove('is-new'), 600 / speed());
+    tell(all().length >= most ? 'That is as much as fits' : first);
+  };
+  const remove = tag => {
+    changed(slide(() => { tag.style.left = tag.offsetLeft + 'px'; tag.style.top = tag.offsetTop + 'px'; tag.classList.remove('is-up', 'is-new', 'is-same'); void tag.offsetWidth; tag.classList.add('is-gone'); }));
+    setTimeout(() => tag.remove(), 300 / speed()); tell(first);
+  };
+  const live = () => well.classList.toggle('is-live', !!input.value || root.getRootNode().activeElement === input);
+
+  input.addEventListener('input', () => {
+    lower();
+    const parts = input.value.split(/[,;\n]/);
+    if (parts.length > 1) { const rest = parts.pop().trimStart(); parts.forEach(add); input.value = rest; }
+    else { if (input.value.length > longest) input.value = input.value.slice(0, longest); if (input.value) tell(first); }
+    live();
+  });
+  input.addEventListener('paste', e => { const text = e.clipboardData && e.clipboardData.getData('text'); if (text && /[,;\n]/.test(text)) { e.preventDefault(); (input.value + text).split(/[,;\n]/).forEach(add); input.value = ''; } });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(input.value); input.value = ''; live(); }
+    else if (e.key === 'Backspace' && !input.value) {
+      const last = all().pop(); if (!last) return;
+      e.preventDefault();
+      if (last.classList.contains('is-up')) remove(last); else { last.classList.add('is-up'); tell(`Once more takes out ${name(last)}`); }
+    } else if (e.key === 'Escape') { lower(); tell(first); }
+  });
+  input.addEventListener('change', e => e.stopPropagation());
+  input.addEventListener('focus', live); input.addEventListener('blur', () => { live(); lower(); tell(first); });
+  well.addEventListener('click', e => { const out = e.target.closest('button'); if (out) remove(out.parentNode); if (e.detail) input.focus({ preventScroll: true }); });
+  slide(() => {});
+});
+</script>

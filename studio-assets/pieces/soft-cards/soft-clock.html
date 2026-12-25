@@ -1,0 +1,162 @@
+<!--
+{
+  "name": "Soft world clock",
+  "about": "A clock face pressed into a raised dial, with the time in figures beside it. Choose one of three cities and the hands show what time it is there.",
+  "motion": "The hands sweep to the new city the short way round and the figures roll with them. The second hand takes its small, springy steps.",
+  "notes": [
+    "Change a city with its name and data-zone, any time zone name such as Asia/Tokyo. Summer time is worked out by the browser.",
+    "Take data-now off the root and it shows the real time. With it, the clock starts at that moment and runs on. It sends `change` with { zone, time }."
+  ],
+  "tags": ["clock", "world clock", "time zone", "analog", "cities", "travel", "neumorphic", "card"],
+  "size": "s",
+  "frame": [340, 232],
+  "phone": [358, 232],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-zone='Europe/Lisbon']", "then": 2200 },
+      { "press": "[data-zone='Asia/Kolkata']", "then": 2400 },
+      { "press": "[data-zone='America/New_York']", "then": 2400 }
+    ]
+  }
+}
+-->
+<style>
+.soft-clock {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-clock :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-clock :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-clock :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-clock-card { position: relative; height: 232px; border-radius: 40px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+
+/* The dial stands up, the face is pressed into it */
+.soft-clock-dial { position: absolute; left: 24px; top: 28px; width: 176px; height: 176px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 1px var(--lite), 8px 9px 16px var(--dark), 2px 3px 6px var(--deep); }
+.soft-clock-face { position: absolute; inset: 13px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 4px 4px 9px var(--dark); }
+.soft-clock-face > i { position: absolute; left: 50%; top: 50%; width: 2.4px; height: 5px; margin: -2.5px -1.2px; border-radius: 2px; background: var(--mark); transform: rotate(calc(var(--i) * 30deg)) translateY(-63px); }
+.soft-clock-face > i:nth-child(3n + 1) { width: 3px; height: 9px; margin: -4.5px -1.5px; background: var(--quiet); transform: rotate(calc(var(--i) * 30deg)) translateY(-61.500px); }
+.soft-clock-hand { position: absolute; left: 50%; bottom: 50%; rotate: 0deg; transform-origin: 50% 100%; }
+.soft-clock-hand::before { content: ""; position: absolute; left: calc(var(--w) * -.5); bottom: calc(var(--back) * -1); width: var(--w); height: calc(var(--h) + var(--back)); border-radius: var(--w); background: linear-gradient(90deg, color-mix(in oklab, var(--ink), #fff 22%), var(--ink) 60%); box-shadow: 2px 3px 4px color-mix(in srgb, var(--deep) 80%, transparent); }
+.soft-clock-hour { --w: 7.500px; --h: 36px; --back: 7px; }
+.soft-clock-minute { --w: 5.500px; --h: 54px; --back: 7px; }
+.soft-clock-second { --w: 2.200px; --h: 57px; --back: 14px; transition: rotate calc(.32s / var(--speed)) cubic-bezier(.3, 2, .5, 1); }
+.soft-clock-second::before { background: var(--c1); box-shadow: 1px 2px 4px color-mix(in srgb, var(--c1) 50%, transparent); }
+.soft-clock-hour, .soft-clock-minute { transition: rotate calc(.4s / var(--speed)) var(--out); }
+.soft-clock .is-turning .soft-clock-hour, .soft-clock .is-turning .soft-clock-minute { transition-duration: calc(1.1s / var(--speed)); }
+.soft-clock-hub { position: absolute; left: 50%; top: 50%; width: 13px; height: 13px; margin: -6.500px; border-radius: 50%; background: radial-gradient(circle, var(--c1) 2.600px, transparent 3.200px), var(--dome); box-shadow: 1px 2px 4px var(--deep); }
+
+/* The time in figures */
+.soft-clock-side { position: absolute; left: 216px; right: 18px; top: 28px; }
+.soft-clock-now { display: flex; align-items: baseline; margin-left: 11px; font-weight: 600; font-size: 27px; line-height: 32px; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.soft-clock-count { display: flex; }
+.soft-clock-count > span { position: relative; }
+.soft-clock-count b { display: block; font-weight: inherit; }
+.soft-clock-count [data-was] b { animation: soft-clock-in calc(.4s / var(--speed)) var(--out); }
+.soft-clock-count [data-was]::before { content: attr(data-was); position: absolute; inset: 0; opacity: 0; animation: soft-clock-away calc(.26s / var(--speed)) ease-in; }
+@keyframes soft-clock-in { from { opacity: 0; translate: 0 calc(var(--way, 1) * .5em); } }
+@keyframes soft-clock-away { from { opacity: 1; } to { opacity: 0; translate: 0 calc(var(--way, 1) * -.5em); } }
+.soft-clock-day { margin: 0 0 9px 12px; color: var(--quiet); white-space: nowrap; }
+.soft-clock-list { position: relative; }
+.soft-clock-list::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 40px; border-radius: 15px; background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: 0 calc(var(--at, 0) * 40px); transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-clock-list button { position: relative; display: block; width: 100%; height: 40px; padding-left: 12px; border-radius: 15px; }
+.soft-clock-list b { display: block; font-weight: 600; font-size: 12.5px; line-height: 15px; letter-spacing: -.005em; color: var(--quiet); transition: color calc(.3s / var(--speed)); }
+.soft-clock-list span { display: block; color: var(--quiet); font-size: 10.5px; line-height: 13px; font-variant-numeric: tabular-nums; }
+.soft-clock-list [aria-checked="true"] b { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .soft-clock *, .soft-clock *::before, .soft-clock *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-clock" data-now="2026-05-14T14:08:12Z">
+  <section class="soft-clock-card" aria-label="World clock">
+    <div class="soft-clock-dial" aria-hidden="true"><div class="soft-clock-face"></div></div>
+    <div class="soft-clock-side">
+      <div class="soft-clock-now" role="img"><div class="soft-clock-count"></div></div>
+      <p class="soft-clock-day"></p>
+      <div class="soft-clock-list" role="radiogroup" aria-label="City">
+        <button type="button" role="radio" data-zone="America/New_York"><b>New York</b><span></span></button>
+        <button type="button" role="radio" data-zone="Europe/Lisbon"><b>Lisbon</b><span></span></button>
+        <button type="button" role="radio" data-zone="Asia/Kolkata"><b>Mumbai</b><span></span></button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.soft-clock').forEach(root => {
+  const $ = name => root.querySelector('.soft-clock-' + name);
+  const card = $('card'), face = $('face'), count = $('count'), list = $('list'), cities = [...list.children];
+  face.innerHTML = Array.from({ length: 12 }, (_, i) => `<i style="--i:${i}"></i>`).join('') + ['hour', 'minute', 'second'].map(name => `<div class="soft-clock-hand soft-clock-${name}"></div>`).join('') + '<div class="soft-clock-hub"></div>';
+  const hands = ['hour', 'minute', 'second'].map($), turned = [0, 0, 0];
+
+  // The time now, or from data-now on.
+  const born = Date.now(), from = root.dataset.now ? Date.parse(root.dataset.now) : born;
+  const time = () => new Date(from + Date.now() - born);
+  const formats = cities.map(city => new Intl.DateTimeFormat('en-US', { timeZone: city.dataset.zone, hourCycle: 'h23', weekday: 'long', hour: 'numeric', minute: 'numeric', second: 'numeric' }));
+  const read = (i, date) => Object.fromEntries(formats[i].formatToParts(date).map(part => [part.type, /\d/.test(part.value) ? +part.value : part.value]));
+  const two = n => String(n).padStart(2, '0'), clock = t => `${t.hour % 12 || 12}:${two(t.minute)}`, half = t => t.hour < 12 ? 'am' : 'pm';
+  let at = 0, turning = 0, timer = 0;
+
+  // Only the digits that change roll.
+  const roll = (box, text) => {
+    const fresh = !box.children.length; text = [...text];
+    while (box.children.length > text.length) box.firstChild.remove();
+    while (box.children.length < text.length) box.prepend(document.createElement('span'));
+    text.forEach((sign, i) => {
+      const old = box.children[i]; if (old.textContent === sign) return;
+      const next = document.createElement('span'), b = document.createElement('b'); b.textContent = sign; next.append(b);
+      if (!fresh) next.dataset.was = old.textContent;
+      old.replaceWith(next);
+    });
+  };
+  function draw() {
+    const date = time(), now = read(at, date), text = clock(now), day = `${now.weekday}, ${half(now)}`;
+    // Each hand goes the short way to its new place, it never winds back a whole turn.
+    [(now.hour % 12) * 30 + now.minute / 2 + now.second / 120, now.minute * 6 + now.second / 10, now.second * 6].forEach((to, i) => { turned[i] += ((to - turned[i]) % 360 + 540) % 360 - 180; hands[i].style.rotate = turned[i].toFixed(2) + 'deg'; });
+    if (count.textContent !== text) { roll(count, text); $('now').setAttribute('aria-label', `${text} ${half(now)}`); }
+    if ($('day').textContent !== day) $('day').textContent = day;
+    cities.forEach((city, i) => { const t = read(i, date), line = `${clock(t)} ${half(t)}`; if (city.lastChild.textContent !== line) city.lastChild.textContent = line; });
+  }
+  function pick(n) {
+    count.style.setProperty('--way', n < at ? -1 : 1); at = n; list.style.setProperty('--at', n);
+    cities.forEach((city, i) => { city.setAttribute('aria-checked', i === n); city.tabIndex = i === n ? 0 : -1; });
+    card.classList.add('is-turning'); clearTimeout(turning); turning = setTimeout(() => card.classList.remove('is-turning'), 1200);
+    draw();
+  }
+  const choose = n => { if (n === at) return; pick(n); root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { zone: cities[n].dataset.zone, time: count.textContent } })); };
+  list.addEventListener('click', event => { const n = cities.indexOf(event.target.closest('button')); if (n >= 0) choose(n); });
+  list.addEventListener('keydown', event => { const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]; if (!by) return; event.preventDefault(); choose((at + by + cities.length) % cities.length); cities[at].focus(); });
+
+  // A step at every full second.
+  const tick = () => { clearTimeout(timer); if (!root.isConnected) return; draw(); timer = setTimeout(tick, 1000 - time() % 1000 + 5); };
+  pick(0); tick();
+});
+</script>

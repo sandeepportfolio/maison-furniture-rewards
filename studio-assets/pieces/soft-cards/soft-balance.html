@@ -1,0 +1,188 @@
+<!--
+{
+  "name": "Soft balance",
+  "about": "An account at a glance: the balance, a line of the last thirty days to run along, and what came in and went out. The eye hides every amount.",
+  "motion": "Digits roll as you run along the line. When you close the eye they sink into the card and leave small dots, one after the other.",
+  "notes": [
+    "Put your account in `start`, `last` and `moves` at the top of the script, in cents. The line, the balance and both sums are worked out from them.",
+    "It sends `change` with { date, balance } for a chosen day and `hide` with { hidden } from the eye."
+  ],
+  "tags": ["balance", "bank", "money", "finance", "sparkline", "privacy", "neumorphic", "card"],
+  "size": "s",
+  "frame": [340, 236],
+  "phone": [358, 236],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "value": "Balance", "max": 16 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": ".soft-balance-line", "by": [-88, 0], "then": 1200 },
+      { "drag": ".soft-balance-line", "by": [40, 0], "then": 1200 },
+      { "press": ".soft-balance-eye", "then": 1700 },
+      { "press": ".soft-balance-eye", "then": 1300 },
+      { "key": "End", "on": ".soft-balance-line", "times": 1, "then": 1300 }
+    ]
+  }
+}
+-->
+<style>
+.soft-balance {
+  --c1: #7c6bff;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-balance :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-balance :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-balance :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-balance-card { position: relative; height: 236px; border-radius: 40px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-balance-top { position: absolute; left: 28px; top: 23px; display: flex; gap: .5em; }
+.soft-balance-top h3 { margin: 0; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
+.soft-balance-top span { color: var(--quiet); font-variant-numeric: tabular-nums; }
+.soft-balance-round { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 2px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); color: var(--mark); transition: box-shadow calc(.16s / var(--speed)), color calc(.3s / var(--speed)); }
+.soft-balance-round::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-balance-round > * { position: relative; transition: scale calc(.2s / var(--speed)); }
+.soft-balance-round > svg { width: 18px; height: 18px; }
+.soft-balance-round:active, .soft-balance-round.is-down, .soft-balance-round[aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-balance-round:active::before, .soft-balance-round.is-down::before, .soft-balance-round[aria-pressed="true"]::before { opacity: 1; }
+.soft-balance-round:active > *, .soft-balance-round.is-down > * { scale: .92; }
+.soft-balance-round[aria-pressed="true"] { color: var(--c1); }
+.soft-balance-card .soft-balance-eye { position: absolute; right: 24px; top: 24px; }
+.soft-balance-eye path + path { stroke-dasharray: 100 100; stroke-dashoffset: 100; opacity: 0; transition: stroke-dashoffset calc(.35s / var(--speed)) var(--out), opacity calc(.1s / var(--speed)); }
+.soft-balance-eye circle { transform-origin: 12px 12px; transition: scale calc(.35s / var(--speed)) var(--pop); }
+.soft-balance-eye[aria-pressed="true"] path + path { stroke-dashoffset: 0; opacity: 1; }
+.soft-balance-eye[aria-pressed="true"] circle { scale: .55; }
+
+/* An amount is a row of signs. Each digit can roll, or sink and leave a dot. */
+.soft-balance-cash { display: flex; font-weight: 600; font-variant-numeric: tabular-nums; }
+.soft-balance-cash > span { position: relative; }
+.soft-balance-cash b { display: block; font-weight: inherit; transition: scale calc(.35s / var(--speed)) var(--out), opacity calc(.22s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
+.soft-balance-cash [data-was] b { animation: soft-balance-in calc(.36s / var(--speed)) var(--out); }
+.soft-balance-cash [data-was]::before { content: attr(data-was); position: absolute; inset: 0; opacity: 0; animation: soft-balance-away calc(.24s / var(--speed)) ease-in; }
+.soft-balance-cash .is-digit::after { content: ""; position: absolute; left: 50%; top: 50%; width: .3em; height: .3em; margin: -.1em -.15em; border-radius: 50%; background: var(--mark); box-shadow: inset 1px 1px .08em color-mix(in oklab, var(--mark), #000 34%), 1px 1px 1px var(--lite); opacity: 0; scale: .2; transition: opacity calc(.2s / var(--speed)), scale calc(.4s / var(--speed)) var(--pop); }
+.soft-balance-cash b, .soft-balance-cash .is-digit::after { transition-delay: calc(var(--i) * .025s / var(--speed)); }
+.soft-balance .is-shut .soft-balance-cash b { scale: .3; translate: 0 .1em; opacity: 0; }
+.soft-balance .is-shut .soft-balance-cash :first-child b { scale: 1; translate: 0 0; opacity: 1; }
+.soft-balance .is-shut .soft-balance-cash .is-digit::after { opacity: 1; scale: 1; }
+.soft-balance .is-shut .soft-balance-cash [data-was]::before { content: none; }
+.soft-balance-cash .is-sign:nth-last-child(3), .soft-balance-cash .is-sign:nth-last-child(3) ~ span { color: var(--quiet); }
+@keyframes soft-balance-in { from { opacity: 0; translate: 0 calc(var(--way, 1) * .5em); } }
+@keyframes soft-balance-away { from { opacity: 1; } to { opacity: 0; translate: 0 calc(var(--way, 1) * -.5em); } }
+.soft-balance-sum { position: absolute; left: 27px; top: 43px; height: 44px; font-size: 36px; line-height: 44px; letter-spacing: -.045em; }
+
+/* The last thirty days */
+.soft-balance-line { position: absolute; left: 24px; right: 24px; top: 92px; height: 58px; border-radius: 14px; outline-offset: 2px; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-balance-line svg { position: absolute; inset: 0; width: 292px; height: 58px; color: color-mix(in oklab, var(--mark) 45%, var(--base)); stroke-width: 3.2; }
+.soft-balance-line svg + svg { color: var(--c1); clip-path: inset(-8px calc(292px - var(--x)) -8px -8px); filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--c1) 45%, transparent)); }
+.soft-balance-line i { position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: radial-gradient(circle, var(--c1) 3.3px, transparent 4.1px), var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); translate: var(--x) var(--y); }
+
+/* In and out */
+.soft-balance-well { position: absolute; top: 160px; display: grid; grid-template-columns: 18px 1fr; column-gap: 10px; align-content: center; box-sizing: border-box; width: 141px; height: 52px; padding-left: 15px; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-balance-well svg { grid-row: 1 / 3; align-self: center; width: 17px; height: 17px; stroke-width: 2.5; color: var(--mark); }
+.soft-balance-well.is-in { left: 24px; }
+.soft-balance-well.is-out { right: 24px; }
+.soft-balance-well.is-in svg { color: var(--c1); }
+.soft-balance-well > span { color: var(--quiet); font-size: 10.5px; line-height: 14px; }
+.soft-balance-well .soft-balance-cash { font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
+.soft-balance-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .soft-balance *, .soft-balance *::before, .soft-balance *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-balance">
+  <section class="soft-balance-card" aria-label="Account">
+    <div class="soft-balance-top"><h3 data-edit="title">Balance</h3><span></span></div>
+    <button class="soft-balance-round soft-balance-eye" type="button" aria-pressed="false" aria-label="Hide amounts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.8 10-6.8S22 12 22 12s-3.6 6.8-10 6.8S2 12 2 12z"/><path pathLength="100" d="M4 4l16 16"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+    <div class="soft-balance-cash soft-balance-sum" aria-hidden="true"></div>
+    <div class="soft-balance-line" role="slider" tabindex="0" aria-label="Day" aria-valuemin="0" aria-valuemax="29"><svg viewBox="0 0 292 58" aria-hidden="true"><path/></svg><svg viewBox="0 0 292 58" aria-hidden="true"><path/></svg><i></i></div>
+    <div class="soft-balance-well is-in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 8v10h10"/></svg><span>In</span><div class="soft-balance-cash"></div></div>
+    <div class="soft-balance-well is-out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M8 6h10v10"/></svg><span>Out</span><div class="soft-balance-cash"></div></div>
+    <output class="soft-balance-heard"></output>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.soft-balance').forEach(root => {
+  // Your account, in cents: the balance thirty days ago, the date of the last day, and [day, amount] for every move.
+  const start = 842000, last = '2026-05-14';
+  const moves = [[1, -6420], [2, -13480], [3, 290000], [5, -118000], [6, -11235], [8, -29640], [9, -13890], [11, -18620], [12, -8615], [14, -31000], [15, -24500], [17, 240000], [18, -22000], [19, -37350], [21, -9540], [22, -38900], [23, -18625], [25, -12480], [26, -24000], [28, 32000], [29, -4215]];
+
+  const $ = name => root.querySelector('.soft-balance-' + name);
+  const card = $('card'), line = $('line'), eye = $('eye'), sum = $('sum'), when = root.querySelector('.soft-balance-top span'), wells = root.querySelectorAll('.soft-balance-well .soft-balance-cash');
+  const days = Array.from({ length: 30 }, (_, day) => moves.reduce((all, [at, cents]) => all + (at <= day ? cents : 0), start));
+  const total = way => Math.abs(moves.reduce((all, [, cents]) => all + (cents * way > 0 ? cents : 0), 0));
+  const money = cents => '$' + (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 });
+  const name = day => day === 29 ? 'Today' : new Date(Date.parse(last + 'T00:00Z') - (29 - day) * 864e5).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
+  const tell = (what, detail) => root.dispatchEvent(new CustomEvent(what, { bubbles: true, detail }));
+  let day = 29, held = false;
+
+  // Only the digits that change roll.
+  const roll = (box, text) => {
+    const fresh = !box.children.length, number = t => +t.replace(/\D/g, ''), way = number(text) < number(box.textContent) ? -1 : 1;
+    text = [...text]; box.style.setProperty('--way', way);
+    while (box.children.length > text.length) box.children[1].remove();
+    while (box.children.length < text.length) box.firstChild ? box.firstChild.after(document.createElement('span')) : box.append(document.createElement('span'));
+    text.forEach((sign, i) => {
+      const old = box.children[i]; if (old.textContent === sign) return;
+      const next = document.createElement('span'), b = document.createElement('b'); b.textContent = sign; next.append(b);
+      next.className = /\d/.test(sign) ? 'is-digit' : 'is-sign'; next.style.setProperty('--i', i);
+      if (!fresh) next.dataset.was = old.textContent;
+      old.replaceWith(next);
+    });
+  };
+
+  // A line through every day that never swings above or below its points.
+  const low = Math.min(...days), high = Math.max(...days), X = i => 6 + i * 275 / 29, Y = v => 50 - (v - low) / (high - low) * 40;
+  const step = days.slice(1).map((v, i) => Y(v) - Y(days[i])), lean = days.map((_, i) => { const a = step[i - 1], b = step[i]; return a === undefined || b === undefined || a * b <= 0 ? 0 : 2 * a * b / (a + b); });
+  const path = days.slice(1).reduce((d, v, i) => `${d}C${(X(i) + 3.16).toFixed(1)} ${(Y(days[i]) + lean[i] / 3).toFixed(1)} ${(X(i + 1) - 3.16).toFixed(1)} ${(Y(v) - lean[i + 1] / 3).toFixed(1)} ${X(i + 1).toFixed(1)} ${Y(v).toFixed(1)}`, `M${X(0)} ${Y(days[0]).toFixed(1)}`);
+  line.querySelectorAll('path').forEach(p => p.setAttribute('d', path));
+
+  const shut = () => card.classList.contains('is-shut');
+  function show(to) {
+    day = Math.min(29, Math.max(0, to));
+    line.style.setProperty('--x', X(day) + 'px'); line.style.setProperty('--y', Y(days[day]) + 'px');
+    roll(sum, money(days[day])); when.textContent = name(day);
+    line.setAttribute('aria-valuenow', day); line.setAttribute('aria-valuetext', `${name(day)}, ${shut() ? 'amount hidden' : money(days[day])}`);
+  }
+  const under = event => { const box = line.getBoundingClientRect(); return Math.round(((event.clientX - box.left) / box.width * 292 - 6) / 275 * 29); };
+  const send = () => tell('change', { date: name(day), balance: days[day] / 100 });
+  line.addEventListener('pointerdown', event => { held = true; try { line.setPointerCapture(event.pointerId); } catch {} show(under(event)); });
+  line.addEventListener('pointermove', event => { if (held) show(under(event)); });
+  ['pointerup', 'pointercancel'].forEach(end => line.addEventListener(end, () => { if (held) { held = false; send(); } }));
+  line.addEventListener('keydown', event => {
+    const to = { ArrowRight: day + 1, ArrowUp: day + 1, ArrowLeft: day - 1, ArrowDown: day - 1, PageUp: day + 7, PageDown: day - 7, Home: 0, End: 29 }[event.key]; if (to === undefined) return;
+    event.preventDefault(); show(to); send();
+  });
+  eye.addEventListener('click', () => {
+    const hidden = card.classList.toggle('is-shut'); eye.setAttribute('aria-pressed', hidden); wells.forEach(well => well.setAttribute('aria-hidden', hidden));
+    show(day); tell('hide', { hidden });
+  });
+  roll(wells[0], money(total(1))); roll(wells[1], money(total(-1)));
+  show(29);
+});
+</script>

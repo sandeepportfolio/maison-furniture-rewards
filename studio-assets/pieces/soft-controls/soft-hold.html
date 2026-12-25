@@ -1,0 +1,169 @@
+<!--
+{
+  "name": "Soft hold to delete",
+  "about": "A button that only deletes when you hold it down. Let go early and nothing happens. Afterwards there are five seconds to undo it.",
+  "motion": "The button sinks, a line runs round its edge and the lid of the bin lifts. Done, it crumples into a small check and Undo rises beside it.",
+  "notes": [
+    "It sends `hold` when the line has closed, `undo` when it is taken back and `delete` when the five seconds are over. Delete on `delete`.",
+    "After that it starts over. Give the piece data-once to keep it on the check. The holding time is `long` in the script, in ms."
+  ],
+  "tags": ["button", "hold", "delete", "confirm", "undo", "trash", "neumorphic"],
+  "size": "s",
+  "frame": [280, 112],
+  "phone": [358, 112],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "label", "label": "Label", "type": "text", "value": "Hold to delete", "max": 18 },
+    { "key": "what", "label": "Line below", "type": "text", "value": "38 photos, 212 MB", "max": 34 }
+  ],
+  "demo": {
+    "play": [
+      { "hold": ".soft-hold-button", "ms": 750, "then": 2000 },
+      { "hold": ".soft-hold-button", "ms": 1600, "then": 1700 },
+      { "press": ".soft-hold-undo", "then": 2500 }
+    ]
+  }
+}
+-->
+<style>
+.soft-hold {
+  --c1: #7c6bff;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 280px;
+  height: 112px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-hold :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-hold :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-hold :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The button. Only its width changes when it crumples, so the check lands where the hand was looking. */
+.soft-hold .soft-hold-button { position: absolute; left: 0; top: 2px; width: 280px; height: 74px; border-radius: 37px; background: var(--dome); box-shadow: -6px -6px 10px 1px var(--lite), 7px 8px 16px var(--dark), 2px 3px 6px var(--deep); transition: width calc(.5s / var(--speed)) var(--out), box-shadow calc(.2s / var(--speed)); -webkit-touch-callout: none; touch-action: none; }
+.soft-hold-button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 4px 4px 8px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-hold .is-held.soft-hold-button { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-hold-button.is-held::before { opacity: 1; }
+.soft-hold .soft-hold-edge { position: absolute; left: 0; top: 0; width: 280px; height: 74px; stroke: var(--c1); stroke-width: 4; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c1) 60%, transparent)); pointer-events: none; }
+.soft-hold-edge path { stroke-dasharray: 100 200; stroke-dashoffset: 100.5; opacity: 0; transition: stroke-dashoffset calc(.45s / var(--speed)) var(--out), opacity calc(.1s / var(--speed)) calc(.35s / var(--speed)); }
+.soft-hold .is-held .soft-hold-edge path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset var(--long) linear, opacity calc(.05s / var(--speed)); }
+
+/* Bin and words */
+.soft-hold-inner { position: absolute; left: 50%; top: 0; display: flex; align-items: center; justify-content: center; gap: 11px; width: 280px; height: 74px; margin-left: -140px; font-weight: 600; font-size: 14px; letter-spacing: -.01em; white-space: nowrap; transition: scale calc(.3s / var(--speed)) var(--out), opacity calc(.2s / var(--speed)); }
+.soft-hold .is-held .soft-hold-inner { scale: .97; }
+.soft-hold-inner svg { width: 21px; height: 21px; margin-top: -1px; color: var(--c1); }
+.soft-hold-lid { transform-origin: 20px 6px; transition: rotate calc(.35s / var(--speed)) var(--out), translate calc(.35s / var(--speed)) var(--out); }
+.soft-hold .is-held .soft-hold-lid { rotate: 24deg; translate: 1px -3px; }
+.soft-hold .is-back .soft-hold-lid { animation: soft-hold-clap calc(.45s / var(--speed)) var(--out); }
+.soft-hold .is-back.soft-hold-button { animation: soft-hold-spring calc(.5s / var(--speed)) var(--out); }
+
+/* Done: crumpled into a check */
+.soft-hold .is-done.soft-hold-button { width: 74px; animation: soft-hold-crumple calc(.62s / var(--speed)) var(--out); cursor: default; }
+.soft-hold .is-done .soft-hold-inner { opacity: 0; scale: .5; }
+.soft-hold .is-done .soft-hold-edge { opacity: 0; transition: opacity calc(.12s / var(--speed)); }
+.soft-hold .soft-hold-check { position: absolute; left: 25px; top: 25px; width: 24px; height: 24px; stroke-width: 2.6; color: var(--c1); }
+.soft-hold-check path { stroke-dasharray: 100 200; stroke-dashoffset: 100; opacity: 0; }
+.soft-hold .is-done .soft-hold-check path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset calc(.4s / var(--speed)) calc(.34s / var(--speed)) var(--out), opacity 1ms calc(.34s / var(--speed)); }
+.soft-hold .is-done.soft-hold-button::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 26%, transparent), transparent 68%); animation: soft-hold-in calc(.6s / var(--speed)) calc(.3s / var(--speed)) backwards; }
+
+/* Undo and its five seconds */
+.soft-hold .soft-hold-undo { position: absolute; right: 0; top: 11px; display: flex; align-items: center; gap: 12px; width: 182px; height: 56px; padding: 0 20px 0 14px; border-radius: 28px; background: var(--dome); box-shadow: -4px -4px 7px var(--lite), 5px 6px 12px var(--dark), 1px 2px 4px var(--dark); font-weight: 600; font-size: 14px; letter-spacing: -.01em; opacity: 0; scale: .8; translate: -26px 0; visibility: hidden; transition: opacity calc(.2s / var(--speed)), scale calc(.35s / var(--speed)) var(--out), translate calc(.35s / var(--speed)) var(--out), box-shadow calc(.16s / var(--speed)), visibility 0s calc(.35s / var(--speed)); }
+.soft-hold .is-open.soft-hold-undo { opacity: 1; scale: 1; translate: 0 0; visibility: visible; transition: opacity calc(.3s / var(--speed)) calc(.3s / var(--speed)), scale calc(.55s / var(--speed)) calc(.3s / var(--speed)) var(--pop), translate calc(.55s / var(--speed)) calc(.3s / var(--speed)) var(--out), box-shadow calc(.16s / var(--speed)), visibility 0s; }
+.soft-hold-undo::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-hold-undo:active::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+.soft-hold-undo > * { position: relative; }
+.soft-hold-clock { flex: none; width: 34px; height: 34px; border-radius: 50%; box-shadow: var(--well); font-size: 12.500px; line-height: 34px; letter-spacing: 0; text-align: center; font-variant-numeric: tabular-nums; }
+.soft-hold .soft-hold-clock svg { position: absolute; inset: 0; width: 34px; height: 34px; rotate: -90deg; stroke: var(--c1); stroke-width: 2.6; }
+.soft-hold-clock circle { stroke-dasharray: 100 200; stroke-dashoffset: 0; }
+.soft-hold .is-open .soft-hold-clock circle { stroke-dashoffset: 100; transition: stroke-dashoffset var(--left) linear; }
+.soft-hold-undo > svg { width: 18px; height: 18px; margin-left: auto; color: var(--mark); }
+
+.soft-hold-says { position: absolute; left: 0; right: 0; bottom: 0; height: 17px; margin: 0; color: var(--quiet); text-align: center; }
+.soft-hold-says span { position: absolute; left: 0; right: 0; opacity: 0; translate: 0 6px; transition: opacity calc(.12s / var(--speed)), translate 0s calc(.12s / var(--speed)); }
+.soft-hold-says .is-said { opacity: 1; translate: 0 0; transition: opacity calc(.3s / var(--speed)) calc(.08s / var(--speed)), translate calc(.45s / var(--speed)) calc(.08s / var(--speed)) var(--out); }
+@keyframes soft-hold-in { from { opacity: 0; } }
+@keyframes soft-hold-clap { 35% { rotate: -7deg; translate: 0 1px; } }
+@keyframes soft-hold-spring { 35% { scale: 1.02 1.05; } 65% { scale: .995 .985; } }
+@keyframes soft-hold-crumple { 0% { scale: 1; } 22% { scale: .96 .72; rotate: -3deg; } 44% { scale: 1.02 .84; rotate: 4deg; } 66% { scale: .86 1.06; rotate: -2deg; } 84% { scale: 1.04 .97; rotate: 0deg; } }
+.soft-hold-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .soft-hold *, .soft-hold *::before, .soft-hold *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-hold">
+  <button class="soft-hold-button" type="button" aria-describedby="soft-hold-what">
+    <svg class="soft-hold-edge" viewBox="0 0 280 74" aria-hidden="true"><path pathLength="100" d="M140 3h103a34 34 0 0 1 0 68H37a34 34 0 0 1 0-68z"/></svg>
+    <span class="soft-hold-inner"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="soft-hold-lid"><path d="M3.500 6h17M8.500 6V4.500a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V6"/></g><path d="M5.500 9.500l.8 10a2 2 0 0 0 2 1.900h7.400a2 2 0 0 0 2-1.900l.8-10M10 12.500v5M14 12.500v5"/></svg><span data-edit="label">Hold to delete</span></span>
+    <svg class="soft-hold-check" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M4 12.600l5.200 5.200L20 6.800"/></svg>
+  </button>
+  <button class="soft-hold-undo" type="button"><span class="soft-hold-clock" aria-hidden="true"><svg viewBox="0 0 34 34"><circle pathLength="100" cx="17" cy="17" r="15"/></svg><b></b></span><span>Undo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg></button>
+  <p class="soft-hold-says" aria-hidden="true"><span class="is-said" data-say="rest" id="soft-hold-what" data-edit="what">38 photos, 212 MB</span><span data-say="hold">Keep holding</span><span data-say="early">Nothing was deleted</span><span data-say="done">Gone in a moment</span><span data-say="back">Everything is back</span><span data-say="gone">Deleted for good</span></p>
+  <output class="soft-hold-heard"></output>
+</div>
+
+<script>
+document.querySelectorAll('.soft-hold').forEach(root => {
+  const long = 1300, seconds = 5; // how long to hold, and how long it can be undone
+  const $ = name => root.querySelector('.soft-hold-' + name);
+  const button = $('button'), undo = $('undo'), count = undo.querySelector('b');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true }));
+  let state = 'rest', timer = 0, words = 0, clock = 0;
+
+  function say(name, ms) {
+    root.querySelectorAll('[data-say]').forEach(line => { const on = line.dataset.say === name; line.classList.toggle('is-said', on); if (on && !['rest', 'hold'].includes(name)) $('heard').textContent = line.textContent; }); if (name === 'rest') $('heard').textContent = '';
+    clearTimeout(words); if (ms) words = setTimeout(() => say('rest'), ms);
+  }
+  const back = () => { button.classList.remove('is-back'); void button.offsetWidth; button.classList.add('is-back'); setTimeout(() => button.classList.remove('is-back'), 500 / speed()); };
+  function press() {
+    if (state !== 'rest') return; state = 'held';
+    root.style.setProperty('--long', long + 'ms'); button.classList.remove('is-back'); button.classList.add('is-held'); say('hold');
+    timer = setTimeout(done, long);
+  }
+  function release() {
+    if (state !== 'held') return; state = 'rest'; clearTimeout(timer);
+    button.classList.remove('is-held'); back(); say('early', 1500);
+  }
+  function done() {
+    clearTimeout(timer); state = 'done'; button.classList.remove('is-held', 'is-back'); button.classList.add('is-done'); button.setAttribute('aria-disabled', 'true');
+    root.style.setProperty('--left', seconds + 's'); undo.classList.add('is-open'); say('done'); tell('hold');
+    let left = seconds; count.textContent = left; clearInterval(clock);
+    clock = setInterval(() => { if (!root.isConnected) return clearInterval(clock); count.textContent = Math.max(0, --left); if (left <= 0) end(); }, 1000);
+  }
+  function open() { state = 'rest'; button.classList.remove('is-done'); button.removeAttribute('aria-disabled'); back(); }
+  function end() {
+    clearInterval(clock); state = 'gone'; undo.classList.remove('is-open'); say('gone'); tell('delete');
+    if (!('once' in root.dataset)) setTimeout(() => { open(); say('rest'); }, 2200);
+  }
+  button.addEventListener('pointerdown', event => { if (event.button) return; try { button.setPointerCapture(event.pointerId); } catch {} press(); });
+  button.addEventListener('pointerup', release); button.addEventListener('pointercancel', release);
+  button.addEventListener('contextmenu', event => event.preventDefault());
+  button.addEventListener('keydown', event => { if (event.key !== ' ' && event.key !== 'Enter') return; event.preventDefault(); if (!event.repeat) press(); });
+  button.addEventListener('keyup', event => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); release(); } });
+  button.addEventListener('blur', release);
+  undo.addEventListener('click', () => { if (state !== 'done') return; clearInterval(clock); undo.classList.remove('is-open'); open(); say('back', 1500); tell('undo'); button.focus({ preventScroll: true }); });
+});
+</script>

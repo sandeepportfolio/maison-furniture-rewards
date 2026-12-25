@@ -1,0 +1,151 @@
+<!--
+{
+  "name": "Soft questions",
+  "about": "Five questions that guests of a small hotel ask, one open at a time. The card keeps its size, so nothing below it ever jumps.",
+  "motion": "A bar sinks and grows into a well for its answer while the open one comes back up. The clock turns, the dog waves, the car rolls in, the cup steams, and the plus lies down to a minus.",
+  "notes": [
+    "Write your own questions in the markup: a button with a <b>, then a <p>. Give the open one aria-expanded=\"true\".",
+    "It sends `change` with { name, open } from data-name, and `ask` when somebody needs the desk."
+  ],
+  "tags": ["accordion", "faq", "questions", "disclosure", "hotel", "help", "neumorphic"],
+  "size": "t",
+  "frame": [340, 566],
+  "phone": [358, 566],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "value": "Before you arrive", "max": 24 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-name='dog']", "then": 1700 },
+      { "press": "[data-name='park']", "then": 1700 },
+      { "press": "[data-name='breakfast']", "then": 1700 },
+      { "press": "[data-name='change']", "then": 1700 },
+      { "press": "[data-name='change']", "then": 1200 },
+      { "press": "[data-name='arrive']", "then": 1800 }
+    ]
+  }
+}
+-->
+<style>
+.soft-accordion {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-accordion :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-accordion :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-accordion :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-accordion-card { position: relative; height: 566px; box-sizing: border-box; padding: 28px 22px 0; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-accordion-card h3 { margin: 0 6px; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
+.soft-accordion-lead { margin: 2px 6px 20px; color: var(--quiet); }
+
+/* A bar has two faces, raised and pressed in. Opening trades one for the other. */
+.soft-accordion-item { position: relative; margin-bottom: 10px; border-radius: 20px; transition: scale calc(.25s / var(--speed)) var(--out); }
+.soft-accordion-item::before, .soft-accordion-item::after { content: ""; position: absolute; inset: 0; border-radius: inherit; transition: opacity calc(.35s / var(--speed)); }
+.soft-accordion-item::before { background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 4px 5px 10px var(--dark), 1px 1px 3px var(--dark); }
+.soft-accordion-item::after { background: var(--base); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); opacity: 0; }
+.soft-accordion-item.is-open::before { opacity: 0; }
+.soft-accordion-item.is-open::after { opacity: 1; }
+.soft-accordion-item:has(button:active) { scale: .985; }
+.soft-accordion-item h4 { position: relative; z-index: 1; margin: 0; font: inherit; }
+.soft-accordion-item button { position: relative; display: block; width: 100%; height: 55px; border-radius: 20px; text-align: left; }
+.soft-accordion-item button b { position: absolute; left: 50px; top: 19px; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; white-space: nowrap; }
+.soft-accordion-art { position: absolute; left: 18px; top: 18.5px; width: 18px; height: 18px; color: var(--mark); transition: color calc(.3s / var(--speed)); }
+.soft-accordion-art svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.soft-accordion-item.is-open .soft-accordion-art { color: var(--c1); }
+.soft-accordion-sign { position: absolute; right: 13px; top: 13.5px; width: 28px; height: 28px; border-radius: 50%; background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 2px 3px 6px var(--dark); color: var(--mark); transition: color calc(.3s / var(--speed)); }
+.soft-accordion-sign::before, .soft-accordion-sign::after { content: ""; position: absolute; left: 8.5px; top: 13px; width: 11px; height: 2px; border-radius: 1px; background: currentColor; transition: rotate calc(.5s / var(--speed)) var(--out); }
+.soft-accordion-sign::after { rotate: 90deg; }
+.soft-accordion-item.is-open .soft-accordion-sign { color: var(--c1); }
+.soft-accordion-item.is-open .soft-accordion-sign::before { rotate: 180deg; }
+.soft-accordion-item.is-open .soft-accordion-sign::after { rotate: 180deg; }
+
+.soft-accordion-room { position: relative; z-index: 1; display: grid; grid-template-rows: 0fr; transition: grid-template-rows calc(.55s / var(--speed)) var(--out); }
+.soft-accordion-item.is-open .soft-accordion-room { grid-template-rows: 1fr; }
+.soft-accordion-room > div { min-height: 0; overflow: hidden; }
+.soft-accordion-room p { margin: 0; padding: 0 22px 17px 50px; text-wrap: balance; color: var(--quiet); opacity: 0; translate: 0 -8px; transition: opacity calc(.15s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }
+.soft-accordion-item.is-open .soft-accordion-room p { opacity: 1; translate: 0 0; transition: opacity calc(.35s / var(--speed)) calc(.12s / var(--speed)), translate calc(.55s / var(--speed)) calc(.06s / var(--speed)) var(--out); }
+
+.soft-accordion-foot { position: absolute; left: 28px; right: 28px; bottom: 22px; display: flex; align-items: center; justify-content: space-between; color: var(--quiet); }
+.soft-accordion-foot button { position: relative; padding: 0 0 0 12px; color: var(--c1); font-weight: 600; font-size: 12px; line-height: 24px; }
+.soft-accordion-foot button::before { content: ""; position: absolute; inset: -9px -8px; }
+.soft-accordion-foot button span { display: inline-block; margin-left: 5px; transition: translate calc(.35s / var(--speed)) var(--pop); }
+.soft-accordion-foot button:hover span, .soft-accordion-foot button:active span { translate: 3px 0; }
+
+/* Each icon does what it stands for */
+.soft-accordion.is-live .is-open .soft-accordion-hand { transform-origin: 12px 12px; animation: soft-accordion-turn calc(.9s / var(--speed)) var(--out); }
+.soft-accordion.is-live .is-open .soft-accordion-paw { transform-origin: 50% 100%; animation: soft-accordion-wave calc(.8s / var(--speed)) ease-in-out; }
+.soft-accordion.is-live .is-open .soft-accordion-car { animation: soft-accordion-roll calc(.8s / var(--speed)) var(--out); }
+.soft-accordion.is-live .is-open .soft-accordion-steam { animation: soft-accordion-steam calc(.8s / var(--speed)) calc(var(--i) * .11s / var(--speed)) ease-out backwards; }
+.soft-accordion.is-live .is-open .soft-accordion-move { animation: soft-accordion-move calc(.75s / var(--speed)) calc(.05s / var(--speed)) var(--out) backwards; }
+@keyframes soft-accordion-turn { from { rotate: -360deg; } }
+@keyframes soft-accordion-wave { 25% { rotate: -20deg; } 50% { rotate: 14deg; } 75% { rotate: -9deg; } }
+@keyframes soft-accordion-roll { from { translate: -20px 0; opacity: 0; } }
+@keyframes soft-accordion-steam { from { translate: 0 4px; opacity: 0; } 60% { translate: 0 -1.5px; opacity: 1; } }
+@keyframes soft-accordion-move { from { translate: -5px 0; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .soft-accordion *, .soft-accordion *::before, .soft-accordion *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-accordion">
+  <section class="soft-accordion-card" aria-label="Questions">
+    <h3 data-edit="title">Before you arrive</h3>
+    <p class="soft-accordion-lead">What guests ask us most</p>
+    <div class="soft-accordion-item is-open"><h4><button type="button" aria-expanded="true" data-name="arrive"><span class="soft-accordion-art"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path class="soft-accordion-hand" d="M12 6.5V12l3.5 2"/></svg></span><b>When can I come?</b><i class="soft-accordion-sign"></i></button></h4><div class="soft-accordion-room"><div><p>From three in the afternoon. If you are early, leave your bags with us and take the garden.</p></div></div></div>
+    <div class="soft-accordion-item"><h4><button type="button" aria-expanded="false" data-name="dog"><span class="soft-accordion-art"><svg class="soft-accordion-paw" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11.8c-3 0-5.8 2.9-5.8 5.6 0 1.8 1.3 2.9 2.9 2.9 1.1 0 1.9-.5 2.9-.5s1.8.5 2.9.5c1.6 0 2.9-1.1 2.9-2.9 0-2.7-2.8-5.6-5.8-5.6z"/><path style="stroke-width:3.4" d="M3.5 10.8v.9M8.7 5v1.1M15.3 5v1.1M20.5 10.8v.9"/></svg></span><b>Can my dog come too?</b><i class="soft-accordion-sign"></i></button></h4><div class="soft-accordion-room"><div><p>Yes, and it sleeps for free. There is a basket, a bowl and a gate that really closes.</p></div></div></div>
+    <div class="soft-accordion-item"><h4><button type="button" aria-expanded="false" data-name="park"><span class="soft-accordion-art"><svg class="soft-accordion-car" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 17h2a1 1 0 0 0 1-1v-3a2 2 0 0 0-1.5-1.9L16 10l-2.2-2.3A2.5 2.5 0 0 0 12 7H5a1.6 1.6 0 0 0-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4a1 1 0 0 0 1 1h2M9 17h6"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg></span><b>Where do I park?</b><i class="soft-accordion-sign"></i></button></h4><div class="soft-accordion-room"><div><p>Behind the house, nothing to pay. Two of the places charge a car overnight.</p></div></div></div>
+    <div class="soft-accordion-item"><h4><button type="button" aria-expanded="false" data-name="breakfast"><span class="soft-accordion-art"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="soft-accordion-steam" style="--i:0" d="M6 2v2.5"/><path class="soft-accordion-steam" style="--i:1" d="M10 2v2.5"/><path class="soft-accordion-steam" style="--i:2" d="M14 2v2.5"/><path d="M17 8v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8h15a4 4 0 0 1 0 8h-1"/></svg></span><b>How late is breakfast?</b><i class="soft-accordion-sign"></i></button></h4><div class="soft-accordion-room"><div><p>Until half past ten, and until noon on Sundays. The bread is baked two doors down.</p></div></div></div>
+    <div class="soft-accordion-item"><h4><button type="button" aria-expanded="false" data-name="change"><span class="soft-accordion-art"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/><path class="soft-accordion-move" d="M8.5 15.5h7M13 13l2.5 2.5L13 18"/></svg></span><b>What if my plans change?</b><i class="soft-accordion-sign"></i></button></h4><div class="soft-accordion-room"><div><p>Move or cancel until two days before and you pay nothing. After that, call us.</p></div></div></div>
+    <p class="soft-accordion-foot">Something else? <button class="soft-accordion-ask" type="button">Ask the desk<span aria-hidden="true">→</span></button></p>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.soft-accordion').forEach(root => {
+  const items = [...root.querySelectorAll('.soft-accordion-item')], heads = items.map(item => item.querySelector('button'));
+  const set = (i, open) => {
+    heads[i].setAttribute('aria-expanded', open); items[i].classList.toggle('is-open', open);
+    items[i].querySelector('.soft-accordion-room').inert = !open; // a closed answer is not read out
+  };
+  heads.forEach((head, i) => {
+    set(i, head.getAttribute('aria-expanded') === 'true');
+    head.addEventListener('click', () => {
+      const open = head.getAttribute('aria-expanded') !== 'true';
+      root.classList.add('is-live'); heads.forEach((_, n) => set(n, n === i && open));
+      root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { name: head.dataset.name, open } }));
+    });
+    head.addEventListener('keydown', event => {
+      const to = { ArrowDown: (i + 1) % heads.length, ArrowUp: (i + heads.length - 1) % heads.length, Home: 0, End: heads.length - 1 }[event.key];
+      if (to === undefined) return; event.preventDefault(); heads[to].focus();
+    });
+  });
+  root.querySelector('.soft-accordion-ask').addEventListener('click', () => root.dispatchEvent(new CustomEvent('ask', { bubbles: true })));
+});
+</script>

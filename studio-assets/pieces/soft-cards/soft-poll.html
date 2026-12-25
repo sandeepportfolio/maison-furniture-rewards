@@ -1,0 +1,157 @@
+<!--
+{
+  "name": "Soft poll",
+  "about": "One question, four answers. Vote and the raised answers sink into grooves that fill to their share. Change your mind and the shares move with it, or press again to take your vote back.",
+  "motion": "The answers press themselves into the card one after the other and fill, while the numbers count. They always add up to a hundred, even on the way.",
+  "notes": [
+    "Put the votes you already have in data-votes on each answer. Yours is added on top.",
+    "It sends `vote` with { answer }, the number of the answer from 0, or null when the vote is taken back."
+  ],
+  "tags": ["poll", "vote", "survey", "results", "percent", "question", "neumorphic"],
+  "size": "s",
+  "frame": [340, 240],
+  "phone": [358, 240],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "question", "label": "Question", "type": "text", "value": "Where do we eat on Friday?", "max": 28 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".soft-poll-answer:nth-child(3)", "then": 2000 },
+      { "press": ".soft-poll-answer:nth-child(1)", "then": 1700 },
+      { "press": ".soft-poll-answer:nth-child(4)", "then": 1700 },
+      { "press": ".soft-poll-answer:nth-child(4)", "then": 1300 }
+    ]
+  }
+}
+-->
+<style>
+.soft-poll {
+  --c1: #7c6bff;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  height: 240px;
+  border-radius: 40px;
+  background: var(--base);
+  box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark);
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-poll :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-poll :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-poll :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-poll-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-poll-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-poll-key > * { position: relative; }
+.soft-poll-key:active::before, .soft-poll-key.is-down::before, .soft-poll-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+.soft-poll h3 { position: absolute; left: 27px; top: 23px; margin: 0; font-weight: 600; font-size: 16px; line-height: 22px; letter-spacing: -.02em; }
+.soft-poll-count { position: absolute; right: 27px; top: 26px; margin: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.soft-poll-count span { display: block; animation: soft-poll-in calc(.4s / var(--speed)) var(--out); }
+.soft-poll-list { position: absolute; left: 24px; right: 24px; top: 57px; display: grid; gap: 7px; }
+.soft-poll-answer.soft-poll-key { display: block; width: 100%; height: 34px; border-radius: 13px; text-align: left; transition: box-shadow calc(.35s / var(--speed)) calc(var(--i) * .06s / var(--speed)); }
+.soft-poll-answer::after { content: ""; position: absolute; inset: -3px 0 -4px; }
+.soft-poll-answer.soft-poll-key::before { transition: opacity calc(.35s / var(--speed)) calc(var(--i) * .06s / var(--speed)); }
+.soft-poll.is-voted .soft-poll-answer { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-poll.is-voted .soft-poll-answer::before { opacity: 1; }
+
+/* The groove fills */
+.soft-poll-answer .soft-poll-in { position: absolute; inset: 0; overflow: hidden; border-radius: 13px; }
+.soft-poll-in i { position: absolute; inset: 0; border-radius: 13px; background: linear-gradient(90deg, color-mix(in srgb, var(--mark) 14%, transparent), color-mix(in srgb, var(--mark) 34%, transparent)); translate: calc(-101% + 101% * var(--share, 0)) 0; }
+.soft-poll-in i::after { content: ""; position: absolute; inset: 0; border-radius: 13px; background: linear-gradient(90deg, color-mix(in srgb, var(--c1) 30%, transparent), color-mix(in srgb, var(--c1) 62%, transparent)); box-shadow: 0 0 14px color-mix(in srgb, var(--c1) 60%, transparent); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
+.soft-poll-answer[aria-pressed="true"] .soft-poll-in i::after { opacity: 1; }
+.soft-poll-answer .soft-poll-glow { position: absolute; inset: 0; border-radius: 13px; box-shadow: 0 0 16px color-mix(in srgb, var(--c1) 38%, transparent), inset 0 0 0 1.4px color-mix(in srgb, var(--c1) 46%, transparent); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
+.soft-poll-answer[aria-pressed="true"] .soft-poll-glow { opacity: 1; }
+.soft-poll-answer b { position: absolute; left: 15px; top: 8px; font-weight: 600; font-size: 12.5px; line-height: 18px; letter-spacing: -.005em; white-space: nowrap; }
+.soft-poll-answer em { position: absolute; right: 15px; top: 8px; font-style: normal; font-weight: 600; font-size: 12.5px; line-height: 18px; font-variant-numeric: tabular-nums; opacity: 0; translate: 6px 0; transition: opacity calc(.3s / var(--speed)) calc(var(--i) * .06s / var(--speed)), translate calc(.45s / var(--speed)) calc(var(--i) * .06s / var(--speed)) var(--out); }
+.soft-poll.is-voted .soft-poll-answer em { opacity: 1; translate: 0 0; }
+.soft-poll-answer svg { position: absolute; right: 51px; top: 10px; width: 14px; height: 14px; stroke-width: 3; color: var(--ink); }
+.soft-poll-answer path { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset calc(.2s / var(--speed)), opacity 1ms calc(.2s / var(--speed)); }
+.soft-poll-answer[aria-pressed="true"] path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset calc(.35s / var(--speed)) calc(.2s / var(--speed)) ease-out, opacity 1ms calc(.2s / var(--speed)); }
+.soft-poll-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@keyframes soft-poll-in { from { opacity: 0; translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) { .soft-poll *, .soft-poll *::before, .soft-poll *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<section class="soft-poll" aria-label="Poll">
+  <h3 data-edit="question">Where do we eat on Friday?</h3>
+  <p class="soft-poll-count"></p>
+  <div class="soft-poll-list" role="group" aria-label="Answers">
+    <button class="soft-poll-key soft-poll-answer" type="button" data-votes="3">Noodles by the harbor</button>
+    <button class="soft-poll-key soft-poll-answer" type="button" data-votes="1">Pizza on the roof</button>
+    <button class="soft-poll-key soft-poll-answer" type="button" data-votes="5">Tacos at the loud place</button>
+    <button class="soft-poll-key soft-poll-answer" type="button" data-votes="2">We cook at home</button>
+  </div>
+  <output class="soft-poll-heard"></output>
+</section>
+
+<script>
+document.querySelectorAll('.soft-poll').forEach(root => {
+  const answers = [...root.querySelectorAll('.soft-poll-answer')], count = root.querySelector('.soft-poll-count'), heard = root.querySelector('.soft-poll-heard');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  let mine = null, now = answers.map(() => 0), run = 0, quiet;
+  answers.forEach((b, i) => {
+    const text = b.textContent; b.style.setProperty('--i', i);
+    b.innerHTML = '<span class="soft-poll-glow"></span><span class="soft-poll-in"><i></i></span><b></b><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 12.800l5.200 5.200L20 6.800"/></svg><em aria-hidden="true">0%</em>';
+    b.querySelector('b').textContent = text;
+  });
+
+  /** Whole numbers that add up to exactly what the shares add up to: the largest rests are rounded up. */
+  function whole(shares) {
+    const low = shares.map(Math.floor); let rest = Math.round(shares.reduce((a, b) => a + b, 0)) - low.reduce((a, b) => a + b, 0);
+    shares.map((s, i) => [s - low[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (rest-- > 0) low[i]++; });
+    return low;
+  }
+  const paint = shares => { now = shares; whole(shares).forEach((n, i) => { answers[i].style.setProperty('--share', shares[i] / 100); answers[i].querySelector('em').textContent = n + '%'; }); };
+  function move(to) {
+    cancelAnimationFrame(run);
+    const from = now, ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 950 / speed(); let start;
+    const step = time => {
+      if (!root.isConnected) return; start ??= time;
+      const t = Math.min(1, (time - start) / ms), e = 1 - (1 - t) ** 3.4;
+      paint(from.map((f, i) => f + (to[i] - f) * e)); if (t < 1) run = requestAnimationFrame(step);
+    };
+    run = requestAnimationFrame(step);
+  }
+  function show(first) {
+    const votes = answers.map((b, i) => +b.dataset.votes + (i === mine)), all = votes.reduce((a, b) => a + b, 0), voted = mine !== null, text = all === 1 ? '1 vote' : all + ' votes';
+    root.classList.toggle('is-voted', voted);
+    const shares = votes.map(v => v / all * 100), said = whole(shares);
+    answers.forEach((b, i) => { b.setAttribute('aria-pressed', i === mine); const name = b.querySelector('b').textContent; b.setAttribute('aria-label', voted ? `${name}, ${said[i]} percent` : name); });
+    if (count.textContent !== text) { const s = document.createElement('span'); s.textContent = text; count.replaceChildren(s); }
+    if (first) return;
+    move(voted ? shares : answers.map(() => 0));
+    heard.textContent = voted ? `Voted. ${answers.map(b => b.getAttribute('aria-label')).join(', ')}` : 'Vote taken back'; clearTimeout(quiet); quiet = setTimeout(() => heard.textContent = '', 1000);
+    root.dispatchEvent(new CustomEvent('vote', { bubbles: true, detail: { answer: mine } }));
+  }
+  answers.forEach((b, i) => {
+    b.addEventListener('click', () => { mine = mine === i ? null : i; show(); });
+    b.addEventListener('keydown', event => { const by = { ArrowDown: 1, ArrowUp: -1 }[event.key]; if (by) { event.preventDefault(); answers[(i + by + answers.length) % answers.length].focus(); } });
+  });
+  show(true);
+});
+</script>

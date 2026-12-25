@@ -8,9 +8,9 @@ exception is the desktop frame, which is drawn ahead of time (see The desktop fr
 The same page is published at regentstudio.dev/assets. That site is a static copy, made from
 this repository's `main` by the `regent-studio` repository.
 
-It has two rooms. **Glass** is `/studio/assets` and **Flat** is `/studio/assets/flat`.
-Each has its own page, opening and data file, so one never downloads the other. A shelf
-picks its room with `"room": "flat"` in `shelves.json`, and its grid with `"layout"`:
+It has three rooms. **Glass** is `/studio/assets`, **Flat** is `/studio/assets/flat` and
+**Soft** is `/studio/assets/soft`. Each has its own page, opening and data file, so one never
+downloads the others. A shelf picks its room with `"room": "flat"` in `shelves.json`, and its grid with `"layout"`:
 `quilt` (the default, tiles of four sizes), `kit` (the same, with no seams) or `icons`. A piece lives at
 `/studio/assets/<id>` whichever room it is in.
 
@@ -20,7 +20,7 @@ picks its room with `"room": "flat"` in `shelves.json`, and its grid with `"layo
 | `studio-assets/shelves.json` | Shelf names, blurbs, grounds, the order of pieces and how each is said |
 | `studio-assets/index.js` | Routes, server rendering, caching, layout |
 | `studio-assets/ai.js` | What AI tools read: markdown, the shadcn registry, `llms.txt`, the MCP server |
-| `studio-assets/kits/<kit>.md` | The written rules of each flat UI kit. Visitors copy them and AI tools read them |
+| `studio-assets/kits/<kit>.md` | The written rules of each UI kit. Visitors copy them and AI tools read them |
 | `studio-assets/site/` | Page template, styles, browser code, fonts |
 | `studio-assets/shell/` | Draws the desktop frame with Astryx. Run by hand, its output is committed |
 | `studio-assets/site/prompt.js` | Builds the prompt, HTML and React text. Used by server and browser |
@@ -196,9 +196,33 @@ websites and apps in general. Nothing here is a watch screen or a phone mockup.
   last step must lead back to the first. It stops at the first real touch. The script must
   not check `event.isTrusted`, and may call `setPointerCapture` only inside `try`.
 
+## The soft kit
+
+One kit over three shelves, `soft-screens` (whole flows), `soft-controls` and `soft-cards`, plus
+`soft-icons`. The look is neumorphic: one sheet of material, lit from the top left, by day `#f3f2ee`
+and by night `#151518`. `studio-assets/kits/soft.md` holds its rules. The frame, demo and "it works" rules
+of the flat kits apply here too. What is different:
+
+- **One kit, several shelves.** Each shelf carries the same `"kit": { "id": "soft", … }`. "Copy the
+  style" gives the whole kit from any of them.
+- **One surface.** All shades come from `--surface` by relative color, in lines the test compares
+  letter by letter (`--day` is 1 on a light sheet and 0 on a dark one). List the light shadow
+  first, then the dark one: the first is painted on top and stays clean. The patterns are
+  `soft-onboarding.html` and `soft-code.html`, measured from the reference videos.
+- **The page melts in.** `"ground"` equals `--surface`, and the wall behind a piece always has the color
+  of its card (`melt` in `ROOMS`). A piece on another surface than the shelf brings a panel along
+  (`.solid`). Nothing with a shadow may be clipped.
+- **Day and night.** A flow has a switch above its card. It sends `ground` with `{ color, x, y, ms }`, and the
+  site spreads the new color over the tile behind it from the same point and at the same pace.
+- **Settings.** `--c1`, `--surface`, `--depth` and `--speed`, then up to two texts.
+- **Frame.** A flow is 340 by 620, the switch included. The rest is as in the flat kits.
+- **Rows.** The order in `shelves.json` leaves no hole at 2, 3 and 4 columns.
+- **Icons.** Ids start with `soft-icon-`. The button is the dial, `--size` scales all of it, and the drawing
+  comes alive once when it is switched on.
+
 ## Icons
 
-Two shelves share one family. `moving-icons` play a short move and rest.
+Two shelves of the flat room share one family. `moving-icons` play a short move and rest.
 `switch-icons` are buttons with two states. The patterns are
 `pieces/moving-icons/icon-bell.html` and `pieces/switch-icons/icon-menu.html`.
 
@@ -231,7 +255,7 @@ Two shelves share one family. `moving-icons` play a short move and rest.
 | `/studio/assets/<id>.txt` | The same prompt the Copy button gives |
 | `/studio/assets/r/<id>.json` | A shadcn registry item, for `npx shadcn@latest add <address>` |
 | `/studio/assets/r/registry.json` | The registry's index |
-| `/studio/assets/flat/<kit>.md` | A whole UI kit: its rules, then every piece in it |
+| `/studio/assets/flat/<kit>.md`, `/studio/assets/soft/soft.md` | A whole UI kit: its rules, then every piece in it |
 | `/studio/assets/mcp` | MCP server with `search_assets`, `get_asset` and `get_style` |
 | `/studio/assets/SKILL.md` | A skill file: `npx skills add <address>` |
 

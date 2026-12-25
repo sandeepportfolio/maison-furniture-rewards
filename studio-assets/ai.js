@@ -5,7 +5,7 @@
 //   /studio/assets/r/<id>.json      a shadcn registry item: npx shadcn@latest add <that address>
 //   /studio/assets/r/registry.json  the registry's index
 //   /studio/assets/mcp              an MCP server with three read-only tools
-//   /studio/assets/flat/<kit>.md    a whole UI kit: its rules, then every piece in it
+//   /studio/assets/flat/<kit>.md    a whole UI kit: its rules, then every piece in it (the soft one is /soft/soft.md)
 //   /studio/assets/SKILL.md         a skill file for coding assistants
 // A page address answers in markdown too, when the caller asks for that ahead of HTML.
 // Settings travel in the address (?c1=0f62fe&speed=1.5), the same way the editor's share links do.
@@ -35,13 +35,14 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
   const MD = 'text/markdown; charset=utf-8', JSON_TYPE = 'application/json; charset=utf-8';
   const none = id => `No piece is called "${id}". Every piece is listed at ${home}/llms.txt\n`;
 
+  const sheetOf = kit => `${home}${kit.at}/${kit.id}.md`;
   function list(lib) {
     const out = ['# Regent Studio Assets', '', `> ${lib.count} free animated components, backgrounds, illustrations and icons. Each is plain HTML and CSS, some with a small script, and needs no library.`, '',
       'Each link below is one piece as markdown: what it is, its settings, and its code as HTML and as React.', '',
       '- Change a setting in the address: `' + home + '/glass-stack.md?c1=0f62fe&speed=1.5`',
       '- Install one in a shadcn project: `npx shadcn@latest add ' + home + '/r/glass-stack.json`',
       '- Search and fetch pieces as tools: MCP server at `' + home + '/mcp` (streamable HTTP, no sign-in)',
-      ...lib.shelves.filter(s => s.kit).map(s => `- Build a whole site in the ${s.title} style: ${home}/flat/${s.id}.md`),
+      ...lib.kits.map(k => `- Build a whole site in the ${k.title} style: ${sheetOf(k)}`),
       '- Free on any site. Pieces adapted from open-source work say so in their code: ' + home + '/licenses.txt', ''];
     for (const room of Object.values(lib.rooms)) for (const shelf of room.shelves) out.push(`## ${shelf.title}`, '', shelf.blurb, '', ...shelf.pieces.map(p => `- [${p.name}](${home}/${p.id}.md): ${p.about}`), '');
     return out.join('\n');
@@ -62,9 +63,9 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
     };
   }
 
-  const skill = lib => ['---', 'name: regent-studio-assets', 'description: Find and add free animated website components (buttons, cards, icons, backgrounds, loaders, filters, illustrations) and whole flat UI kits written in plain HTML, CSS and JavaScript. Use when someone wants a polished animated piece on a web page.', '---', '',
+  const skill = lib => ['---', 'name: regent-studio-assets', 'description: Find and add free animated website components (buttons, cards, icons, backgrounds, loaders, filters, illustrations) and whole flat and soft UI kits written in plain HTML, CSS and JavaScript. Use when someone wants a polished animated piece on a web page.', '---', '',
     `1. Read ${home}/llms.txt and pick one piece.`, `2. Open its .md link. Add settings to the address to have them applied, for example ?c1=0f62fe&speed=1.5.`, '3. Copy the code as it is: HTML for a plain page, React for a React project.',
-    '4. To change it later, change only the CSS variables on the outer class.', '5. Keep the credit comment and the prefers-reduced-motion rule.', `6. To build a whole page in one style, read a kit first: ${lib.shelves.filter(s => s.kit).map(s => `${home}/flat/${s.id}.md`).join(', ')}.`, ''].join('\n');
+    '4. To change it later, change only the CSS variables on the outer class.', '5. Keep the credit comment and the prefers-reduced-motion rule.', `6. To build a whole page in one style, read a kit first: ${lib.kits.map(sheetOf).join(', ')}.`, ''].join('\n');
 
   // Coding assistants ask for markdown first. Browsers never do.
   app.get([base, ...Object.values(ROOM_PATHS), `${base}/:id([a-z0-9-]+)`], (req, res, next) => {
@@ -83,8 +84,8 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
     const piece = fresh(req).byId.get(req.params.id);
     return piece ? plain(req, res, JSON.stringify(item(piece, fromQuery(piece, req.query))), JSON_TYPE) : plain(req, res, JSON.stringify({ error: 'Not found', message: none(req.params.id).trim() }), JSON_TYPE, 404);
   });
-  app.get(`${base}/flat/:kit([a-z0-9-]+).md`, (req, res) => {
-    const kit = fresh(req).shelves.find(s => s.kit && s.id === req.params.kit);
+  for (const path of ROOM_PATHS) if (path !== base) app.get(`${path}/:kit([a-z0-9-]+).md`, (req, res) => {
+    const kit = fresh(req).kits.find(k => k.id === req.params.kit && base + k.at === path);
     return plain(req, res, kit ? words.style(kit, home) + '\n' : none(req.params.kit), MD, kit ? 200 : 404);
   });
   app.get(`${base}/:id([a-z0-9-]+).md`, (req, res) => {
@@ -96,7 +97,7 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
   // Three read-only tools over public data: no sign-in, no session, nothing kept between calls.
   // It answers the stateless 2026-07-28 protocol and the older ones that begin with "initialize".
   const NOW = '2026-07-28', OLD = ['2025-11-25', '2025-06-18', '2025-03-26'], META = 'io.modelcontextprotocol/', LIMIT = 64 * 1024;
-  const guide = 'Regent Studio Assets is a free library of animated web components, backgrounds, glass illustrations, flat UI kits and moving icons. Call search_assets to find a piece, then get_asset for its code. To build several things that match, call get_style first: it returns the rules of a whole kit. Settings such as colors and speed can be passed to get_asset. Keep the credit comment in the code.';
+  const guide = 'Regent Studio Assets is a free library of animated web components, backgrounds, glass illustrations, flat and soft UI kits and moving icons. Call search_assets to find a piece, then get_asset for its code. To build several things that match, call get_style first: it returns the rules of a whole kit. Settings such as colors and speed can be passed to get_asset. Keep the credit comment in the code.';
   const serverInfo = { name: 'regent-studio-assets', title: 'Regent Studio Assets', version: '1.0.0', websiteUrl: home, icons: [{ src: new URL('/images/studio/regent-studio-mark.png', home).href, mimeType: 'image/png', sizes: ['512x512'] }] };
   const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
   const tools = lib => [{
@@ -117,8 +118,8 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
     } }
   }, {
     name: 'get_style', title: 'Get a UI kit', annotations: readOnly,
-    description: 'Get the rules of one flat UI kit (color, type, shape, motion) and the list of its ready-made pieces, so that everything you build next matches. Use it when someone wants a whole page or app in one style.',
-    inputSchema: { type: 'object', additionalProperties: false, required: ['kit'], properties: { kit: { type: 'string', enum: lib.shelves.filter(s => s.kit).map(s => s.id), description: lib.shelves.filter(s => s.kit).map(s => `${s.id}: ${s.blurb}`).join(' ') } } }
+    description: 'Get the rules of one UI kit (color, type, shape, motion) and the list of its ready-made pieces, so that everything you build next matches. Use it when someone wants a whole page or app in one style.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['kit'], properties: { kit: { type: 'string', enum: lib.kits.map(k => k.id), description: lib.kits.map(k => `${k.id}: ${k.blurb}`).join(' ') } } }
   }];
   function search(lib, { query = '', shelf, limit = 12 }) {
     const terms = String(query).toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 1).slice(0, 12).map(t => t.replace(/(ies|s)$/, m => m === 'ies' ? 'y' : ''));
@@ -136,7 +137,7 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
       const found = search(lib, args);
       return text(found.length ? found.map(f => `${f.id}: ${f.name}. ${f.about} (${f.page})`).join('\n') : 'Nothing matches that. Try one plain word, or leave the query empty and pass a shelf.', { structuredContent: { results: found } });
     }
-    if (name === 'get_style') { const kits = lib.shelves.filter(s => s.kit), kit = kits.find(s => s.id === args.kit); return kit ? text(words.style(kit, home)) : text('No kit by that name. There are: ' + kits.map(s => s.id).join(', ') + '.', { isError: true }); }
+    if (name === 'get_style') { const kit = lib.kits.find(k => k.id === args.kit); return kit ? text(words.style(kit, home)) : text('No kit by that name. There are: ' + lib.kits.map(k => k.id).join(', ') + '.', { isError: true }); }
     const piece = lib.byId.get(String(args.id || ''));
     if (!piece) { const close = search(lib, { query: String(args.id || '').replace(/-/g, ' '), limit: 5 }); return text(`No piece has the id "${String(args.id || '').slice(0, 60)}".${close.length ? ' Close ones: ' + close.map(c => c.id).join(', ') + '.' : ' Call search_assets to find one.'}`, { isError: true }); }
     const values = fromQuery(piece, args.settings && typeof args.settings === 'object' ? args.settings : {}), react = args.format === 'react';

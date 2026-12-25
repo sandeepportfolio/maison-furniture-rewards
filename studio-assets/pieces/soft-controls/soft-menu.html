@@ -1,0 +1,206 @@
+<!--
+{
+  "name": "Soft side menu",
+  "about": "A side menu for an app: who you are, five places, one group that unfolds, new messages and how much room is left. It folds to its icons and back.",
+  "motion": "The raised pill slides to the chosen place and stays with it when the group unfolds. Folding pulls the edge in, the words step back and the icons do not move at all.",
+  "notes": [
+    "It sends `change` with { name } for a place and `fold` with { folded }: 92px wide when folded, 296px when open.",
+    "Set data-new for the messages and data-used (0 to 100) for the storage on the first element, at any time. Add places as buttons with data-name, the pill finds them.",
+    "Folded, the name of a place shows beside its icon when you point at it."
+  ],
+  "tags": ["sidebar", "navigation", "menu", "app", "collapsible", "badge", "storage", "neumorphic"],
+  "size": "t",
+  "frame": [318, 560],
+  "phone": [358, 560],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "name", "label": "Name", "type": "text", "value": "Nora Keller", "max": 18 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-name='calendar']", "then": 1000 },
+      { "press": "[data-name='paper']", "then": 1200 },
+      { "press": ".soft-menu-fold", "then": 1400 },
+      { "press": "[data-name='people']", "then": 1100 },
+      { "press": ".soft-menu-fold", "then": 1300 },
+      { "press": "[data-name='projects']", "then": 1100 },
+      { "press": "[data-name='projects']", "then": 1100 },
+      { "press": "[data-name='home']", "then": 1200 }
+    ]
+  }
+}
+-->
+<style>
+.soft-menu {
+  --c1: #7c6bff;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 318px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-menu :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-menu :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-menu :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-menu-panel { --go: calc(.55s / var(--speed)) var(--out); position: relative; width: 296px; height: 560px; margin: 0 auto; translate: -11px 0; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); transition: width var(--go); }
+.soft-menu-panel.is-folded { width: 92px; }
+/* Words step back at once and come again when there is room */
+.soft-menu-word { transition: opacity calc(.3s / var(--speed)) calc(.2s / var(--speed)), translate calc(.45s / var(--speed)) calc(.16s / var(--speed)) var(--out); white-space: nowrap; }
+.soft-menu .is-folded .soft-menu-word { opacity: 0; translate: -8px 0; transition: opacity calc(.12s / var(--speed)), translate calc(.2s / var(--speed)); }
+
+/* Who you are */
+.soft-menu-face { position: absolute; left: 23px; top: 24px; width: 46px; height: 46px; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 6px 1px var(--lite), 4px 5px 10px var(--dark), 1px 2px 4px var(--deep); font-weight: 600; font-size: 14px; line-height: 46px; text-align: center; letter-spacing: -.01em; }
+.soft-menu-face::after { content: ""; position: absolute; right: 1px; bottom: 1px; width: 10px; height: 10px; border: 2px solid var(--base); border-radius: 50%; background: var(--c1); }
+.soft-menu-who { position: absolute; left: 84px; top: 28px; }
+.soft-menu-who b { display: block; font-weight: 600; font-size: 14px; line-height: 19px; letter-spacing: -.015em; }
+.soft-menu-who span { color: var(--quiet); }
+
+/* The button on the edge folds the panel */
+.soft-menu-round { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 2px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); color: var(--mark); transition: box-shadow calc(.16s / var(--speed)), color calc(.3s / var(--speed)); }
+.soft-menu-round::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-menu-round > * { position: relative; transition: scale calc(.2s / var(--speed)); }
+.soft-menu-round > svg { width: 18px; height: 18px; }
+.soft-menu-round:active, .soft-menu-round.is-down, .soft-menu-round[aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-menu-round:active::before, .soft-menu-round.is-down::before, .soft-menu-round[aria-pressed="true"]::before { opacity: 1; }
+.soft-menu-round:active > *, .soft-menu-round.is-down > * { scale: .92; }
+.soft-menu-round[aria-pressed="true"] { color: var(--c1); }
+.soft-menu-panel > .soft-menu-fold { position: absolute; z-index: 3; right: -22px; top: 29px; box-shadow: -3px -3px 5px 1px var(--lite), 4px 5px 10px var(--dark), 1px 2px 4px var(--deep); color: var(--c1); }
+.soft-menu-fold::after { content: ""; position: absolute; inset: -6px; }
+.soft-menu-fold svg { stroke-width: 2.5; transition: rotate var(--go); }
+.soft-menu .is-folded .soft-menu-fold svg { rotate: 180deg; }
+
+/* The places. The pill lies under them. */
+.soft-menu-list { position: absolute; left: 16px; right: 16px; top: 92px; }
+.soft-menu-pill { position: absolute; left: var(--from, 0px); right: 0; top: 0; height: var(--tall, 46px); translate: 0 var(--at, 0px); border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 4px 5px 10px var(--dark), 1px 1px 3px var(--dark); transition: translate var(--go), left var(--go), height var(--go); }
+.soft-menu-list button { position: relative; display: block; width: 100%; height: 46px; margin-bottom: 4px; border-radius: 17px; color: var(--quiet); text-align: left; transition: color calc(.3s / var(--speed)); }
+.soft-menu-list button:hover { color: var(--ink); }
+.soft-menu-list button b { position: absolute; left: 54px; top: 14.5px; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
+.soft-menu-list button > svg { position: absolute; left: 20px; top: 13px; width: 20px; height: 20px; stroke-width: 2.1; color: var(--mark); transition: color calc(.3s / var(--speed)), scale calc(.25s / var(--speed)) var(--out); }
+.soft-menu-list button:active > svg { scale: .88; }
+.soft-menu-list button.is-on { color: var(--ink); }
+.soft-menu-list button.is-on > svg, .soft-menu-list button.is-near > svg { color: var(--c1); }
+.soft-menu.is-live button.is-on > svg { animation: soft-menu-hop calc(.5s / var(--speed)) var(--out); }
+/* Folded, the name comes out beside the icon */
+.soft-menu-list button::after { content: attr(data-tip); position: absolute; z-index: 4; left: calc(100% + 26px); top: 8px; height: 30px; padding: 0 13px; border-radius: 12px; background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 9px var(--dark), 1px 1px 3px var(--dark); color: var(--ink); font-weight: 600; font-size: 12px; line-height: 30px; white-space: nowrap; opacity: 0; translate: -10px 0; pointer-events: none; transition: opacity calc(.2s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
+.soft-menu .is-folded button:hover::after, .soft-menu .is-folded button:focus-visible::after { opacity: 1; translate: 0 0; }
+
+.soft-menu-more { position: absolute; right: 17px; top: 16px; width: 14px; height: 14px; }
+.soft-menu-more svg { width: 14px; height: 14px; stroke-width: 2.8; color: var(--mark); transition: rotate var(--go); }
+.soft-menu [aria-expanded="true"] .soft-menu-more svg { rotate: 180deg; }
+.soft-menu-group { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--go); }
+.soft-menu-group.is-open { grid-template-rows: 1fr; }
+.soft-menu-group > div { position: relative; min-height: 0; overflow: hidden; clip-path: inset(0 -40px); visibility: hidden; opacity: 0; transition: opacity calc(.2s / var(--speed)), visibility 0s calc(.4s / var(--speed)); }
+.soft-menu-group.is-open > div { visibility: visible; opacity: 1; transition: opacity calc(.4s / var(--speed)) calc(.1s / var(--speed)), visibility 0s; }
+.soft-menu-group > div::before { content: ""; position: absolute; left: 28px; top: 7px; bottom: 11px; width: 4px; border-radius: 2px; box-shadow: inset -1px -1px 1px var(--lite), inset 1px 1px 2px var(--dark); }
+.soft-menu-list .soft-menu-group button { left: 42px; width: calc(100% - 42px); height: 40px; margin-bottom: 0; border-radius: 15px; }
+.soft-menu-list .soft-menu-group button:last-child { margin-bottom: 4px; }
+.soft-menu-list .soft-menu-group button b { left: 12px; top: 11.5px; font-size: 12.5px; }
+
+.soft-menu-badge { position: absolute; right: 13px; top: 14px; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 9px; background: linear-gradient(100deg, var(--c1), color-mix(in oklab, var(--c1), #fff 12%)); box-shadow: 0 0 7px color-mix(in srgb, var(--c1) 50%, transparent); color: #fff; font-weight: 700; font-size: 10px; line-height: 18px; text-align: center; transition: translate var(--go), scale calc(.4s / var(--speed)) var(--pop), opacity calc(.2s / var(--speed)); }
+.soft-menu .is-folded .soft-menu-badge { translate: 2px -10px; }
+.soft-menu-badge.is-gone { scale: 0; opacity: 0; }
+
+/* What is left of the room */
+.soft-menu-room { position: absolute; left: 26px; right: 26px; bottom: 28px; height: 42px; transition: left var(--go), right var(--go); }
+.soft-menu .is-folded .soft-menu-room { left: 20px; right: 20px; }
+.soft-menu-room p { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; margin: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.soft-menu-room p b { color: var(--ink); font-weight: 600; font-size: 12px; }
+.soft-menu-room small { position: absolute; left: 0; right: 0; top: 0; color: var(--quiet); font-weight: 600; font-size: 11px; line-height: 17px; text-align: center; opacity: 0; transition: opacity calc(.15s / var(--speed)); }
+.soft-menu .is-folded .soft-menu-room small { opacity: 1; transition: opacity calc(.3s / var(--speed)) calc(.25s / var(--speed)); }
+.soft-menu-level { position: absolute; left: 0; right: 0; bottom: 0; height: 13px; border-radius: 7px; box-shadow: var(--well); }
+.soft-menu-level i { position: absolute; left: 3px; top: 3px; bottom: 3px; width: calc((100% - 6px) * var(--used, 0) / 100); border-radius: 4px; background: linear-gradient(100deg, var(--c1) 20%, color-mix(in oklab, var(--c1), #fff 22%)); box-shadow: 0 0 6px color-mix(in srgb, var(--c1) 45%, transparent); transition: width calc(.8s / var(--speed)) var(--out); }
+
+@keyframes soft-menu-hop { 35% { translate: 0 -3px; } 70% { translate: 0 .8px; } }
+@media (prefers-reduced-motion: reduce) { .soft-menu *, .soft-menu *::before, .soft-menu *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-menu" data-new="4" data-used="62">
+  <nav class="soft-menu-panel" aria-label="Main">
+    <span class="soft-menu-face" aria-hidden="true">NK</span>
+    <div class="soft-menu-who soft-menu-word"><b data-edit="name">Nora Keller</b><span>Studio of three</span></div>
+    <button class="soft-menu-round soft-menu-fold" type="button" aria-expanded="true" aria-label="Wide menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg></button>
+    <div class="soft-menu-list">
+      <span class="soft-menu-pill"></span>
+      <button class="is-on" type="button" data-name="home" data-tip="Home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.2L12 3l9 7.2V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 21v-7.5h6V21"/></svg><b class="soft-menu-word">Home</b></button>
+      <button type="button" data-name="calendar" data-tip="Calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M8 2.5v4M16 2.5v4M3 10.5h18M8 15.5h3"/></svg><b class="soft-menu-word">Calendar</b></button>
+      <button type="button" data-name="projects" data-tip="Projects" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h4.2a2 2 0 0 1 1.6.8L12.3 7H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b class="soft-menu-word">Projects</b><span class="soft-menu-more soft-menu-word"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></span></button>
+      <div class="soft-menu-group"><div role="group" aria-label="Projects">
+        <button type="button" data-name="lake" data-tip="Lake house"><b class="soft-menu-word">Lake house</b></button>
+        <button type="button" data-name="paper" data-tip="Paper shop"><b class="soft-menu-word">Paper shop</b></button>
+        <button type="button" data-name="market" data-tip="Night market"><b class="soft-menu-word">Night market</b></button>
+      </div></div>
+      <button type="button" data-name="inbox" data-tip="Inbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12.5H16l-2 3h-4l-2-3H2.5"/><path d="M5.7 5L2.5 12.5V18a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2v-5.5L18.3 5z"/></svg><b class="soft-menu-word">Inbox</b><span class="soft-menu-badge" aria-hidden="true">4</span></button>
+      <button type="button" data-name="people" data-tip="People"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20.5v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16.5 4.3a4 4 0 0 1 0 7.4M22 20.5v-1a5 5 0 0 0-3.5-4.750"/></svg><b class="soft-menu-word">People</b></button>
+    </div>
+    <div class="soft-menu-room" role="meter" aria-label="Storage" aria-valuemin="0" aria-valuemax="100"><p class="soft-menu-word"><b>Storage</b><span class="soft-menu-left"></span></p><small aria-hidden="true"></small><div class="soft-menu-level"><i></i></div></div>
+  </nav>
+</div>
+
+<script>
+document.querySelectorAll('.soft-menu').forEach(root => {
+  const SPACE = 10; // gigabytes in all
+  const $ = name => root.querySelector('.soft-menu-' + name), panel = $('panel'), list = $('list'), pill = $('pill'), fold = $('fold'), group = $('group'), badge = $('badge'), room = $('room');
+  const places = [...list.querySelectorAll('button')], head = list.querySelector('[aria-expanded]'), inbox = badge.closest('button');
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  let chosen = places.find(b => b.hasAttribute('aria-current')) || places[0], open = head.getAttribute('aria-expanded') === 'true', folded = false;
+
+  /** Where everything will be when it has come to rest, so that the pill travels together with the group. */
+  function show() {
+    const wide = open && !folded, inside = b => group.contains(b), on = inside(chosen) && !wide ? head : chosen;
+    let y = 0; const top = new Map();
+    places.forEach((b, i) => { top.set(b, y); const next = places[i + 1]; if (inside(b)) { if (wide) y += b.offsetHeight + (next && inside(next) ? 0 : 4); } else y += b.offsetHeight + 4; });
+    pill.style.setProperty('--at', top.get(on) + 'px'); pill.style.setProperty('--tall', on.offsetHeight + 'px'); pill.style.setProperty('--from', inside(on) ? '42px' : '0px');
+    places.forEach(b => { b.classList.toggle('is-on', b === on); b === chosen ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
+    head.classList.toggle('is-near', inside(chosen)); group.classList.toggle('is-open', wide); head.setAttribute('aria-expanded', wide);
+    panel.classList.toggle('is-folded', folded); fold.setAttribute('aria-expanded', !folded);
+  }
+  function news() {
+    const n = +root.dataset.new || 0, used = Math.max(0, Math.min(100, +root.dataset.used || 0));
+    badge.classList.toggle('is-gone', !n); if (n) badge.textContent = n > 99 ? '99' : n;
+    inbox.setAttribute('aria-label', n ? `Inbox, ${n} new` : 'Inbox');
+    room.style.setProperty('--used', used); room.setAttribute('aria-valuenow', used);
+    $('left').textContent = `${(SPACE * used / 100).toFixed(1)} of ${SPACE} GB`; room.querySelector('small').textContent = used + '%';
+  }
+  const turn = to => { folded = to; show(); tell('fold', { folded }); };
+
+  places.forEach((b, i) => {
+    b.addEventListener('click', () => {
+      root.classList.add('is-live');
+      if (b === head) { if (folded) { open = true; return turn(false); } open = !open; return show(); }
+      const new_ = b !== chosen; chosen = b; show(); if (b === inbox) root.dataset.new = 0;
+      if (new_) tell('change', { name: b.dataset.name });
+    });
+    b.addEventListener('keydown', event => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]; if (!step) return; event.preventDefault();
+      const seen = places.filter(p => !group.contains(p) || group.classList.contains('is-open')); seen[(seen.indexOf(b) + step + seen.length) % seen.length].focus();
+    });
+  });
+  fold.addEventListener('click', () => turn(!folded));
+  new MutationObserver(news).observe(root, { attributes: true, attributeFilter: ['data-new', 'data-used'] });
+  news(); show();
+});
+</script>

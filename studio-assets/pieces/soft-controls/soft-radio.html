@@ -1,0 +1,117 @@
+<!--
+{
+  "name": "Soft delivery choice",
+  "about": "Three ways to get a parcel, one in each trough, with its price and its day. One bead shows the choice.",
+  "motion": "There is only one bead. It climbs out of its well, rolls to the new choice, turning exactly as far as it travels, and settles with its check upright.",
+  "notes": [
+    "It sends `change` with { value, price }. Rename the rows by data-value and data-price.",
+    "Arrow keys move the choice. Mark another row aria-checked=\"true\" to start there."
+  ],
+  "tags": ["radio", "options", "delivery", "shipping", "checkout", "form", "neumorphic"],
+  "size": "s",
+  "frame": [340, 188],
+  "phone": [358, 188],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "first", "label": "First choice", "type": "text", "value": "Standard", "max": 16 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-value='express']", "then": 1300 },
+      { "press": "[data-value='pickup']", "then": 1500 },
+      { "press": "[data-value='standard']", "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.soft-radio {
+  --c1: #7c6bff;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-radio :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-radio :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-radio :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-radio-way { position: relative; display: block; width: 100%; height: 56px; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-radio-way > i { position: absolute; left: 14px; top: 14px; width: 28px; height: 28px; border-radius: 50%; box-shadow: var(--well); }
+.soft-radio-way > i::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 38%, transparent) 30%, transparent 70%); opacity: 0; transition: opacity calc(.4s / var(--speed)); }
+.soft-radio-way[aria-checked="true"] > i::before { opacity: 1; transition-delay: calc(.25s / var(--speed)); }
+.soft-radio-way b, .soft-radio-way span { position: absolute; top: 12px; white-space: nowrap; }
+.soft-radio-way b { font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
+.soft-radio-way span { top: 30px; color: var(--quiet); font-size: 10.5px; line-height: 14px; transition: color calc(.35s / var(--speed)); }
+.soft-radio-way > :nth-child(2), .soft-radio-way > :nth-child(3) { left: 55px; }
+.soft-radio-way > :nth-child(4), .soft-radio-way > :nth-child(5) { right: 18px; font-variant-numeric: tabular-nums; }
+.soft-radio-way[aria-checked="true"] > :nth-child(5) { color: var(--c1); }
+.soft-radio-way:active > i { scale: .94; }
+
+/* The bead is 21px wide, so one turn is 66px: the way from one row to the next. */
+.soft-radio-bead { position: absolute; left: 17.5px; top: 17.5px; width: 21px; height: 21px; border-radius: 50%; translate: 0 calc(var(--at) * 66px); transition: translate calc(var(--long, .6s) / var(--speed)) cubic-bezier(.35, 1.22, .45, 1); pointer-events: none; }
+.soft-radio-bead::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(145deg, color-mix(in oklab, var(--c1), #fff 34%) 8%, var(--c1) 58%, color-mix(in oklab, var(--c1), #000 12%)); box-shadow: -1px -1px 2px var(--lite), 2px 3px 5px color-mix(in oklab, var(--c1) 45%, var(--deep)); }
+.soft-radio-bead svg { position: absolute; left: 4.5px; top: 4.5px; width: 12px; height: 12px; color: #fff; stroke-width: 3.6; rotate: calc(var(--at) * 360deg); transition: rotate calc(var(--long, .6s) / var(--speed)) cubic-bezier(.35, 1.22, .45, 1); }
+.soft-radio-bead.is-up { animation: soft-radio-up calc(var(--long, .6s) / var(--speed)) ease-in-out; }
+.soft-radio-bead.is-up::before { animation: soft-radio-over calc(var(--long, .6s) / var(--speed)) ease-in-out; }
+@keyframes soft-radio-up { 30% { scale: 1.2; } 75% { scale: 1; } }
+@keyframes soft-radio-over { 30% { box-shadow: -2px -2px 4px var(--lite), 5px 7px 10px color-mix(in oklab, var(--c1) 30%, var(--deep)); } }
+@media (prefers-reduced-motion: reduce) { .soft-radio *, .soft-radio *::before, .soft-radio *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-radio" role="radiogroup" aria-label="Delivery">
+  <button class="soft-radio-way" type="button" role="radio" aria-checked="true" data-value="standard" data-price="4"><i></i><b data-edit="first">Standard</b><span>By post, three days</span><b>$4</b><span>Thursday</span></button>
+  <button class="soft-radio-way" type="button" role="radio" aria-checked="false" tabindex="-1" data-value="express" data-price="12"><i></i><b>Express</b><span>Courier, before noon</span><b>$12</b><span>Tomorrow</span></button>
+  <button class="soft-radio-way" type="button" role="radio" aria-checked="false" tabindex="-1" data-value="pickup" data-price="0"><i></i><b>Pick up</b><span>8 Mill Street, until 7 pm</span><b>Free</b><span>Today</span></button>
+  <i class="soft-radio-bead" style="--at:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.8l5 4.9L19.5 7"/></svg></i>
+</div>
+
+<script>
+document.querySelectorAll('.soft-radio').forEach(root => {
+  const ways = [...root.querySelectorAll('.soft-radio-way')], bead = root.querySelector('.soft-radio-bead');
+  let at = Math.max(0, ways.findIndex(way => way.getAttribute('aria-checked') === 'true'));
+  bead.style.setProperty('--at', at);
+  const choose = i => {
+    if (i === at) return;
+    bead.style.setProperty('--long', Math.abs(i - at) > 1 ? '.78s' : '.6s');
+    at = i; bead.style.setProperty('--at', at);
+    bead.classList.remove('is-up'); void bead.offsetWidth; bead.classList.add('is-up');
+    ways.forEach((way, n) => { way.setAttribute('aria-checked', n === at); way.tabIndex = n === at ? 0 : -1; });
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { value: ways[at].dataset.value, price: Number(ways[at].dataset.price) } }));
+  };
+  bead.addEventListener('animationend', () => bead.classList.remove('is-up'));
+  ways.forEach((way, i) => way.addEventListener('click', () => choose(i)));
+  root.addEventListener('keydown', e => {
+    const next = { ArrowDown: at + 1, ArrowRight: at + 1, ArrowUp: at - 1, ArrowLeft: at - 1, Home: 0, End: ways.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault(); const focused = root.contains(root.getRootNode().activeElement);
+    choose((next + ways.length) % ways.length); if (focused) ways[at].focus({ preventScroll: true });
+  });
+});
+</script>

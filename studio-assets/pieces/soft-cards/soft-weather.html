@@ -1,0 +1,241 @@
+<!--
+{
+  "name": "Soft weather",
+  "about": "Today’s weather on a dial, with the hours as a line you can run a finger along and five days as keys. Picture, temperature and words always say the same.",
+  "motion": "The sun turns with the hours, a soft cloud drifts in and rain falls. The temperature rolls, the line bends into the shape of the next day.",
+  "notes": [
+    "Put your forecast in `days` at the top of the script: a name, a letter for the sky and a temperature for every hour from 8 am to 8 pm.",
+    "It sends `change` with { day, hour, temperature, sky } when a day or an hour is chosen."
+  ],
+  "tags": ["weather", "forecast", "temperature", "dial", "chart", "hours", "neumorphic", "card"],
+  "size": "t",
+  "frame": [340, 574],
+  "phone": [358, 574],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "place", "label": "Place", "type": "text", "value": "Portland", "max": 16 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": ".soft-weather-hours", "by": [103, 0], "then": 1300 },
+      { "press": "[data-day='2']", "then": 1500 },
+      { "press": ".soft-weather-hours", "then": 2600 },
+      { "drag": ".soft-weather-hours", "by": [-84, 0], "then": 1400 },
+      { "press": "[data-day='4']", "then": 1500 },
+      { "press": ".soft-weather-hours", "then": 1300 },
+      { "press": "[data-day='0']", "then": 1600 }
+    ]
+  }
+}
+-->
+<style>
+.soft-weather {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-weather :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-weather :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-weather :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-weather-card { position: relative; box-sizing: border-box; height: 574px; padding: 26px 24px 0; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); text-align: center; }
+.soft-weather-top { display: flex; justify-content: space-between; align-items: baseline; margin: 0 5px; }
+.soft-weather-top h3 { margin: 0; font-weight: 600; font-size: 17px; line-height: 24px; letter-spacing: -.02em; }
+.soft-weather-top p { margin: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
+
+/* The sky in the dial */
+.soft-weather-dial { position: relative; width: 170px; height: 170px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 3px 3px 7px var(--dark), -3px -3px 9px var(--lite), 5px 6px 12px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
+.soft-weather-disc { position: absolute; inset: 12.5px; display: grid; place-items: center; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 6px 1px var(--lite), 8px 9px 13px 1px var(--dark), 2px 3px 6px var(--deep); color: var(--mark); transition: color calc(.35s / var(--speed)); }
+.soft-weather-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
+.soft-weather .is-on .soft-weather-disc { color: var(--c1); }
+.soft-weather .is-on .soft-weather-disc::before { opacity: 1; }
+.soft-weather-card .soft-weather-dial { margin: 4px auto 0; }
+.soft-weather-disc::before { opacity: 0; }
+.soft-weather [data-sky="s"] .soft-weather-disc::before { opacity: .9; }
+.soft-weather [data-sky="p"] .soft-weather-disc::before { opacity: .5; }
+.soft-weather-disc svg { position: relative; width: 120px; height: 120px; }
+.soft-weather-disc stop { stop-color: color-mix(in oklab, var(--c1), #fff 26%); }
+.soft-weather-disc stop + stop { stop-color: var(--c1); }
+.soft-weather-disc .soft-weather-air stop { stop-color: oklab(from var(--base) calc(l + .27 - .224 * var(--day)) a b); }
+.soft-weather-disc .soft-weather-air stop + stop { stop-color: oklab(from var(--base) calc(l + .09 - .134 * var(--day)) a b); }
+.soft-weather-sun { color: var(--c1); transform-origin: 60px 60px; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--c1) 45%, transparent)); transition: translate calc(.8s / var(--speed)) var(--out), scale calc(.8s / var(--speed)) var(--out), opacity calc(.35s / var(--speed)); }
+.soft-weather-sun circle { fill: url(#soft-weather-heat); stroke: none; }
+.soft-weather-sun path { transform-origin: 60px 60px; stroke-width: 4.6; rotate: calc(var(--t, 6) * 22.5deg); transition: rotate calc(.7s / var(--speed)) var(--out); }
+.soft-weather-cloud { fill: url(#soft-weather-fog); stroke: none; transform-origin: 60px 60px; filter: drop-shadow(-2px -2px 2px var(--lite)) drop-shadow(4px 5px 5px var(--deep)); transition: translate calc(.9s / var(--speed)) var(--out), scale calc(.9s / var(--speed)) var(--out), opacity calc(.35s / var(--speed)); }
+.soft-weather-rain { color: var(--c1); stroke-width: 3.6; opacity: 0; transition: opacity calc(.3s / var(--speed)); }
+.soft-weather [data-sky="s"] .soft-weather-sun { scale: 1.16; }
+.soft-weather [data-sky="s"] .soft-weather-cloud { translate: 52px 6px; scale: .8; opacity: 0; }
+.soft-weather [data-sky="p"] .soft-weather-sun { translate: -11px -11px; scale: .96; }
+.soft-weather [data-sky="p"] .soft-weather-cloud { translate: 10px 12px; scale: .92; }
+.soft-weather [data-sky="c"] .soft-weather-sun, .soft-weather [data-sky="r"] .soft-weather-sun { translate: -6px 4px; scale: .5; opacity: 0; }
+.soft-weather [data-sky="c"] .soft-weather-cloud { translate: 0 2px; scale: 1.12; }
+.soft-weather [data-sky="r"] .soft-weather-cloud { translate: 0 -12px; }
+.soft-weather [data-sky="r"] .soft-weather-rain { opacity: 1; transition-delay: calc(.25s / var(--speed)); }
+.soft-weather [data-sky="r"] .soft-weather-rain path { animation: soft-weather-fall calc(1.15s / var(--speed)) calc(var(--i) * -.41s / var(--speed)) cubic-bezier(.5, .1, .9, .7) infinite; }
+@keyframes soft-weather-fall { from { translate: 2px -13px; opacity: 0; } 25% { opacity: 1; } 70% { opacity: 1; } to { translate: -3px 13px; opacity: 0; } }
+
+.soft-weather-temp { display: flex; justify-content: center; height: 60px; margin-top: 12px; font-weight: 600; font-size: 56px; line-height: 60px; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.soft-weather-temp > span { position: relative; }
+.soft-weather-temp > :last-child { width: .16em; }
+.soft-weather-temp b { display: block; font-weight: inherit; }
+.soft-weather-temp [data-was] b { animation: soft-weather-in calc(.4s / var(--speed)) var(--out); }
+.soft-weather-temp [data-was]::before { content: attr(data-was); position: absolute; inset: 0; opacity: 0; animation: soft-weather-away calc(.26s / var(--speed)) ease-in; }
+@keyframes soft-weather-in { from { opacity: 0; translate: 0 calc(var(--way, 1) * .5em); } }
+@keyframes soft-weather-away { from { opacity: 1; } to { opacity: 0; translate: 0 calc(var(--way, 1) * -.5em); } }
+.soft-weather-say { height: 34px; margin: 2px 0 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.soft-weather-say b { display: block; color: var(--ink); font-weight: 600; font-size: 13px; }
+
+/* The hours */
+.soft-weather-hours { position: relative; height: 104px; margin-top: 14px; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-weather-hours svg { position: absolute; left: 0; top: 0; width: 292px; height: 104px; color: color-mix(in oklab, var(--mark) 42%, var(--base)); stroke-width: 3.6; }
+.soft-weather-hours svg + svg { color: var(--c1); clip-path: inset(0 calc(292px - var(--x)) 0 0); filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--c1) 45%, transparent)); }
+.soft-weather-hours > i { position: absolute; left: 0; top: 0; width: 24px; height: 24px; margin: -12px; border-radius: 50%; background: radial-gradient(circle, var(--c1) 3.6px, transparent 4.4px), var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); translate: var(--x) var(--y); }
+.soft-weather-hours span { position: absolute; bottom: 9px; width: 40px; margin-left: -20px; color: var(--quiet); font-size: 10px; line-height: 14px; pointer-events: none; }
+
+/* The days */
+.soft-weather-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-weather-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-weather-key > * { position: relative; }
+.soft-weather-key:active::before, .soft-weather-key.is-down::before, .soft-weather-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+.soft-weather-days { display: flex; gap: 9px; margin-top: 16px; }
+.soft-weather-days .soft-weather-key { flex: 1; height: 90px; color: var(--mark); transition: color calc(.3s / var(--speed)), box-shadow calc(.25s / var(--speed)); }
+.soft-weather-days .soft-weather-key[aria-checked="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; color: var(--c1); }
+.soft-weather-days .soft-weather-key[aria-checked="true"]::before { opacity: 1; }
+.soft-weather-key span { display: block; color: var(--quiet); font-size: 10.5px; line-height: 14px; }
+.soft-weather-key svg { width: 20px; height: 20px; margin: 7px auto 6px; }
+.soft-weather-key b { display: block; padding-left: .3em; color: var(--ink); font-weight: 600; font-size: 13px; font-variant-numeric: tabular-nums; }
+.soft-weather-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .soft-weather *, .soft-weather *::before, .soft-weather *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-weather">
+  <section class="soft-weather-card" aria-label="Weather" data-sky="s">
+    <div class="soft-weather-top"><h3 data-edit="place">Portland</h3><p></p></div>
+    <div class="soft-weather-dial" aria-hidden="true"><div class="soft-weather-disc"><svg viewBox="0 0 120 120">
+      <radialGradient id="soft-weather-heat" cx=".36" cy=".3" r=".8"><stop/><stop offset="1"/></radialGradient>
+      <linearGradient id="soft-weather-fog" class="soft-weather-air" x1=".2" y1="0" x2=".75" y2="1"><stop offset=".15"/><stop offset="1"/></linearGradient>
+      <g class="soft-weather-sun"><path d="M60 32v-7M60 88v7M32 60h-7M88 60h7M40.2 40.2l-5-5M79.8 79.8l5 5M40.2 79.8l-5 5M79.8 40.2l5-5"/><circle cx="60" cy="60" r="18.5"/></g>
+      <g class="soft-weather-rain"><path style="--i:0" d="M44 80l-2.2 8"/><path style="--i:1.6" d="M57 82l-2.2 8"/><path style="--i:.7" d="M70 80l-2.2 8"/><path style="--i:2.2" d="M82 82l-2.2 8"/></g>
+      <path class="soft-weather-cloud" d="M40 82a15.5 15.5 0 0 1-1.6-30.8a22 22 0 0 1 41.4-3.6A17.4 17.4 0 0 1 80.4 82z"/>
+    </svg></div></div>
+    <div class="soft-weather-temp" aria-hidden="true"></div>
+    <p class="soft-weather-say"><b></b><span></span></p>
+    <div class="soft-weather-hours" role="slider" tabindex="0" aria-label="Hour" aria-valuemin="8" aria-valuemax="20" aria-valuenow="14">
+      <svg viewBox="0 0 292 104" aria-hidden="true"><path/></svg><svg viewBox="0 0 292 104" aria-hidden="true"><path/></svg><i></i>
+    </div>
+    <div class="soft-weather-days" role="radiogroup" aria-label="Day"></div>
+    <output class="soft-weather-heard"></output>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.soft-weather').forEach(root => {
+  // Your forecast: one letter and one temperature for each hour from 8 am to 8 pm. s sun, p some clouds, c cloudy, r rain.
+  const days = [
+    ['Friday', 'pppsssssssppp', [56, 59, 62, 65, 68, 70, 72, 73, 73, 71, 68, 65, 62]],
+    ['Saturday', 'sssssssssssss', [58, 61, 65, 69, 72, 75, 77, 78, 78, 76, 73, 69, 66]],
+    ['Sunday', 'ppcccrrrrcccp', [57, 58, 60, 61, 62, 61, 59, 58, 57, 57, 56, 55, 55]],
+    ['Monday', 'rrrrcccccrrcc', [52, 53, 54, 55, 56, 57, 57, 57, 56, 55, 54, 53, 52]],
+    ['Tuesday', 'ccpppppsssppp', [53, 55, 58, 61, 64, 66, 67, 68, 67, 65, 63, 60, 58]]
+  ];
+  const words = { s: 'Sunny', p: 'Some clouds', c: 'Cloudy', r: 'Light rain' };
+  const art = {
+    s: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
+    p: '<path d="M12 2v2M4.9 4.9l1.4 1.4M20 12h2M19.1 4.9l-1.4 1.4M16 12.6a4 4 0 0 0-6-4.1M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6z"/>',
+    c: '<path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z"/>',
+    r: '<path d="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2M16 14v6M8 14v6M12 16v6"/>'
+  };
+  const $ = name => root.querySelector('.soft-weather-' + name);
+  const card = $('card'), hours = $('hours'), row = $('days'), temp = $('temp'), when = root.querySelector('.soft-weather-top p'), [word, range] = $('say').children, lines = hours.querySelectorAll('path');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const clock = n => (n % 12 || 12) + (n < 12 ? ' am' : ' pm');
+  let day = 0, hour = 6, shown = days[0][2], run = 0, held = false;
+
+  // The line and the place on it come from the same curve.
+  const X = t => 22 + t * 248 / 12, Y = v => 74 - (v - 51) * 2.05;
+  const slope = (v, i) => (v[Math.min(12, i + 1)] - v[Math.max(0, i - 1)]) / (i && i < 12 ? 2 : 1);
+  const at = (v, t) => { const i = Math.min(11, Math.floor(t)), k = t - i, q = k * k, c = q * k; return v[i] * (2 * c - 3 * q + 1) + (c - 2 * q + k) * slope(v, i) + (3 * q - 2 * c) * v[i + 1] + (c - q) * slope(v, i + 1); };
+  const line = v => v.slice(1).reduce((d, b, i) => `${d}C${X(i + 1 / 3)} ${Y(v[i] + slope(v, i) / 3)} ${X(i + 2 / 3)} ${Y(b - slope(v, i + 1) / 3)} ${X(i + 1)} ${Y(b)}`, `M${X(0)} ${Y(v[0])}`);
+
+  // Only the digits that change roll.
+  const roll = (box, text) => {
+    const fresh = !box.children.length, was = parseInt(box.textContent);
+    text = [...text]; box.style.setProperty('--way', parseInt(text.join('')) < was ? -1 : 1);
+    while (box.children.length > text.length) box.firstChild.remove();
+    while (box.children.length < text.length) box.prepend(document.createElement('span'));
+    text.forEach((sign, i) => {
+      const old = box.children[i]; if (old.textContent === sign) return;
+      const next = document.createElement('span'), b = document.createElement('b'); b.textContent = sign; next.append(b);
+      if (!fresh) next.dataset.was = old.textContent;
+      old.replaceWith(next);
+    });
+  };
+  const tween = (ms, step) => {
+    const mine = ++run, from = performance.now(), long = calm.matches ? 1 : ms / speed();
+    const go = now => { if (mine !== run || !root.isConnected) return; const k = Math.min(1, Math.max(0, (now - from) / long)); step(1 - (1 - k) ** 3); if (k < 1) requestAnimationFrame(go); };
+    requestAnimationFrame(go);
+  };
+
+  function draw() {
+    const [name, sky, warm] = days[day], n = Math.round(hour), now = Math.round(at(warm, hour));
+    lines.forEach(path => path.setAttribute('d', line(shown)));
+    hours.style.setProperty('--x', X(hour) + 'px'); hours.style.setProperty('--y', Y(at(shown, hour)) + 'px');
+    card.dataset.sky = sky[n]; card.style.setProperty('--t', n);
+    roll(temp, now + '°');
+    when.textContent = `${name}, ${clock(8 + n)}`; word.textContent = words[sky[n]];
+    range.textContent = `High ${Math.max(...warm)}°, low ${Math.min(...warm)}°`;
+    hours.setAttribute('aria-valuenow', 8 + n); hours.setAttribute('aria-valuetext', `${clock(8 + n)}, ${now} degrees, ${words[sky[n]]}`);
+  }
+  const tell = () => root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { day: days[day][0], hour: 8 + Math.round(hour), temperature: Math.round(at(days[day][2], hour)), sky: words[days[day][1][Math.round(hour)]] } }));
+  const move = (to, ms) => { const from = hour, a = shown, b = days[day][2]; tween(ms, k => { hour = from + (to - from) * k; shown = a.map((v, i) => v + (b[i] - v) * k); draw(); }); };
+
+  // Run along the hours, let go and it settles on the nearest.
+  const point = event => { const box = hours.getBoundingClientRect(); return Math.min(12, Math.max(0, ((event.clientX - box.left) / box.width * 292 - 22) / 248 * 12)); };
+  hours.addEventListener('pointerdown', event => { held = true; try { hours.setPointerCapture(event.pointerId); } catch {} move(point(event), 260); });
+  hours.addEventListener('pointermove', event => { if (!held) return; run++; hour = point(event); shown = days[day][2]; draw(); });
+  const drop = () => { if (!held) return; held = false; setTimeout(() => { if (!held) { move(Math.round(hour), 260); tell(); } }, 270 / speed()); };
+  hours.addEventListener('pointerup', drop); hours.addEventListener('pointercancel', drop);
+  hours.addEventListener('keydown', event => {
+    const to = { ArrowRight: hour + 1, ArrowUp: hour + 1, ArrowLeft: hour - 1, ArrowDown: hour - 1, Home: 0, End: 12 }[event.key]; if (to === undefined) return;
+    event.preventDefault(); move(Math.min(12, Math.max(0, Math.round(to))), 260); setTimeout(tell, 280 / speed());
+  });
+
+  // The days are keys, one of them is down.
+  row.innerHTML = days.map(([name, sky, warm], i) => `<button class="soft-weather-key" type="button" role="radio" data-day="${i}" aria-label="${name}, ${words[sky[6]]}, high ${Math.max(...warm)}"><span>${name.slice(0, 3)}</span><svg viewBox="0 0 24 24" aria-hidden="true">${art[sky[6]]}</svg><b>${Math.max(...warm)}°</b></button>`).join('');
+  const keys = [...row.children];
+  const mark = () => keys.forEach((key, i) => { key.setAttribute('aria-checked', i === day); key.tabIndex = i === day ? 0 : -1; });
+  const pick = n => { if (n === day) return; day = n; mark(); move(Math.round(hour), 620); hear(`${days[n][0]}, ${words[days[n][1][Math.round(hour)]]}`); tell(); };
+  const hear = text => { $('heard').textContent = text; setTimeout(() => { $('heard').textContent = ''; }, 1000); };
+  row.addEventListener('click', event => { const key = event.target.closest('button'); if (key) pick(+key.dataset.day); });
+  row.addEventListener('keydown', event => { const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]; if (!by) return; event.preventDefault(); pick((day + by + 5) % 5); keys[day].focus(); });
+
+  for (let t = 0; t <= 12; t += 3) { const label = document.createElement('span'); label.style.left = X(t) + 'px'; label.textContent = clock(8 + t); label.setAttribute('aria-hidden', 'true'); hours.append(label); }
+  mark(); draw();
+});
+</script>

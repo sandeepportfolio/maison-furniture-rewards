@@ -1,0 +1,165 @@
+<!--
+{
+  "name": "Soft guest stepper",
+  "about": "One guest more or one less, from 1 to 8. Under the number stands everybody who comes, and the line below says how much room is left.",
+  "motion": "The number rolls, small figures hop into the row or slip away, and everyone moves up. At the limit the number bumps against the end.",
+  "notes": [
+    "It sends `change` with { value }. The limits are the aria-valuemin and aria-valuemax of the number, the start is its aria-valuenow.",
+    "It draws as many figures as the upper limit, so keep that at 8 or make the piece wider."
+  ],
+  "tags": ["stepper", "counter", "number", "guests", "quantity", "plus minus", "neumorphic"],
+  "size": "s",
+  "frame": [300, 162],
+  "phone": [358, 162],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "name", "label": "Name", "type": "text", "value": "Guests", "max": 12 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".soft-stepper-round.is-more", "then": 800 },
+      { "press": ".soft-stepper-round.is-more", "then": 900 },
+      { "press": ".soft-stepper-round.is-more", "then": 1700 },
+      { "press": ".soft-stepper-round.is-less", "then": 700 },
+      { "press": ".soft-stepper-round.is-less", "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.soft-stepper {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+  height: 162px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-stepper :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-stepper :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-stepper :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-stepper-round { position: relative; flex: none; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 2px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); color: var(--mark); transition: box-shadow calc(.16s / var(--speed)), color calc(.3s / var(--speed)); }
+.soft-stepper-round::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-stepper-round > * { position: relative; transition: scale calc(.2s / var(--speed)); }
+.soft-stepper-round > svg { width: 18px; height: 18px; }
+.soft-stepper-round:active, .soft-stepper-round.is-down, .soft-stepper-round[aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-stepper-round:active::before, .soft-stepper-round.is-down::before, .soft-stepper-round[aria-pressed="true"]::before { opacity: 1; }
+.soft-stepper-round:active > *, .soft-stepper-round.is-down > * { scale: .92; }
+.soft-stepper-round[aria-pressed="true"] { color: var(--c1); }
+.soft-stepper-well { position: absolute; inset: 0 0 auto; height: 82px; border-radius: 41px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 4px 4px 8px .5px var(--dark); }
+.soft-stepper .soft-stepper-round { position: absolute; top: 12px; box-shadow: -3px -3px 6px 1px var(--lite), 5px 6px 12px var(--dark), 2px 2px 5px var(--deep); }
+.soft-stepper .soft-stepper-round:active { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-stepper-round.is-less { left: 12px; }
+.soft-stepper-round.is-more { right: 12px; }
+.soft-stepper-round.is-more { color: var(--c1); }
+.soft-stepper .soft-stepper-round > svg { width: 20px; height: 20px; stroke-width: 2.3; }
+.soft-stepper .soft-stepper-round[aria-disabled="true"] { color: color-mix(in oklab, var(--mark) 55%, var(--base)); }
+
+/* The number */
+.soft-stepper-number { position: absolute; left: 50%; top: 8px; width: 96px; height: 66px; margin-left: -48px; border-radius: 20px; text-align: center; }
+.soft-stepper-roll { display: block; height: 44px; overflow: hidden; font-weight: 600; font-size: 38px; line-height: 44px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.soft-stepper-roll::before { content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; display: block; white-space: pre; translate: 0 calc(var(--n) * -44px); transition: translate calc(.5s / var(--speed)) var(--pop); }
+.soft-stepper-name { display: block; margin-top: 2px; color: var(--quiet); }
+.soft-stepper-number.is-most .soft-stepper-roll { animation: soft-stepper-most calc(.42s / var(--speed)) var(--out); }
+.soft-stepper-number.is-least .soft-stepper-roll { animation: soft-stepper-least calc(.42s / var(--speed)) var(--out); }
+
+/* Everybody who comes. --x is the place in a row that stays centered. */
+.soft-stepper-row { position: absolute; left: 0; right: 0; top: 99px; height: 28px; }
+.soft-stepper-row span { position: absolute; left: 50%; top: 0; width: 24px; height: 28px; margin-left: -12px; translate: calc(var(--x) * 25px) 0; opacity: 0; transition: translate calc(.5s / var(--speed)) var(--out), opacity calc(.2s / var(--speed)); }
+.soft-stepper-row .is-here { opacity: 1; }
+.soft-stepper-row svg { width: 24px; height: 28px; stroke: none; fill: url(#soft-stepper-body); filter: drop-shadow(1.5px 2px 2px var(--dark)); scale: .3; translate: 0 8px; transform-origin: 50% 100%; transition: scale calc(.2s / var(--speed)), translate calc(.2s / var(--speed)); }
+.soft-stepper-row .is-here svg { scale: 1; translate: 0 0; transition: none; }
+.soft-stepper-row .is-new svg { animation: soft-stepper-hop calc(.55s / var(--speed)) var(--out); }
+.soft-stepper-row.is-full .is-here svg { animation: soft-stepper-cheer calc(.5s / var(--speed)) calc(var(--i) * .035s / var(--speed)) var(--out); }
+.soft-stepper-defs { position: absolute; width: 0; height: 0; }
+.soft-stepper-defs stop { stop-color: color-mix(in oklab, var(--c1), #fff 22%); }
+.soft-stepper-defs stop + stop { stop-color: var(--c1); }
+
+.soft-stepper-says { position: absolute; left: 0; right: 0; bottom: 0; height: 17px; margin: 0; color: var(--quiet); text-align: center; }
+.soft-stepper-says span { position: absolute; left: 0; right: 0; animation: soft-stepper-in calc(.4s / var(--speed)) var(--out); }
+.soft-stepper-says .is-gone { opacity: 0; translate: 0 -5px; animation: none; transition: opacity calc(.15s / var(--speed)), translate calc(.2s / var(--speed)); }
+.soft-stepper-says .is-end { color: var(--c1); font-weight: 600; }
+@keyframes soft-stepper-in { from { opacity: 0; translate: 0 6px; } }
+@keyframes soft-stepper-hop { 0% { scale: .4; translate: 14px 6px; } 45% { scale: .96 1.08; translate: 0 -7px; } 75% { scale: 1.08 .92; translate: 0 0; } }
+@keyframes soft-stepper-cheer { 40% { translate: 0 -5px; } }
+@keyframes soft-stepper-most { 30% { translate: 0 -7px; } 62% { translate: 0 2.500px; } }
+@keyframes soft-stepper-least { 30% { translate: 0 7px; } 62% { translate: 0 -2.500px; } }
+@media (prefers-reduced-motion: reduce) { .soft-stepper *, .soft-stepper *::before, .soft-stepper *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-stepper" role="group" aria-label="Guests">
+  <div class="soft-stepper-well"></div>
+  <button class="soft-stepper-round is-less" type="button" tabindex="-1" aria-label="One guest less"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 12h13"/></svg></button>
+  <div class="soft-stepper-number" role="spinbutton" tabindex="0" aria-label="Guests" aria-valuemin="1" aria-valuemax="8" aria-valuenow="6" style="--n:6"><span class="soft-stepper-roll" aria-hidden="true"></span><span class="soft-stepper-name" data-edit="name" aria-hidden="true">Guests</span></div>
+  <button class="soft-stepper-round is-more" type="button" tabindex="-1" aria-label="One guest more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 12h13M12 5.500v13"/></svg></button>
+  <div class="soft-stepper-row" aria-hidden="true"><svg class="soft-stepper-defs"><linearGradient id="soft-stepper-body" x1="0" y1="0" x2="1" y2="1"><stop/><stop offset="1"/></linearGradient></svg></div>
+  <p class="soft-stepper-says" aria-live="polite"></p>
+</div>
+
+<script>
+document.querySelectorAll('.soft-stepper').forEach(root => {
+  const $ = name => root.querySelector('.soft-stepper-' + name);
+  const number = $('number'), row = $('row'), says = $('says'), less = root.querySelector('.is-less'), more = root.querySelector('.is-more');
+  const least = +number.getAttribute('aria-valuemin'), most = +number.getAttribute('aria-valuemax');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const again = (el, name) => { el.classList.remove('is-most', 'is-least'); void el.offsetWidth; el.classList.add(name); };
+  let value = +number.getAttribute('aria-valuenow'), line = '';
+
+  const people = Array.from({ length: most }, (_, i) => {
+    const one = document.createElement('span'); one.style.setProperty('--i', i);
+    one.innerHTML = '<svg viewBox="0 0 24 28"><circle cx="12" cy="8.200" r="5"/><path d="M3.500 24.500C3.500 18.700 7 15.400 12 15.400s8.500 3.300 8.500 9.100c0 .9-.7 1.500-1.500 1.500H5c-.8 0-1.500-.6-1.500-1.500z"/></svg>';
+    row.append(one); return one;
+  });
+  /** The old words leave upwards, the new ones come from below. */
+  function say(text, end) {
+    if (text === line) return; line = text;
+    const old = says.querySelector('span:not(.is-gone)'), now = document.createElement('span');
+    if (old) { old.classList.add('is-gone'); old.setAttribute('aria-hidden', 'true'); setTimeout(() => old.remove(), 220 / speed()); }
+    now.textContent = text; now.classList.toggle('is-end', !!end); says.append(now);
+  }
+  function show(joined) {
+    number.style.setProperty('--n', value); number.setAttribute('aria-valuenow', value);
+    people.forEach((one, i) => { one.classList.toggle('is-here', i < value); one.classList.toggle('is-new', !!joined && i < value && i >= joined); one.style.setProperty('--x', Math.min(i, value) - (value - 1) / 2); });
+    row.classList.toggle('is-full', value === most);
+    less.setAttribute('aria-disabled', value === least); more.setAttribute('aria-disabled', value === most);
+    const room = most - value; say(room ? `Room for ${room} more` : 'The house is full');
+  }
+  function add(by) {
+    const next = Math.min(most, Math.max(least, value + by));
+    if (next === value) { again(number, by > 0 ? 'is-most' : 'is-least'); return say(by > 0 ? `${most} is the most we can sleep` : 'Somebody has to come', true); }
+    const was = value; value = next; show(by > 0 && was); root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { value } }));
+  }
+  less.addEventListener('click', () => add(-1));
+  more.addEventListener('click', () => add(1));
+  number.addEventListener('keydown', event => {
+    const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, Home: -most, End: most }[event.key]; if (!by) return;
+    event.preventDefault(); add(by);
+  });
+  show();
+});
+</script>

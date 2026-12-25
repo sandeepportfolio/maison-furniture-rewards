@@ -1,0 +1,170 @@
+<!--
+{
+  "name": "Soft volume knob",
+  "about": "A round knob for the volume. Turn it with a finger or the arrow keys, and press its middle to mute and to hear again.",
+  "motion": "Ticks light up as the pointer passes them and the nearest ones reach out for a moment. Muted, the ring goes dark tick by tick.",
+  "notes": [
+    "It sends `input` with every tick, `change` when you let go and `mute` with { muted }. The value in the detail goes from 0 to 100.",
+    "The first value is the aria-valuenow of the knob. Set it from outside with a `set` event and { value }."
+  ],
+  "tags": ["knob", "dial", "volume", "audio", "mute", "rotary", "neumorphic", "dark mode"],
+  "size": "s",
+  "frame": [240, 214],
+  "phone": [358, 214],
+  "ground": "#151518",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "drag": ".soft-knob-dot", "by": [77, 30], "then": 1000 },
+      { "press": ".soft-knob-mute", "then": 1500 },
+      { "press": ".soft-knob-mute", "then": 1300 },
+      { "drag": ".soft-knob-dot", "by": [-77, -30], "then": 900 },
+      { "key": "ArrowLeft", "on": ".soft-knob-mute", "times": 4, "then": 500 },
+      { "key": "ArrowRight", "on": ".soft-knob-mute", "times": 4, "then": 1100 }
+    ]
+  }
+}
+-->
+<style>
+.soft-knob {
+  --c1: #f96149;
+  --surface: #151518;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 240px;
+  height: 214px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-knob :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-knob :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-knob :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Fifty steps round three quarters of a circle */
+.soft-knob .soft-knob-ticks { position: absolute; left: 0; top: 0; width: 240px; height: 240px; stroke-width: 2.4; pointer-events: none; }
+.soft-knob-ticks g + g { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c1) 60%, transparent)); }
+.soft-knob-ticks path { stroke: color-mix(in oklab, var(--mark) 46%, var(--base)); stroke-dasharray: var(--long) 40; rotate: calc(var(--i) * 5.4deg - 135deg); transform-origin: 120px 120px; transition: opacity calc(.25s / var(--speed)), stroke-dasharray calc(.5s / var(--speed)) var(--out); }
+.soft-knob-ticks g + g path { stroke: color-mix(in oklab, var(--c1), #fff calc(var(--i) * .4%)); opacity: 0; }
+.soft-knob-ticks g + g .is-lit { opacity: 1; transition-duration: calc(.08s / var(--speed)), calc(.4s / var(--speed)); }
+.soft-knob.is-muted .soft-knob-ticks path { transition-delay: calc((50 - var(--i)) * .006s / var(--speed)); }
+.soft-knob.is-back .soft-knob-ticks path { transition-delay: calc(var(--i) * .008s / var(--speed)); }
+
+.soft-knob-dial { position: relative; width: 170px; height: 170px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 3px 3px 7px var(--dark), -3px -3px 9px var(--lite), 5px 6px 12px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
+.soft-knob-disc { position: absolute; inset: 12.5px; display: grid; place-items: center; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 6px 1px var(--lite), 8px 9px 13px 1px var(--dark), 2px 3px 6px var(--deep); color: var(--mark); transition: color calc(.35s / var(--speed)); }
+.soft-knob-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
+.soft-knob .is-on .soft-knob-disc { color: var(--c1); }
+.soft-knob .is-on .soft-knob-disc::before { opacity: 1; }
+.soft-knob .soft-knob-dial { position: absolute; left: 35px; top: 35px; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-knob .soft-knob-dial.is-held { cursor: grabbing; }
+.soft-knob .soft-knob-disc::before { opacity: 0; }
+.soft-knob-arm { position: absolute; inset: 0; rotate: var(--a); pointer-events: none; }
+.soft-knob-arm.is-eased { transition: rotate calc(.4s / var(--speed)) var(--out); }
+.soft-knob-dot { position: absolute; left: 50%; top: 9px; width: 13px; height: 13px; margin-left: -6.500px; border-radius: 50%; background: var(--c1); box-shadow: inset 1.5px 1.5px 3px color-mix(in oklab, var(--c1), #000 45%), 0 0 9px color-mix(in srgb, var(--c1) 60%, transparent), 1px 1px 1px var(--lite), -1px -1px 2px var(--deep); rotate: calc(var(--a) * -1); pointer-events: auto; transition: background-color calc(.3s / var(--speed)), box-shadow calc(.3s / var(--speed)); }
+.soft-knob-dot::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; }
+.soft-knob.is-muted .soft-knob-dot { background: var(--base); box-shadow: inset 1.5px 1.5px 3px var(--deep), inset -1px -1px 2px var(--lite), 1px 1px 1px var(--lite), -1px -1px 2px var(--deep); }
+
+/* The middle is a dish with the number in it. */
+.soft-knob .soft-knob-mute { position: absolute; left: 79px; top: 79px; width: 82px; height: 82px; border-radius: 50%; background: var(--base); box-shadow: inset -2px -2px 4px var(--lite), inset 3px 3px 7px var(--dark), inset 1px 1px 3px var(--deep); }
+.soft-knob-mute::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 4px 4px 9px var(--deep), inset -3px -3px 5px var(--lite); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-knob-mute:active::after { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+.soft-knob-mute > * { transition: scale calc(.25s / var(--speed)) var(--out); }
+.soft-knob-mute:active > * { scale: .94; }
+.soft-knob-value { position: absolute; left: 0; right: 0; top: 13px; display: flex; justify-content: center; font-weight: 600; font-size: 28px; line-height: 34px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.soft-knob-value span { display: flex; height: 34px; overflow: hidden; transition: opacity calc(.3s / var(--speed)); }
+.soft-knob-value i { width: .62em; font-style: normal; text-align: center; transition: width calc(.35s / var(--speed)) var(--out), opacity calc(.2s / var(--speed)); }
+.soft-knob-value i::before { content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; display: block; white-space: pre; translate: 0 calc(var(--d, 0) * -34px); transition: translate calc(.35s / var(--speed)) var(--out); }
+.soft-knob-value i.is-none { width: 0; opacity: 0; }
+.soft-knob.is-muted .soft-knob-value span { opacity: .32; }
+.soft-knob .soft-knob-mute svg { position: absolute; left: 32px; top: 49px; width: 18px; height: 18px; color: var(--mark); stroke-width: 2.2; transition: color calc(.3s / var(--speed)), scale calc(.25s / var(--speed)) var(--out); }
+.soft-knob-mute path { stroke-dasharray: 100 200; transition: stroke-dashoffset calc(.3s / var(--speed)) var(--out), opacity calc(.15s / var(--speed)); }
+.soft-knob-mute path.is-away { stroke-dashoffset: 100; opacity: 0; }
+.soft-knob.is-muted .soft-knob-mute svg { color: var(--c1); }
+@media (prefers-reduced-motion: reduce) { .soft-knob *, .soft-knob *::before, .soft-knob *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-knob" style="--a:-27deg">
+  <svg class="soft-knob-ticks" viewBox="0 0 240 240" aria-hidden="true"><g></g><g></g></svg>
+  <div class="soft-knob-dial soft-knob-turn" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><span class="soft-knob-disc"><span class="soft-knob-arm"><i class="soft-knob-dot"></i></span></span></div>
+  <button class="soft-knob-mute" type="button" aria-pressed="false" aria-label="Mute"><span class="soft-knob-value" aria-hidden="true"><span><i></i><i></i><i></i></span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M11 4.700a.7.7 0 0 0-1.200-.5L6.400 7.600A1.400 1.400 0 0 1 5.400 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.400a1.400 1.400 0 0 1 1 .4l3.400 3.400a.7.7 0 0 0 1.200-.5z"/><path class="soft-knob-near" pathLength="100" d="M15.500 9a4.500 4.500 0 0 1 0 6"/><path class="soft-knob-far" pathLength="100" d="M18.800 5.700a9 9 0 0 1 0 12.600"/><path class="soft-knob-off" pathLength="100" d="M22 9l-6 6"/><path class="soft-knob-off" pathLength="100" d="M16 9l6 6"/></svg></button>
+</div>
+
+<script>
+document.querySelectorAll('.soft-knob').forEach(root => {
+  const $ = name => root.querySelector('.soft-knob-' + name);
+  const turn = $('turn'), arm = $('arm'), mute = $('mute'), ring = $('ticks'), digits = [...root.querySelectorAll('.soft-knob-value i')];
+  const steps = 50, sweep = 270, speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const [, lit] = [...ring.children].map(row => Array.from({ length: steps + 1 }, (_, i) => { const tick = document.createElementNS('http://www.w3.org/2000/svg', 'path'); tick.setAttribute('d', 'M120 15V1'); tick.style.cssText = `--i:${i};--long:${i % 25 ? 7 : 10}`; row.append(tick); return tick; }));
+  let at = turn.getAttribute('aria-valuenow') / 100 * steps, muted = false, held = null, said = at, calm;
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: detail || { value: at * 100 / steps } }));
+
+  function show(moving) {
+    const value = Math.round(at * 100 / steps), text = String(value).padStart(3);
+    turn.setAttribute('aria-valuenow', value); turn.setAttribute('aria-valuetext', value + '%' + (muted ? ', muted' : ''));
+    if (!held) root.style.setProperty('--a', at / steps * sweep - sweep / 2 + 'deg');
+    // The tick under the pointer reaches out, its neighbors a little.
+    lit.forEach((tick, i) => { const d = Math.abs(i - at); tick.classList.toggle('is-lit', !muted && at > 0 && i <= at); tick.style.setProperty('--long', moving && d < 3 ? [14, 11, 8.5][d] : i % 25 ? 7 : 10); });
+    clearTimeout(calm); if (moving) calm = setTimeout(() => show(false), 420 / speed());
+    digits.forEach((d, i) => { d.classList.toggle('is-none', text[i] === ' '); d.style.setProperty('--d', +text[i]); });
+    $('near').classList.toggle('is-away', muted || value === 0); $('far').classList.toggle('is-away', muted || value < 50);
+    root.querySelectorAll('.soft-knob-off').forEach(p => p.classList.toggle('is-away', !muted));
+    root.classList.toggle('is-muted', muted); mute.setAttribute('aria-pressed', muted);
+  }
+  function quiet(on) {
+    if (muted === on) return; muted = on; root.classList.toggle('is-back', !on); setTimeout(() => root.classList.remove('is-back'), 700 / speed());
+    show(false); tell('mute', { muted });
+  }
+  function set(next) {
+    next = Math.round(Math.min(steps, Math.max(0, next))); if (next === at) return;
+    quiet(false); root.classList.remove('is-back'); at = next; show(true); tell('input');
+  }
+  const rest = () => { if (said !== at) { said = at; tell('change'); } };
+
+  // Turning adds up small angles, so it does not matter where on the knob the finger is.
+  const angle = event => { const box = turn.getBoundingClientRect(); return Math.atan2(event.clientX - box.left - box.width / 2, box.top + box.height / 2 - event.clientY) * 180 / Math.PI; };
+  turn.addEventListener('pointerdown', event => {
+    if (event.button) return;
+    try { turn.setPointerCapture(event.pointerId); } catch {}
+    held = { last: angle(event), a: at / steps * sweep }; arm.classList.remove('is-eased'); turn.classList.add('is-held');
+  });
+  turn.addEventListener('pointermove', event => {
+    if (!held) return;
+    const now = angle(event), by = ((now - held.last + 540) % 360) - 180; held.last = now;
+    held.a += by; const a = Math.min(sweep, Math.max(0, held.a)); if (Math.abs(held.a - a) > 30) held.a = a + Math.sign(held.a - a) * 30;
+    root.style.setProperty('--a', a - sweep / 2 + 'deg'); set(a / sweep * steps);
+  });
+  const drop = () => { if (!held) return; held = null; arm.classList.add('is-eased'); turn.classList.remove('is-held'); show(false); rest(); };
+  turn.addEventListener('pointerup', drop); turn.addEventListener('pointercancel', drop);
+  root.addEventListener('keydown', event => {
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -steps, End: steps }[event.key];
+    if (event.key === 'm') return quiet(!muted); if (!by) return;
+    event.preventDefault(); arm.classList.add('is-eased'); set(at + by); rest();
+  });
+  mute.addEventListener('click', () => quiet(!muted));
+  root.addEventListener('set', event => { if (event.detail) { arm.classList.add('is-eased'); set(event.detail.value / 100 * steps); said = at; } });
+  show(false);
+});
+</script>

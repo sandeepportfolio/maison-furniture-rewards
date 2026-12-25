@@ -1,0 +1,186 @@
+<!--
+{
+  "name": "Soft segments",
+  "about": "Day, week or month in one trough. The raised part stands on your choice, and the steps under it are drawn for that stretch of time.",
+  "motion": "The front edge runs ahead and the back edge follows, so the raised part stretches as it slides. Twelve bars gather into seven or part into thirty.",
+  "notes": [
+    "It sends `change` with { value }: day, week or month. Tap, drag the raised part or use the arrow keys.",
+    "Put your own numbers in `views` at the top of the script: a total, the bars from 0 to 1 and which bar is now."
+  ],
+  "tags": ["segmented control", "tabs", "radio", "bar chart", "period", "drag", "neumorphic"],
+  "size": "s",
+  "frame": [340, 156],
+  "phone": [358, 156],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "label", "label": "Label", "type": "text", "value": "Steps", "max": 14 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-value='week']", "then": 1500 },
+      { "drag": "[data-value='week']", "by": [112, 0], "then": 1700 },
+      { "press": "[data-value='day']", "then": 1700 }
+    ]
+  }
+}
+-->
+<style>
+.soft-segments {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-segments :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-segments :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-segments :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.soft-segments-bar { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 56px; padding: 0 5px; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); touch-action: pan-y; }
+.soft-segments-pill { position: absolute; left: 5px; top: 5px; width: calc((100% - 10px) / 3); height: 46px; border-radius: 13.5px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); }
+.soft-segments-bar button { position: relative; border-radius: 14px; color: var(--quiet); font-weight: 600; font-size: 13px; letter-spacing: -.005em; text-align: center; transition: color calc(.3s / var(--speed)); }
+.soft-segments-bar button[aria-checked="true"] { color: var(--ink); }
+.soft-segments-bar span { display: block; transition: scale calc(.2s / var(--speed)); }
+.soft-segments-bar button:active span { scale: .95; }
+
+.soft-segments-day { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 25px; padding: 0 9px; }
+.soft-segments-day p { position: relative; width: 122px; margin: 0; color: var(--quiet); }
+.soft-segments-roll { display: flex; height: 38px; margin: 1px 0 2px -1px; overflow: hidden; color: var(--ink); font-weight: 600; font-size: 32px; line-height: 38px; letter-spacing: -.035em; font-variant-numeric: tabular-nums; -webkit-mask: linear-gradient(#0000, #000 18%, #000 92%, #0000); mask: linear-gradient(#0000, #000 18%, #000 92%, #0000); }
+.soft-segments-roll i { position: relative; font-style: normal; }
+.soft-segments-roll i[style]::before { content: "0"; visibility: hidden; }
+.soft-segments-roll i[style]::after { content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; position: absolute; left: 0; top: 0; white-space: pre; translate: 0 calc(var(--n) * -10%); transition: translate calc(.7s / var(--speed)) calc(var(--i) * .05s / var(--speed)) var(--out); }
+.soft-segments-when { position: relative; display: block; height: 17px; }
+.soft-segments-when span { position: absolute; left: 0; top: 0; white-space: nowrap; opacity: 0; translate: 0 6px; transition: opacity calc(.2s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }
+.soft-segments-when .is-said { opacity: 1; translate: 0 0; transition-delay: calc(.08s / var(--speed)); }
+.soft-segments-bars { width: 190px; height: 70px; }
+.soft-segments-bars path { stroke: oklab(from var(--base) calc(l + .085 - .067 * var(--day)) a b); }
+.soft-segments-low { filter: drop-shadow(-1px -1px 1px var(--lite)) drop-shadow(1.5px 2px 1.5px var(--dark)) drop-shadow(0 0 .6px var(--deep)); }
+.soft-segments-bars .soft-segments-now { stroke: var(--c1); filter: drop-shadow(0 1px 4px color-mix(in srgb, var(--c1) 55%, transparent)); }
+.soft-segments-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .soft-segments *, .soft-segments *::before, .soft-segments *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-segments">
+  <div class="soft-segments-bar" role="radiogroup" aria-label="Period">
+    <i class="soft-segments-pill"></i>
+    <button type="button" role="radio" aria-checked="true" data-value="day"><span>Day</span></button>
+    <button type="button" role="radio" aria-checked="false" tabindex="-1" data-value="week"><span>Week</span></button>
+    <button type="button" role="radio" aria-checked="false" tabindex="-1" data-value="month"><span>Month</span></button>
+  </div>
+  <div class="soft-segments-day">
+    <p><span data-edit="label">Steps</span><b class="soft-segments-roll" aria-hidden="true"></b><span class="soft-segments-when"><span class="is-said">so far today</span><span>a day this week</span><span>a day this month</span></span></p>
+    <svg class="soft-segments-bars" viewBox="0 0 190 70" aria-hidden="true"><path class="soft-segments-low"/><path class="soft-segments-now"/></svg>
+  </div>
+  <output class="soft-segments-heard">6,248 so far today</output>
+</div>
+
+<script>
+document.querySelectorAll('.soft-segments').forEach(root => {
+  // Your numbers: a total, the bars from 0 to 1, and which bar is now.
+  const views = {
+    day: { total: 6248, bars: [.02, .02, .02, .34, .82, .4, .58, .96, .3, 0, 0, 0], now: 8 },
+    week: { total: 7930, bars: [.62, .88, .46, 1, .55, 0, 0], now: 4 },
+    month: { total: 7105, bars: [.5, .42, .66, .8, .36, .3, .58, .7, .52, .9, .62, .4, .28, .6, .74, .5, .84, 1, .48, .34, .62, .56, .88, .46, .72, .55, 0, 0, 0, 0], now: 25 }
+  };
+  const $ = name => root.querySelector('.soft-segments-' + name);
+  const bar = $('bar'), pill = $('pill'), figure = $('roll'), tabs = [...bar.querySelectorAll('button')], words = [...$('when').children];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const W = 190, H = 70, N = 30;
+
+  /** Thirty thin lines. Seven or twelve of them look like bars because the others stand in the same place. */
+  const shape = view => {
+    const n = view.bars.length, w = n > 20 ? 3.6 : n > 10 ? 8.5 : 14, at = i => [w / 2 + i * (W - w) / (n - 1), view.bars[i] * (H - w)];
+    return { w, lines: [...Array.from({ length: N }, (_, i) => at(Math.floor(i * n / N))), at(view.now)] };
+  };
+  const paint = s => {
+    const line = ([x, h]) => `M${x.toFixed(1)} ${(H - s.w / 2).toFixed(1)}v${(-h - .01).toFixed(2)}`;
+    $('low').setAttribute('d', s.lines.slice(0, N).map(line).join('')); $('now').setAttribute('d', line(s.lines[N]));
+    $('bars').style.strokeWidth = s.w;
+  };
+  const roll = number => {
+    const text = number.toLocaleString('en-US');
+    if (figure.children.length !== text.length) figure.innerHTML = [...text].map((c, i) => c === ',' ? '<i>,</i>' : `<i style="--i:${i};--n:0"></i>`).join('');
+    [...text].forEach((c, i) => c !== ',' && figure.children[i].style.setProperty('--n', c));
+  };
+
+  let at = 0, held = null, frame = 0, last = 0, pace = 1, born = -1e4, from = shape(views.day), to = from, seen = from;
+  const left = { x: 0, v: 0 }, right = { x: 1, v: 0 };
+  /** Each edge of the raised part hangs on its own spring. The one in front is the stronger. */
+  const pull = (edge, goal, k, dt) => { for (let i = 0; i < 4; i++) { edge.v += ((goal - edge.x) * k - edge.v * 1.65 * Math.sqrt(k)) * dt / 4; edge.x += edge.v * dt / 4; } };
+  const step = now => {
+    frame = 0; if (!root.isConnected) return;
+    const dt = Math.min(.032, Math.max(0, now - last) / 1000) * pace, goal = held === null ? at : held; last = now;
+    if (calm.matches) { left.x = goal; right.x = goal + 1; left.v = right.v = 0; }
+    pull(left, goal, held !== null ? 900 : goal > left.x ? 190 : 520, dt); pull(right, goal + 1, held !== null ? 900 : goal + 1 > right.x ? 520 : 190, dt);
+    const a = Math.max(-.02, left.x), b = Math.min(3.02, right.x);
+    pill.style.left = `calc(5px + (100% - 10px) / 3 * ${a.toFixed(4)})`; pill.style.width = `calc((100% - 10px) / 3 * ${(b - a).toFixed(4)})`;
+    const t = calm.matches ? 1e4 : (now - born) * pace, ease = p => 1 - (1 - Math.max(0, Math.min(1, p))) ** 4;
+    if (t < 900 || seen !== to) {
+      const mix = (a, b, p) => a + (b - a) * p;
+      seen = t >= 900 ? to : { w: mix(from.w, to.w, ease(t / 600)), lines: to.lines.map(([x, h], i) => { const p = ease((t - (i % N) * 7) / 600); return [mix(from.lines[i][0], x, p), mix(from.lines[i][1], h, p)]; }) };
+      paint(seen);
+    }
+    if (t < 900 || held !== null || [left, right].some((e, i) => Math.abs(e.v) > .002 || Math.abs(e.x - goal - i) > .0008)) frame = requestAnimationFrame(step);
+    else { pill.style.left = `calc(5px + (100% - 10px) / 3 * ${goal})`; pill.style.width = ''; }
+  };
+  const wake = () => { pace = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1; if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } };
+
+  const choose = i => {
+    if (i !== at) {
+      at = i; const value = tabs[i].dataset.value, view = views[value];
+      tabs.forEach((tab, n) => { tab.setAttribute('aria-checked', n === i); tab.tabIndex = n === i ? 0 : -1; });
+      words.forEach((word, n) => { word.classList.toggle('is-said', n === i); word.setAttribute('aria-hidden', n !== i); });
+      roll(view.total); from = seen; to = shape(view); born = performance.now();
+      $('heard').textContent = `${view.total.toLocaleString('en-US')} ${words[i].textContent}`;
+      root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { value } }));
+    }
+    wake();
+  };
+
+  let grip = null, dragged = false;
+  bar.addEventListener('pointerdown', e => { if (!e.button) grip = { x: e.clientX, on: false }; });
+  bar.addEventListener('pointermove', e => {
+    if (!grip || !grip.on && Math.abs(e.clientX - grip.x) < 5) return;
+    if (!grip.on) { grip.on = true; try { bar.setPointerCapture(e.pointerId); } catch {} }
+    const box = bar.getBoundingClientRect(), edge = 5 * box.width / bar.offsetWidth;
+    held = Math.max(0, Math.min(2, (e.clientX - box.left - edge) / (box.width - edge * 2) * 3 - .5));
+    choose(Math.round(held));
+  });
+  const let_go = () => { if (grip && grip.on) { held = null; dragged = true; setTimeout(() => { dragged = false; }, 60); wake(); } grip = null; };
+  ['pointerup', 'pointercancel'].forEach(name => bar.addEventListener(name, let_go));
+  tabs.forEach((tab, i) => tab.addEventListener('click', () => { if (!dragged) choose(i); }));
+  bar.addEventListener('keydown', e => {
+    const next = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: 2 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault(); const focused = bar.contains(root.getRootNode().activeElement);
+    choose((next + 3) % 3); if (focused) tabs[at].focus({ preventScroll: true });
+  });
+  words.forEach((word, n) => word.setAttribute('aria-hidden', n !== at));
+  roll(views.day.total); paint(from);
+});
+</script>

@@ -90,13 +90,14 @@ function shared(piece, tint = state.tint) {
     if (main) out[main.var] = tint;
     if (accent && accent !== main) out[accent.var] = partner(tint);
     // Their color on a card of that same color would hide what is chosen, so the card takes the color that was there.
-    if (base && !far(base.value)) out[base.var] = [main.value, accent && accent.value, '#17171c', '#ffffff'].find(hex => hex && far(hex));
+    if (base && !far(base.value)) out[base.var] = [...(piece.melt ? ['#f3f2ee', '#151518'] : []), main.value, accent && accent.value, '#17171c', '#ffffff'].find(hex => hex && far(hex));
   }
   if (state.pace && speed) out[speed.var] = state.pace;
   return P.clean(piece, out);
 }
 const valuesOf = piece => ({ ...shared(piece), ...P.clean(piece, state.edits[piece.id]) });
 function groundOf(piece) {
+  if (piece.melt) return P.valueOf(P.baseOf(piece), valuesOf(piece)).toLowerCase(); // a soft piece is one surface with the page behind it
   if (state.grounds[piece.id]) return state.grounds[piece.id];
   if (P.baseOf(piece)) return piece.ground.toLowerCase(); // a kit piece is a card, so its color never touches the ground
   // A brand color the same as the ground would hide the piece, so move the ground. Light stays
@@ -107,6 +108,8 @@ function groundOf(piece) {
   }
   return piece.ground.toLowerCase();
 }
+/** Any color a browser can name, as a hex. */
+const toHex = (() => { let c; return color => { if (HEX.test(color)) return color.toLowerCase(); c ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }); c.clearRect(0, 0, 1, 1); c.fillStyle = color; c.fillRect(0, 0, 1, 1); return '#' + [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(v => v.toString(16).padStart(2, '0')).join(''); }; })();
 /** The page's own color shows behind the Dynamic Island until Safari has looked at the edges, and wherever somebody pulls past an end. So it follows what is at the top, and at the very end it is white like the footer. */
 let atEnd = false;
 function wearEdge() {
@@ -135,6 +138,7 @@ class Preview {
     this.root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     if (!this.root.firstChild) this.root.innerHTML = `<style>${BOOT.shadow}</style><style>${piece.css}</style>${piece.html}`;
     this.el = this.root.querySelector('.' + piece.id);
+    if (piece.melt) host.addEventListener('ground', e => { e.stopPropagation(); this.melt(e.detail); });
     if (!editable) this.root.querySelectorAll('a,button,input,select,textarea,summary,[tabindex]').forEach(n => { n.tabIndex = -1; });
     this.apply();
     this.script();
@@ -152,7 +156,24 @@ class Preview {
       } else if (has) this.el.style.setProperty(key, P.cssValue(control, values[key]));
       else this.el.style.removeProperty(key);
     }
+    // Turned to its other side, a soft piece makes that color from its surface: the ground follows a new surface.
+    const turned = this.own && this.root.querySelector('.is-turned');
+    if (turned) { const probe = turned.appendChild(document.createElement('i')); probe.style.background = 'var(--base)'; this.own = toHex(getComputedStyle(probe).backgroundColor); probe.remove(); }
     if (this.frames) { this.frames = 0; this.wake(); } // a still page redraws for a moment, so a change shows
+  }
+  /** A soft piece went from day to night by its own switch: the same circle runs over the ground it stands on. */
+  melt({ color, x, y, ms = 0 }) {
+    const skin = this.host.closest('.tile,.slot,.open-stage,.bench-stage'), hex = toHex(color), was = this.own; if (!skin) return;
+    this.own = hex === groundOf(this.piece) ? null : hex; if (this.own === was) return;
+    const done = () => { if (skin.matches('.bench-stage')) { if (bench.piece) syncBench(); } else if (skin.matches('.slot')) { if (strip) strip.dress(); syncSays(); } else if (skin.matches('.tile')) dressTile(this.piece.id); else syncSays(); };
+    const old = skin.querySelector(':scope > .wipe'); if (old) old.remove();
+    if (!ms || calm.matches || !skin.animate) return done();
+    const r = skin.getBoundingClientRect(), k = r.width / skin.offsetWidth || 1, wipe = document.createElement('i'), far = Math.hypot(Math.max(x - r.left, r.right - x), Math.max(y - r.top, r.bottom - y)) / k + 90;
+    wipe.className = 'wipe'; wipe.style.background = hex; skin.prepend(wipe);
+    const b = wipe.getBoundingClientRect(), at = `${(x - b.left) / k}px ${(y - b.top) / k}px`;
+    const run = wipe.animate({ clipPath: [`circle(0px at ${at})`, `circle(${far}px at ${at})`] }, { duration: ms, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' });
+    // The words on the ground change half way, when the circle is under them.
+    setTimeout(() => { if (!this.dead && wipe.isConnected) done(); }, ms * .5); run.finished.then(() => wipe.remove(), () => wipe.remove());
   }
   // Timers handed to a piece's script. They stop with the preview.
   later(kind, fn, ms) {
@@ -352,10 +373,10 @@ const mountWatch = new IntersectionObserver(entries => { for (const e of entries
 const runWatch = new IntersectionObserver(entries => { for (const e of entries) {
   e.target.seen = e.isIntersecting; const view = previews.get(e.target.dataset.id); if (view) view.show(e.isIntersecting && !bench.open);
 } }, { rootMargin: '80px 0px' });
-tiles.forEach(t => { mountWatch.observe(t); runWatch.observe(t); });
+tiles.forEach(t => { t.sheet = (t.closest('.shelf').style.getPropertyValue('--g') || '').toLowerCase(); mountWatch.observe(t); runWatch.observe(t); });
 whenReady(() => near.forEach(mountTile));
 
-function dressTile(id) { const piece = byId.get(id), tile = tiles.get(id); if (piece && tile) tone(tile, groundOf(piece)); }
+function dressTile(id) { const piece = byId.get(id), tile = tiles.get(id), view = previews.get(id); if (!piece || !tile) return; const ground = view && view.own || groundOf(piece); tone(tile, ground); if (piece.melt) tile.classList.toggle('solid', ground !== tile.sheet); }
 function applyPiece(id) {
   const view = previews.get(id); if (view) view.apply(); dressTile(id);
   if (open.view && open.piece.id === id) open.view.apply();
@@ -392,7 +413,7 @@ function sayInto(box, parts, piece, values, ground) {
 }
 
 // ── The strip ──────────────────────────────────────────────────────────────
-/** The flat room opens on a line of pieces, each at its own size. Swiping it changes the piece in
+/** The flat and the soft room open on a line of pieces, each at its own size. Swiping it changes the piece in
     the sentence, and changing the piece in the sentence moves the line. It has no ends. */
 const strip = $('#strip') && (() => {
   const box = $('#strip'), line = [...new Set([...(BOOT.line || []), ...order])], n = line.length, slots = new Map(), most = (n - 1) >> 1;
@@ -410,7 +431,7 @@ const strip = $('#strip') && (() => {
   const shows = k => Math.abs(X(k) - X(at)) * size < innerWidth / 2 + 420 * size;
   function make(k) {
     const piece = byId.get(id(k)), el = document.createElement('div');
-    el.className = 'slot' + (piece.id.startsWith('icon-') ? ' icon' : ''); el.dataset.id = piece.id; el.style.cssText = P.slotCss(piece); el.append(hostFor(piece)); place(el, k); box.append(el);
+    el.className = 'slot' + (/^(soft-)?icon-/.test(piece.id) ? ' icon' : ''); el.dataset.id = piece.id; el.style.cssText = P.slotCss(piece); el.append(hostFor(piece)); place(el, k); box.append(el);
     const slot = { el, view: null }; slots.set(k, slot); return slot;
   }
   function draw() {
@@ -423,7 +444,10 @@ const strip = $('#strip') && (() => {
     }
     box.style.setProperty('--shift', X(at).toFixed(2));
     const now = id(mid); if (now !== open.piece.id) { open.piece = byId.get(now); state.pick = now; syncSays(); save(); }
+    dress();
   }
+  /** A soft piece melts into the page. One of another color than the page now has brings its own piece of ground along. */
+  function dress() { for (const [k, slot] of slots) { const piece = byId.get(id(k)); if (!piece || !piece.melt) return; const own = slot.view && slot.view.own || groundOf(piece); slot.el.style.setProperty('--sg', own); slot.el.classList.toggle('solid', own !== open.el.ground); } }
   /** A critically damped spring: it can be caught and thrown again at any moment. */
   function run(t) {
     const dt = Math.min(.032, (t - last) / 1000 || .016); last = t;
@@ -471,7 +495,8 @@ const strip = $('#strip') && (() => {
       go(now + d);
     },
     mid() { const s = slots.get(Math.round(goal)) || slots.get(Math.round(at)); return s && s.el; },
-    apply() { all(v => v.apply()); }, sync() { all(v => v.sync()); }, end() {},
+    dress, own() { const s = slots.get(Math.round(at)); return s && s.view && s.view.own; },
+    apply() { all(v => v.apply()); dress(); }, sync() { all(v => v.sync()); }, end() {},
     show(yes) { on = yes; all(v => v.show(yes)); }
   };
 })();
@@ -484,10 +509,10 @@ const open = { el: $('#open'), say: $('#say'), stage: $('#openStage'), piece: BO
 if (strip) open.view = strip;
 const openValues = () => ({ ...valuesOf(open.piece), ...(open.show || {}) });
 function syncSays() {
-  const piece = open.piece, values = openValues(), ground = groundOf(piece), parts = P.lead(piece, values, ground);
+  const piece = open.piece, values = openValues(), ground = open.view && (strip ? strip.own() : open.view.own) || groundOf(piece), parts = P.lead(piece, values, ground);
   sayInto(open.say, parts, piece, values, ground);
   if (!bench.open) fitOpen();
-  tone(open.el, ground); wearEdge(); if (!bench.open) $('meta[name=theme-color]').content = ground;
+  tone(open.el, ground); if (strip) strip.dress(); wearEdge(); if (!bench.open) $('meta[name=theme-color]').content = ground;
   if (bench.open) syncBench();
   wearDock();
 }
@@ -889,25 +914,27 @@ function pack(shelf, some) {
     });
   }
 }
-// The other room may have what this one lacks. Its words are fetched the first time someone searches.
+// The other rooms may have what this one lacks. Their words are fetched the first time someone searches.
 let wordsOf = null;
-const over = $('#over');
+const overs = $$('.over'), overOn = () => overs.filter(o => !o.hidden);
 function lookOver(terms, shown) {
-  const next = BOOT.others[0]; over.hidden = true;
-  if (!next || !(terms.length || onlySaved)) return;
+  overs.forEach(o => { o.hidden = true; });
+  if (!overs.length || !(terms.length || onlySaved)) return;
   if (!wordsOf) { wordsOf = fetch(BOOT.words).then(r => r.json()).then(all => { wordsOf = all; filter(); keepSeen(); }, () => { wordsOf = null; }); return; }
   if (wordsOf.then) return;
-  const n = wordsOf[next.key].filter(([id, text]) => says(text, terms) && (!onlySaved || state.saved.includes(id))).length;
-  if (!n) return;
-  $('.w', over).textContent = shown ? `${n} more` : `${n} ${n === 1 ? 'piece' : 'pieces'}`;
-  $('.say > :last-child', over).textContent = `in ${next.name}.`;
-  $('b', over).textContent = n === 1 ? 'Show it' : 'Show them';
-  over.href = next.path + '?' + new URLSearchParams({ ...(terms.length ? { q: find.value.trim() } : {}), ...(onlySaved ? { saved: 1 } : {}) });
-  over.style.cssText = next.tone; over.hidden = false;
-  if (!shown) $('#empty').hidden = true;
+  for (const over of overs) {
+    const next = BOOT.others.find(o => o.key === over.dataset.room), n = wordsOf[next.key].filter(([id, text]) => says(text, terms) && (!onlySaved || state.saved.includes(id))).length;
+    if (!n) continue;
+    $('.w', over).textContent = shown ? `${n} more` : `${n} ${n === 1 ? 'piece' : 'pieces'}`;
+    $('.say > :last-child', over).textContent = `in ${next.name}.`;
+    $('b', over).textContent = n === 1 ? 'Show it' : 'Show them';
+    over.href = next.path + '?' + new URLSearchParams({ ...(terms.length ? { q: find.value.trim() } : {}), ...(onlySaved ? { saved: 1 } : {}) });
+    over.style.cssText = next.tone; over.hidden = false;
+    if (!shown) $('#empty').hidden = true;
+  }
 }
 /** A shorter page can leave the results above the screen. */
-const keepSeen = () => { if (query && (over.hidden ? $('#wall') : over).getBoundingClientRect().bottom < innerHeight / 2) topOf().scrollIntoView(); };
+const keepSeen = () => { if (query && (overOn().pop() || $('#wall')).getBoundingClientRect().bottom < innerHeight / 2) topOf().scrollIntoView(); };
 function filter() {
   query = find.value.trim().toLowerCase(); $('.find').classList.toggle('has', !!find.value);
   const terms = query.split(/\s+/).filter(Boolean); let shown = 0;
@@ -928,7 +955,7 @@ function filter() {
   lookOver(terms, shown);
   document.body.classList.toggle('looking', narrowed); $('#found').hidden = !narrowed || !shown; markNow();
   $('#foundSay').textContent = `${shown} ${shown === 1 ? 'piece' : 'pieces'} ${terms.length ? 'for “' + find.value.trim() + '”' : 'saved'}`;
-  $('#status').textContent = narrowed ? `${shown} ${shown === 1 ? 'piece' : 'pieces'}${over.hidden ? '' : ', ' + $('.say', over).textContent}` : '';
+  $('#status').textContent = narrowed ? `${shown} ${shown === 1 ? 'piece' : 'pieces'}${overOn().map(o => ', ' + $('.say', o).textContent.replace(/\.$/, '')).join('')}` : '';
   const url = new URL(location.href); if (query) url.searchParams.set('q', find.value.trim()); else url.searchParams.delete('q');
   if (!bench.open && url.href !== location.href) history.replaceState(history.state, '', url);
   renderDock(); front.next = undefined; lookFront();
@@ -1172,7 +1199,7 @@ function fillBench(piece) {
 const changedKeys = piece => { const v = valuesOf(piece); return Object.keys(v).filter(k => { const c = piece.controls.find(x => P.keyOf(x) === k); return c && String(v[k]).toLowerCase() !== String(c.value).toLowerCase(); }); };
 function renderPanel() {
   const piece = bench.piece;
-  const main = P.mainOf(piece), known = k => k === '@piece' || k === '@ground' && !piece.fill || piece.controls.some(c => P.keyOf(c) === k);
+  const main = P.mainOf(piece), known = k => k === '@piece' || k === '@ground' && !piece.fill && !piece.melt || piece.controls.some(c => P.keyOf(c) === k);
   if (!bench.key || !known(bench.key)) bench.key = main ? main.var : '@piece';
   const name = $('.bench-name', bench.el); name.style.setProperty('--len', P.plain(P.sentence(piece, valuesOf(piece), groundOf(piece))).length);
   $('.bench-about', bench.el).textContent = piece.about + ' ' + piece.motion;
@@ -1180,7 +1207,7 @@ function renderPanel() {
   $('.fine', bench.el).innerHTML = `${piece.credit ? `Based on work by <a href="${esc(piece.credit.url)}" target="_blank" rel="noopener">${esc(piece.credit.by)}</a>, ${esc(piece.credit.license || 'MIT')} License. The credit stays in the code you copy.` : 'Drawn by Regent Studio. Free to use on any site.'} The code comes along with the sentence, so it works in Claude, ChatGPT, Cursor, Lovable and v0.`;
   const saved = state.saved.includes(piece.id), side = $('[data-do=save]', bench.el); side.setAttribute('aria-pressed', String(saved)); side.setAttribute('aria-label', 'Save this piece'); side.title = 'Save';
   // Only the control for the word you chose is on show.
-  const keys = [...(main ? [main.var] : []), ...piece.controls.map(P.keyOf).filter(k => !main || k !== main.var), ...(piece.fill ? [] : ['@ground'])];
+  const keys = [...(main ? [main.var] : []), ...piece.controls.map(P.keyOf).filter(k => !main || k !== main.var), ...(piece.fill || piece.melt ? [] : ['@ground'])];
   $('#trayBody').innerHTML = keys.map(k => picker('bench', k)).join('') + (bench.key === '@piece' ? picker('bench', '@piece') : '');
   showTray(); syncBench();
 }
@@ -1224,7 +1251,7 @@ function fitSentence(again) {
 }
 function syncBench() {
   if (!bench.piece) return;
-  const piece = bench.piece, values = valuesOf(piece), ground = groundOf(piece), name = $('.bench-name', bench.el); if (!name) return;
+  const piece = bench.piece, values = valuesOf(piece), ground = bench.view && bench.view.own || groundOf(piece), name = $('.bench-name', bench.el); if (!name) return;
   tone(bench.el, ground); $('meta[name=theme-color]').content = ground;
   sayInto(name, P.sentence(piece, values, ground), piece, values, ground); fitSentence();
   $$('.w', name).forEach(w => w.classList.toggle('on', w.dataset.w === bench.key));

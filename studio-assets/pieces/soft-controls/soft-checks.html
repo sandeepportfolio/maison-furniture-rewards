@@ -1,0 +1,145 @@
+<!--
+{
+  "name": "Soft packing list",
+  "about": "Four things for a weekend away. Tick them off one by one, and a small ring counts how many are in the bag.",
+  "motion": "The check draws itself in its well and a line runs through the words. The ring grows a quarter at a time and pops into a check when all are packed.",
+  "notes": [
+    "It sends `change` with { name, on, done, all } each time you tick or untick a line, and `done` when all are in.",
+    "Add or take away lines as you like. The ring counts them itself. Start one ticked with aria-checked=\"true\"."
+  ],
+  "tags": ["checkbox", "checklist", "todo", "packing list", "progress", "form", "neumorphic"],
+  "size": "s",
+  "frame": [340, 226],
+  "phone": [358, 226],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "title", "label": "Title", "type": "text", "value": "Weekend bag", "max": 20 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-name='charger']", "then": 900 },
+      { "press": "[data-name='book']", "then": 900 },
+      { "press": "[data-name='boots']", "then": 2100 },
+      { "press": "[data-name='boots']", "then": 700 },
+      { "press": "[data-name='book']", "then": 700 },
+      { "press": "[data-name='charger']", "then": 1100 }
+    ]
+  }
+}
+-->
+<style>
+.soft-checks {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-checks :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-checks :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-checks :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-checks-top { position: relative; height: 66px; }
+.soft-checks-top h3 { margin: 0; padding: 4px 0 0 2px; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
+.soft-checks-say { position: absolute; left: 2px; top: 34px; margin: 0; color: var(--quiet); }
+.soft-checks-say span { position: absolute; left: 0; top: 0; white-space: nowrap; opacity: 0; translate: 0 6px; transition: opacity calc(.2s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }
+.soft-checks-say .is-said { opacity: 1; translate: 0 0; transition-delay: calc(.06s / var(--speed)); }
+.soft-checks-say .soft-checks-all { color: var(--c1); }
+
+/* The ring */
+.soft-checks-ring { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 6px var(--dark), -3px -3px 7px var(--lite), 4px 5px 10px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
+.soft-checks-ring > svg { position: absolute; z-index: 1; inset: 0; width: 54px; height: 54px; rotate: -90deg; color: var(--c1); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--c1) 50%, transparent)); }
+.soft-checks-ring circle { stroke-width: 4; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - 100 * var(--part)); transition: stroke-dashoffset calc(.6s / var(--speed)) var(--out), opacity calc(.2s / var(--speed)); }
+.soft-checks-ring[data-done="0"] circle { opacity: 0; }
+.soft-checks-disc { position: absolute; inset: 8px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 4px 7px var(--dark), 1px 1px 3px var(--deep); }
+.soft-checks-disc b, .soft-checks-disc svg { position: absolute; transition: opacity calc(.25s / var(--speed)), scale calc(.4s / var(--speed)) var(--pop); }
+.soft-checks-disc b { inset: 0; font-weight: 600; font-size: 14px; line-height: 38px; text-align: center; font-variant-numeric: tabular-nums; }
+.soft-checks-disc b.is-new { animation: soft-checks-count calc(.35s / var(--speed)) var(--out); }
+.soft-checks-disc svg { left: 10px; top: 10.5px; width: 18px; height: 18px; color: var(--c1); stroke-width: 3; }
+.soft-checks-disc path { stroke-dasharray: 100; stroke-dashoffset: 100; }
+.soft-checks-disc svg { opacity: 0; }
+.soft-checks.is-done .soft-checks-ring { animation: soft-checks-pop calc(.6s / var(--speed)) calc(.3s / var(--speed)) var(--out); }
+.soft-checks.is-done .soft-checks-disc b { opacity: 0; scale: .5; transition-delay: calc(.3s / var(--speed)); }
+.soft-checks.is-done .soft-checks-disc svg { opacity: 1; transition-delay: calc(.3s / var(--speed)); }
+.soft-checks.is-done .soft-checks-disc path { stroke-dashoffset: 0; transition: stroke-dashoffset calc(.4s / var(--speed)) calc(.4s / var(--speed)) ease-out; }
+
+/* The lines */
+.soft-checks-line { position: relative; display: block; width: 100%; height: 40px; }
+.soft-checks-box { position: absolute; left: 0; top: 7px; width: 26px; height: 26px; border-radius: 9px; box-shadow: var(--well), inset 1px 1px 2px var(--dark); }
+.soft-checks-box::before { content: ""; position: absolute; inset: 0; border-radius: 9px; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 36%, transparent), color-mix(in srgb, var(--c1) 10%, transparent) 75%); opacity: 0; transition: opacity calc(.3s / var(--speed)); }
+.soft-checks-box svg { position: absolute; left: 4px; top: 3px; width: 20px; height: 20px; color: var(--c1); stroke-width: 3; }
+.soft-checks-box path { stroke-dasharray: 100 100; stroke-dashoffset: 100; opacity: 0; transition: stroke-dashoffset calc(.2s / var(--speed)) ease-in, opacity 1ms calc(.2s / var(--speed)); }
+.soft-checks-line b { position: absolute; left: 41px; top: 11px; color: var(--ink); font-weight: 600; font-size: 13px; line-height: 18px; letter-spacing: -.005em; white-space: nowrap; transition: color calc(.35s / var(--speed)); }
+.soft-checks-line b::after { content: ""; position: absolute; left: -3px; right: -3px; top: 9px; height: 1.4px; border-radius: 1px; background: var(--c1); transform: scaleX(0); transform-origin: 100% 50%; transition: transform calc(.35s / var(--speed)) var(--out); }
+.soft-checks-line em { position: absolute; right: 4px; top: 12px; color: var(--quiet); font-style: normal; font-size: 11px; line-height: 17px; }
+.soft-checks-line[aria-checked="true"] .soft-checks-box::before { opacity: 1; }
+.soft-checks-line[aria-checked="true"] .soft-checks-box path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset calc(.32s / var(--speed)) calc(.05s / var(--speed)) ease-out, opacity 1ms calc(.05s / var(--speed)); }
+.soft-checks-line[aria-checked="true"] b { color: var(--quiet); }
+.soft-checks-line[aria-checked="true"] b::after { transform: scaleX(1); transform-origin: 0 50%; transition-delay: calc(.14s / var(--speed)); }
+.soft-checks-line:active .soft-checks-box { scale: .92; }
+@keyframes soft-checks-count { from { opacity: 0; translate: 0 7px; } }
+@keyframes soft-checks-pop { 35% { scale: 1.16; } 65% { scale: .96; } }
+@media (prefers-reduced-motion: reduce) { .soft-checks *, .soft-checks *::before, .soft-checks *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-checks" role="group" aria-label="Packing list">
+  <div class="soft-checks-top">
+    <h3 data-edit="title">Weekend bag</h3>
+    <p class="soft-checks-say" role="status"><span class="soft-checks-left is-said">Three things to go</span><span class="soft-checks-all">Everything is in. Zip it up.</span></p>
+    <div class="soft-checks-ring" aria-hidden="true"><svg viewBox="0 0 54 54"><circle pathLength="100" cx="27" cy="27" r="23"/></svg><span class="soft-checks-disc"><b>1</b><svg viewBox="0 0 24 24"><path pathLength="100" d="M4.5 12.8l5 4.9L19.5 7"/></svg></span></div>
+  </div>
+  <button class="soft-checks-line" type="button" role="checkbox" aria-checked="true" data-name="jacket"><i class="soft-checks-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M4.5 12.8l5 4.9L19.5 7"/></svg></i><b>Rain jacket</b><em>By the door</em></button>
+  <button class="soft-checks-line" type="button" role="checkbox" aria-checked="false" data-name="charger"><i class="soft-checks-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M4.5 12.8l5 4.9L19.5 7"/></svg></i><b>Phone charger</b><em>Desk</em></button>
+  <button class="soft-checks-line" type="button" role="checkbox" aria-checked="false" data-name="book"><i class="soft-checks-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M4.5 12.8l5 4.9L19.5 7"/></svg></i><b>The book you never finish</b><em>Bedside</em></button>
+  <button class="soft-checks-line" type="button" role="checkbox" aria-checked="false" data-name="boots"><i class="soft-checks-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M4.5 12.8l5 4.9L19.5 7"/></svg></i><b>Walking boots</b><em>Cellar</em></button>
+</div>
+
+<script>
+document.querySelectorAll('.soft-checks').forEach(root => {
+  const lines = [...root.querySelectorAll('.soft-checks-line')], ring = root.querySelector('.soft-checks-ring'), number = ring.querySelector('b');
+  const left = root.querySelector('.soft-checks-left'), all = root.querySelector('.soft-checks-all');
+  const on = line => line.getAttribute('aria-checked') === 'true';
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  const say = n => `${['Nothing', 'One thing', 'Two things', 'Three things', 'Four things', 'Five things', 'Six things'][n] || n + ' things'} to go`;
+  const count = () => {
+    const done = lines.filter(on).length, full = done === lines.length;
+    ring.style.setProperty('--part', done / lines.length); ring.dataset.done = done;
+    if (number.textContent !== String(done)) { number.textContent = done; number.classList.remove('is-new'); void number.offsetWidth; number.classList.add('is-new'); }
+    if (!full) left.textContent = say(lines.length - done);
+    left.classList.toggle('is-said', !full); all.classList.toggle('is-said', full);
+    left.setAttribute('aria-hidden', full); all.setAttribute('aria-hidden', !full); root.classList.toggle('is-done', full);
+    return done;
+  };
+  lines.forEach(line => line.addEventListener('click', () => {
+    line.setAttribute('aria-checked', !on(line));
+    const done = count();
+    tell('change', { name: line.dataset.name, on: on(line), done, all: lines.length });
+    if (done === lines.length) tell('done', { all: lines.length });
+  }));
+  count(); number.classList.remove('is-new');
+});
+</script>

@@ -1,0 +1,164 @@
+<!--
+{
+  "name": "Soft goal rings",
+  "about": "Three goals of a day as rings that lie in grooves, with their words beside them. Press one and it comes forward, the plus in the middle adds to it.",
+  "motion": "The chosen ring gets thicker and glows while the others step back. Each plus lets it grow, and a full ring bursts softly into a crown of small lines.",
+  "notes": [
+    "Set the goals in the markup: data-value, data-goal, data-step and data-unit on each row. The length of a ring is value divided by goal.",
+    "It sends `change` with { name, value, goal } after every plus and `done` with { name } when a ring is full."
+  ],
+  "tags": ["goals", "activity", "rings", "progress", "health", "habit", "neumorphic", "card"],
+  "size": "s",
+  "frame": [340, 224],
+  "phone": [358, 224],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-name='Move']", "then": 1000 },
+      { "press": ".soft-rings-hub", "then": 900 },
+      { "press": "[data-name='Water']", "then": 900 },
+      { "press": ".soft-rings-hub", "then": 550 },
+      { "press": ".soft-rings-hub", "then": 1900 },
+      { "press": ".soft-rings-hub", "then": 1200 },
+      { "press": "[data-name='Move']", "then": 800 },
+      { "press": ".soft-rings-back", "then": 900 },
+      { "press": "[data-name='Water']", "then": 1200 }
+    ]
+  }
+}
+-->
+<style>
+.soft-rings {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-rings :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-rings :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-rings :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-rings-card { position: relative; height: 224px; border-radius: 40px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+
+/* The rings lie in three grooves cut into a raised disc */
+.soft-rings-dial { position: absolute; left: 23px; top: 24px; width: 176px; height: 176px; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 7px 1px var(--lite), 7px 8px 14px var(--dark), 2px 3px 6px var(--deep); }
+.soft-rings-dial > i { position: absolute; inset: var(--in); border-radius: 50%; background: var(--base); box-shadow: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark); }
+.soft-rings-dial > i::after { content: ""; position: absolute; inset: 15px; border-radius: 50%; background: var(--dome); box-shadow: -1px -1px 2px var(--lite), 2px 2px 4px var(--dark); }
+.soft-rings-rings { position: absolute; inset: 0; width: 176px; height: 176px; }
+.soft-rings-rings circle { color: var(--tint); stroke-width: 7.4; stroke-dasharray: var(--part) 200; stroke-dashoffset: calc(var(--cap) * -.5); transform: rotate(-90deg); transform-origin: 88px 88px; transition: stroke-dasharray calc(.8s / var(--speed)) var(--out), stroke-width calc(.45s / var(--speed)) var(--pop), color calc(.35s / var(--speed)), filter calc(.35s / var(--speed)); }
+.soft-rings-rings .is-on { color: var(--c1); stroke-width: 11; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c1) 60%, transparent)); }
+
+/* The hub adds */
+.soft-rings-hub { position: absolute; left: 86px; top: 87px; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; color: var(--c1); }
+.soft-rings-card .soft-rings-hub { position: absolute; color: var(--c1); }
+.soft-rings-hub::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-rings-hub:active::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+.soft-rings-hub svg { position: relative; grid-area: 1 / 1; width: 21px; height: 21px; stroke-width: 2.6; transition: scale calc(.45s / var(--speed)) var(--pop), rotate calc(.45s / var(--speed)) var(--out), opacity calc(.2s / var(--speed)); }
+.soft-rings-hub:active svg { scale: .88; }
+.soft-rings-hub svg + svg, .soft-rings-hub.is-full svg { scale: .3; rotate: -90deg; opacity: 0; }
+.soft-rings-hub.is-full svg + svg { scale: 1; rotate: 0deg; opacity: 1; }
+
+/* A crown for a full ring */
+.soft-rings-crown { position: absolute; left: 111px; top: 112px; pointer-events: none; }
+.soft-rings-crown i { position: absolute; left: -1.5px; top: -4px; width: 3px; height: 8px; border-radius: 2px; background: var(--c1); opacity: 0; transform: rotate(calc(var(--i) * 22.5deg)) translateY(-90px); }
+.soft-rings-crown.is-full i { animation: soft-rings-crown calc(.9s / var(--speed)) calc(.45s / var(--speed)) var(--out); }
+@keyframes soft-rings-crown { from { opacity: 1; transform: rotate(calc(var(--i) * 22.5deg)) translateY(-82px) scaleY(.4); } 40% { opacity: 1; } to { opacity: 0; transform: rotate(calc(var(--i) * 22.5deg)) translateY(-104px) scaleY(1); } }
+
+/* The words. The chosen one stands up. */
+.soft-rings-list { position: absolute; left: 212px; right: 16px; top: 24px; }
+.soft-rings-list::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 53px; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: 0 calc(var(--at, 0) * 61.5px); transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-rings-item { position: relative; display: block; width: 100%; height: 53px; margin-bottom: 8.5px; border-radius: 17px; }
+.soft-rings-item .soft-rings-pick { display: block; width: 100%; height: 53px; padding: 0 0 0 13px; border-radius: 17px; }
+.soft-rings-pick b { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
+.soft-rings-pick b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); transition: background-color calc(.35s / var(--speed)), box-shadow calc(.35s / var(--speed)); }
+.soft-rings-pick[aria-checked="true"] b::before { background: var(--c1); box-shadow: 0 0 7px color-mix(in srgb, var(--c1) 70%, transparent); }
+.soft-rings-pick span { display: block; margin: 1px 0 0 15px; color: var(--quiet); font-size: 10.5px; line-height: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Take back rides on the chosen words and only shows when there is something to take back. */
+.soft-rings-list .soft-rings-back { position: absolute; right: 2px; top: 3px; translate: 0 calc(var(--at, 0) * 61.5px); }
+.soft-rings-back { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--mark); opacity: 0; scale: .6; visibility: hidden; transition: opacity calc(.25s / var(--speed)), scale calc(.4s / var(--speed)) var(--pop), color calc(.2s / var(--speed)), visibility 0s calc(.25s / var(--speed)); }
+.soft-rings-back::before { content: ""; position: absolute; inset: -6px; }
+.soft-rings-back svg { width: 13px; height: 13px; stroke-width: 2.6; }
+.soft-rings-back.is-on { opacity: 1; scale: 1; visibility: visible; transition-delay: 0s; }
+.soft-rings-back:hover { color: var(--ink); }
+.soft-rings-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (prefers-reduced-motion: reduce) { .soft-rings *, .soft-rings *::before, .soft-rings *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-rings">
+  <section class="soft-rings-card" aria-label="Goals of today">
+    <div class="soft-rings-dial"><i style="--in:7px"></i><i style="--in:26px"></i><i style="--in:45px"></i><svg class="soft-rings-rings" viewBox="0 0 176 176" aria-hidden="true"><circle pathLength="100" cx="88" cy="88" r="73.5"/><circle pathLength="100" cx="88" cy="88" r="54.5"/><circle pathLength="100" cx="88" cy="88" r="35.5"/></svg></div>
+    <div class="soft-rings-crown" aria-hidden="true"></div>
+    <button class="soft-rings-hub" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg></button>
+    <div class="soft-rings-list" role="radiogroup" aria-label="Goal">
+      <div class="soft-rings-item"><button class="soft-rings-pick" type="button" role="radio" data-name="Water" data-value="6" data-goal="8" data-step="1" data-unit="cups"><b>Water</b><span></span></button></div>
+      <div class="soft-rings-item"><button class="soft-rings-pick" type="button" role="radio" data-name="Move" data-value="24" data-goal="40" data-step="8" data-unit="min"><b>Move</b><span></span></button></div>
+      <div class="soft-rings-item"><button class="soft-rings-pick" type="button" role="radio" data-name="Read" data-value="9" data-goal="30" data-step="3" data-unit="pages"><b>Read</b><span></span></button></div>
+      <button class="soft-rings-back" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    </div>
+    <output class="soft-rings-heard"></output>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.soft-rings').forEach(root => {
+  const $ = name => root.querySelector('.soft-rings-' + name);
+  const list = $('list'), hub = $('hub'), back = $('back'), crown = $('crown'), picks = [...root.querySelectorAll('.soft-rings-pick')], rings = [...root.querySelectorAll('.soft-rings-rings circle')];
+  const tints = ['color-mix(in oklab, var(--c1) 86%, var(--base))', 'color-mix(in oklab, var(--c1) 62%, var(--base))', 'color-mix(in oklab, var(--c1) 36%, var(--base))'];
+  const goals = picks.map(({ dataset: d }) => ({ name: d.name, value: +d.value, start: +d.value, goal: +d.goal, step: +d.step, unit: d.unit }));
+  let on = 0;
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  const hear = text => { $('heard').textContent = text; setTimeout(() => { $('heard').textContent = ''; }, 800); };
+
+  crown.innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
+  function draw() {
+    goals.forEach((g, i) => {
+      const pick = picks[i], ring = rings[i], wide = i === on ? 11 : 7.4, cap = wide / (2 * Math.PI * ring.r.baseVal.value) * 100, part = Math.min(1, g.value / g.goal) * 100;
+      // Round ends stick out of a line, so the dash is that much shorter and the ring is exactly as long as its number.
+      ring.style.setProperty('--cap', cap); ring.style.setProperty('--part', part >= 100 ? 100 : Math.max(.01, part - cap)); ring.style.setProperty('--tint', tints[i]); ring.classList.toggle('is-on', i === on);
+      pick.style.setProperty('--tint', tints[i]); pick.setAttribute('aria-checked', i === on); pick.tabIndex = i === on ? 0 : -1;
+      pick.lastElementChild.textContent = g.value >= g.goal ? `All ${g.goal} ${g.unit}` : `${g.value} of ${g.goal} ${g.unit}`;
+    });
+    const g = goals[on], full = g.value >= g.goal;
+    list.style.setProperty('--at', on);
+    hub.classList.toggle('is-full', full); hub.setAttribute('aria-label', full ? `${g.name} is full, start again` : `Add ${g.step} ${g.unit}`);
+    back.classList.toggle('is-on', g.value > g.start && !full); back.setAttribute('aria-label', `Take back ${g.step} ${g.unit}`);
+  }
+  const pick = n => { on = n; crown.classList.remove('is-full'); draw(); };
+  function add(by) {
+    const g = goals[on]; g.value = Math.min(g.goal, Math.max(0, g.value + by)); draw();
+    const full = g.value >= g.goal; crown.classList.toggle('is-full', full); tell('change', { name: g.name, value: g.value, goal: g.goal });
+    hear(full ? `${g.name} is full` : `${g.value} of ${g.goal} ${g.unit}`); if (full) tell('done', { name: g.name });
+  }
+  hub.addEventListener('click', () => { const g = goals[on]; add(g.value >= g.goal ? g.start - g.value : g.step); });
+  back.addEventListener('click', () => { add(-goals[on].step); if (!back.classList.contains('is-on')) hub.focus({ preventScroll: true }); });
+  list.addEventListener('click', event => { const n = picks.indexOf(event.target.closest('button')); if (n >= 0) pick(n); });
+  list.addEventListener('keydown', event => { const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]; if (!by) return; event.preventDefault(); pick((on + by + goals.length) % goals.length); picks[on].focus(); });
+  draw();
+});
+</script>

@@ -1,0 +1,139 @@
+<!--
+{
+  "name": "Soft star rating",
+  "about": "Five raised stars. Choose one and it presses into the sheet with all before it and lights up. Press the same star again to clear.",
+  "motion": "The stars light one after the other with a small bounce and go out in the other direction. The word below rolls to the new score.",
+  "notes": [
+    "It sends `change` with { value, word }, 0 when it is cleared. The five words are the `words` list in the script.",
+    "Arrow keys move the score, Delete clears it. For a score at the start, set data-value on the row of stars."
+  ],
+  "tags": ["rating", "stars", "review", "feedback", "score", "neumorphic"],
+  "size": "s",
+  "frame": [300, 98],
+  "phone": [358, 98],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".soft-rating-star:nth-of-type(4)", "then": 1500 },
+      { "press": ".soft-rating-star:nth-of-type(2)", "then": 1300 },
+      { "press": ".soft-rating-star:nth-of-type(5)", "then": 1900 },
+      { "press": ".soft-rating-star:nth-of-type(5)", "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.soft-rating {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+  height: 98px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-rating :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-rating :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-rating :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-rating-stars { display: flex; justify-content: space-between; }
+.soft-rating .soft-rating-star { position: relative; width: 52px; height: 54px; border-radius: 18px; transition: scale calc(.2s / var(--speed)) var(--out); }
+.soft-rating-star::before { content: ""; position: absolute; inset: 0 -5px; }
+.soft-rating .soft-rating-star svg { position: absolute; left: 0; top: 0; width: 52px; height: 52px; stroke: none; }
+.soft-rating-star:active { scale: .92; }
+
+/* A star that stands up, and the same star pressed in and lit */
+.soft-rating-up { fill: url(#soft-rating-dome); filter: drop-shadow(-3px -3px 3px var(--lite)) drop-shadow(4px 5px 5px var(--dark)) drop-shadow(1px 1px 1.5px var(--dark)); transition: opacity calc(.25s / var(--speed)) calc(var(--wait, 0) * 1s / var(--speed)), scale calc(.35s / var(--speed)) calc(var(--wait, 0) * 1s / var(--speed)) var(--pop); transform-origin: 26px 27px; }
+.soft-rating-down { opacity: 0; filter: drop-shadow(1px 1.5px .5px var(--lite)) drop-shadow(0 0 5px color-mix(in srgb, var(--c1) 48%, transparent)); transition: opacity calc(.2s / var(--speed)) calc(var(--wait, 0) * 1s / var(--speed)); }
+.soft-rating .is-lit .soft-rating-up { opacity: 0; scale: .9; }
+.soft-rating .is-lit .soft-rating-down { opacity: 1; }
+.soft-rating .is-fresh svg { animation: soft-rating-light calc(.5s / var(--speed)) calc(var(--wait, 0) * 1s / var(--speed)) var(--out) backwards; }
+.soft-rating-fill { fill: url(#soft-rating-glow); }
+.soft-rating-edge { fill: none; stroke: color-mix(in oklab, var(--c1), #000 34%); stroke-width: 7; opacity: .22; translate: 1px 1.500px; }
+.soft-rating-edge + .soft-rating-edge { stroke-width: 4; opacity: .3; }
+.soft-rating-edge + .soft-rating-edge + .soft-rating-edge { stroke: #fff; stroke-width: 3; opacity: .3; translate: -1px -1.200px; }
+.soft-rating-defs { position: absolute; width: 0; height: 0; }
+.soft-rating-dome stop { stop-color: oklab(from var(--base) calc(l + .108 - .062 * var(--day)) a b); }
+.soft-rating-dome stop + stop { stop-color: oklab(from var(--base) calc(l + .05 - .05 * var(--day)) a b); }
+.soft-rating-dome stop + stop + stop { stop-color: var(--low); }
+.soft-rating-glow stop { stop-color: var(--c1); }
+.soft-rating-glow stop + stop { stop-color: color-mix(in oklab, var(--c1), #fff 24%); }
+
+/* The word rolls in the direction of the score. */
+.soft-rating-word { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; margin: 0; overflow: hidden; text-align: center; font-weight: 600; font-size: 15px; line-height: 24px; letter-spacing: -.015em; }
+.soft-rating-word span { position: absolute; left: 0; right: 0; animation: soft-rating-in calc(.45s / var(--speed)) var(--out); }
+.soft-rating-word .is-none { color: var(--quiet); font-weight: 500; font-size: 13px; letter-spacing: 0; }
+.soft-rating-word .is-gone { opacity: 0; translate: 0 calc(var(--way) * -18px); animation: none; transition: opacity calc(.18s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
+@keyframes soft-rating-in { from { opacity: 0; translate: 0 calc(var(--way) * 18px); } }
+@keyframes soft-rating-light { 0% { scale: 1; } 25% { scale: .82; } 60% { scale: 1.1; } }
+@media (prefers-reduced-motion: reduce) { .soft-rating *, .soft-rating *::before, .soft-rating *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-rating">
+  <svg class="soft-rating-defs" aria-hidden="true"><linearGradient class="soft-rating-dome" id="soft-rating-dome" x1=".15" y1="0" x2=".85" y2="1"><stop offset=".1"/><stop offset=".5"/><stop offset=".95"/></linearGradient><linearGradient class="soft-rating-glow" id="soft-rating-glow" x1=".1" y1="0" x2=".9" y2="1"><stop offset=".15"/><stop offset="1"/></linearGradient><clipPath id="soft-rating-cut"><path d="M22.700 8.100Q26 2.500 29.300 8.100L33.200 14.600Q34.300 16.500 36.500 17L43.900 18.700Q50.300 20.100 46 25L41 30.700Q39.500 32.400 39.700 34.600L40.400 42.200Q41 48.600 35 46.100L28 43.100Q26 42.200 24 43.100L17 46.100Q11 48.600 11.600 42.200L12.300 34.600Q12.500 32.400 11 30.700L6 25Q1.700 20.100 8.100 18.700L15.500 17Q17.700 16.500 18.800 14.600z"/></clipPath></svg>
+  <div class="soft-rating-stars" role="radiogroup" aria-label="Your rating" data-value="0"></div>
+  <p class="soft-rating-word" aria-live="polite" style="--way:1"></p>
+</div>
+
+<script>
+document.querySelectorAll('.soft-rating').forEach(root => {
+  const words = ['Poor', 'Fair', 'Good', 'Great', 'Wonderful'], none = 'How was it?';
+  const row = root.querySelector('.soft-rating-stars'), word = root.querySelector('.soft-rating-word');
+  const shape = root.querySelector('clipPath path').getAttribute('d'), cut = root.querySelector('clipPath').id;
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  let value = +row.dataset.value || 0;
+
+  row.innerHTML = words.map((name, i) => `<button class="soft-rating-star" type="button" role="radio" aria-label="${i + 1} of ${words.length}, ${name}"><svg viewBox="0 0 52 52" aria-hidden="true"><path class="soft-rating-up" d="${shape}"/><g class="soft-rating-down"><g clip-path="url(#${cut})"><path class="soft-rating-fill" d="${shape}"/><path class="soft-rating-edge" d="${shape}"/><path class="soft-rating-edge" d="${shape}"/><path class="soft-rating-edge" d="${shape}"/></g></g></svg></button>`).join('');
+  const stars = [...row.children];
+
+  function show(was) {
+    const up = value > was; word.style.setProperty('--way', up ? 1 : -1);
+    stars.forEach((star, i) => {
+      // New ones light from the left, those that go out start on the right.
+      star.style.setProperty('--wait', i < value ? Math.max(0, i - was) * .075 : Math.max(0, was - 1 - i) * .05);
+      star.classList.toggle('is-lit', i < value); star.classList.toggle('is-fresh', i < value && i >= was); star.setAttribute('aria-checked', i + 1 === value);
+      star.tabIndex = i + 1 === (value || 1) ? 0 : -1;
+    });
+    const old = word.querySelector('span:not(.is-gone)'), now = document.createElement('span');
+    if (old) { old.classList.add('is-gone'); old.setAttribute('aria-hidden', 'true'); setTimeout(() => old.remove(), 360 / speed()); }
+    now.textContent = words[value - 1] || none; now.classList.toggle('is-none', !value); word.append(now);
+  }
+  function set(next, focus) {
+    next = Math.max(0, Math.min(words.length, next)); if (next === value) return;
+    const was = value; value = next; show(was);
+    if (focus) stars[Math.max(0, value - 1)].focus({ preventScroll: true });
+    root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { value, word: words[value - 1] || '' } }));
+  }
+  stars.forEach((star, i) => star.addEventListener('click', () => set(value === i + 1 ? 0 : i + 1)));
+  row.addEventListener('keydown', event => {
+    const to = { ArrowRight: value + 1, ArrowUp: value + 1, ArrowLeft: value - 1, ArrowDown: value - 1, Home: 1, End: words.length, Delete: 0, Backspace: 0 }[event.key]; if (to === undefined) return;
+    event.preventDefault(); set(to, true);
+  });
+  show(value);
+});
+</script>

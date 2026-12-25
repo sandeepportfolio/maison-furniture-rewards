@@ -1,0 +1,198 @@
+<!--
+{
+  "name": "Soft payment card",
+  "about": "A payment card cut from the same soft sheet. It tips toward the pointer, turns over, shows its number when you ask and can be frozen until you need it again.",
+  "motion": "Dots roll into digits from left to right. Freezing puts the light out, frost grows in from the corners and the card stops moving. Thawing lets it melt.",
+  "notes": [
+    "The number and the code on the back are in data-number and data-code, made up here. Fetch the real ones only when `show` is sent, and take them away again after.",
+    "It sends `show` with { on }, `turn` with { back } and `freeze` with { on }."
+  ],
+  "tags": ["credit card", "payment", "bank", "card number", "freeze", "flip", "tilt", "neumorphic"],
+  "size": "s",
+  "frame": [296, 240],
+  "phone": [358, 240],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
+    { "key": "label", "label": "Label", "type": "text", "value": "Everyday", "max": 16 },
+    { "key": "owner", "label": "Owner", "type": "text", "value": "Noor Halden", "max": 20 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".soft-bankcard-show", "then": 1800 },
+      { "press": ".soft-bankcard-flip", "then": 1700 },
+      { "press": ".soft-bankcard-flip", "then": 1300 },
+      { "press": ".soft-bankcard-show", "then": 1200 },
+      { "press": ".soft-bankcard-freeze", "then": 2400 },
+      { "press": ".soft-bankcard-freeze", "then": 1700 }
+    ]
+  }
+}
+-->
+<style>
+.soft-bankcard {
+  --c1: #7c6bff;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 296px;
+  height: 240px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-bankcard :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-bankcard :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-bankcard :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-bankcard-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-bankcard-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-bankcard-key > * { position: relative; }
+.soft-bankcard-key:active::before, .soft-bankcard-key.is-down::before, .soft-bankcard-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+
+/* Tilt, and inside it the turn */
+.soft-bankcard-stage { position: absolute; left: 0; top: 0; width: 100%; height: 186px; perspective: 900px; }
+.soft-bankcard-tilt { position: absolute; inset: 0; transform: rotateX(calc(var(--ry, 0) * 1deg)) rotateY(calc(var(--rx, 0) * 1deg)); transform-style: preserve-3d; transition: transform calc(.35s / var(--speed)) var(--out); }
+.soft-bankcard-turn { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform calc(.85s / var(--speed)) var(--out); }
+.soft-bankcard.is-back .soft-bankcard-turn { transform: rotateY(180deg); }
+.soft-bankcard-side { position: absolute; inset: 0; border-radius: 28px; background: var(--dome); box-shadow: -16px -16px 20px var(--lite), 16px 18px 30px var(--dark), 2px 3px 7px var(--dark); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.soft-bankcard-side + .soft-bankcard-side { transform: rotateY(180deg); }
+.soft-bankcard-skin { position: absolute; inset: 0; overflow: hidden; border-radius: 28px; }
+
+/* Rings pressed into the card, with a light in the middle */
+.soft-bankcard-rings { position: absolute; left: 172px; top: 66px; width: 190px; height: 190px; border-radius: 50%; box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 7px var(--dark); }
+.soft-bankcard-rings i { position: absolute; inset: 24px; border-radius: 50%; background: var(--base); box-shadow: -3px -3px 5px var(--lite), 4px 4px 9px var(--dark); }
+.soft-bankcard-rings i + i { inset: 48px; background: none; box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 7px var(--dark); }
+.soft-bankcard-rings b { position: absolute; inset: 64px; border-radius: 50%; background: linear-gradient(145deg, color-mix(in oklab, var(--c1), #fff 24%), var(--c1)); box-shadow: 0 0 34px 4px color-mix(in srgb, var(--c1) 48%, transparent), 3px 4px 8px color-mix(in oklab, var(--c1), var(--dark) 60%); transition: opacity calc(.6s / var(--speed)); }
+.soft-bankcard-rings::after { content: ""; position: absolute; inset: 64px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 7px var(--dark); z-index: -1; }
+.soft-bankcard.is-frozen .soft-bankcard-rings b { opacity: 0; }
+
+.soft-bankcard-label { position: absolute; left: 24px; top: 21px; margin: 0; font-weight: 600; font-size: 14.5px; line-height: 20px; letter-spacing: -.015em; }
+.soft-bankcard-state { position: absolute; left: 24px; top: 41px; margin: 0; color: var(--quiet); font-size: 11px; line-height: 15px; }
+.soft-bankcard-state span { display: block; animation: soft-bankcard-in calc(.4s / var(--speed)) var(--out); }
+.soft-bankcard-tap { position: absolute; right: 24px; top: 24px; width: 20px; height: 20px; color: var(--mark); stroke-width: 2.2; }
+.soft-bankcard-chip { position: absolute; left: 24px; top: 72px; width: 42px; height: 32px; border-radius: 10px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 7px var(--dark), 1px 1px 2px var(--dark); color: var(--mark); }
+.soft-bankcard-chip svg { width: 42px; height: 32px; stroke-width: 1.3; opacity: .75; }
+.soft-bankcard-number { position: absolute; left: 24px; top: 119px; display: flex; gap: 11px; font-weight: 600; font-size: 17px; line-height: 24px; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+.soft-bankcard-number > span { display: flex; }
+.soft-bankcard-roll { display: block; width: 10.800px; height: 24px; overflow: hidden; font-style: normal; text-align: center; }
+.soft-bankcard-roll u { display: block; text-decoration: none; transition: translate calc(.55s / var(--speed)) calc(var(--k) * .028s / var(--speed)) var(--out); }
+.soft-bankcard.is-shown .soft-bankcard-roll u { translate: 0 -24px; }
+.soft-bankcard-foot { position: absolute; left: 24px; right: 24px; bottom: 19px; display: flex; gap: 18px; margin: 0; color: var(--quiet); font-size: 11px; line-height: 15px; font-variant-numeric: tabular-nums; }
+
+/* The back */
+.soft-bankcard-strip { position: absolute; left: 0; right: 0; top: 24px; height: 36px; background: oklab(from var(--base) calc(l - .035 * var(--depth)) a b); box-shadow: inset 0 3px 6px var(--dark), inset 0 -2px 3px var(--lite); }
+.soft-bankcard-sign { position: absolute; left: 24px; top: 80px; display: flex; align-items: center; justify-content: flex-end; width: 176px; height: 36px; box-sizing: border-box; padding-right: 14px; border-radius: 12px; box-shadow: var(--well); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.soft-bankcard-code { display: flex; line-height: 24px; }
+.soft-bankcard-sign svg { position: absolute; left: 14px; top: 7px; width: 74px; height: 22px; color: var(--mark); stroke-width: 1.7; }
+.soft-bankcard-hint { position: absolute; left: 212px; top: 81px; margin: 0; color: var(--quiet); font-size: 10.5px; line-height: 17px; }
+.soft-bankcard-lost { position: absolute; left: 24px; right: 60px; bottom: 21px; margin: 0; color: var(--quiet); font-size: 11px; line-height: 16px; }
+
+/* Frost grows in from the corners */
+.soft-bankcard-frost { position: absolute; inset: 0; overflow: hidden; border-radius: 28px; background: radial-gradient(70% 80% at 50% 50%, transparent 30%, color-mix(in oklab, #dcebfb 62%, transparent)), linear-gradient(135deg, color-mix(in oklab, #eaf4ff 75%, transparent), color-mix(in oklab, #dcebfb 26%, transparent) 45%, color-mix(in oklab, #eaf4ff 70%, transparent)); box-shadow: inset 0 0 0 1.4px color-mix(in oklab, #ffffff 80%, transparent); opacity: 0; transition: opacity calc(.9s / var(--speed)); pointer-events: none; }
+.soft-bankcard-frost svg { position: absolute; right: 0; top: 0; width: 124px; height: 124px; color: #fff; stroke-width: 1.7; transform: scaleX(-1); filter: drop-shadow(.6px .9px .7px #86a2c0); }
+.soft-bankcard-frost svg + svg { top: auto; bottom: 0; transform: rotate(180deg); }
+.soft-bankcard-frost path { stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset calc(.7s / var(--speed)) ease-in; }
+.soft-bankcard.is-frozen .soft-bankcard-frost { opacity: 1; }
+.soft-bankcard.is-frozen .soft-bankcard-frost path { stroke-dashoffset: 0; transition: stroke-dashoffset calc(1.2s / var(--speed)) calc((.15s + var(--d) * .22s) / var(--speed)) ease-out; }
+
+/* Three keys */
+.soft-bankcard-keys { position: absolute; left: 0; bottom: 0; display: grid; grid-template-columns: 112px 90px 76px; gap: 9px; width: 100%; }
+.soft-bankcard-keys .soft-bankcard-key { display: flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 15px; font-weight: 600; font-size: 11.5px; letter-spacing: -.005em; white-space: nowrap; transition: box-shadow calc(.2s / var(--speed)), color calc(.3s / var(--speed)); }
+.soft-bankcard-keys .soft-bankcard-key::after { content: ""; position: absolute; inset: -4px; }
+.soft-bankcard-keys [aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; color: var(--c1); }
+.soft-bankcard-keys svg { flex: none; width: 15px; height: 15px; color: var(--mark); stroke-width: 2.3; transition: color calc(.3s / var(--speed)), rotate calc(.7s / var(--speed)) var(--out); }
+.soft-bankcard-keys [aria-pressed="true"] svg { color: var(--c1); }
+.soft-bankcard-flip[aria-pressed="true"] svg { rotate: 180deg; }
+.soft-bankcard-freeze[aria-pressed="true"] svg { rotate: 60deg; }
+.soft-bankcard-lash { stroke-dasharray: 1 1; stroke-dashoffset: 0; transition: stroke-dashoffset calc(.3s / var(--speed)) ease-out; }
+.soft-bankcard-show[aria-pressed="true"] .soft-bankcard-lash { stroke-dashoffset: 1; }
+@keyframes soft-bankcard-in { from { opacity: 0; translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) { .soft-bankcard *, .soft-bankcard *::before, .soft-bankcard *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<section class="soft-bankcard" aria-label="Payment card" data-number="4000001200345678" data-code="307">
+  <div class="soft-bankcard-stage"><div class="soft-bankcard-tilt"><div class="soft-bankcard-turn">
+    <div class="soft-bankcard-side soft-bankcard-front"><div class="soft-bankcard-skin"><div class="soft-bankcard-rings" aria-hidden="true"><i></i><i></i><b></b></div></div>
+      <p class="soft-bankcard-label" data-edit="label">Everyday</p><p class="soft-bankcard-state" aria-live="polite"></p>
+      <svg class="soft-bankcard-tap" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 9a6 6 0 0 1 0 6M10 6.500a11 11 0 0 1 0 11M14.500 4a16 16 0 0 1 0 16"/></svg>
+      <div class="soft-bankcard-chip" aria-hidden="true"><svg viewBox="0 0 42 32"><path d="M0 11h12a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3H0M42 11H30a3 3 0 0 0-3 3v4a3 3 0 0 0 3 3h12M15 14.500V0M27 14.500V0M15 17.500V32M27 17.500V32"/></svg></div>
+      <div class="soft-bankcard-number" role="img"></div>
+      <p class="soft-bankcard-foot"><span data-edit="owner">Noor Halden</span><span>until 08/31</span></p>
+    </div>
+    <div class="soft-bankcard-side soft-bankcard-rear" aria-hidden="true"><div class="soft-bankcard-skin"><div class="soft-bankcard-strip"></div></div>
+      <div class="soft-bankcard-sign"><svg viewBox="0 0 74 22"><path d="M3 15c5-12 10-14 10-7s-5 12-3 12 6-13 9-13 0 9 3 9 4-6 7-6 1 6 4 6 4-6 7-6 2 5 5 5 6-4 9-4 5 3 12 1"/></svg><span class="soft-bankcard-code" role="img"></span></div><p class="soft-bankcard-hint">Security<br>code</p>
+      <p class="soft-bankcard-lost">Found it? Drop it into any post box, the way home is paid.</p>
+    </div>
+  </div></div></div>
+  <div class="soft-bankcard-keys">
+    <button class="soft-bankcard-key soft-bankcard-show" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12C5 7.500 8.300 5.500 12 5.500s7 2 9.500 6.500c-2.500 4.500-5.800 6.500-9.500 6.500S5 16.500 2.500 12z"/><circle cx="12" cy="12" r="2.700"/><path class="soft-bankcard-lash" pathLength="1" d="M4 4l16 16"/></svg><span>Show number</span></button>
+    <button class="soft-bankcard-key soft-bankcard-flip" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.300L20.500 9M20.500 3.500V9H15M20 12a8 8 0 0 1-14 5.300L3.500 15M3.500 20.500V15H9"/></svg><span>Turn over</span></button>
+    <button class="soft-bankcard-key soft-bankcard-freeze" type="button" aria-pressed="false" aria-label="Freeze"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200L3.800 16.800M9 4.500l3 2.500 3-2.500M9 19.500l3-2.500 3 2.500"/></svg><span>Freeze</span></button>
+  </div>
+</section>
+
+<script>
+document.querySelectorAll('.soft-bankcard').forEach(root => {
+  const $ = name => root.querySelector('.soft-bankcard-' + name);
+  const show = $('show'), flip = $('flip'), freeze = $('freeze'), stage = $('stage'), state = $('state'), number = $('number'), code = $('code');
+  const digits = root.dataset.number, tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  const say = text => { if (state.textContent === text) return; const s = document.createElement('span'); s.textContent = text; state.replaceChildren(s); };
+  let shown = false, back = false, frozen = false;
+
+  // Each place holds a dot and its digit, one above the other. The last four can always be read.
+  const place = (d, k, open) => open ? `<i class="soft-bankcard-roll">${d}</i>` : `<i class="soft-bankcard-roll"><u style="--k:${k}">•<br>${d}</u></i>`;
+  number.innerHTML = [0, 4, 8, 12].map(from => `<span>${[...digits.slice(from, from + 4)].map((d, i) => place(d, from + i, from === 12)).join('')}</span>`).join('');
+  code.innerHTML = [...root.dataset.code].map((d, i) => place(d, i * 3, false)).join('');
+
+  // Frost: ferns that grow out of two corners.
+  const fern = (x, y, angle, long, d) => {
+    const at = (t, side = 0, r = 0) => { const a = angle + side; return [x + Math.cos(angle) * t + Math.cos(a) * r, y + Math.sin(angle) * t + Math.sin(a) * r].map(n => n.toFixed(1)).join(' '); };
+    let path = `<path pathLength="1" style="--d:${d}" d="M${at(0)}L${at(long)}"/>`;
+    for (let t = long * .24, k = 1; t < long * .92; t += 11, k++) [1, -1].forEach(s => path += `<path pathLength="1" style="--d:${d + k * .6}" d="M${at(t)}L${at(t, s * .95, (long - t) * .42)}"/>`);
+    return path;
+  };
+  const ice = `<svg viewBox="0 0 124 124">${fern(-4, -4, .8, 104, 0)}${fern(-3, 62, .12, 46, 1.5)}${fern(66, -3, 1.45, 42, 1.5)}</svg>`;
+  root.querySelectorAll('.soft-bankcard-side').forEach(side => { const frost = document.createElement('div'); frost.className = 'soft-bankcard-frost'; frost.innerHTML = ice + ice; side.querySelector('.soft-bankcard-skin').append(frost); });
+
+  function set() {
+    root.classList.toggle('is-shown', shown); root.classList.toggle('is-back', back); root.classList.toggle('is-frozen', frozen);
+    show.setAttribute('aria-pressed', shown); flip.setAttribute('aria-pressed', back); freeze.setAttribute('aria-pressed', frozen);
+    show.lastElementChild.textContent = shown ? 'Hide number' : 'Show number'; freeze.lastElementChild.textContent = frozen ? 'Thaw' : 'Freeze';
+    number.setAttribute('aria-label', shown ? 'Number ' + digits.replace(/(.{4})(?=.)/g, '$1 ') : 'Number ending in ' + digits.slice(-4)); code.setAttribute('aria-label', shown ? 'Security code ' + root.dataset.code : 'Security code, hidden');
+    $('front').setAttribute('aria-hidden', back); $('rear').setAttribute('aria-hidden', !back);
+    say(frozen ? 'Frozen, nothing gets through' : 'Ready to pay');
+  }
+  show.addEventListener('click', () => { shown = !shown; set(); tell('show', { on: shown }); });
+  flip.addEventListener('click', () => { back = !back; set(); tell('turn', { back }); });
+  freeze.addEventListener('click', () => { frozen = !frozen; if (frozen) tilt(0, 0); set(); tell('freeze', { on: frozen }); });
+
+  const tilt = (x, y) => { root.style.setProperty('--rx', x.toFixed(2)); root.style.setProperty('--ry', y.toFixed(2)); };
+  stage.addEventListener('pointermove', event => {
+    if (frozen) return; const box = stage.getBoundingClientRect();
+    tilt(((event.clientX - box.left) / box.width - .5) * 15, (.5 - (event.clientY - box.top) / box.height) * 13);
+  });
+  stage.addEventListener('pointerleave', () => tilt(0, 0));
+  set();
+});
+</script>

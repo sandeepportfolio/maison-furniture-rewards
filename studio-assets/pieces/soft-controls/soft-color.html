@@ -1,0 +1,274 @@
+<!--
+{
+  "name": "Soft color picker",
+  "about": "Pick a color on a ring of hues and a field for strength and light, type its hex, or press one of eight saved ones. Everything but the color stays neutral.",
+  "motion": "The knob sweeps round the ring the short way, the small one glides over the field and the code counts along. The chosen color is the only light. Kept colors push the row on.",
+  "notes": [
+    "It sends `change` with { hex, name } while you drag and when you are done. It starts with the accent color, --c1.",
+    "The saved colors are the --bead values in the markup. `keep` is sent with { hex, saved } when one is added, and the last one goes.",
+    "Arrow keys move both knobs, with Shift in larger steps."
+  ],
+  "tags": ["color picker", "color", "hue", "hex", "palette", "swatches", "slider", "neumorphic"],
+  "size": "t",
+  "frame": [340, 522],
+  "phone": [358, 522],
+  "ground": "#f3f2ee",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": ".soft-color-bead:nth-child(5)", "then": 1300 },
+      { "drag": ".soft-color-knob", "by": [10, -110], "then": 1000 },
+      { "drag": ".soft-color-thumb", "by": [-34, 12], "then": 1000 },
+      { "press": ".soft-color-copy", "then": 1700 },
+      { "press": ".soft-color-bead:nth-child(2)", "then": 1300 },
+      { "type": ".soft-color-input", "text": "2fae8f", "then": 1400 },
+      { "press": ".soft-color-bead:nth-child(1)", "then": 1400 }
+    ]
+  }
+}
+-->
+<style>
+.soft-color {
+  --c1: #f96149;
+  --surface: #f3f2ee;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-color :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-color :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-color :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-color-card { --light: var(--pick, var(--c1)); position: relative; height: 522px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+
+/* The ring: a groove with a thin line of all hues in it */
+.soft-color-ring { position: absolute; left: 38px; top: 30px; width: 264px; height: 264px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 3px 3px 7px var(--dark), -3px -3px 9px var(--lite), 5px 6px 12px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); cursor: grab; touch-action: none; }
+.soft-color-ring.is-held { cursor: grabbing; }
+.soft-color-hues { position: absolute; inset: 12px; border-radius: 50%; background: conic-gradient(#f8544c, #f0c62f 60deg, #55c94b 120deg, #30c5c9 180deg, #5270f2 240deg, #dc58dd 300deg, #f8544c 360deg); mask: radial-gradient(closest-side, transparent calc(100% - 7px), #000 calc(100% - 6px)); }
+.soft-color-inner { position: absolute; inset: 31px; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 6px 1px var(--lite), 8px 9px 13px 1px var(--dark), 2px 3px 6px var(--deep); cursor: default; }
+.soft-color-inner::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--light) 60%, transparent) 42%, color-mix(in srgb, var(--light) 14%, transparent) 60%, transparent 70%); }
+.soft-color-knob, .soft-color-thumb { position: absolute; border-radius: 50%; background: var(--dome); cursor: grab; }
+.soft-color-knob { left: 114px; top: 114px; width: 36px; height: 36px; box-shadow: -2px -2px 4px var(--lite), 4px 5px 9px 1px var(--dark), 1px 2px 4px var(--deep); translate: var(--x, 0) var(--y, 0); }
+.soft-color-knob::before, .soft-color-thumb::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--hue, var(--c1)); box-shadow: 0 0 8px color-mix(in srgb, var(--hue, var(--c1)) 70%, transparent); transition: scale calc(.3s / var(--speed)) var(--pop); }
+.soft-color-knob::after, .soft-color-thumb::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+.soft-color .is-held > .soft-color-knob::before, .soft-color .is-held > .soft-color-thumb::before { scale: 1.3; }
+
+/* The field: strength to the right, light upwards */
+.soft-color-field { position: absolute; left: 37px; top: 37px; width: 128px; height: 128px; border-radius: 28px; background: linear-gradient(to top, #000 8%, transparent 92%), linear-gradient(to right, #fff 8%, var(--hue, var(--c1)) 92%); box-shadow: -1px -1px 2px var(--dark), 1px 1px 2px var(--lite); cursor: crosshair; touch-action: none; }
+.soft-color-field::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 3px 3px 6px color-mix(in srgb, color-mix(in oklab, var(--light), #000 60%) 55%, transparent), inset -1px -1px 2px color-mix(in srgb, #fff 45%, transparent); }
+.soft-color-thumb { left: -15px; top: -15px; width: 30px; height: 30px; box-shadow: -1px -1px 2px color-mix(in srgb, var(--lite) 70%, transparent), 3px 3px 6px color-mix(in srgb, color-mix(in oklab, var(--light), #000 55%) 60%, transparent); translate: var(--u, 0) var(--v, 0); }
+.soft-color-thumb::before { inset: 7px; background: var(--light); box-shadow: inset 0 0 0 .5px color-mix(in srgb, #000 14%, transparent); }
+
+/* The code */
+.soft-color-hex { position: absolute; left: 26px; right: 26px; top: 322px; height: 52px; border-radius: 26px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-color-hex::after { content: ""; position: absolute; inset: -1.3px; border: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); border-radius: 27.3px; opacity: 0; pointer-events: none; transition: opacity calc(.25s / var(--speed)); }
+.soft-color-hex:has(input:focus)::after, .soft-color-hex.is-wrong::after { opacity: 1; }
+.soft-color-hex.is-wrong { animation: soft-color-shake calc(.45s / var(--speed)) ease-in-out; }
+.soft-color-hex.is-wrong::after { border-color: #e4574e; }
+.soft-color-lamp { position: absolute; left: 15px; top: 14px; width: 24px; height: 24px; border-radius: 50%; background: var(--light); box-shadow: 0 0 12px color-mix(in srgb, var(--light) 65%, transparent), inset 1px 1.5px 2px color-mix(in srgb, #fff 45%, transparent); }
+.soft-color-input { position: absolute; left: 40px; top: 0; width: 96px; height: 52px; box-sizing: border-box; margin: 0; border: 0; padding: 0 0 0 12px; background: none; color: var(--ink); font: 600 16px/52px "Inter", system-ui, sans-serif; font-feature-settings: "cv11", "tnum"; letter-spacing: -.01em; text-transform: uppercase; }
+.soft-color .soft-color-input:focus-visible { outline: none; }
+.soft-color-name { position: absolute; right: 60px; top: 17.5px; width: 100px; height: 17px; margin: 0; color: var(--quiet); text-align: right; white-space: nowrap; }
+.soft-color-name span { position: absolute; right: 0; top: 0; transition: opacity calc(.25s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }
+.soft-color-name span + span { color: var(--ink); font-weight: 600; opacity: 0; translate: 0 8px; }
+.soft-color .is-copied .soft-color-name span { opacity: 0; translate: 0 -8px; }
+.soft-color .is-copied .soft-color-name span + span { opacity: 1; translate: 0 0; }
+.soft-color-round { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 2px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); color: var(--mark); transition: box-shadow calc(.16s / var(--speed)), color calc(.3s / var(--speed)); }
+.soft-color-round::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-color-round > * { position: relative; transition: scale calc(.2s / var(--speed)); }
+.soft-color-round > svg { width: 18px; height: 18px; }
+.soft-color-round:active, .soft-color-round.is-down, .soft-color-round[aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-color-round:active::before, .soft-color-round.is-down::before, .soft-color-round[aria-pressed="true"]::before { opacity: 1; }
+.soft-color-round:active > *, .soft-color-round.is-down > * { scale: .92; }
+.soft-color-round[aria-pressed="true"] { color: var(--c1); }
+.soft-color-hex .soft-color-round { position: absolute; right: 5px; top: 5px; box-shadow: -2px -2px 4px var(--lite), 3px 4px 8px var(--dark), 1px 1px 3px var(--deep); }
+.soft-color-copy svg { grid-area: 1 / 1; width: 17px; height: 17px; stroke-width: 2.2; transition: opacity calc(.2s / var(--speed)), scale calc(.35s / var(--speed)) var(--pop); }
+.soft-color-copy svg + svg { stroke-width: 2.8; opacity: 0; scale: .5; }
+.soft-color-copy svg + svg path { stroke-dasharray: 100 100; stroke-dashoffset: 100; }
+.soft-color .is-copied .soft-color-copy svg { opacity: 0; scale: .5; }
+.soft-color .is-copied .soft-color-copy svg + svg { color: var(--c1); opacity: 1; scale: 1; }
+.soft-color .is-copied .soft-color-copy svg + svg path { stroke-dashoffset: 0; transition: stroke-dashoffset calc(.35s / var(--speed)) calc(.08s / var(--speed)) ease-out; }
+
+/* Eight saved ones, and a button that keeps this one */
+.soft-color-keep { position: absolute; left: 28px; top: 406px; width: 72px; text-align: center; color: var(--quiet); font-size: 10.7px; }
+.soft-color-keep .soft-color-round { width: 50px; height: 50px; margin: 0 auto 8px; color: var(--ink); }
+.soft-color-keep .soft-color-round svg { width: 20px; height: 20px; transition: rotate calc(.5s / var(--speed)) var(--pop); }
+.soft-color-keep .soft-color-round:active svg { rotate: 90deg; }
+.soft-color-beads { position: absolute; right: 20px; top: 393px; display: grid; grid-template-columns: repeat(4, 50px); grid-auto-rows: 50px; }
+.soft-color-bead { position: relative; display: grid; place-items: center; border-radius: 50%; }
+.soft-color-bead::before { content: ""; position: absolute; inset: 3px; border-radius: 50%; box-shadow: var(--well); opacity: 0; scale: .8; transition: opacity calc(.3s / var(--speed)), scale calc(.4s / var(--speed)) var(--out); }
+.soft-color-bead i { position: relative; width: 31px; height: 31px; border-radius: 50%; background: linear-gradient(145deg, color-mix(in oklab, var(--bead), #fff 26%) 8%, transparent 55%, color-mix(in oklab, var(--bead), #000 12%) 100%), var(--bead); box-shadow: -3px -3px 5px var(--lite), 3px 4px 8px var(--dark), 1px 1px 3px var(--deep); transition: scale calc(.35s / var(--speed)) var(--pop), box-shadow calc(.3s / var(--speed)), background-color calc(.45s / var(--speed)); }
+.soft-color-bead:active i { scale: .88; }
+.soft-color-bead[aria-checked="true"]::before { opacity: 1; scale: 1; }
+.soft-color-bead[aria-checked="true"] i { scale: .84; box-shadow: 0 0 9px color-mix(in srgb, var(--bead) 70%, transparent), 0 0 0 transparent, 0 0 0 transparent; }
+.soft-color-bead.is-new i { animation: soft-color-drop calc(.5s / var(--speed)) var(--pop); }
+.soft-color-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@keyframes soft-color-shake { 15% { translate: -6px 0; } 35% { translate: 5px 0; } 55% { translate: -3px 0; } 75% { translate: 2px 0; } }
+@keyframes soft-color-drop { from { scale: .2; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .soft-color *, .soft-color *::before, .soft-color *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-color">
+  <section class="soft-color-card" aria-label="Color">
+    <div class="soft-color-ring">
+      <span class="soft-color-hues"></span>
+      <div class="soft-color-inner"><div class="soft-color-field"><span class="soft-color-thumb" role="slider" tabindex="0" aria-label="Strength and light" aria-valuemin="0" aria-valuemax="100"></span></div></div>
+      <span class="soft-color-knob" role="slider" tabindex="0" aria-label="Hue" aria-valuemin="0" aria-valuemax="360"></span>
+    </div>
+    <div class="soft-color-hex">
+      <span class="soft-color-lamp"></span>
+      <input class="soft-color-input" type="text" value="#f96149" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Hex code">
+      <p class="soft-color-name" aria-hidden="true"><span>Coral</span><span>Copied</span></p>
+      <button class="soft-color-round soft-color-copy" type="button" aria-label="Copy the code"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="3"/><path d="M5.5 15A2.5 2.5 0 0 1 3 12.5v-7A2.5 2.5 0 0 1 5.5 3h7A2.5 2.5 0 0 1 15 5.5"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M5 12.8l4.6 4.6L19.5 7"/></svg></button>
+    </div>
+    <div class="soft-color-keep"><button class="soft-color-round" type="button" aria-label="Keep this color"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>Keep it</div>
+    <div class="soft-color-beads" role="radiogroup" aria-label="Saved colors">
+      <button class="soft-color-bead" type="button" role="radio" style="--bead:var(--c1)"><i></i></button>
+      <button class="soft-color-bead" type="button" role="radio" style="--bead:#f2b134"><i></i></button>
+      <button class="soft-color-bead" type="button" role="radio" style="--bead:#86b84a"><i></i></button>
+      <button class="soft-color-bead" type="button" role="radio" style="--bead:#2f9f86"><i></i></button>
+      <button class="soft-color-bead" type="button" role="radio" style="--bead:#3c8fe6"><i></i></button>
+      <button class="soft-color-bead" type="button" role="radio" style="--bead:#7c6bff"><i></i></button>
+      <button class="soft-color-bead" type="button" role="radio" style="--bead:#e273ab"><i></i></button>
+      <button class="soft-color-bead" type="button" role="radio" style="--bead:#50545f"><i></i></button>
+    </div>
+  </section>
+  <output class="soft-color-heard"></output>
+</div>
+
+<script>
+document.querySelectorAll('.soft-color').forEach(root => {
+  const $ = name => root.querySelector('.soft-color-' + name), card = $('card'), ring = $('ring'), field = $('field'), knob = $('knob'), thumb = $('thumb'), hexBox = $('hex'), input = $('input');
+  const beads = [...root.querySelectorAll('.soft-color-bead')], calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  const clamp = n => Math.max(0, Math.min(1, n));
+
+  // Hue 0 to 360, strength and light 0 to 1.
+  const toHex = ({ h, s, v }) => '#' + [5, 3, 1].map(n => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, '0'); }).join('');
+  const toColor = hex => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), v = Math.max(r, g, b), c = v - Math.min(r, g, b);
+    const h = !c ? now.h : 60 * (v === r ? ((g - b) / c + 6) % 6 : v === g ? (b - r) / c + 2 : (r - g) / c + 4);
+    return { h, s: v ? c / v : 0, v };
+  };
+  const read = text => { text = text.trim().replace(/^#/, '').toLowerCase(); if (/^[0-9a-f]{3}$/.test(text)) text = text.replace(/./g, '$&$&'); return /^[0-9a-f]{6}$/.test(text) ? '#' + text : ''; };
+  const called = ({ h, s, v }) => {
+    if (v < .13) return 'Black'; if (s < .1) return v > .92 ? 'White' : v > .6 ? 'Light gray' : 'Gray';
+    const hue = ['red', 'orange', 'yellow', 'lime', 'green', 'mint', 'teal', 'blue', 'blue', 'violet', 'magenta', 'pink'][Math.round(h / 30) % 12];
+    const word = v < .45 ? 'Deep ' : s < .35 ? 'Pale ' : s < .72 ? 'Soft ' : v > .9 ? 'Bright ' : 'Clear ';
+    return word + hue;
+  };
+
+  let now = { h: 0, s: 0, v: 0 }, hex = '', run = 0, copied = 0;
+
+  function paint(typed) {
+    const a = now.h * Math.PI / 180, x = Math.sin(a) * 116.5, y = -Math.cos(a) * 116.5;
+    knob.style.setProperty('--x', x.toFixed(2) + 'px'); knob.style.setProperty('--y', y.toFixed(2) + 'px');
+    thumb.style.setProperty('--u', (10 + now.s * 108).toFixed(2) + 'px'); thumb.style.setProperty('--v', (118 - now.v * 108).toFixed(2) + 'px');
+    card.style.setProperty('--pick', hex); card.style.setProperty('--hue', toHex({ h: now.h, s: 1, v: 1 }));
+    if (!typed) input.value = hex;
+    const name = called(now), label = $('name').firstElementChild; if (label.textContent !== name) label.textContent = name;
+  }
+  function settle(send = true) {
+    beads.forEach((b, i) => { const on = b.hex === hex && beads.findIndex(o => o.hex === hex) === i; b.setAttribute('aria-checked', on); b.setAttribute('aria-label', called(toColor(b.hex)) + ', ' + b.hex); });
+    knob.setAttribute('aria-valuenow', Math.round(now.h)); knob.setAttribute('aria-valuetext', `${Math.round(now.h)} degrees, ${called(now)}`);
+    thumb.setAttribute('aria-valuenow', Math.round(now.s * 100)); thumb.setAttribute('aria-valuetext', `Strength ${Math.round(now.s * 100)}, light ${Math.round(now.v * 100)}`);
+    if (send) tell('change', { hex, name: called(now) });
+  }
+  /** Straight there, for a hand on a knob. */
+  function set(part) { cancelAnimationFrame(run); run = 0; now = { ...now, ...part }; now.h = (now.h % 360 + 360) % 360; hex = toHex(now); paint(); settle(); }
+  /** With a sweep, for a bead or a typed code. The end is exactly the color that was asked for. */
+  function go(to, typed) {
+    const from = { ...now }, end = toColor(to), turn = ((end.h - from.h) % 360 + 540) % 360 - 180, start = performance.now(), ms = calm.matches ? 0 : 620 / speed();
+    cancelAnimationFrame(run);
+    const step = time => {
+      if (!root.isConnected) return;
+      const t = ms ? clamp((time - start) / ms) : 1, e = 1 - (1 - t) ** 4;
+      now = { h: (from.h + turn * e + 360) % 360, s: from.s + (end.s - from.s) * e, v: from.v + (end.v - from.v) * e }; hex = t < 1 ? toHex(now) : to; paint(typed);
+      if (t < 1) run = requestAnimationFrame(step); else { run = 0; now = end; settle(); }
+    };
+    ms ? run = requestAnimationFrame(step) : step(start);
+  }
+
+  /** Both grounds take the hand anywhere, not only on the knob. */
+  const drag = (ground, start, move) => {
+    let held = false; const scale = () => ground.getBoundingClientRect().width / ground.offsetWidth || 1;
+    const at = event => { const box = ground.getBoundingClientRect(), k = scale(); return [(event.clientX - box.left) / k, (event.clientY - box.top) / k]; };
+    ground.addEventListener('pointerdown', event => {
+      if (event.button || !start(...at(event), event)) return; held = true; ground.classList.add('is-held');
+      try { ground.setPointerCapture(event.pointerId); } catch {} move(...at(event));
+    });
+    ground.addEventListener('pointermove', event => { if (held) move(...at(event)); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => ground.addEventListener(type, event => { if (held && type === 'pointerup') move(...at(event)); held = false; ground.classList.remove('is-held'); }));
+  };
+  drag(ring, (x, y, event) => !$('inner').contains(event.target) && Math.hypot(x - 132, y - 132) > 92, (x, y) => set({ h: Math.atan2(x - 132, 132 - y) * 180 / Math.PI }));
+  drag(field, () => true, (x, y) => set({ s: clamp((x - 10) / 108), v: clamp((118 - y) / 108) }));
+  knob.addEventListener('keydown', event => {
+    const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 30, PageDown: -30 }[event.key];
+    if (by) { event.preventDefault(); set({ h: now.h + by * (event.shiftKey ? 10 : 1) }); }
+  });
+  thumb.addEventListener('keydown', event => {
+    const by = { ArrowRight: ['s', 1], ArrowLeft: ['s', -1], ArrowUp: ['v', 1], ArrowDown: ['v', -1] }[event.key];
+    if (by) { event.preventDefault(); set({ [by[0]]: clamp(now[by[0]] + by[1] * (event.shiftKey ? .1 : .01)) }); }
+  });
+
+  input.addEventListener('click', () => { if (input.selectionStart === input.selectionEnd) input.select(); });
+  input.addEventListener('input', () => { hexBox.classList.remove('is-wrong'); if (input.value.replace('#', '').length === 6 && read(input.value)) go(read(input.value), true); });
+  const check = () => {
+    const good = read(input.value); if (good) { if (good !== hex) go(good); else input.value = hex; return; }
+    hexBox.classList.remove('is-wrong'); void hexBox.offsetWidth; hexBox.classList.add('is-wrong'); $('heard').textContent = 'That is not a hex code';
+    setTimeout(() => { hexBox.classList.remove('is-wrong'); $('heard').textContent = ''; input.value = hex; }, 700 / speed());
+  };
+  input.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); check(); } });
+  input.addEventListener('change', event => { event.stopPropagation(); check(); });
+
+  beads.forEach((bead, i) => {
+    bead.addEventListener('click', () => go(bead.hex));
+    bead.addEventListener('keydown', event => { const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 4, ArrowUp: -4 }[event.key]; if (by) { event.preventDefault(); beads[(i + by + 8) % 8].focus(); } });
+  });
+  const color = (bead, value) => { bead.hex = value; bead.style.setProperty('--bead', value); };
+  $('keep').querySelector('button').addEventListener('click', () => {
+    if (run || beads[0].hex === hex) return;
+    const list = [hex, ...beads.map(b => b.hex).filter(h => h !== hex)].slice(0, 8); list.forEach((h, i) => color(beads[i], h));
+    beads[0].classList.remove('is-new'); void beads[0].offsetWidth; beads[0].classList.add('is-new'); settle(false); tell('keep', { hex, saved: list });
+  });
+  $('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(hex); } catch { input.select(); try { root.ownerDocument.execCommand('copy'); } catch {} input.blur(); }
+    hexBox.classList.add('is-copied'); $('heard').textContent = 'Copied'; clearTimeout(copied);
+    copied = setTimeout(() => { hexBox.classList.remove('is-copied'); $('heard').textContent = ''; }, 1300 / speed());
+  });
+
+  const first = read(getComputedStyle(root).getPropertyValue('--c1')) || '#f96149';
+  beads.forEach((b, i) => { b.hex = i ? read(b.style.getPropertyValue('--bead')) : first; });
+  hex = first; now = toColor(first); paint(); settle(false);
+  // Give the piece another `--c1` later and it goes there.
+  let accent = first;
+  new MutationObserver(() => { const next = read(getComputedStyle(root).getPropertyValue('--c1')); if (next && next !== accent) { accent = next; color(beads[0], next); go(next); } }).observe(root, { attributes: true, attributeFilter: ['style'] });
+});
+</script>

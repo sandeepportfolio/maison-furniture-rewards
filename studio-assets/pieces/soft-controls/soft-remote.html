@@ -1,0 +1,274 @@
+<!--
+{
+  "name": "Soft remote",
+  "about": "A remote control with a small screen that shows what each key does: volume, channel and name, browsing, pause, subtitles and mute. Hold a rocker and it keeps going.",
+  "motion": "The round pad and the rockers tip to the side you press. Channel numbers roll, the volume fills its groove, and switched off the picture shrinks to a line and a dot.",
+  "notes": [
+    "It sends `change` with { on, channel, volume, muted, paused, subtitles } after every key, and `skip` with { seconds }. Send those on to your player or your television.",
+    "The channels are in `names` at the top of the script. Set data-channel and data-volume (0 to 12) on the first element for the start.",
+    "Up and down only look for a channel. OK goes there, or pauses when nothing is being looked for."
+  ],
+  "tags": ["remote", "media", "volume", "channel", "controller", "smart home", "neumorphic", "dark mode"],
+  "size": "t",
+  "frame": [280, 564],
+  "phone": [358, 564],
+  "ground": "#151518",
+  "controls": [
+    { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
+    { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
+    { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
+  ],
+  "demo": {
+    "play": [
+      { "press": "[data-key='volume-up']", "then": 1000 },
+      { "press": "[data-key='channel-up']", "then": 1200 },
+      { "press": "[data-key='down']", "then": 1100 },
+      { "press": "[data-key='ok']", "then": 1300 },
+      { "press": "[data-key='mute']", "then": 1100 },
+      { "press": "[data-key='mute']", "then": 900 },
+      { "press": "[data-key='volume-down']", "then": 1100 },
+      { "press": "[data-key='power']", "then": 1500 },
+      { "press": "[data-key='power']", "then": 1500 }
+    ]
+  }
+}
+-->
+<style>
+.soft-remote {
+  --c1: #f96149;
+  --surface: #151518;
+  --depth: 1;
+  --speed: 1;
+  --base: var(--surface);
+  --day: clamp(0, (l - .6) * 99, 1);
+  --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
+  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
+  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
+  --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
+  --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
+  --top: oklab(from var(--base) calc(l + .018) a b);
+  --low: oklab(from var(--base) calc(l - .008 - .036 * l) calc(a + .001 * var(--day)) calc(b + .001 * var(--day)));
+  --dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%);
+  --well: inset -2px -2px 3px .5px var(--lite), inset 2px 2px 5px var(--dark);
+  --out: cubic-bezier(.22, 1, .36, 1);
+  --pop: cubic-bezier(.3, 1.5, .5, 1);
+
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 280px;
+  color: var(--ink);
+  font: 500 11.5px/17px "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11";
+}
+.soft-remote :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-remote :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-remote :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soft-remote-body { position: relative; height: 564px; border-radius: 62px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+
+/* The screen */
+.soft-remote-screen { position: absolute; left: 24px; top: 26px; width: 158px; height: 102px; border-radius: 30px; background: oklab(from var(--base) calc(l - .012 * var(--depth)) a b); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 7px .5px var(--dark); }
+.soft-remote-show { position: absolute; inset: 0; transition: opacity calc(.3s / var(--speed)) calc(.2s / var(--speed)), scale calc(.45s / var(--speed)) calc(.15s / var(--speed)) var(--out); }
+.soft-remote .is-off .soft-remote-show { opacity: 0; scale: 1 .04; transition: opacity calc(.1s / var(--speed)) calc(.18s / var(--speed)), scale calc(.26s / var(--speed)) ease-in; }
+.soft-remote-beam { position: absolute; left: 20px; right: 20px; top: 50px; height: 2px; border-radius: 1px; background: var(--c1); box-shadow: 0 0 8px var(--c1); opacity: 0; }
+.soft-remote.is-live .is-off .soft-remote-beam { animation: soft-remote-beam calc(.62s / var(--speed)) calc(.2s / var(--speed)) ease-in; }
+.soft-remote-number { position: absolute; left: 19px; top: 13px; width: 60px; height: 32px; font-weight: 600; font-size: 30px; line-height: 32px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.soft-remote-name { position: absolute; left: 20px; right: 12px; top: 46px; height: 17px; font-weight: 600; font-size: 12.5px; letter-spacing: -.005em; white-space: nowrap; }
+.soft-remote-note { position: absolute; right: 19px; top: 17px; width: 80px; height: 15px; color: var(--c1); font-weight: 600; font-size: 10.5px; line-height: 15px; text-align: right; }
+.soft-remote-number span, .soft-remote-name span, .soft-remote-note span { position: absolute; inset: 0; animation: soft-remote-in calc(.42s / var(--speed)) var(--out) backwards; }
+.soft-remote-show span.is-gone { opacity: 0; translate: 0 calc(var(--way, 1) * -10px); transition: opacity calc(.16s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
+.soft-remote .is-looking .soft-remote-number, .soft-remote .is-looking .soft-remote-name { color: var(--quiet); }
+.soft-remote-number, .soft-remote-name { transition: color calc(.25s / var(--speed)); }
+.soft-remote-speaker { position: absolute; left: 19px; bottom: 15px; width: 14px; height: 14px; stroke-width: 2.4; color: var(--quiet); }
+.soft-remote-speaker path { transition: opacity calc(.25s / var(--speed)), stroke-dashoffset calc(.3s / var(--speed)) ease-out; }
+.soft-remote-cross { stroke-dasharray: 100 100; stroke-dashoffset: 100; opacity: 0; }
+.soft-remote .is-muted .soft-remote-cross { stroke-dashoffset: 0; opacity: 1; }
+.soft-remote .is-muted .soft-remote-sound { opacity: 0; }
+.soft-remote-level { position: absolute; left: 41px; right: 20px; bottom: 19px; height: 6px; border-radius: 3px; box-shadow: inset -1px -1px 1.5px var(--lite), inset 1px 1px 2px var(--dark); }
+.soft-remote-level i { position: absolute; left: 0; top: 0; width: calc(var(--level) * 100%); height: 100%; border-radius: 3px; background: var(--c1); box-shadow: 0 0 6px color-mix(in srgb, var(--c1) 60%, transparent); transition: width calc(.35s / var(--speed)) var(--out), background-color calc(.3s / var(--speed)), box-shadow calc(.3s / var(--speed)); }
+.soft-remote .is-muted .soft-remote-level i { background: var(--mark); box-shadow: 0 0 0 transparent; }
+
+/* Power and its light */
+.soft-remote-round { position: relative; flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 2px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); color: var(--mark); transition: box-shadow calc(.16s / var(--speed)), color calc(.3s / var(--speed)); }
+.soft-remote-round::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
+.soft-remote-round > * { position: relative; transition: scale calc(.2s / var(--speed)); }
+.soft-remote-round > svg { width: 18px; height: 18px; }
+.soft-remote-round:active, .soft-remote-round.is-down, .soft-remote-round[aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-remote-round:active::before, .soft-remote-round.is-down::before, .soft-remote-round[aria-pressed="true"]::before { opacity: 1; }
+.soft-remote-round:active > *, .soft-remote-round.is-down > * { scale: .92; }
+.soft-remote-round[aria-pressed="true"] { color: var(--c1); }
+.soft-remote-round { position: absolute; }
+.soft-remote-round > svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.soft-remote [data-key="power"] { left: 200px; top: 30px; }
+.soft-remote [data-key="power"][aria-checked="true"] { color: var(--c1); }
+.soft-remote-lamp { position: absolute; left: 220px; top: 106px; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset -1px -1px 1.5px var(--lite), inset 1px 1px 2px var(--dark); }
+.soft-remote-lamp::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--c1); box-shadow: 0 0 8px 1px color-mix(in srgb, var(--c1) 85%, transparent); transition: opacity calc(.3s / var(--speed)), scale calc(.3s / var(--speed)); }
+.soft-remote .is-off .soft-remote-lamp::after { opacity: 0; scale: .4; }
+.soft-remote .is-hit .soft-remote-lamp::after { scale: 1.35; }
+
+/* The round pad tips where you press */
+.soft-remote-dial { position: relative; width: 176px; height: 176px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 3px 3px 7px var(--dark), -3px -3px 9px var(--lite), 5px 6px 12px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
+.soft-remote-disc { position: absolute; inset: 12.9px; display: grid; place-items: center; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 6px 1px var(--lite), 8px 9px 13px 1px var(--dark), 2px 3px 6px var(--deep); color: var(--mark); transition: color calc(.35s / var(--speed)); }
+.soft-remote-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
+.soft-remote .is-on .soft-remote-disc { color: var(--c1); }
+.soft-remote .is-on .soft-remote-disc::before { opacity: 1; }
+.soft-remote-body .soft-remote-dial { position: absolute; left: 52px; top: 148px; perspective: 460px; }
+.soft-remote-disc { transform: rotateX(var(--tip-x, 0deg)) rotateY(var(--tip-y, 0deg)); transition: transform calc(.4s / var(--speed)) var(--pop); }
+.soft-remote .is-tipped .soft-remote-disc { transition-duration: calc(.09s / var(--speed)); }
+.soft-remote-disc button { position: absolute; display: grid; place-items: center; width: 60px; height: 43px; border-radius: 20px; color: var(--mark); transition: color calc(.3s / var(--speed)); }
+.soft-remote-disc button svg { width: 18px; height: 18px; stroke-width: 2.5; }
+.soft-remote-disc button.is-down, .soft-remote-disc button:active { color: var(--c1); transition-duration: 0s; }
+.soft-remote-disc .soft-remote-top { left: 50%; top: 2px; margin-left: -30px; }
+.soft-remote-disc .soft-remote-bottom { left: 50%; bottom: 2px; margin-left: -30px; }
+.soft-remote-disc .soft-remote-left { left: 2px; top: 50%; width: 43px; height: 60px; margin-top: -30px; }
+.soft-remote-disc .soft-remote-right { right: 2px; top: 50%; width: 43px; height: 60px; margin-top: -30px; }
+.soft-remote-disc .soft-remote-ok { left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px; border-radius: 50%; box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 5px var(--dark); }
+.soft-remote-ok::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 3px var(--lite), 3px 4px 7px var(--dark), 1px 1px 2px var(--deep); transition: box-shadow calc(.18s / var(--speed)); }
+.soft-remote-ok:active::before, .soft-remote-ok.is-down::before { background: var(--base); box-shadow: inset -2px -2px 3px var(--lite), inset 2px 2px 4px var(--dark), 0 0 0 transparent; }
+.soft-remote-ok b { position: relative; color: var(--ink); font-weight: 600; font-size: 13px; letter-spacing: .01em; transition: color calc(.3s / var(--speed)); }
+.soft-remote-ok.is-down b, .soft-remote-ok:active b { color: var(--c1); }
+
+/* Two rockers */
+.soft-remote-side { position: absolute; top: 346px; width: 62px; height: 120px; perspective: 300px; }
+.soft-remote-side + .soft-remote-side { left: 194px; }
+.soft-remote-volume { left: 24px; }
+.soft-remote-rock { position: absolute; inset: 0; border-radius: 31px; background: var(--dome); box-shadow: -5px -5px 8px 1px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); transition: transform calc(.42s / var(--speed)) var(--pop); }
+.soft-remote-rock::before, .soft-remote-rock::after { content: ""; position: absolute; inset: 0; border-radius: 31px; opacity: 0; transition: opacity calc(.25s / var(--speed)); }
+.soft-remote-rock::before { background: linear-gradient(to bottom, var(--dark), transparent 62%); }
+.soft-remote-rock::after { background: linear-gradient(to top, var(--dark), transparent 62%); }
+.soft-remote-rock.is-up { transform: rotateX(15deg) scale(.985); transition-duration: calc(.09s / var(--speed)); }
+.soft-remote-rock.is-low { transform: rotateX(-15deg) scale(.985); transition-duration: calc(.09s / var(--speed)); }
+.soft-remote-rock.is-up::before, .soft-remote-rock.is-low::after { opacity: .85; transition-duration: calc(.06s / var(--speed)); }
+.soft-remote-rock button { position: absolute; z-index: 1; left: 0; top: 0; display: grid; place-items: center; width: 62px; height: 60px; border-radius: 31px 31px 14px 14px; color: var(--mark); transition: color calc(.3s / var(--speed)); }
+.soft-remote-rock button + button { top: 60px; border-radius: 14px 14px 31px 31px; }
+.soft-remote-rock button svg { width: 18px; height: 18px; stroke-width: 2.4; translate: 0 -6px; }
+.soft-remote-rock button + button svg { translate: 0 6px; }
+.soft-remote-rock button.is-down { color: var(--c1); transition-duration: 0s; }
+.soft-remote-rock small { position: absolute; z-index: 1; left: 0; right: 0; top: 52px; color: var(--quiet); font-weight: 600; font-size: 10.5px; line-height: 16px; text-align: center; pointer-events: none; }
+
+.soft-remote [data-key="mute"] { left: 115px; top: 381px; }
+.soft-remote-keys .soft-remote-round { top: 487px; }
+.soft-remote [data-key="back"] { left: 30px; }
+.soft-remote [data-key="home"] { left: 115px; }
+.soft-remote [data-key="subtitles"] { left: 200px; }
+.soft-remote-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@keyframes soft-remote-in { from { opacity: 0; translate: 0 calc(var(--way, 1) * 10px); } }
+@keyframes soft-remote-beam { 0% { opacity: 1; } 55% { opacity: 1; scale: .03 1.5; } 80% { opacity: 1; scale: .03 1.5; } 100% { opacity: 0; scale: .02 .5; } }
+@media (prefers-reduced-motion: reduce) { .soft-remote *, .soft-remote *::before, .soft-remote *::after { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="soft-remote" data-channel="7" data-volume="6">
+  <section class="soft-remote-body" aria-label="Remote control">
+    <div class="soft-remote-screen" aria-hidden="true">
+      <div class="soft-remote-show">
+        <div class="soft-remote-number"></div><div class="soft-remote-note"></div><div class="soft-remote-name"></div>
+        <svg class="soft-remote-speaker" viewBox="0 0 24 24"><path d="M11 5L6.5 9H3v6h3.5L11 19z"/><path class="soft-remote-sound" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="soft-remote-cross" pathLength="100" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+        <div class="soft-remote-level"><i></i></div>
+      </div>
+      <i class="soft-remote-beam"></i>
+    </div>
+    <button class="soft-remote-round" type="button" role="switch" aria-checked="true" aria-label="Power" data-key="power"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8.5M6.8 6.5a8 8 0 1 0 10.4 0"/></svg></button>
+    <i class="soft-remote-lamp"></i>
+    <div class="soft-remote-dial" role="group" aria-label="Pad"><div class="soft-remote-disc">
+      <button class="soft-remote-top" type="button" data-key="up" aria-label="Up, look at the next channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button class="soft-remote-left" type="button" data-key="left" aria-label="Left, ten seconds back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="soft-remote-ok" type="button" data-key="ok" aria-label="OK"><b>OK</b></button>
+      <button class="soft-remote-right" type="button" data-key="right" aria-label="Right, ten seconds on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="soft-remote-bottom" type="button" data-key="down" aria-label="Down, look at the channel before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div></div>
+    <div class="soft-remote-side soft-remote-volume"><div class="soft-remote-rock" role="group" aria-label="Volume">
+      <button type="button" data-key="volume-up" aria-label="Louder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></button>
+      <button type="button" data-key="volume-down" aria-label="Quieter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h13"/></svg></button><small>Vol</small>
+    </div></div>
+    <div class="soft-remote-side"><div class="soft-remote-rock" role="group" aria-label="Channel">
+      <button type="button" data-key="channel-up" aria-label="Next channel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button type="button" data-key="channel-down" aria-label="Channel before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><small>Ch</small>
+    </div></div>
+    <button class="soft-remote-round" type="button" aria-pressed="false" aria-label="Mute" data-key="mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6.5 9H3v6h3.5L11 19zM16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    <div class="soft-remote-keys">
+      <button class="soft-remote-round" type="button" aria-label="Last channel" data-key="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5L4 9.5 8.5 14M4.5 9.5H14a5 5 0 0 1 0 10h-3"/></svg></button>
+      <button class="soft-remote-round" type="button" aria-label="Home, channel 1" data-key="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5L12 3.5l8.5 7V19a1.8 1.8 0 0 1-1.8 1.8H5.3A1.8 1.8 0 0 1 3.5 19zM9.5 20.5v-6h5v6"/></svg></button>
+      <button class="soft-remote-round" type="button" aria-pressed="false" aria-label="Subtitles" data-key="subtitles"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="3.5"/><path d="M6.5 11h4M14 11h3.5M6.5 15h7M17 15h.5"/></svg></button>
+    </div>
+  </section>
+  <output class="soft-remote-heard"></output>
+</div>
+
+<script>
+document.querySelectorAll('.soft-remote').forEach(root => {
+  const names = ['Harbor camera', 'Slow kitchen', 'Old films', 'Weather only', 'Night trains', 'Garden hour', 'Under the sea', 'Jazz at ten', 'Small museums'];
+  const LOUDEST = 12;
+
+  const $ = name => root.querySelector('.soft-remote-' + name), body = $('body'), key = name => root.querySelector(`[data-key="${name}"]`);
+  const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+  const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  const wrap = n => (n + names.length) % names.length;
+  let on = true, channel = wrap((+root.dataset.channel || 1) - 1), last = channel, look = -1, volume = +root.dataset.volume || 0, muted = false, paused = false, subtitles = false, noteTimer = 0, heardTimer = 0;
+
+  /** Old words leave, new ones come from the other side. */
+  const swap = (box, text) => {
+    const old = box.querySelector('span:not(.is-gone)'); if (old && old.textContent === text) return;
+    if (old) { old.classList.add('is-gone'); setTimeout(() => old.remove(), 380 / speed()); }
+    if (text) { const fresh = document.createElement('span'); fresh.textContent = text; box.append(fresh); }
+  };
+  const lasting = () => look >= 0 ? 'OK to watch' : paused ? 'Paused' : '';
+  function note(text) { clearTimeout(noteTimer); swap($('note'), text || lasting()); if (text) noteTimer = setTimeout(() => swap($('note'), lasting()), 1100 / speed()); }
+  function say(text) { $('heard').textContent = text; clearTimeout(heardTimer); heardTimer = setTimeout(() => { $('heard').textContent = ''; }, 900); }
+  function show() {
+    const at = look < 0 ? channel : look;
+    swap($('number'), String(at + 1)); swap($('name'), names[at]);
+    body.style.setProperty('--level', volume / LOUDEST);
+    for (const [name, is] of [['off', !on], ['muted', muted], ['looking', look >= 0]]) body.classList.toggle('is-' + name, is);
+    key('power').setAttribute('aria-checked', on); key('mute').setAttribute('aria-pressed', on && muted); key('subtitles').setAttribute('aria-pressed', on && subtitles);
+  }
+  function tune(to, way) { to = wrap(to); body.style.setProperty('--way', way); if (to !== channel) { last = channel; channel = to; paused = false; } look = -1; say(`Channel ${channel + 1}, ${names[channel]}`); note(''); }
+  function browse(way) { body.style.setProperty('--way', way); look = wrap((look < 0 ? channel : look) + way); if (look === channel) look = -1; say(look < 0 ? names[channel] : `${names[look]}. OK to watch.`); note(''); }
+  function turn(by) { volume = Math.max(0, Math.min(LOUDEST, volume + by)); muted = false; note(volume === LOUDEST ? 'Loudest' : volume ? 'Volume ' + volume : 'Silent'); say('Volume ' + volume); }
+  function skip(seconds) { body.style.setProperty('--way', seconds > 0 ? 1 : -1); note((seconds > 0 ? '+' : '−') + '10 s'); tell('skip', { seconds }); }
+
+  const does = {
+    'volume-up': () => turn(1), 'volume-down': () => turn(-1),
+    'channel-up': () => tune(channel + 1, 1), 'channel-down': () => tune(channel - 1, -1),
+    up: () => browse(1), down: () => browse(-1), left: () => skip(-10), right: () => skip(10),
+    ok: () => { if (look >= 0) return tune(look, 1); paused = !paused; note(paused ? '' : 'Playing'); say(paused ? 'Paused' : 'Playing'); },
+    mute: () => { muted = !muted; note(muted ? 'Muted' : 'Sound on'); say(muted ? 'Muted' : 'Sound on'); },
+    back: () => tune(last, -1), home: () => tune(0, -1),
+    subtitles: () => { subtitles = !subtitles; note(subtitles ? 'Subtitles' : 'No subtitles'); say(subtitles ? 'Subtitles on' : 'Subtitles off'); }
+  };
+  function act(name) {
+    root.classList.add('is-live'); body.classList.add('is-hit'); setTimeout(() => body.classList.remove('is-hit'), 160 / speed());
+    if (name === 'power') { on = !on; look = -1; if (on) note(''); say(on ? 'On' : 'Off'); } else if (!on) return; else does[name]();
+    show(); tell('change', { on, channel: channel + 1, volume, muted, paused, subtitles });
+  }
+
+  // What tips, and to which side.
+  const tips = { up: [13, 0], down: [-13, 0], left: [0, -13], right: [0, 13] }, dial = $('dial');
+  function tip(button, down) {
+    const name = button.dataset.key, rock = button.closest('.soft-remote-rock');
+    button.classList.toggle('is-down', down);
+    if (rock) rock.classList.toggle(/up$/.test(name) ? 'is-up' : 'is-low', down);
+    if (tips[name]) { dial.classList.toggle('is-tipped', down); dial.style.setProperty('--tip-x', (down ? tips[name][0] : 0) + 'deg'); dial.style.setProperty('--tip-y', (down ? tips[name][1] : 0) + 'deg'); }
+    if (name === 'ok') dial.classList.toggle('is-on', down);
+  }
+  root.querySelectorAll('[data-key]').forEach(button => {
+    const name = button.dataset.key, runs = /^(volume|channel)/.test(name); let timer = 0, ran = false, since = 0;
+    const up = () => { clearTimeout(timer); if (since) setTimeout(() => tip(button, false), Math.max(0, 130 / speed() - (performance.now() - since))); since = 0; };
+    const again = () => { if (!root.isConnected) return; ran = true; act(name); timer = setTimeout(again, name[0] === 'v' ? 130 : 330); };
+    button.addEventListener('pointerdown', () => { ran = false; since = performance.now(); tip(button, true); if (runs) timer = setTimeout(again, 380); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(type => button.addEventListener(type, up));
+    button.addEventListener('click', () => {
+      if (ran) { ran = false; return; }
+      act(name); if (!button.classList.contains('is-down')) { tip(button, true); setTimeout(() => tip(button, false), 140 / speed()); }
+    });
+    button.addEventListener('contextmenu', event => event.preventDefault());
+  });
+  dial.addEventListener('keydown', event => {
+    const to = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[event.key];
+    if (to) { event.preventDefault(); key(to).click(); }
+  });
+  show();
+});
+</script>
