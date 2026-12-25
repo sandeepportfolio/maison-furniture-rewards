@@ -107,6 +107,12 @@ function groundOf(piece) {
   }
   return piece.ground.toLowerCase();
 }
+/** The page's own color shows behind the Dynamic Island until Safari has looked at the edges, and wherever somebody pulls past an end. So it follows what is at the top, and at the very end it is white like the footer. */
+let atEnd = false;
+function wearEdge() {
+  const lid = $('#barLid'), color = atEnd ? '#ffffff' : lid && lid.classList.contains('on') ? lid.style.getPropertyValue('--bg') : open.el.ground;
+  if (color) document.documentElement.style.setProperty('--edge', color);
+}
 function tone(el, ground) {
   if (el.ground === ground) return; el.ground = ground;
   const { ink, soft, pill } = P.inkOf(ground);
@@ -481,7 +487,7 @@ function syncSays() {
   const piece = open.piece, values = openValues(), ground = groundOf(piece), parts = P.lead(piece, values, ground);
   sayInto(open.say, parts, piece, values, ground);
   if (!bench.open) fitOpen();
-  tone(open.el, ground); if (!bench.open) $('meta[name=theme-color]').content = ground;
+  tone(open.el, ground); wearEdge(); if (!bench.open) $('meta[name=theme-color]').content = ground;
   if (bench.open) syncBench();
   wearDock();
 }
@@ -827,7 +833,8 @@ const catLinks = new Map($$('.cats a').map(a => [a.dataset.shelf, a]));
 const sideLinks = new Map($$('[data-side]').map(a => [a.dataset.side, a]));
 const cats = $('.cats'), bar = $('#bar');
 const barLid = $('#barLid');
-new IntersectionObserver(([e]) => barLid.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.bottom < 1), { rootMargin: '-1px 0px 0px 0px' }).observe($('.open'));
+new IntersectionObserver(([e]) => { barLid.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.bottom < 1); wearEdge(); }, { rootMargin: '-1px 0px 0px 0px' }).observe($('.open'));
+new IntersectionObserver(([e]) => { atEnd = e.isIntersecting; wearEdge(); }).observe($('.foot'));
 /** Where results begin: under the bar on a phone, at the top of the pieces on a desktop. */
 const topOf = () => wide.matches ? $('#wall') : bar;
 let currentShelf;
@@ -836,7 +843,7 @@ function markShelf(id) {
   catLinks.forEach((a, key) => { a.classList.toggle('on', key === id); if (key === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
   sideLinks.forEach((a, key) => { if (key === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
   const a = catLinks.get(id) || $('.cats a'), { ink, soft } = P.inkOf(a.dataset.g.toLowerCase());
-  bar.style.setProperty('--bg', a.dataset.g); barLid.style.setProperty('--bg', a.dataset.g); bar.style.setProperty('--bi', ink); bar.style.setProperty('--bs', soft);
+  bar.style.setProperty('--bg', a.dataset.g); barLid.style.setProperty('--bg', a.dataset.g); bar.style.setProperty('--bi', ink); bar.style.setProperty('--bs', soft); wearEdge();
   cats.scrollTo({ left: id ? a.offsetLeft - cats.offsetLeft - 16 : 0, behavior: calm.matches ? 'auto' : 'smooth' });
 }
 const shelfSeen = new Set();

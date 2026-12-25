@@ -254,7 +254,7 @@ function build({ only, quick } = {}) {
       roomitems: Object.values(rooms).map(r => fill(r === room ? SHELL.room.on : SHELL.room.off, { label: r.name, href: r.path })).join(''),
       sideitems: room.shelves.map(s => fill(SHELL.side, { label: esc(s.title), href: `${room.path}#${s.id}`, icon: SHELL.icons[s.id] || SHELL.icons['@any'], count: s.pieces.length }).replace('<a ', `<a data-side="${s.id}" `)).join(''),
       cats: room.shelves.map(s => `<a href="${room.path}#${s.id}" data-shelf="${s.id}" data-g="${s.ground}">${esc(s.short)}</a>`).join(''),
-      opentone: tone(hero.ground), openlong: String(words.plain(opening).length), opensay: sayHtml(opening, hero, true),
+      opentone: tone(hero.ground), openground: hero.ground, openlong: String(words.plain(opening).length), opensay: sayHtml(opening, hero, true),
       openhost: room.strip ? strip(room) : host(hero, piece ? '' : shadowTemplate(hero, shadowCss)),
       next: others.map(r => `<a class="next" href="${r.path}" style="${tone(r.hero.ground)}"><span class="say">${sayHtml(words.lead(r.hero, {}, r.hero.ground), r.hero, false)}</span><b>${r.count} more in ${esc(r.name)}</b></a>`).join(''),
       alttype: piece ? 'text/markdown' : 'text/plain', althref: ORIGIN + BASE + (piece ? `/${piece.id}.md` : '/llms.txt'),

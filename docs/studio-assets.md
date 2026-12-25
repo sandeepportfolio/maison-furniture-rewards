@@ -63,6 +63,10 @@ copied, what follows the visitor down the wall, and what the editor is built fro
     88% and comes on the spot, and the bar of shelves is an 88% core (`.bar`) with full-width paint inside (`.bar-in`).
   - **A layer as large as the screen does not count,** the color from before stays. So the opening, the wall and the editor lend the
     edge a thin strip each: `.lid`, `.bar-lid`. They must be the topmost thing there.
+- **A page that has just opened.** Until Safari has looked at the edges it shows the page's own color behind the Dynamic Island. So
+  the page wears the color of its opening from the first byte (`--edge` on `<html>`), `wearEdge` in `app.js` keeps it the same as
+  what is at the top, and the white between the parts is painted over it. Anything at the top of a page starts below
+  12 px, or the strip cuts it off.
 - To see it without an iPhone: a `WKWebView` on macOS 26 with `obscuredContentInsets` paints the same strips
   (`WKColorExtensionView`), with the feature `TopContentInsetBackgroundCanChangeAfterScrolling` turned on for the top.
 

@@ -168,6 +168,7 @@ if (want.length) process.exit(failed ? 1 : 0);
   const page = await get('/studio/assets');
   assert.equal(page.status, 200);
   assert.match(page.headers['cache-control'], /must-revalidate/);
+  assert.equal(/<html[^>]*--edge:(#\w{6})/.exec(page.body)?.[1], /id="open" style="--g:(#\w{6})/.exec(page.body)?.[1], 'the page itself has the color of its opening, for the strip behind the Dynamic Island');
   assert.doesNotMatch(page.headers['cache-control'], /no-store/);
   assert.equal((page.body.match(/class="tile"/g) || []).length, library.rooms.glass.count, 'every piece is in the first HTML');
   assert.doesNotMatch(page.body, /\{\{\w+\}\}/, 'no unfilled slots');
