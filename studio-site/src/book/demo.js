@@ -218,7 +218,7 @@
       if(response.ok && result?.state==='accepted' && typeof result.start==='string' && typeof result.end==='string' && ISO.test(result.start) && ISO.test(result.end) && Date.parse(result.start)===Date.parse(request.start)) {
         memory.set('accepted:'+Date.parse(result.end));
         busy=false;locked=true; say('See you','soon.',LATER);
-        message('Your call is booked. '+label(result.start)+'. Your invitation with the Google Meet link is on its way to your inbox.',false,true);update();return;
+        message('Your call is booked. '+label(result.start)+'. Your invitation with the Google Meet link is on its way to your inbox.',false,true);update();form.dispatchEvent(new CustomEvent('studio:booked'));return;
       }
       if(!response.ok && ['conflict','already','expired','unavailable','invalid','limited','forbidden'].includes(result?.state)) {
         if(before) memory.set(before); else memory.clear();

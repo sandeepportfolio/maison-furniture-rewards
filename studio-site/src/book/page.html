@@ -208,6 +208,16 @@ fieldset:disabled .field input,fieldset:disabled .field textarea{opacity:.6}
 #demo:is([data-state="booked"],[data-state="cancelled"]) .status::before{content:'';width:76px;height:76px;margin-bottom:6px;border-radius:50%;background:var(--good) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306281A' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/42px no-repeat;box-shadow:0 0 0 10px rgba(124,227,177,.16),0 0 60px rgba(124,227,177,.5);animation:pop .7s cubic-bezier(.2,1.5,.4,1) both}
 #demo:is([data-state="booked"],[data-state="cancelled"]) .status b{font-size:clamp(1.75rem,6vw,2.25rem);line-height:1.05;letter-spacing:-.03em}
 #demo:is([data-state="booked"],[data-state="cancelled"]) .status span:first-of-type{font-size:1.0625rem;font-weight:600;color:var(--ink)}
+/* After a booking that began with an ad on Facebook or Instagram: may we tell Meta? Both answers look the same. */
+.ask{display:grid;justify-items:center;gap:6px;margin-top:26px;padding:20px 18px 18px;border:1px solid var(--edge);border-radius:20px;background:var(--glass);text-align:center;animation:rise .6s var(--out) .3s both}
+.ask[hidden]{display:none}
+.ask h2{font-size:1.0625rem;font-weight:600;line-height:1.3;letter-spacing:-.01em;color:var(--ink)}
+.ask p{max-width:25rem;font-size:.875rem;line-height:1.5;color:var(--ink2);text-wrap:pretty}
+.ask p a{color:inherit;text-underline-offset:3px}
+.ask div{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:22rem;margin-top:12px}
+.ask button{height:48px;padding:0 14px;border-radius:99px;border:1px solid var(--edge2);background:var(--glass2);color:var(--ink);font:600 .9375rem/1 var(--font);cursor:pointer;touch-action:manipulation;transition:transform .16s var(--out),background-color .2s}
+.ask button:active{transform:scale(.97)}
+@media(hover:hover) and (pointer:fine){.ask button:hover{background:rgba(255,255,255,.16)}}
 .after{display:none}
 #demo:is([data-state="booked"],[data-state="cancelled"]) .after{display:flex;justify-content:center;margin-top:18px;animation:rise .6s var(--out) .15s both}
 .after a{display:inline-flex;align-items:center;height:48px;padding:0 22px;border-radius:99px;border:1px solid var(--edge2);background:var(--glass2);font-weight:600;font-size:.9375rem;text-decoration:none}
@@ -378,6 +388,11 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
     </div>
     <div class="cta" id="cta"><p id="chosen" class="chosen"><b><span></span><span></span></b><span></span></p><button id="submit" type="submit" disabled>Book my call</button></div>
     <div id="status" class="status" role="status" aria-live="polite" tabindex="-1"></div>
+    <section class="ask" id="ask" aria-labelledby="ask-title" hidden>
+      <h2 id="ask-title">May we tell Meta that this ad worked?</h2>
+      <p>Meta then learns that a call was booked from this browser, and sets a cookie for it. We never tell it your name, your details or the time. <a href="/privacy#ads">Privacy</a></p>
+      <div><button type="button" id="ask-yes">Yes, tell Meta</button><button type="button" id="ask-no">No, thanks</button></div>
+    </section>
     <p class="others" id="others" hidden><a id="other" href="/book"></a></p>
     <p class="after"><a id="again" href="/book" hidden>Book a call</a><a href="/">Back to Regent Studio</a></p>
     <p class="small">Free, with no commitment. Reschedule or cancel from the email. <a href="/privacy">Privacy</a></p>
@@ -385,6 +400,41 @@ noscript p{width:min(640px,100% - 2*var(--m));margin:16px auto;padding:14px 16px
 </main>
 <noscript><p>JavaScript is required to book a call. Enable JavaScript to see available times, or <a href="mailto:hello@regentstudio.dev">email hello@regentstudio.dev</a> for help.</p></noscript>
 <footer class="foot">Questions first? <a href="mailto:hello@regentstudio.dev">hello@regentstudio.dev</a> · <a href="tel:+12813071280">(281) 307-1280</a></footer>
+<script>
+/* Which ads bring calls? Only somebody who came from an ad on Facebook or Instagram and has just booked is asked, and only
+ * a yes loads anything of Meta's: once, for one event ("Schedule"), with nothing they typed. A no is remembered here, and
+ * a browser that asks not to be followed (Global Privacy Control) is never asked. The booking is long done by then, and
+ * nothing in here can change it. /privacy#ads says the same, and can turn it off. */
+(() => {
+  'use strict';
+  const PIXEL = '1908637910315900', NO = 'regent-studio-no-meta', $ = id => document.getElementById(id);
+  const form = $('demo'), ask = $('ask'), came = new URLSearchParams(location.search), landed = Date.now(), tags = [...(window.studioBookingUtmParams?.() || [])];
+  // Which tap on an ad it was. It stays in this page, and goes nowhere without a yes.
+  const [click = '', ...more] = came.getAll('fbclid'), tap = !more.length && /^[A-Za-z0-9_-]{1,500}$/.test(click) ? click : '';
+  const fromMeta = !!tap || tags.some(([key, value]) => key === 'utm_source' && /^(?:facebook|instagram|meta|fb|ig)$/i.test(value));
+  const trial = tags.some(([, value]) => /(?:^|[_-])(?:qa|test|testing|internal|smoke)(?:[_-]|$)/i.test(value));
+  const refused = () => { try { return navigator.globalPrivacyControl === true || localStorage.getItem(NO) === '1'; } catch { return true; } };
+  let answered = false;
+  function tell() {
+    // What they typed is cleared first, so there is nothing on the page that a script from somewhere else could read.
+    for (const field of form.querySelectorAll('.fields input,.fields textarea')) field.value = '';
+    if (tap) document.cookie = `_fbc=fb.1.${landed}.${tap};path=/;max-age=7776000;samesite=lax${location.protocol === 'https:' ? ';secure;domain=' + location.hostname : ''}`;
+    const fbq = window.fbq = function () { fbq.callMethod ? fbq.callMethod.apply(fbq, arguments) : fbq.queue.push(arguments); };
+    window._fbq = fbq; fbq.push = fbq; fbq.loaded = true; fbq.version = '2.0'; fbq.queue = []; fbq.disablePushState = true;
+    fbq('set', 'autoConfig', false, PIXEL); fbq('init', PIXEL); fbq('trackSingle', PIXEL, 'Schedule', {}, { eventID: crypto.randomUUID?.() || `${landed}.${Math.random().toString(36).slice(2)}` });
+    document.head.append(Object.assign(document.createElement('script'), { async: true, src: 'https://connect.facebook.net/en_US/fbevents.js' }));
+  }
+  function answer(yes) {
+    if (answered) return; answered = true;
+    if (yes && !refused()) try { tell(); } catch {} else try { localStorage.setItem(NO, '1'); } catch {}
+    ask.querySelector('div').remove(); ask.querySelector('h2').textContent = 'Thank you.';
+    ask.querySelector('p').textContent = yes ? 'That helps us find more people like you.' : 'We tell nobody, and do not ask again.';
+    ask.tabIndex = -1; ask.style.outline = '0'; ask.focus({ preventScroll: true });
+  }
+  form.addEventListener('studio:booked', () => { if (fromMeta && !trial && !refused()) ask.hidden = false; });
+  $('ask-yes').addEventListener('click', () => answer(true)); $('ask-no').addEventListener('click', () => answer(false));
+})();
+</script>
 <script>
 {{DEMO}}
 </script>
