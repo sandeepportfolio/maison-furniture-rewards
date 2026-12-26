@@ -243,8 +243,11 @@ if (want.length) process.exit(failed ? 1 : 0);
   assert.match(page.headers['cache-control'], /must-revalidate/);
   assert.equal(/<body[^>]*--page-edge:(#\w{6})/.exec(page.body)?.[1], /id="open" style="--g:(#\w{6})/.exec(page.body)?.[1], 'the page itself has the color of its opening, for the strip behind the Dynamic Island');
   assert.doesNotMatch(page.headers['cache-control'], /no-store/);
-  assert.equal((page.body.match(/class="tile"/g) || []).length, library.rooms.glass.count, 'every piece is in the first HTML');
+  assert.equal((page.body.match(/class="tile[ "]/g) || []).length, library.rooms.glass.count, 'every piece is in the first HTML');
   assert.doesNotMatch(page.body, /\{\{\w+\}\}/, 'no unfilled slots');
+  // A press that just misses a button must not open the editor, so a piece with parts of its own says so on its tile.
+  for (const id of ['chip-shelf', 'till-keys', 'turning-tiles', 'letter-cradle']) assert.match(page.body, new RegExp(`class="tile(?: solid)? own" data-id="${id}"`), `${id} has parts of its own`);
+  for (const id of ['cube-core', 'paper-boat', 'silk-drape']) assert.match(page.body, new RegExp(`class="tile(?: solid)?" data-id="${id}"`), `${id} has nothing to press, so a press on it opens it`);
   for (const [room, address] of [['glass', ''], ['flat', '/flat'], ['soft', '/soft']]) assert.equal(((await get('/studio/assets' + address)).body.match(/<button class="edit"/g) || []).length, library.rooms[room].count, 'every tile has its own Customize button');
   assert.equal((await get('/studio/assets', { 'if-none-match': page.headers.etag })).status, 304);
   assert.equal((await get('/studio/assets', { 'accept-encoding': 'br' })).headers['content-encoding'], 'br');
@@ -263,7 +266,7 @@ if (want.length) process.exit(failed ? 1 : 0);
   // The other room: its own page, its own data, and pieces that open in it.
   assert.equal(library.shelves.flatMap(s => s.pieces).length, library.count);
   const flat = library.rooms.flat, flatPage = await get('/studio/assets/flat');
-  assert.equal((flatPage.body.match(/class="tile"/g) || []).length, flat.count);
+  assert.equal((flatPage.body.match(/class="tile[ "]/g) || []).length, flat.count);
   assert.match(flatPage.body, /<link rel="canonical" href="https:\/\/www\.bookwithregent\.com\/studio\/assets\/flat">/);
   assert.doesNotMatch(flatPage.body, /\{\{\w+\}\}/, 'no unfilled slots');
   assert.match((await get('/studio/assets/' + flat.pieces[0].id)).body, /flat-catalog\.json/);

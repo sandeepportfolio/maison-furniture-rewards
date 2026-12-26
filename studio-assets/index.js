@@ -105,7 +105,7 @@ function parsePiece(source, id, shelf, plan = {}) {
     tags: meta.tags || [], size: SIZES.includes(meta.size) ? meta.size : 's',
     frame: meta.fill ? null : meta.frame, phone: meta.phone || undefined, fill: !!meta.fill, webgl: !!meta.webgl,
     ground: GROUNDS[meta.ground] || meta.ground || GROUNDS.paper,
-    controls, demo: meta.demo || null, credit: meta.credit || null,
+    controls, demo: meta.demo || null, credit: meta.credit || null, hands: HANDS.test(html + js) || undefined,
     css: css.trim(), html, js: js.trim(), props,
     melt: !!plan.melt || undefined,
     // How the piece is said in a sentence: "a glass cube", "a folding map button".
@@ -117,6 +117,9 @@ function textOf(html, key) {
   if (!found) throw new Error(`text control ${key} has no data-edit="${key}" element`);
   return found[1].trim();
 }
+
+/** What a hand can use: a part to press, or a listener for a press. */
+const HANDS = /<(?:a|button|input|select|textarea|summary|label)\b|tabindex="0"|role="(?:button|switch|slider|radio|option|tab|checkbox|menuitem|spinbutton)"|addEventListener\('(?:pointerdown|mousedown|click)'/;
 
 /** One way to say what is an icon, in any room. */
 const ICON_ID = /^(?:soft-)?icon-/;
@@ -190,7 +193,7 @@ function widePlaces(pieces) {
 const shortName = (piece, small, kit) => small ? piece.id.replace(ICON_ID, '').replace(/^./, c => c.toUpperCase()).replace(/-/g, ' ') : kit ? piece.name.replace(`${kit} `, '').replace(/^./, c => c.toUpperCase()) : piece.name;
 function tile(piece, layout, eager, shadowCss, small, kit, solid) {
   const name = shortName(piece, small, kit), edit = `<button class="edit" type="button"${kit ? '' : ' tabindex="-1"'} aria-label="Customize ${esc(piece.name)}">${words.icon('tune')}<span>Customize</span></button>`;
-  return `<article class="tile${solid ? ' solid' : ''}" data-id="${piece.id}" data-c4="${layout.c4}" data-c3="${layout.c3}" data-c2="${layout.c2}"${layout.wide ? ` data-wide="${layout.wide}"` : ''} style="${tone(piece.ground)}${piece.phone ? `;--ph:${piece.phone[1]}` : ''}">` +
+  return `<article class="tile${solid ? ' solid' : ''}${piece.hands ? ' own' : ''}" data-id="${piece.id}" data-c4="${layout.c4}" data-c3="${layout.c3}" data-c2="${layout.c2}"${layout.wide ? ` data-wide="${layout.wide}"` : ''} style="${tone(piece.ground)}${piece.phone ? `;--ph:${piece.phone[1]}` : ''}">` +
     `<div class="stage">${host(piece, eager ? shadowTemplate(piece, shadowCss) : '')}</div>${small ? edit : ''}` +
     `<div class="cap"><h3><a href="${BASE}/${piece.id}">${esc(name)}</a></h3>${small ? '' : edit}` +
     `<button class="copy" type="button" aria-label="Copy the prompt for ${esc(piece.name)}">${kit ? '' : COPY}${small ? '' : '<span class="txt">Copy</span>'}</button></div></article>`;
@@ -247,7 +250,7 @@ function build({ only, quick } = {}) {
     const wall = own.map(shelf => {
       const base = shelf.pieces.map(p => p.size), fit = cols => shelf.layout === 'quilt' ? words.fitSizes(base, cols) : base;
       const c4 = fit(4), c3 = fit(3), c2 = fit(2), wide = shelf.layout === 'quilt' ? widePlaces(shelf.pieces) : [];
-      return `<section class="shelf ${shelf.layout}"${shelf.layout === 'quilt' ? '' : ` style="${tone(shelf.ground)}"`} id="${shelf.id}" aria-labelledby="h-${shelf.id}" data-title="${esc(shelf.title)}" data-find="${esc(shelf.find)}"><header class="shelf-head" style="${tone(shelf.ground)}"><h2 id="h-${shelf.id}"><span class="call">${esc(shelf.add)}</span><span class="name">${esc(shelf.title)} <small>${shelf.pieces.length}</small></span></h2><div><p>${esc(shelf.blurb)}</p>${shelf.kit ? `<button class="copy" type="button" data-style="${shelf.kit.id}"><span class="txt">Copy the style</span></button>` : ''}</div></header><div class="grid">` +
+      return `<section class="shelf ${shelf.layout}${shelf.layout === 'icons' && shelf.pieces.length % 5 === 1 ? ' four' : ''}"${shelf.layout === 'quilt' ? '' : ` style="${tone(shelf.ground)}"`} id="${shelf.id}" aria-labelledby="h-${shelf.id}" data-title="${esc(shelf.title)}" data-find="${esc(shelf.find)}"><header class="shelf-head" style="${tone(shelf.ground)}"><h2 id="h-${shelf.id}"><span class="call">${esc(shelf.add)}</span><span class="name">${esc(shelf.title)} <small>${shelf.pieces.length}</small></span></h2><div><p>${esc(shelf.blurb)}</p>${shelf.kit ? `<button class="copy" type="button" data-style="${shelf.kit.id}"><span class="txt">Copy the style</span></button>` : ''}</div></header><div class="grid">` +
         shelf.pieces.map((p, i) => tile(p, { c4: c4[i], c3: c3[i], c2: c2[i], wide: wide[i] }, seen++ < (plan.strip ? 0 : EAGER), shadowCss, shelf.layout === 'icons', shelf.kit && shelf.kit.name, plan.melt && p.ground.toLowerCase() !== shelf.ground.toLowerCase())).join('') + '</div></section>';
     }).join('\n');
     rooms[key] = { ...plan, key, wall, pieces, shelves: own, count: pieces.length, props: pieces.map(p => p.props).filter(Boolean).join('\n'), hero: plan.hero.map(id => byId.get(id)).find(Boolean) || pieces[0] };

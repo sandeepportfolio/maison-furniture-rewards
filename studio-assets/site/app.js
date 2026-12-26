@@ -155,8 +155,6 @@ const inside = e => { const path = e.composedPath(), end = path.findIndex(n => n
 /** A part that is dragged or typed in, so the gesture belongs to the piece and not to what is around it. */
 const dragOf = e => inside(e).find(n => n.matches('input,textarea,select') || /^(none|pan-x|pan-y)$/.test(getComputedStyle(n).touchAction));
 const partOf = e => inside(e).find(n => n.matches(PARTS)) || dragOf(e);
-/** A part that is switched off sends no click of its own, so a press on it seems to land on the ground. It is still a press on that part, not a wish to open the editor. */
-const offAt = (e, box) => { const { shadowRoot: root } = $('.host', box) || {}, at = root && root.elementFromPoint(e.clientX, e.clientY); return !!at && !!at.closest(':disabled'); };
 
 // A piece may move the focus among its own parts. That must never scroll the page, and a piece that only plays by itself must not take the focus from anybody.
 for (const { prototype } of [HTMLElement, SVGElement]) {
@@ -799,7 +797,7 @@ function fillOpen(again) {
   if (!open.seen || bench.open) { open.stale = true; return; }
   open.stale = false;
   if (open.view) open.view.end();
-  let host = $('.host', open.stage);
+  let host = $('.host', open.stage); open.stage.classList.toggle('own', !!open.piece.hands);
   if (again) { host.remove(); host = hostFor(open.piece); open.stage.append(host); open.stage.classList.remove('in'); void open.stage.offsetWidth; open.stage.classList.add('in'); }
   open.view = new Preview(open.piece, host, { values: openValues });
 }
@@ -819,10 +817,10 @@ function setPick(id) {
   });
   save();
 }
-/** The piece in the opening is live as well. It opens by its own button, and a small one by the ground around it. */
+/** The piece in the opening is live as well. It opens by its own button. One without parts of its own opens by a press on it, too. */
 const openFront = (e, from) => whenReady(() => openBench(open.piece.id, { push: true, from, view: strip ? strip.view() : open.view }));
 $('#openEdit').addEventListener('click', e => openFront(e, strip ? strip.mid() : open.stage));
-if (!strip) open.stage.addEventListener('click', e => { if (!showing && !justShut(pop) && !partOf(e) && !offAt(e, open.stage)) openFront(e, open.stage); });
+if (!strip) open.stage.addEventListener('click', e => { if (!showing && !justShut(pop) && !open.piece.hands) openFront(e, open.stage); });
 new IntersectionObserver(([e]) => { open.seen = e.isIntersecting; if (!open.seen) stopShow(); if (open.seen && open.stale) fillOpen(true); if (open.view) open.view.show(open.seen && !bench.open); }).observe(open.stage);
 
 /** The one way a word changes, wherever it was touched. On the wall, color and speed
@@ -968,8 +966,14 @@ const picker = (scope, key) => {
   if (c.type === 'color') return colorHtml({ key, label: c.label }, value, dotsOf(piece, key));
   if (c.type === 'range') return rangeHtml(c, value);
   if (c.type === 'select') return `<div class="ctl" data-key="${esc(key)}"><div class="seg" role="radiogroup" aria-label="${esc(c.label)}">${c.options.map(o => `<label><input type="radio" name="opt" value="${esc(o.value)}"${o.value === value ? ' checked' : ''}><span>${esc(o.label)}</span></label>`).join('')}</div></div>`;
-  return `<div class="ctl" data-key="${esc(key)}"><input class="txt-in" type="text" value="${esc(value)}" maxlength="${c.max || 60}" autocomplete="off" enterkeyhint="done" aria-label="${esc(c.label)}"></div>`;
+  return `<div class="ctl" data-key="${esc(key)}"><div class="txt"><input class="txt-in" type="text" value="${esc(value)}" maxlength="${c.max || 60}" autocomplete="off" enterkeyhint="done" aria-label="${esc(c.label)}"><i aria-hidden="true">${c.max || 60} of ${c.max || 60}</i></div></div>`;
 };
+/** A field that takes no more letters says so, or it seems broken. */
+for (const type of ['beforeinput', 'input']) addEventListener(type, e => {
+  const t = e.target; if (!t.matches || !t.matches('.txt-in')) return;
+  const full = t.value.length >= t.maxLength && (type === 'input' || t.selectionStart === t.selectionEnd && !!e.data), box = t.parentNode;
+  if (type === 'input' || full) { if (full && !box.classList.contains('full')) $('#status').textContent = `No more than ${t.maxLength} letters`; box.classList.toggle('full', full); }
+}, true);
 function colorHtml(c, value, paints) {
   const hue = hueOf(value), label = esc(c.label);
   return `<div class="ctl" data-key="${esc(c.key)}"><div class="slide hue" style="--c:${value};--p:${hue / 360}"><input type="range" min="0" max="360" step="1" value="${Math.round(hue)}" aria-label="${label}, hue" aria-valuetext="${esc(P.nameOf(value))}"></div>` +
@@ -1169,10 +1173,10 @@ let toastTimer = 0;
 const toastBox = $('#toast');
 pop.addEventListener('beforetoggle', e => { if (e.newState === 'closed' && pop.contains(toastBox)) document.body.append(toastBox); });
 function toast(text, action, run) {
-  const box = toastBox; clearTimeout(toastTimer);
+  const box = toastBox, from = document.activeElement; clearTimeout(toastTimer);
   (bench.open ? bench.el : pop.word ? pop : document.body).append(box); // a modal dialog covers everything outside it, and so does an open panel
   box.textContent = ''; box.append(Object.assign(document.createElement('span'), { textContent: text }));
-  if (action) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: action }); b.onclick = () => { box.hidden = true; run(); }; box.append(b); }
+  if (action) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: action }); b.onclick = e => { box.hidden = true; run(); if (!e.detail && from.isConnected) from.focus({ preventScroll: true }); }; box.append(b); }
   box.hidden = false; toastTimer = setTimeout(() => { box.hidden = true; }, action ? 7000 : 4200);
 }
 
@@ -1201,10 +1205,10 @@ $('#wall').addEventListener('click', e => {
     copy(piece ? promptText(piece) : ready.then(() => promptText(byId.get(id))), button, 'Prompt copied').then(ok => { if (!ok && undo) undo(); else if (ok) setPick(id); });
     return;
   }
-  // A piece on the wall is the real thing: pressing a part of it uses that part. Its name and "Customize" open the editor, and so does
-  // the ground around a small piece. A kit piece is big enough to be used where it is, so there only the two words do.
+  // A piece on the wall is the real thing: pressing a part of it uses that part, and a press that just misses the part must not throw anybody into the
+  // editor. So its name and "Customize" open it. Only a piece that has nothing to press, like a loader or a background, opens by a press on it as well.
   const asked = e.target.closest('.edit,h3'), dragged = pressed && e.detail && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 8;
-  if (!asked && (tile.kit || dragged || justShut(pop) || partOf(e) || offAt(e, tile))) return;
+  if (!asked && (tile.kit || tile.classList.contains('own') || dragged || justShut(pop))) return;
   if (e.metaKey || e.ctrlKey || e.shiftKey) { if (!e.target.closest('a')) window.open(`${BOOT.base}/${id}`, '_blank', 'noopener'); return; }
   e.preventDefault();
   whenReady(() => openBench(id, { push: true, from: e.detail ? tile : null }));
@@ -1327,7 +1331,7 @@ boxes.forEach(box => box.addEventListener('input', () => { find.value = box.valu
   filter(); showFirst(); }), 60); }));
 for (const form of ['.find', '.find-wide']) $(form).addEventListener('submit', e => { e.preventDefault(); find.blur(); $('#wall').scrollIntoView(); });
 $('.find').addEventListener('click', () => find.focus());
-for (const id of ['#clear', '#foundClear']) $(id).addEventListener('click', () => { find.value = ''; onlySaved = false; filter(); if (wide.matches) scrollTo(0, 0); });
+for (const id of ['#clear', '#foundClear']) $(id).addEventListener('click', e => { find.value = ''; onlySaved = false; filter(); if (wide.matches) scrollTo(0, 0); if (!e.detail) find.focus(); }); // by a key: the button goes away
 addEventListener('keydown', e => {
   if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
   const path = e.composedPath(), typing = /^(INPUT|TEXTAREA|SELECT)$/.test((path[0] || {}).tagName || '');

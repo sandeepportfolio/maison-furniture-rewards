@@ -37,6 +37,8 @@ copied, and it stands in the editor above the controls.
 
 **On the wall a piece works in place.** Its buttons, fields and sliders do what they do on a real
 site, and nothing covers them. The name of a piece and its own **Customize** button open the editor.
+A press that just misses a part does nothing: it must never throw anybody into the editor. Only a Glass piece
+with nothing to press in it, like a loader or a background, opens by a press on it as well (`hands` in `index.js`).
 Every tile carries that button and a Copy button, on every screen: under the piece on both kits and
 in Glass, and as a sign in the corner of an icon. After a press on a part of a piece the page must
 still be the wall.
@@ -97,8 +99,14 @@ rows. Below 1000 px it keeps the sentence as its opening, with the bar of shelve
   Astryx sits in cascade layers, so any rule outside a layer wins over it.
 - There are two search boxes, one per layout. `app.js` keeps them the same. The controls for the
   whole wall (color, pause, saved) are in the side bar.
+- Search reads a piece's name, sentence, tags and the title of its shelf. The `find` words of a shelf count only when nothing
+  else is found, or every piece on it would answer to the name of one. The words of the other rooms are fetched with the
+  first search, and a line under the results says what those rooms have.
+- A text field that is full says so ("20 of 20"). `max` on the control sets the limit, 60 letters without it.
 - `widePlaces()` in `index.js` picks which pieces take two places at each number of columns, so
   every glass shelf ends on a full row.
+- Icon shelves stand in 3, 5, 6 or 8 columns. When five columns would leave the last icon alone in its row, the shelf has the class
+  `four` and takes four or six there. The dark ones among the soft icons are spread for all of these widths: move one, and look again.
 - In a low window the rows of the side bar stand closer together, so "Pause motion" and "Saved pieces" stay in sight down to 625 px. Lower still, a shade
   along the edge says that there is more.
 - In the editor a desktop shows every control at once, beside the piece. A phone has a row of tabs under the piece and
@@ -179,6 +187,8 @@ The file is a JSON comment, one `<style>`, the markup, and at most one `<script>
    everything inside `root`, listen only on `root` or its children, and end any
    `requestAnimationFrame` loop when `!root.isConnected`. Read settings from
    `getComputedStyle(root)` a few times a second, so edits show while it runs.
+   In the library `document` is a small stand-in: it finds things inside the piece, creates elements, and knows `fonts`, `hidden`
+   and `activeElement`. Its `addEventListener` does nothing, so a listener on the whole page would work in the copied code only.
 8. **Calm version.** A `prefers-reduced-motion` rule leaves a finished, good-looking still.
 9. **Real controls.** Buttons are buttons, fields have labels, icons are drawn inline.
 10. **Nothing from outside.** No images, fonts, libraries, links or brand logos.
