@@ -8,6 +8,9 @@
 @font-face{font-family:'Mona Sans';src:url('/studio/assets/_/{{v}}/monasans.woff2') format('woff2');font-weight:200 900;font-stretch:75% 125%;font-display:swap}
 @font-face{font-family:'Inter';src:url('/studio/assets/_/{{v}}/inter.woff2') format('woff2');font-weight:400 700;font-display:swap}
 @font-face{font-family:'Google Sans Flex';src:url('/studio/assets/_/{{v}}/gsflex.woff2') format('woff2');font-weight:400 640;font-stretch:100% 116%;font-display:swap}
+/* A scale is one length divided by another: tan(atan2(a,b)). Safari up to 26.2 gets it wrong, with a minus sign, as soon as one of them is relative
+   (cqw, svh, em). A registered length is worked out in px first, so only px and these names may stand inside atan2(). */
+@property --say-w{syntax:"<length>";inherits:true;initial-value:0px}@property --say-h{syntax:"<length>";inherits:true;initial-value:0px}@property --strip-h{syntax:"<length>";inherits:true;initial-value:0px}@property --room-w{syntax:"<length>";inherits:true;initial-value:0px}@property --room-h{syntax:"<length>";inherits:true;initial-value:0px}@property --phone-w{syntax:"<length>";inherits:true;initial-value:0px}
 :root{
   color-scheme:only light;
   --ink:#17171C;--quiet:#5F5F68;--line:#E2E2E6;--wash:#F1F1F3;--white:#fff;
@@ -89,9 +92,9 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .top nav a,.foot nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
 @media(hover:hover) and (pointer:fine){.top nav a:hover,.foot nav a:hover{text-decoration:underline}}
 .open-in{flex:1;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,31fr) minmax(0,69fr);padding:clamp(8px,2.4svh,30px) var(--pad) var(--pad)}
-.open .say{--W:calc(100vw - 2*var(--pad));--H:43svh;grid-column:1/-1;font-size:clamp(40px,7.6vw,150px);font-size:clamp(38px,var(--W)*sqrt(tan(atan2(var(--H),var(--W)))/(var(--len)*.6)),172px)}
+.open .say{--say-w:calc(100vw - 2*var(--pad));--say-h:43svh;grid-column:1/-1;font-size:clamp(40px,7.6vw,150px);font-size:clamp(38px,var(--say-w)*sqrt(tan(atan2(var(--say-h),var(--say-w)))/(var(--len)*.6)),172px)}
 .open-stage{cursor:pointer;position:relative;grid-column:2;grid-row:2;min-height:0;container-type:size;display:grid;grid-template:100%/100%;place-items:center;margin:0 calc(-1*var(--pad)) calc(-1*var(--pad)) 0}
-.open-stage .host{--cap-scale:2.4;--roomw:88cqw;--roomh:96cqh}
+.open-stage .host{--cap-scale:2.4;--room-w:88cqw;--room-h:96cqh}
 .open-stage .host.fill{inset:22px 0 0;height:auto}
 .open-do{grid-column:1;grid-row:2;align-self:end;display:grid;gap:20px;justify-items:start}
 .open-act{display:flex;gap:8px;width:100%}
@@ -111,8 +114,8 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
   .open-in{grid-template:minmax(200px,1fr) auto auto/minmax(0,1fr);gap:14px;padding-top:0}
   .open-stage{grid-area:1/1;margin:0 calc(-1*var(--pad))}
   .open .say{grid-area:2/1}.open-do{grid-area:3/1}
-  .open .say{--H:33svh}
-  .open-stage .host{--roomh:94cqh}
+  .open .say{--say-h:33svh}
+  .open-stage .host{--room-h:94cqh}
   .open-do{gap:12px;justify-items:stretch;align-self:stretch}
   .open-do p{font-size:15px;max-width:none}
 }
@@ -120,12 +123,12 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 /* ── The flat and the soft room ────────────────────────────────────────────
    Kits and icons, each on one quiet ground. Both rooms open on a line of pieces. */
 .lined .open-in{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);padding-bottom:clamp(20px,3.2svh,34px)}
-.lined .open .say{--H:24svh;min-height:min(var(--H),2.3em)}
+.lined .open .say{--say-h:24svh;min-height:min(var(--say-h),2.3em)}
 .lined .open-stage{grid-area:2/1;margin:0 calc(-1*var(--pad));cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .lined .open-stage:active{cursor:grabbing}
-.strip{--tall:min(90cqh,560px);--k:tan(atan2(var(--tall),600px));position:relative;width:0;height:var(--tall);transform:translateX(calc(var(--shift,0)*var(--k)*-1px));will-change:transform}
+.strip{--strip-h:min(90cqh,560px);--k:tan(atan2(var(--strip-h),600px));position:relative;width:0;height:var(--strip-h);transform:translateX(calc(var(--shift,0)*var(--k)*-1px));will-change:transform}
 /* A piece taller than the rest shrinks to fit, instead of running under the header. */
-.slot{--w:var(--w0);--h:var(--h0);--z:min(var(--k),tan(atan2(var(--tall),var(--h)*1px)));position:absolute;left:0;top:50%;width:calc(var(--w)*var(--z)*1px);height:calc(var(--h)*var(--z)*1px);display:grid;grid-template:100%/100%;place-items:center;transform:translate(calc(var(--x)*var(--k)*1px - 50%),-50%)}
+.slot{--w:var(--w0);--h:var(--h0);--z:min(var(--k),tan(atan2(var(--strip-h),var(--h)*1px)));position:absolute;left:0;top:50%;width:calc(var(--w)*var(--z)*1px);height:calc(var(--h)*var(--z)*1px);display:grid;grid-template:100%/100%;place-items:center;transform:translate(calc(var(--x)*var(--k)*1px - 50%),-50%)}
 .slot .host{--fit:var(--z)!important;pointer-events:none}
 .slot.icon{border-radius:calc(64px*var(--k));background:#fff}
 .slot.icon .host{--fit:calc(var(--k)*1.15)!important}
@@ -133,9 +136,9 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .lined .open-act{width:auto}.lined .open-do p{max-width:62ch;justify-self:end;font-size:16px}
 @media(max-width:699px){
   .lined .open-in{grid-template:minmax(200px,1fr) auto auto/minmax(0,1fr)}
-  .lined .open-stage{grid-area:1/1}.lined .open .say{grid-area:2/1;--H:21svh}.lined .open-do{grid-area:3/1;grid-template-columns:minmax(0,1fr);gap:12px}
+  .lined .open-stage{grid-area:1/1}.lined .open .say{grid-area:2/1;--say-h:21svh}.lined .open-do{grid-area:3/1;grid-template-columns:minmax(0,1fr);gap:12px}
   .lined .open-act{width:100%}.lined .open-do p{justify-self:start;font-size:15px}
-  .strip{--tall:min(96cqh,560px)}
+  .strip{--strip-h:min(96cqh,560px)}
   .slot{--w:var(--w1);--h:var(--h1);transform:translate(calc(var(--px)*var(--k)*1px - 50%),-50%)}
 }
 .lined .shelf+.shelf{margin-top:0}
@@ -150,11 +153,11 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 @media(hover:hover) and (pointer:fine){.kit .shelf-head .copy:hover{background:var(--i);color:var(--g)}}
 .kit .grid{--ratio:.76;padding-inline:clamp(0px,1.2cqw,24px)}
 .kit .stage{overflow:visible}
-.kit .stage .host{--cap-scale:1.3;--roomw:calc(100cqw - 40px);--roomh:calc(100cqh - 34px)}
+.kit .stage .host{--cap-scale:1.3;--room-w:calc(100cqw - 40px);--room-h:calc(100cqh - 34px)}
 @container(min-width:700px) and (max-width:1099.9px){.kit .grid{--cols:2}.kit .tile{grid-column:auto;grid-row:auto}.kit .tile[data-c2=w],.kit .tile[data-c2=l]{grid-column:span 2}.kit .tile[data-c2=t],.kit .tile[data-c2=l]{grid-row:span 2}}
 /* On a phone each piece takes its phone shape and the full width. The shelf is named because a tile is a container too. */
 @container shelf (max-width:699.9px){
-  .kit .grid{--cols:1;--pf:min(1.3,tan(atan2(100cqw - 32px,358px)));grid-auto-rows:auto;gap:18px;padding-inline:0}
+  .kit .grid{--cols:1;--phone-w:calc(100cqw - 32px);--pf:min(1.3,tan(atan2(var(--phone-w),358px)));grid-auto-rows:auto;gap:18px;padding-inline:0}
   .kit .tile[data-id]{grid-column:auto;grid-row:auto}
   .kit .stage{flex:none;height:calc(var(--ph)*1px*var(--pf) + 8px)}
   .kit .stage .host{--fit:var(--pf)}
@@ -162,7 +165,7 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .icons .grid{--cols:3;gap:clamp(8px,1cqw,14px)}
 .icons .tile{background:color-mix(in oklab,var(--g),#fff 62%)}
 .icons .stage{flex:none;aspect-ratio:1/.92;overflow:visible}
-.icons .stage .host{--cap-scale:3;--roomw:50cqw;--roomh:50cqw}
+.icons .stage .host{--cap-scale:3;--room-w:50cqw;--room-h:50cqw}
 @container(min-width:640px){.icons .grid{--cols:5}}@container(min-width:940px){.icons .grid{--cols:6}}@container(min-width:1240px){.icons .grid{--cols:8}}
 .icons .said{border-radius:inherit}
 /* The name shrinks with its tile, so the longest one still fits beside the button. */
@@ -192,17 +195,17 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .in-soft .kit .tile{background:none;isolation:isolate}
 .in-soft .kit .tile.solid{z-index:1;background:var(--g);border-radius:30px;overflow:clip}
 .in-soft .kit .tile:has(>.wipe){z-index:1;border-radius:30px;overflow:clip}
-.in-soft .kit .stage .host{--cap-scale:1.15;--roomw:calc(100cqw - 72px);--roomh:calc(100cqh - 44px)}
+.in-soft .kit .stage .host{--cap-scale:1.15;--room-w:calc(100cqw - 72px);--room-h:calc(100cqh - 44px)}
 .wipe{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .in-soft .slot,.in-soft .open-stage,.in-soft .bench-stage{isolation:isolate}
 .in-soft .slot::before,.in-soft .slot>.wipe{content:'';position:absolute;z-index:-1;inset:calc(-26px*var(--k)) calc(-18px*var(--k));border-radius:calc(66px*var(--k))}
 .in-soft .slot.solid{clip-path:inset(calc(-26px*var(--k)) calc(-18px*var(--k)) round calc(66px*var(--k)))}
 .in-soft .slot.solid::before{background:var(--sg)}
 .in-soft .slot.icon{background:none}
-.in-soft .strip{--tall:min(84cqh,560px)}
+.in-soft .strip{--strip-h:min(84cqh,560px)}
 .in-soft .icons .tile{background:none;isolation:isolate}
 .in-soft .icons .tile.solid{background:var(--g);overflow:clip}
-.in-soft .icons .stage .host{--roomw:66cqw;--roomh:66cqw}
+.in-soft .icons .stage .host{--room-w:66cqw;--room-h:66cqw}
 /* Three places in a row, so that small print on a card can still be read. */
 @container shelf (min-width:1100px) and (max-width:1499.9px){.in-soft .kit .grid{--cols:3}.in-soft .kit .tile[data-id]{grid-column:auto;grid-row:auto}.in-soft .kit .tile[data-c3=w],.in-soft .kit .tile[data-c3=l]{grid-column:span 2}.in-soft .kit .tile[data-c3=t],.in-soft .kit .tile[data-c3=l]{grid-row:span 2}}
 @container shelf (max-width:699.9px){.in-soft .kit .grid{gap:34px;padding-inline:0}.in-soft .kit .tile.solid{border-radius:0;padding-block:26px 8px}.in-soft .kit .tile:has(>.wipe){border-radius:0}.in-soft .kit .stage .host{--fit:var(--pf)}}
@@ -257,11 +260,11 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 @container(min-width:1100px){.grid{--cols:4;--ratio:.76}.tile[data-c4=w],.tile[data-c4=l]{grid-column:span 2}.tile[data-c4=t],.tile[data-c4=l]{grid-row:span 2}}
 .stage,.bench-stage{position:relative;overflow:clip;container-type:size;display:grid;grid-template:100%/100%;place-items:center}
 .stage{flex:1;min-height:0;isolation:isolate}
-.host{--w:var(--w0);--h:var(--h0);--fit:min(var(--cap-scale,1.6),tan(atan2(var(--roomw,88cqw),calc(var(--w)*1px))),tan(atan2(var(--roomh,88cqh),calc(var(--h)*1px))));flex:none;width:calc(var(--w)*1px);height:calc(var(--h)*1px);transform:scale(var(--fit))}
+.host{--w:var(--w0);--h:var(--h0);--room-w:88cqw;--room-h:88cqh;--fit:min(var(--cap-scale,1.6),tan(atan2(var(--room-w),calc(var(--w)*1px))),tan(atan2(var(--room-h),calc(var(--h)*1px))));flex:none;width:calc(var(--w)*1px);height:calc(var(--h)*1px);transform:scale(var(--fit))}
 .host.fill{position:absolute;inset:0;width:100%;height:100%;transform:none}
 @media(max-width:699px){.host{--w:var(--w1,var(--w0));--h:var(--h1,var(--h0))}}
 /* Filters fill their frame to the edge, so low tiles keep a little more air above and below. */
-@container(min-width:700px){[id$=filters] .host{--roomh:min(88cqh,100cqh - 50px)}}
+@container(min-width:700px){[id$=filters] .host{--room-h:min(88cqh,100cqh - 50px)}}
 .cap{flex:none;height:var(--cap);display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 8px 0 16px}
 .cap h3{min-width:0;font-weight:600;font-size:17px;line-height:1.08;letter-spacing:-.02em}
 .cap h3 a{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-decoration:none;text-wrap:balance}
@@ -445,7 +448,7 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .bench::backdrop{background:none}
 html:has(.benched){overflow:hidden}
 .bench-stage{grid-column:2;grid-row:1;height:100svh}
-.bench-stage .host{--cap-scale:2.7;--roomw:82cqw;--roomh:74cqh}
+.bench-stage .host{--cap-scale:2.7;--room-w:82cqw;--room-h:74cqh}
 .bench-top{position:absolute;z-index:4;right:var(--pad);top:18px;display:flex;gap:8px}
 .round{display:grid;place-items:center;min-width:48px;height:48px;padding:0 14px;border-radius:16px;background:var(--p);color:var(--i);font-weight:600;letter-spacing:-.015em;transition:transform .16s var(--out),background-color .16s var(--out)}
 .round:active{transform:scale(.94)}
@@ -454,7 +457,7 @@ html:has(.benched){overflow:hidden}
 .bench-panel{grid-column:1;grid-row:1;position:relative;display:flex;flex-direction:column;min-height:0;height:100svh;padding-inline:var(--pad)}
 .bench-in{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-left:-16px;padding:20px 8px 36px 16px;scrollbar-width:none;mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
 .bench-in::-webkit-scrollbar{display:none}
-.bench-name{--W:calc(44vw - 2*var(--pad) - 8px);--H:50svh;font-size:clamp(28px,3.2vw,60px);font-size:clamp(28px,var(--W)*sqrt(tan(atan2(var(--H),var(--W)))/(var(--len,150)*.6)),72px);line-height:1.2;outline:0}
+.bench-name{--say-w:calc(44vw - 2*var(--pad) - 8px);--say-h:50svh;font-size:clamp(28px,3.2vw,60px);font-size:clamp(28px,var(--say-w)*sqrt(tan(atan2(var(--say-h),var(--say-w)))/(var(--len,150)*.6)),72px);line-height:1.2;outline:0}
 .bench-about{margin-top:26px;max-width:52ch;font-weight:500;color:var(--s);text-wrap:pretty}
 .as{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:6px}
 .as .seg{margin-left:-10px;gap:0}
@@ -486,11 +489,11 @@ html:has(.benched){overflow:hidden}
 @media(max-width:859px){
   .bench[open]{display:flex;flex-direction:column}
   .bench-stage{flex:none;width:100%;height:32svh}
-  .bench-stage .host{--roomw:88cqw;--roomh:78cqh}.bench-stage .host:not(.fill){translate:0 7cqh}
+  .bench-stage .host{--room-w:88cqw;--room-h:78cqh}.bench-stage .host:not(.fill){translate:0 7cqh}
   .bench-panel{flex:1;height:auto;width:100%;padding:0 var(--pad)}
   .bench-in{padding:10px 0 30px 16px}
   .tray .names{max-height:min(152px,18svh)}
-  .bench-name{--W:calc(100vw - 2*var(--pad));--H:33svh}
+  .bench-name{--say-w:calc(100vw - 2*var(--pad));--say-h:33svh}
   .bench-top{inset:8px 10px auto;justify-content:space-between}
   .bench-top .round:last-child{margin-left:auto}
   .tray{padding:8px 0 0}.act{padding:8px 0 calc(12px + env(safe-area-inset-bottom))}
@@ -499,8 +502,8 @@ html:has(.benched){overflow:hidden}
 /* On a phone a kit piece stands at its real size, so it can be used. The editor scrolls under it and the copy button stays. */
 @media(max-width:699px){
   .bench.real[open]{display:flex;overflow:hidden auto;scrollbar-width:none}
-  .bench.real .bench-stage{height:calc(68px + var(--tall)*tan(atan2(min(100vw - 24px,358px),358px))*1px + 14px);padding:68px 0 14px}
-  .bench.real .bench-stage .host{--cap-scale:1;--roomw:calc(100vw - 24px);--roomh:999px;translate:none}
+  .bench.real .bench-stage{--phone-w:min(100vw - 24px,358px);height:calc(68px + var(--tall)*tan(atan2(var(--phone-w),358px))*1px + 14px);padding:68px 0 14px}
+  .bench.real .bench-stage .host{--cap-scale:1;--room-w:calc(100vw - 24px);--room-h:999px;translate:none}
   .bench.real .bench-top{position:fixed}
   .bench.real .bench-panel{flex:1 0 auto}.bench.real .bench-in{display:contents}
   .bench.real .bench-name{flex:1 0 auto;padding:4px 0 6px}
@@ -582,8 +585,8 @@ html:has(.benched){overflow:hidden}
   .open .go{min-height:44px;padding:0 18px;border-radius:12px;font-size:16px}
   .open-do p.open-hint{max-width:32ch;font-size:13.5px;line-height:1.36;font-weight:500}
   .open-stage,.lined .open-stage{grid-area:1/2/5/3;margin:-32px -32px -32px 0;overflow:clip}
-  .open-stage .host{--cap-scale:1.9;--roomw:88cqw;--roomh:80cqh}
-  .lined .open-stage .strip{--tall:min(88cqh,66cqw)}
+  .open-stage .host{--cap-scale:1.9;--room-w:88cqw;--room-h:80cqh}
+  .lined .open-stage .strip{--strip-h:min(88cqh,66cqw)}
   .lined .open-stage{mask-image:linear-gradient(90deg,transparent,#000 9%)}
   .steps3{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:0;padding:22px calc(var(--edge) + 4px) 2px}
   .steps3 li{display:flex;gap:12px}
@@ -619,7 +622,7 @@ html:has(.benched){overflow:hidden}
   @media(max-width:1180px){.narrowed:has(.quilt){--cols:3}}
   @media(min-width:1700px){.narrowed:has(.quilt){--cols:5}}
   @media(min-width:2200px){.narrowed:has(.quilt){--cols:6}}
-  .quilt .stage .host{--roomw:86cqw;--roomh:84cqh}
+  .quilt .stage .host{--room-w:86cqw;--room-h:84cqh}
   /* What a press on a piece does, said while the pointer is on it */
   .tile .stage::after{content:'Customize';position:absolute;z-index:2;right:10px;top:10px;padding:8px 12px;border-radius:10px;background:var(--i);color:var(--g);font-weight:600;font-size:14px;line-height:1;letter-spacing:-.01em;opacity:0;transform:translateY(-4px);transition:opacity .16s var(--out),transform .16s var(--out);pointer-events:none}
   .icons .stage::after{display:none}
@@ -659,7 +662,7 @@ html:has(.benched){overflow:hidden}
   /* The editor: the piece on its ground, and everything you can change in a panel beside it */
   .bench[open]{grid-template-columns:minmax(0,1fr) 432px}
   .bench-stage{grid-column:1}
-  .bench-stage .host{--roomw:80cqw;--roomh:78cqh}
+  .bench-stage .host{--room-w:80cqw;--room-h:78cqh}
   .bench-top{left:24px;right:auto;top:20px}
   .bench-top [data-do=close]{order:-1}
   .bench-panel{grid-column:2;--g:#fff;--i:var(--ink);--s:var(--quiet);--p:var(--wash);background:#fff;color:var(--ink);padding:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
