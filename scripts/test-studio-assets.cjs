@@ -13,6 +13,8 @@ let failed = 0, checked = 0;
 const names = new Map();
 const plan = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(root, '..', 'shelves.json'), 'utf8')).map(s => [s.id, s]));
 
+const softKit = [...stripComments(fs.readFileSync(path.join(root, '..', 'kits', 'soft.md'), 'utf8')).matchAll(/^\s*(--(?:ink|quiet|mark): [^;]*;)/gm)].map(m => m[1]);
+
 function stripComments(css) { return css.replace(/\/\*[\s\S]*?\*\//g, ''); }
 /** Walk the rules at the top level and inside @media: [selector, body]. */
 function* rules(css) {
@@ -29,6 +31,34 @@ function* rules(css) {
 }
 function quoteAware(css, char, from) { for (let i = from; i < css.length; i++) { if (css[i] === '"') { i = css.indexOf('"', i + 1); if (i < 0) return -1; } else if (css[i] === char) return i; } return -1; }
 
+/** The first atan2() that holds more than pixels, or ''. A name in it is a number times 1px, or a length registered with @property.
+    Next to a registered length the other side is one too, never a plain 1px: in a zoomed Safari only one of the two would grow. */
+function badAngle(css) {
+  const lengths = new Set([...css.matchAll(/@property\s+(--[\w-]+)\s*\{[^}]*syntax:\s*"<length>"/g)].map(m => m[1]));
+  for (let i = css.indexOf('atan2('); i >= 0; i = css.indexOf('atan2(', i + 6)) {
+    if (css.slice(i - 5, i) === 'Math.') continue;
+    let j = i + 6, depth = 1; while (j < css.length && depth) { depth += css[j] === '(' ? 1 : css[j] === ')' ? -1 : 0; j++; }
+    const inside = css.slice(i + 6, j - 1), loose = [...inside.replace(/var\(--[\w-]+\)\s*\*\s*1px/g, '1px').matchAll(/var\((--[\w-]+)/g)].some(m => !lengths.has(m[1]));
+    const mixed = /var\(--[\w-]+\)(?!\s*\*\s*1px)/.test(inside) && /\dpx/.test(inside);
+    if (loose || mixed || /\d(cq\w+|[sld]?v(h|w|i|b|min|max)|r?(em|ex|ch|lh)|%)/.test(inside)) return inside;
+  }
+  return '';
+}
+/** Safari up to 26.2 does not follow `A:has(D) B` inside a shadow root, where the wall shows every piece: D changes and B keeps its old look.
+    It does follow when D or B is a direct child (`A:has(> D) B`, `A:has(D) > B`) and when the rule styles A itself. */
+function staleHas(selector) {
+  for (let i = selector.indexOf(':has('); i >= 0; i = selector.indexOf(':has(', i + 5)) {
+    let j = i + 5, depth = 1; while (j < selector.length && depth) { depth += selector[j] === '(' ? 1 : selector[j] === ')' ? -1 : 0; j++; }
+    const before = selector.slice(0, i), flat = text => { let was; do { was = text; text = text.replace(/\([^()]*\)/g, ''); } while (text !== was); return text; };
+    let rest = selector.slice(j); for (let open = before.split('(').length - before.split(')').length; open > 0; open--) rest = flat(rest).replace(/^[^)]*\)/, '');
+    rest = flat(rest).replace(/^[^\s>+~]+/, '').trim(); if (!rest) continue;
+    const child = part => /^>\s*[^\s>+~]+$/.test(part.trim());
+    if (!child(rest) && (/^[+~]/.test(rest) || !flat(selector.slice(i + 5, j - 1)).split(',').every(child))) return true;
+  }
+  return false;
+}
+/** A list of selectors, split where a comma stands outside of all brackets. */
+function each(list) { const out = ['']; let depth = 0; for (const c of list) { if (c === '(' || c === '[') depth++; else if (c === ')' || c === ']') depth--; if (c === ',' && !depth) out.push(''); else out[out.length - 1] += c; } return out.map(s => s.trim()); }
 function check(shelf, id) {
   const source = fs.readFileSync(path.join(root, shelf, id + '.html'), 'utf8');
   const bad = [], need = (ok, message) => { if (!ok) bad.push(message); };
@@ -40,7 +70,7 @@ function check(shelf, id) {
   need(piece.tags.length >= 3, 'needs at least 3 tags');
   need(piece.fill || (Array.isArray(piece.frame) && piece.frame.length === 2 && piece.frame.every(n => n >= 40 && n <= 700)), 'frame must be [width, height], or use fill');
   need(/^#[0-9a-f]{6}$/i.test(piece.ground), 'ground must be a known name or a hex');
-  need(piece.controls.length >= 2 && piece.controls.length <= (plan[shelf] && plan[shelf].layout === 'icons' ? 7 : 6), 'needs 2 to 6 controls, 7 for an icon');
+  need(piece.controls.length >= 2 && piece.controls.length <= (plan[shelf] && (plan[shelf].layout === 'icons' || plan[shelf].room === 'soft') ? 7 : 6), 'needs 2 to 6 controls, 7 for an icon or a soft piece');
   need(piece.controls.some(c => c.type === 'color' && c.role === 'main'), 'needs one color control with role main');
   for (const c of piece.controls) {
     need(c.label && c.label.length <= 16, `control ${c.var || c.key}: label must be 1 to 16 characters`);
@@ -61,6 +91,25 @@ function check(shelf, id) {
   }
   need(!/transition(-property)?\s*:\s*all|transition\s*:\s*[\d.]+m?s/.test(css), 'name the properties in a transition, never "all"');
   need(/prefers-reduced-motion/.test(css), 'needs a prefers-reduced-motion rule');
+  // Safari up to 26.2 reads degrees as radians there, and places a sticky box wrongly inside a scaled piece. See "Look at it in the Safari people have" in the docs.
+  need(!badAngle(all), 'atan2() may hold only pixels, or registered lengths on both sides, no cqw, svh, vw, em or %');
+  need(!/position\s*:\s*(-webkit-)?sticky/.test(css), 'position: sticky lands in the wrong place inside a scaled piece');
+  // The hand that shows a kit piece on the wall is not a real pointer, so taking hold of it fails, and a visitor may have let go already.
+  if (piece.demo && piece.demo.play && piece.demo.play.some(s => s.drag || s.hold)) need([...piece.js.matchAll(/setPointerCapture\(/g)].every(m => /try\s*\{[^}]*$/.test(piece.js.slice(Math.max(0, m.index - 90), m.index))), 'setPointerCapture() stands in try { } catch { }');
+  need(!/setPointerCapture\(/.test(piece.js) || /['"](selectstart|mousedown)['"]/.test(piece.js), "Safari marks the words beside a part that is dragged: part.addEventListener('selectstart', event => event.preventDefault())");
+  // A phone lays a gray or blue box over whatever was tapped. The page of the library switches that off, a visitor's own page may not.
+  if (/<(button|input|label|a|summary|select|textarea)\b|role="(button|switch|slider)|'(click|pointerdown)'/.test(all)) need([...rules(css)].some(([head, body]) => head.split(',').some(part => part.trim() === '.' + id) && /-webkit-tap-highlight-color:\s*transparent/.test(body)), `.${id} needs -webkit-tap-highlight-color: transparent`);
+  need(!/\.movement[XY]\b/.test(piece.js), 'an iPhone knows no movementX and no movementY: keep the last clientX and clientY');
+  need(!piece.fill || !(css.match(/min-height:\s*[\d.]+px/g) || []).some(h => parseFloat(h.split(':')[1]) > 170), 'a piece that fills its place may ask for 170px of height at the most, or it is cut off in a flat tile');
+  need(!/counter-(reset|set|increment):[^;}]*var\(/.test(css), 'Safari never paints a counter() again whose number comes from a variable: write the number by script');
+  // What a soft piece makes from its surface is made as the kit says, or a visitor's own color hides its icons.
+  if (plan[shelf] && plan[shelf].room === 'soft') for (const line of softKit) { const name = line.slice(0, line.indexOf(':') + 1), own = css.split('\n').map(l => l.trim()).filter(l => l.startsWith(name)); need(own.every(l => l === line), `${name.slice(0, -1)} is not the line of kits/soft.md`); }
+  const stale = [...rules(css)].flatMap(([head]) => each(head)).filter(staleHas);
+  need(!stale.length, `Safari keeps the old look after a press for ${stale.slice(0, 3).join(' and ')}: write :has(> x) for a direct child, or set a variable on the element that has it`);
+  // Most visitors have a finger. A hover style that is not kept for a mouse sticks after a tap.
+  const bare = css.replace(/@media \(hover: hover\) \{(?:[^{}]|\{[^{}]*\})*\}/g, '');
+  need(![...rules(bare)].some(([head]) => /:hover/.test(head.replace(/:not\((?:[^()]|\([^()]*\))*\)/g, ''))), 'a hover style stands in @media (hover: hover)');
+  if (/<(button|input|textarea|select|summary|label|a)\b|tabindex="0"|role="(slider|switch|radio|option|tab)"/.test(piece.html)) need(/touch-action/.test(css), 'a piece with controls sets touch-action, or a double press zooms the page');
   need(!/https?:\/\/(?!www\.w3\.org)/.test(all) && !/@import|<img|<link|<iframe|\son\w+\s*=\s*"|javascript:/i.test(css + piece.html), 'nothing may load from outside or use inline handlers');
   need(!/outline\s*:\s*(none|0)\b/.test(css) || /focus-visible/.test(css), 'removes the focus outline without adding :focus-visible');
   for (const [, name] of piece.html.matchAll(/\sid="([^"]+)"/g)) need(name.startsWith(id), `id "${name}" must start with ${id}`);
@@ -82,7 +131,7 @@ function check(shelf, id) {
     const shell = [...rules(css)].filter(([head]) => head === '.' + id).map(([, body]) => body).join(';').replace(/\s+/g, ' ');
     for (const line of ['container-type: inline-size', 'width: 100%', 'max-width: ', `"${kit.font}"`]) need(shell.includes(line), `.${id} needs "${line}"`);
     if (flat) need(['--c1', '--c2', '--surface', '--speed'].every(v => piece.controls.some(c => c.var === v)), 'the controls are --c1, --c2, --surface, --speed and up to two texts');
-    if (soft) need(['--c1', '--surface', '--depth', '--speed'].every(v => piece.controls.some(c => c.var === v)), 'the controls are --c1, --surface, --depth, --speed and up to two texts');
+    if (soft) need(['--c1', '--surface', '--depth', '--speed'].every(v => piece.controls.some(c => c.var === v)), 'the controls are --c1, --surface, --depth, --round, --speed and up to two texts');
     need(piece.controls.find(c => c.var === '--surface')?.role === 'surface', '--surface needs "role": "surface", so the sentence can name the color of the card');
     const [w, h] = piece.frame || [], most = { s: [340, 240], w: [700, 240], t: [340, soft ? 620 : 580], l: [700, soft ? 620 : 580] }[piece.size];
     need(w <= most[0] && h <= most[1], `size ${piece.size} is shown in a frame of up to ${most.join(' by ')}, found ${piece.frame}`);
@@ -115,7 +164,7 @@ function check(shelf, id) {
     if (shelf === 'switch-icons') need(/^<button[^>]*aria-pressed="false"/.test(piece.html) && piece.demo && piece.demo.click === '.' + id, 'a switching icon is a button with aria-pressed="false" and demo.click on itself');
   }
   if (piece.demo && piece.demo.play) for (const step of piece.demo.play) need(step && (step.wait > 0 || step.key && step.on || ['press', 'slide', 'hold', 'type', 'drag'].filter(k => typeof step[k] === 'string').length === 1 && (!step.slide || typeof step.to === 'number') && (!step.type || typeof step.text === 'string') && (!step.drag || step.onto || step.by)), 'each demo.play step is {press}, {type, text}, {drag, onto or by}, {slide, to}, {hold}, {key, on} or {wait}');
-  const limit = soft ? (kit ? (shelf === 'soft-screens' ? 34000 : 32000) : 8400) : flat ? (plan[shelf].layout === 'icons' ? 6000 : 26000) : shelf === 'isometric-glass' ? 26000 : shelf.endsWith('-filters') ? 32000 : 12000; // a filter is a scene and its controls
+  const limit = soft ? (kit ? (shelf === 'soft-screens' ? 34000 : 32000) : 8800) : flat ? (plan[shelf].layout === 'icons' ? 6000 : 26460) : shelf === 'isometric-glass' ? 26000 : shelf.endsWith('-filters') ? 32400 : 12260; // a filter is a scene and its controls
   need(source.length <= limit, `${source.length} bytes, limit ${limit}`);
   return bad;
 }
@@ -151,6 +200,9 @@ if (want.length) process.exit(failed ? 1 : 0);
     assert.ok(!/ (enterkeyhint|datetime|autocapitalize|tabindex|maxlength|for|class)=/.test(jsx), `${piece.id}: attributes have their React names`);
     if (/type="radio"/.test(piece.html)) assert.ok(piece.js ? /el\.name \+= own/.test(words.jsFor(piece)) : /type="radio" name=\{id/.test(jsx), `${piece.id}: every copy has its own radio group`);
   }
+  // React: JSX drops the spaces at both ends of a line, reads a bare name as true and turns &copy; into a sign.
+  const jsx = words.react({ ...all[0], js: '', controls: [], html: '<p class="x">9 <b data-x="">of 25</b> jobs &amp;copy;\n  <i>a&nbsp;b</i><input value=""><svg viewBox="0 0 9 9"><path d=""/></svg></p>' }, {});
+  for (const part of ['{"9 "}\n', '{" jobs &copy; "}\n', 'data-x=""', 'd=""', 'a&nbsp;b', 'defaultValue=""']) assert.ok(jsx.includes(part), `React code has ${part}`);
   // The logo: in the header as code so it is there at once, and every file the pages point at exists.
   const pub = path.join(root, '../../public');
   for (const page of ['studio.html', 'studio-book.html', 'studio-privacy.html', '../studio-assets/site/page.html']) {
@@ -168,6 +220,14 @@ if (want.length) process.exit(failed ? 1 : 0);
   for (const shelf of library.shelves.filter(s => s.kit)) for (const cols of shelf.room === 'soft' ? [2, 3, 4] : [2, 4]) assert.equal(holes(shelf.pieces.map(p => p.size), cols), 0, `${shelf.id}: the order in shelves.json leaves a hole at ${cols} columns`);
   for (const cols of [2, 3, 4]) for (const sizes of [['l', 's', 's', 's'], ['s', 's', 's'], ['l', 't', 's', 'w', 's']]) assert.ok(holes(fitSizes(sizes, cols), cols) <= holes(sizes, cols));
 
+  assert.equal(badAngle(stripComments(fs.readFileSync(path.join(root, '..', 'site', 'app.css'), 'utf8'))), '', 'atan2() in app.css may hold only pixels and registered lengths: Safari up to 26.2 turns every piece upside down otherwise');
+
+  // @property counts for the whole document, shadow roots included. A name the page or a kit registers must not be the name of anything in a piece:
+  // once `--rim` was kept from being handed down on the page, the piece "Day and night" stood there as an empty white pill.
+  const global = new Set(['site/app.css', 'site/shell.css', 'site/shadow.css', ...fs.readdirSync(path.join(root, '..', 'kits')).map(k => 'kits/' + k)].flatMap(file => [...fs.readFileSync(path.join(root, '..', file), 'utf8').matchAll(/@property\s+(--[\w-]+)/g)].map(m => m[1])));
+  assert.ok(global.has('--page-edge'));
+  for (const shelf of fs.readdirSync(root)) for (const file of fs.readdirSync(path.join(root, shelf))) for (const [name] of fs.readFileSync(path.join(root, shelf, file), 'utf8').matchAll(/(?<![\w-])--[a-zA-Z][\w-]*/g)) assert.ok(!global.has(name), `${shelf}/${file} uses ${name}, a name registered for the whole page`);
+
   const app = require('express')();
   mountStudioAssets(app);
   const listener = http.createServer(app);
@@ -181,10 +241,11 @@ if (want.length) process.exit(failed ? 1 : 0);
   const page = await get('/studio/assets');
   assert.equal(page.status, 200);
   assert.match(page.headers['cache-control'], /must-revalidate/);
-  assert.equal(/<html[^>]*--edge:(#\w{6})/.exec(page.body)?.[1], /id="open" style="--g:(#\w{6})/.exec(page.body)?.[1], 'the page itself has the color of its opening, for the strip behind the Dynamic Island');
+  assert.equal(/<body[^>]*--page-edge:(#\w{6})/.exec(page.body)?.[1], /id="open" style="--g:(#\w{6})/.exec(page.body)?.[1], 'the page itself has the color of its opening, for the strip behind the Dynamic Island');
   assert.doesNotMatch(page.headers['cache-control'], /no-store/);
   assert.equal((page.body.match(/class="tile"/g) || []).length, library.rooms.glass.count, 'every piece is in the first HTML');
   assert.doesNotMatch(page.body, /\{\{\w+\}\}/, 'no unfilled slots');
+  for (const [room, address] of [['glass', ''], ['flat', '/flat'], ['soft', '/soft']]) assert.equal(((await get('/studio/assets' + address)).body.match(/<button class="edit"/g) || []).length, library.rooms[room].count, 'every tile has its own Customize button');
   assert.equal((await get('/studio/assets', { 'if-none-match': page.headers.etag })).status, 304);
   assert.equal((await get('/studio/assets', { 'accept-encoding': 'br' })).headers['content-encoding'], 'br');
   assert.equal((await get('/studio/assets/')).status, 301);

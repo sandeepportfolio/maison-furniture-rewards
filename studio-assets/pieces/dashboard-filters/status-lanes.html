@@ -35,15 +35,17 @@
   font: inherit;
   font-size: 16px;
   line-height: 20px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.status-lanes-label, .status-lanes-chip, .status-lanes-all { -webkit-user-select: none; user-select: none; }
 .status-lanes-defs { position: absolute; width: 0; height: 0; }
 .status-lanes-lane { position: absolute; top: 0; width: 242px; height: 208px; pointer-events: none; }
 .status-lanes-art { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; }
 .status-lanes-under { --k: color-mix(in oklab, var(--c1) 26%, #2c0a1e); }
 .status-lanes-lift { position: absolute; inset: 0; transition: transform calc(.5s / var(--speed)) cubic-bezier(.3, 1.5, .5, 1); }
-.status-lanes-lift:has(.status-lanes-box:not(:checked)) { transform: translateY(9px); }
-.status-lanes-top { --k: var(--c1); }
-.status-lanes-lift:has(.status-lanes-box:not(:checked)) .status-lanes-top { --k: color-mix(in oklab, var(--c1) 34%, #3a0f27); }
+.status-lanes-lift:has(.status-lanes-box:not(:checked)) { --off: color-mix(in oklab, var(--c1) 34%, #3a0f27); transform: translateY(9px); }
+.status-lanes-top { --k: var(--off, var(--c1)); }
 .status-lanes-cakes use { --k: var(--c2); transition: transform calc(.75s / var(--speed)) cubic-bezier(.65, 0, .35, 1) var(--wait), opacity calc(.2s / var(--speed)) var(--wait); }
 .status-lanes-cakes .is-later { --k: color-mix(in oklab, var(--c2) 34%, #fff); }
 .status-lanes-cakes .is-away { opacity: 0; transition-delay: var(--wait), calc(var(--wait) + .5s / var(--speed)); }
@@ -51,7 +53,7 @@
 .status-lanes-label b { font-size: 17px; line-height: 18px; font-weight: 700; letter-spacing: -.01em; }
 .status-lanes-label span { grid-column: 2; font-size: 15px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .status-lanes-label .status-lanes-tick { grid-row: 1 / 3; }
-.status-lanes-lift:has(.status-lanes-box:not(:checked)) .status-lanes-label { color: var(--ink); }
+.status-lanes-label:has(.status-lanes-box:not(:checked)) { color: var(--ink); }
 .status-lanes-label:has(:disabled) { cursor: default; text-decoration: line-through; }
 .status-lanes-tick { box-sizing: border-box; display: grid; place-items: center; width: 18px; height: 18px; border: 2px solid currentColor; border-radius: 6px; }
 .status-lanes-tick svg { width: 16px; height: 16px; margin: -1px; fill: none; stroke: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -62,10 +64,12 @@
 .status-lanes-sum { position: absolute; left: 0; top: 0; margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 .status-lanes-sum b { display: block; font-size: 44px; line-height: 40px; font-weight: 700; letter-spacing: -.03em; }
 .status-lanes-chip, .status-lanes-all { position: absolute; right: 0; bottom: 0; box-sizing: border-box; height: 40px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; }
+.status-lanes-chip::after, .status-lanes-all::after { content: ""; position: absolute; inset: -4px; }
 .status-lanes-chip { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 11px; background: color-mix(in oklab, var(--ink) 18%, transparent); }
 .status-lanes-chip b { font-weight: 600; }
 .status-lanes-chip span { display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: 5px; color: #1b0813; background: var(--c2); font-variant-numeric: tabular-nums; }
 .status-lanes-chip:has(:checked) { color: #1b0813; background: var(--c1); }
+.status-lanes-chip:has(:disabled) { opacity: .55; cursor: default; }
 .status-lanes-all { left: 0; top: 66px; right: auto; bottom: auto; height: 36px; padding: 0 12px; color: inherit; background: color-mix(in oklab, var(--ink) 18%, transparent); }
 .status-lanes [hidden] { display: none; }
 .status-lanes-layer { position: absolute; }
@@ -76,7 +80,7 @@
 .status-lanes-hood i { --m: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 59 70'%3E%3Cpath d='M1.8 17C1.8 15.1 3.1 13.3 5.4 12L19.3 4C21.6 2.7 24.7 1.9 27.9 1.9L27.9 1.9C31.2 1.9 34.3 2.7 36.6 4L53.9 14C56.2 15.3 57.5 17.1 57.5 19L57.5 53C57.5 54.9 56.2 56.7 53.9 58L40 66C37.7 67.3 34.6 68.1 31.4 68.1L31.4 68.1C28.1 68.1 25 67.3 22.7 66L5.4 56C3.1 54.7 1.8 52.9 1.8 51Z'/%3E%3C/svg%3E"); }
 .status-lanes-say { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 @supports (color: oklch(from red l c h)) { /* readable on any color you choose */
-  .status-lanes-lift:has(.status-lanes-box:checked) .status-lanes-label, .status-lanes-chip:has(:checked) { color: oklch(from var(--c1) clamp(.16, (.62 - l) * 1000, 1) 0 0); }
+  .status-lanes-label:has(:checked), .status-lanes-chip:has(:checked) { color: oklch(from var(--c1) clamp(.16, (.62 - l) * 1000, 1) 0 0); }
   .status-lanes-chip span { color: oklch(from var(--c2) clamp(.16, (.62 - l) * 1000, 1) 0 0); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -156,7 +160,7 @@ document.querySelectorAll('.status-lanes').forEach(root => {
       box.disabled = !fits.length && !box.checked;
       box.parentNode.querySelector('span').textContent = fits.length;
       soon += box.checked ? mine.filter(i => orders[i][1]).length : 0;
-      box.setAttribute('aria-label', `${names[lane]}, ${fits.length} orders`);
+      box.setAttribute('aria-label', `${names[lane]}, ${fits.length} order${fits.length === 1 ? '' : 's'}`);
       mine.forEach((i, n) => {
         // Orders that fit close up behind the label. The rest ride back into the glass hood.
         const place = box.checked ? fits.indexOf(i) : -1, far = place < 0 ? 106 : place * 20, style = cakes[i].style;
@@ -166,7 +170,7 @@ document.querySelectorAll('.status-lanes').forEach(root => {
       });
     });
     today.parentNode.querySelector('span').textContent = soon;
-    today.setAttribute('aria-label', `Due today, ${soon} orders`); today.disabled = !soon && !today.checked;
+    today.setAttribute('aria-label', `Due today, ${soon} order${soon === 1 ? '' : 's'}`); today.disabled = !soon && !today.checked;
     const plain = boxes.every(box => box.checked) && !today.checked;
     all.hidden = plain && !before; all.textContent = plain ? 'Undo' : 'Show all';
     sum.firstChild.textContent = shown; sum.lastChild.textContent = ` of ${orders.length} orders`;

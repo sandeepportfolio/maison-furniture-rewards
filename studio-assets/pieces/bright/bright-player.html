@@ -54,7 +54,9 @@
   max-width: 358px;
   font: 700 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
   letter-spacing: -.02em;
+  -webkit-tap-highlight-color: transparent;
 }
+.bright-player-play, .bright-player-next, .bright-player-list button { -webkit-user-select: none; user-select: none; }
 .bright-player-card {
   --at: 0; /* 0 is the start of the song, 1 is the end */
   --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
@@ -82,7 +84,7 @@
 .bright-player-big svg { width: 48px; height: 48px; fill: currentColor; stroke: currentColor; stroke-width: 5; stroke-linejoin: round; }
 .bright-player-small { left: 200px; right: 16px; top: 136px; height: 56px; border-radius: 28px; background: var(--quiet); color: color(from var(--quiet) var(--words)); font-size: 19px; line-height: 55px; letter-spacing: -.03em; text-align: center; }
 .bright-player-big, .bright-player-small { transition: scale calc(.18s / var(--speed)); }
-.bright-player-card:has(.bright-player-play:active) .bright-player-big, .bright-player-card:has(.bright-player-next:active) .bright-player-small { scale: .94; }
+.bright-player-card:has(> .bright-player-play:active) .bright-player-big, .bright-player-card:has(> .bright-player-next:active) .bright-player-small { scale: .94; }
 .bright-player-by { left: 28px; right: 28px; top: 200px; height: 20px; font-weight: 600; white-space: nowrap; }
 .bright-player-by span { display: block; }
 .bright-player-face .bright-player-time { left: 24px; top: 214px; width: 0; height: 136px; overflow: visible; font-size: 136px; line-height: 1; letter-spacing: 0; }
@@ -244,6 +246,7 @@ document.querySelectorAll('.bright-player').forEach(root => {
 
   // The upper half is the scrubber. The edge goes where the pointer is.
   const to = event => { const box = seek.getBoundingClientRect(); return (event.clientX - box.left) / box.width * songs[song].length; };
+  seek.addEventListener('mousedown', event => { event.preventDefault(); seek.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls the page
   seek.addEventListener('pointerdown', event => {
     if (event.button) return;
     held = { x: event.clientX, moved: false };

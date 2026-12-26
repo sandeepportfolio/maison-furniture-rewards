@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "title", "label": "Title", "type": "text", "value": "Hold to unlock", "max": 22 }
   ],
@@ -38,6 +39,7 @@
   --c1: #7c6bff;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
 
   container-type: inline-size;
@@ -47,13 +49,14 @@
   max-width: 340px;
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-unlock-face {
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -67,7 +70,7 @@
 .soft-unlock :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-unlock :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-unlock :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-unlock-face { position: relative; padding-top: 42px; color: var(--ink); }
+.soft-unlock-face { position: relative; padding-top: 42px; color: var(--ink); box-shadow: 0 0 0 80px transparent; /* Safari paints only this box again, so it holds the shadows */ }
 .soft-unlock-face.is-turned { --base: oklab(from var(--surface) calc(.96 - .764 * var(--day)) calc(a * .4 + .0014 * var(--day)) calc(b * .4 + .007 - .0143 * var(--day))); }
 .soft-unlock-old { position: absolute; z-index: -1; inset: 0; }
 .soft-unlock-old * { transition: none !important; animation-delay: -30s !important; }
@@ -80,20 +83,20 @@
 .soft-unlock-theme[aria-checked="true"] i { translate: 37px 0; }
 .soft-unlock-theme[aria-checked="true"] svg { rotate: 90deg; scale: .4; opacity: 0; }
 .soft-unlock-theme[aria-checked="true"] svg + svg { rotate: 0deg; scale: 1; opacity: 1; }
-.soft-unlock-card { position: relative; height: 578px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-unlock-card { position: relative; height: 578px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 .soft-unlock-dial { position: relative; width: 216px; height: 216px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 3px 3px 7px var(--dark), -3px -3px 9px var(--lite), 5px 6px 12px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
 .soft-unlock-disc { position: absolute; inset: 15.9px; display: grid; place-items: center; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 6px 1px var(--lite), 8px 9px 13px 1px var(--dark), 2px 3px 6px var(--deep); color: var(--mark); transition: color calc(.35s / var(--speed)); }
 .soft-unlock-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
 .soft-unlock .is-on .soft-unlock-disc { color: var(--c1); }
 .soft-unlock .is-on .soft-unlock-disc::before { opacity: 1; }
-.soft-unlock-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-unlock-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-unlock-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-unlock-key > * { position: relative; }
 .soft-unlock-key:active::before, .soft-unlock-key.is-down::before, .soft-unlock-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
 .soft-unlock-card { text-align: center; }
 
 /* The dial stands large while it waits for a finger and makes room for the rest */
-.soft-unlock-card .soft-unlock-dial { position: absolute; left: 62px; top: 84px; touch-action: none; -webkit-touch-callout: none; transform-origin: 50% 0; transition: scale calc(.65s / var(--speed)) var(--out), translate calc(.65s / var(--speed)) var(--out); }
+.soft-unlock-card .soft-unlock-dial { position: absolute; left: 62px; top: 84px; touch-action: pan-y; -webkit-touch-callout: none; transform-origin: 50% 0; transition: scale calc(.65s / var(--speed)) calc(.08s / var(--speed)) var(--out), translate calc(.65s / var(--speed)) calc(.08s / var(--speed)) var(--out); }
 .soft-unlock .is-small .soft-unlock-dial { scale: .47; translate: 0 -42px; cursor: default; }
 .soft-unlock-disc { transition: scale calc(.25s / var(--speed)) var(--out); }
 .soft-unlock .is-held .soft-unlock-disc { scale: .975; }
@@ -115,26 +118,27 @@
 .soft-unlock .is-open .soft-unlock-ring circle { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset calc(.75s / var(--speed)) cubic-bezier(.5, 0, .2, 1), opacity 1ms; }
 
 /* Words, in one place that moves up with the dial */
-.soft-unlock-words { position: absolute; left: 24px; right: 24px; top: 338px; height: 50px; transition: translate calc(.65s / var(--speed)) var(--out); }
+.soft-unlock-words { position: absolute; left: 24px; right: 24px; top: 338px; height: 50px; transition: translate calc(.65s / var(--speed)) calc(.08s / var(--speed)) var(--out); }
 .soft-unlock .is-small .soft-unlock-words { translate: 0 -180px; }
+.soft-unlock .is-small .soft-unlock-dial, .soft-unlock .is-small .soft-unlock-words { transition-delay: 0s; }
 .soft-unlock h3 { position: relative; height: 28px; margin: 0; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
-.soft-unlock h3 span { position: absolute; left: 0; right: 0; transition: opacity calc(.3s / var(--speed)), translate calc(.45s / var(--speed)) var(--out), visibility calc(.3s / var(--speed)); }
-.soft-unlock .is-small h3 span:first-child, .soft-unlock-card:not(.is-small) h3 span + span { opacity: 0; translate: 0 6px; visibility: hidden; }
+.soft-unlock h3 span { position: absolute; left: 0; right: 0; transition: opacity calc((.1s + var(--in, 1) * .15s) / var(--speed)) calc(var(--in, 1) * .1s / var(--speed)), translate calc(.45s / var(--speed)) var(--out), visibility calc(.3s / var(--speed)); }
+.soft-unlock .is-small h3 span:first-child, .soft-unlock-card:not(.is-small) h3 span + span { --in: 0; opacity: 0; translate: 0 6px; visibility: hidden; }
 .soft-unlock-sub { margin: 3px 0 0; color: var(--quiet); }
 .soft-unlock .is-wrong .soft-unlock-sub { color: #d9463f; }
 
 /* The key below: use a code, or lock again */
-.soft-unlock-card .soft-unlock-way { position: absolute; left: 50%; top: 474px; display: flex; align-items: center; justify-content: center; gap: 9px; width: 152px; height: 54px; margin-left: -76px; border-radius: 20px; font-weight: 600; font-size: 13px; letter-spacing: -.005em; transition: opacity calc(.3s / var(--speed)), translate calc(.45s / var(--speed)) var(--out); }
+.soft-unlock-card .soft-unlock-way { position: absolute; left: 50%; top: 474px; display: flex; align-items: center; justify-content: center; gap: 9px; width: 152px; height: 54px; margin-left: -76px; border-radius: calc(20px * var(--round)); font-weight: 600; font-size: 13px; letter-spacing: -.005em; transition: opacity calc(.3s / var(--speed)) calc(.12s / var(--speed)), translate calc(.45s / var(--speed)) calc(.08s / var(--speed)) var(--out); }
 .soft-unlock-way svg { width: 17px; height: 17px; color: var(--c1); stroke-width: 2.3; }
 .soft-unlock-way svg + svg, .soft-unlock [data-view="home"] .soft-unlock-way svg { display: none; }
 .soft-unlock [data-view="home"] .soft-unlock-way svg + svg { display: block; }
-.soft-unlock [data-view="code"] .soft-unlock-way { opacity: 0; translate: 0 24px; }
+.soft-unlock [data-view="code"] .soft-unlock-way { opacity: 0; translate: 0 24px; transition-duration: calc(.12s / var(--speed)); transition-delay: 0s; }
 
 /* Four numbers */
 .soft-unlock-code, .soft-unlock-home { position: absolute; inset: 0; pointer-events: none; }
 .soft-unlock-code > *, .soft-unlock-home > * { pointer-events: auto; }
-.soft-unlock-code { opacity: 0; translate: 0 34px; transition: opacity calc(.25s / var(--speed)), translate calc(.5s / var(--speed)) var(--out); }
-.soft-unlock [data-view="code"] .soft-unlock-code { opacity: 1; translate: 0 0; transition-delay: calc(.12s / var(--speed)); }
+.soft-unlock-code { opacity: 0; translate: 0 34px; transition: opacity calc(.12s / var(--speed)), translate calc(.5s / var(--speed)) var(--out); }
+.soft-unlock [data-view="code"] .soft-unlock-code { opacity: 1; translate: 0 0; transition-duration: calc(.25s / var(--speed)), calc(.5s / var(--speed)); transition-delay: calc(.12s / var(--speed)); }
 .soft-unlock-dots { position: absolute; left: 50%; top: 228px; display: flex; gap: 20px; padding: 13px 20px; translate: -50% 0; }
 .soft-unlock-dots i { position: relative; width: 20px; height: 20px; border-radius: 50%; box-shadow: var(--well); }
 .soft-unlock-dots i::after { content: ""; position: absolute; inset: 3.5px; border-radius: 50%; background: var(--c1); box-shadow: 0 0 7px color-mix(in srgb, var(--c1) 55%, transparent); scale: 0; transition: scale calc(.3s / var(--speed)) var(--pop), background-color calc(.2s / var(--speed)); }
@@ -143,8 +147,8 @@
 .soft-unlock .is-wrong .soft-unlock-dots i::after { background: #e4574e; }
 .soft-unlock-input { position: absolute; inset: 0; width: 100%; box-sizing: border-box; margin: 0; border: 0; padding: 0; background: none; color: transparent; caret-color: transparent; font: 16px/1 sans-serif; opacity: 0; cursor: default; }
 .soft-unlock-dots i::before { content: ""; position: absolute; inset: -1.4px; border: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); border-radius: 50%; opacity: 0; transition: opacity calc(.25s / var(--speed)); }
-.soft-unlock-dots .is-now::before { opacity: 1; }
-.soft-unlock-dots:has(:focus-visible) .is-now::before { border-color: var(--c1); }
+.soft-unlock-dots .is-now::before { opacity: 1; border-color: var(--caret, color-mix(in srgb, var(--c1) 46%, transparent)); }
+.soft-unlock-dots:has(:focus-visible) { --caret: var(--c1); }
 .soft-unlock-keys { position: absolute; left: 36px; right: 36px; top: 291px; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 51px; gap: 9.5px; }
 .soft-unlock-keys button { font-size: 20.5px; letter-spacing: -.01em; }
 .soft-unlock-keys svg { width: 20px; height: 20px; margin: auto; color: var(--mark); stroke-width: 1.9; }
@@ -152,7 +156,7 @@
 
 /* Home: a tile that is on stays down */
 .soft-unlock-home { inset: 222px 24px auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.soft-unlock-home button { position: relative; height: 106px; border-radius: 24px; background: var(--dome); box-shadow: -6px -6px 9px var(--lite), 6px 7px 14px var(--dark); text-align: left; opacity: 0; translate: 0 64px; scale: .94; transition: opacity calc(.2s / var(--speed)), translate calc(.35s / var(--speed)) var(--out), scale calc(.35s / var(--speed)) var(--out), box-shadow calc(.2s / var(--speed)); }
+.soft-unlock-home button { position: relative; height: 106px; border-radius: calc(24px * var(--round)); background: var(--dome); box-shadow: -6px -6px 9px var(--lite), 6px 7px 14px var(--dark); text-align: left; opacity: 0; translate: 0 64px; scale: .94; transition: opacity calc(.12s / var(--speed)), translate calc(.35s / var(--speed)) var(--out), scale calc(.35s / var(--speed)) var(--out), box-shadow calc(.2s / var(--speed)); }
 .soft-unlock [data-view="home"] .soft-unlock-home button { opacity: 1; translate: 0 0; scale: 1; transition: opacity calc(.3s / var(--speed)) calc((.15s + var(--i) * .08s) / var(--speed)), translate calc(.65s / var(--speed)) calc((.1s + var(--i) * .08s) / var(--speed)) var(--out), scale calc(.65s / var(--speed)) calc((.1s + var(--i) * .08s) / var(--speed)) var(--out), box-shadow calc(.2s / var(--speed)); }
 .soft-unlock-home button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
 .soft-unlock-home [aria-pressed="true"], .soft-unlock-home button:active { box-shadow: 0 0 0 transparent, 0 0 0 transparent; }
@@ -211,7 +215,7 @@ document.querySelectorAll('.soft-unlock').forEach(root => {
   const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
   const wait = ms => new Promise(done => setTimeout(done, ms / speed()));
   const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
-  const say = (line, text) => { if (line.textContent === text) return; line.textContent = text; if (line.animate && !calm.matches) line.animate({ opacity: [0, 1], translate: ['0 6px', '0 0'] }, { duration: 400 / speed(), easing: 'ease-out' }); };
+  const say = (line, text, late = 0) => { if (line.textContent === text) return; line.textContent = text; if (line.animate && !calm.matches) line.animate({ opacity: [0, 0, 1], translate: ['0 6px', '0 6px', '0 0'], offset: [0, late, 1] }, { duration: 420 / speed(), easing: 'ease-out' }); };
   let view = 'lock', fill = 0, held = false, busy = false, code = '', frame = 0, last = 0, hint = 0;
 
   print.append(print.firstElementChild.cloneNode(true)); // the same lines again, in the accent, to be filled
@@ -221,11 +225,11 @@ document.querySelectorAll('.soft-unlock').forEach(root => {
   tiles.forEach((tile, i) => { tile.style.setProperty('--i', i); tile.lastElementChild.textContent = tile.dataset[tile.getAttribute('aria-pressed') === 'true' ? 'on' : 'off']; });
 
   function go(next) {
-    view = next; card.dataset.view = view; card.classList.toggle('is-small', view !== 'lock');
+    const small = view !== 'lock'; view = next; card.dataset.view = view; card.classList.toggle('is-small', view !== 'lock');
     if (view !== 'home') { card.classList.remove('is-open'); fill = 0; paint(); enter(''); }
     dial.disabled = view !== 'lock'; codes.inert = view !== 'code'; home.inert = view !== 'home'; way.inert = view === 'code';
-    if (view !== 'lock') say($('title'), view === 'home' ? 'Unlocked' : 'Enter your code');
-    say(sub, { lock: 'Rest your finger on the print', code: 'Four digits open the house', home: 'Everything is as you left it' }[view]);
+    const title = view === 'home' ? 'Unlocked' : 'Enter your code'; if (small && view !== 'lock') say($('title'), title); else if (view !== 'lock') $('title').textContent = title;
+    say(sub, { lock: 'Rest your finger on the print', code: 'Four digits open the house', home: 'Everything is as you left it' }[view], .4);
     if (view !== 'code') way.lastElementChild.textContent = view === 'home' ? 'Lock again' : 'Use a code';
     $('heard').textContent = { lock: 'Locked', code: 'Enter your code', home: 'Unlocked' }[view];
   }
@@ -252,6 +256,7 @@ document.querySelectorAll('.soft-unlock').forEach(root => {
   const said = text => { say(sub, text); clearTimeout(hint); hint = setTimeout(() => { if (view === 'lock' && !busy && !held) say(sub, 'Rest your finger on the print'); }, 2400); };
   const press = () => { if (busy || held || view !== 'lock') return; held = true; card.classList.add('is-held'); say(sub, 'Keep holding'); run(); };
   const lift = () => { if (!held) return; held = false; card.classList.remove('is-held'); said('Hold a little longer'); run(); };
+  dial.addEventListener('mousedown', event => { event.preventDefault(); dial.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
   dial.addEventListener('pointerdown', event => { if (event.button) return; try { dial.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } press(); });
   ['pointerup', 'pointercancel', 'blur'].forEach(name => dial.addEventListener(name, lift));
   dial.addEventListener('contextmenu', event => event.preventDefault());

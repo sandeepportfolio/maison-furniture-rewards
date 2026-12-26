@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "gate", "label": "Gate", "type": "text", "value": "B14", "max": 4 },
     { "key": "seat", "label": "Seat", "type": "text", "value": "12A", "max": 4 }
@@ -39,12 +40,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -62,11 +64,12 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-flight :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-flight :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-flight :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-flight-card { position: relative; height: 220px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-flight-card { position: relative; height: 220px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 
 /* From and to */
 .soft-flight-port { position: absolute; top: 26px; left: 30px; }
@@ -89,23 +92,26 @@
 .soft-flight-plane:active { cursor: grabbing; scale: 1.1; }
 .soft-flight-plane svg { position: absolute; left: 10px; top: 10px; width: 20px; height: 20px; fill: currentColor; stroke-width: 1; }
 .soft-flight-plane.is-down svg { animation: soft-flight-down calc(.5s / var(--speed)) var(--out); }
-.soft-flight-left { position: absolute; left: 0; right: 0; top: 76px; margin: 0; color: var(--quiet); text-align: center; font-variant-numeric: tabular-nums; }
+.soft-flight-left { position: absolute; left: 0; right: 0; top: 76px; margin: 0; color: var(--quiet); text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
 .soft-flight-left span { display: block; }
 .soft-flight-left.is-new span { animation: soft-flight-rise calc(.4s / var(--speed)) var(--out); }
 
 /* Four stages in a trough */
-.soft-flight-stages { position: absolute; left: 27px; right: 195px; top: 144px; display: grid; grid-template-columns: repeat(4, 1fr); height: 50px; padding: 4px; box-sizing: border-box; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-flight-stages::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 4); border-radius: 14.5px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 7px var(--dark); translate: calc(var(--stage, 0) * 100%) 0; transition: translate calc(.55s / var(--speed)) var(--out); }
-.soft-flight-stages button { position: relative; border-radius: 14px; color: var(--quiet); font-weight: 600; font-size: 12px; letter-spacing: -.005em; text-align: center; white-space: nowrap; transition: color calc(.3s / var(--speed)); }
+.soft-flight-stages { position: absolute; left: 27px; right: 195px; top: 144px; display: grid; grid-template-columns: repeat(4, 1fr); height: 50px; padding: 4px; box-sizing: border-box; border-radius: calc(18px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-flight-stages::before { content: ""; position: absolute; left: calc(4px + var(--stage, 0) * (100% - 8px) / 4); top: 4px; bottom: 4px; width: calc((100% - 8px) / 4); border-radius: calc(14.5px * var(--round)); background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 7px var(--dark); transition: left calc(.55s / var(--speed)) var(--out); } /* not translate: Safari laid the moving key over the words */
+.soft-flight-stages button { position: relative; border-radius: calc(14px * var(--round)); color: var(--quiet); font-weight: 600; font-size: 12px; letter-spacing: -.005em; text-align: center; white-space: nowrap; transition: color calc(.3s / var(--speed)); }
 .soft-flight-stages [aria-checked="true"] { color: var(--ink); }
+.soft-flight-stages button::after { content: ""; position: absolute; inset: -4px 0; }
+.soft-flight-stages span { display: block; transition: scale calc(.2s / var(--speed)); }
+.soft-flight-stages button:active span { scale: .95; transition-duration: calc(.05s / var(--speed)); }
 
 /* The end you tear off */
 .soft-flight-holes { position: absolute; right: 174px; top: 20px; bottom: 20px; width: 5px; background: radial-gradient(circle at 2px 2.500px, var(--deep) 1.500px, transparent 2.200px) 0 0 / 5px 10px; }
-.soft-flight .soft-flight-end { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 146px; border-radius: 32px; perspective: 800px; transform-origin: 0 100%; }
+.soft-flight .soft-flight-end { position: absolute; right: 16px; top: 16px; bottom: 16px; width: 146px; border-radius: calc(32px * var(--round)); perspective: 800px; transform-origin: 0 100%; }
 .soft-flight-end.is-loose { animation: soft-flight-tear calc(.9s / var(--speed)) var(--out); }
 .soft-flight-turn { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform calc(.8s / var(--speed)) calc(.08s / var(--speed)) var(--out); }
 .soft-flight-end[aria-pressed="true"] .soft-flight-turn { transform: rotateY(180deg); }
-.soft-flight-side { position: absolute; inset: 0; border-radius: 32px; background: var(--dome); box-shadow: -4px -4px 7px var(--lite), 5px 6px 12px var(--dark), 1px 1px 4px var(--dark); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.soft-flight-side { position: absolute; inset: 0; border-radius: calc(32px * var(--round)); background: var(--dome); box-shadow: -4px -4px 7px var(--lite), 5px 6px 12px var(--dark), 1px 1px 4px var(--dark); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .soft-flight-side + .soft-flight-side { transform: rotateY(180deg); }
 .soft-flight-fact { position: absolute; left: 24px; top: 22px; }
 .soft-flight-fact + .soft-flight-fact { top: 84px; }
@@ -150,7 +156,7 @@
     <p class="soft-flight-left"><span></span></p>
   </div>
   <div class="soft-flight-stages" role="radiogroup" aria-label="Stage">
-    <button type="button" role="radio" data-stage="0">Check-in</button><button type="button" role="radio" data-stage="1">Boarding</button><button type="button" role="radio" data-stage="2">In the air</button><button type="button" role="radio" data-stage="3">Landed</button>
+    <button type="button" role="radio" data-stage="0"><span>Check-in</span></button><button type="button" role="radio" data-stage="1"><span>Boarding</span></button><button type="button" role="radio" data-stage="2"><span>In the air</span></button><button type="button" role="radio" data-stage="3"><span>Landed</span></button>
   </div>
   <i class="soft-flight-holes" aria-hidden="true"></i>
   <button class="soft-flight-end" type="button" aria-pressed="false" aria-label="Turn the ticket over"><span class="soft-flight-turn">
@@ -166,7 +172,7 @@ document.querySelectorAll('.soft-flight').forEach(root => {
   const names = ['check-in', 'boarding', 'air', 'landed'], places = [0, 4, 50, 100], minutes = +root.dataset.minutes;
   const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
   const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
-  let at = +root.dataset.at || 0, stage = -1, long = 0, run = 0, hold = false, said = '';
+  let at = +root.dataset.at || 0, stage = -1, long = 0, run = 0, hold = false, off = 0, said = '';
 
   // The arc is drawn at its real size, so the groove is as thick on a phone.
   function draw() {
@@ -208,14 +214,15 @@ document.querySelectorAll('.soft-flight').forEach(root => {
     const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key], to = stages[stages.indexOf(event.target) + by];
     if (by) { event.preventDefault(); if (to) { to.focus(); to.click(); } }
   });
-  plane.addEventListener('pointerdown', event => { if (event.button) return; cancelAnimationFrame(run); hold = true; try { plane.setPointerCapture(event.pointerId); } catch {} });
+  plane.addEventListener('pointerdown', event => { if (event.button) return; cancelAnimationFrame(run); hold = true; const box = plane.getBoundingClientRect(); off = event.clientX - box.left - box.width / 2; try { plane.setPointerCapture(event.pointerId); } catch {} });
   plane.addEventListener('pointermove', event => {
     if (!hold) return;
-    const box = sky.getBoundingClientRect(), x = (event.clientX - box.left) / box.width * sky.clientWidth; let lo = 0, hi = long;
+    const box = sky.getBoundingClientRect(), x = (event.clientX - off - box.left) / box.width * sky.clientWidth; let lo = 0, hi = long;
     for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (way.getPointAtLength(mid).x < x) lo = mid; else hi = mid; }
     at = lo / long * 100; show();
   });
   ['pointerup', 'pointercancel'].forEach(name => plane.addEventListener(name, () => { if (hold) { hold = false; if (at < 2) fly(0); else if (at > 96) fly(100); } }));
+  plane.addEventListener('mousedown', event => { event.preventDefault(); plane.focus({ preventScroll: true, focusVisible: false }); }); // Safari would mark the words beside it
   plane.addEventListener('keydown', event => {
     const to = { ArrowRight: at + 5, ArrowUp: at + 5, ArrowLeft: at - 5, ArrowDown: at - 5, Home: 0, End: 100 }[event.key];
     if (to !== undefined) { event.preventDefault(); cancelAnimationFrame(run); at = Math.max(0, Math.min(100, to)); show(); }

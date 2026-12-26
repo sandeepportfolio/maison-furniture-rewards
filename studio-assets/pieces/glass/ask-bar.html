@@ -2,7 +2,7 @@
 {
   "name": "Ask bar",
   "about": "A wide frosted question field with a tandem riding along behind it.",
-  "motion": "The wheels and pedals keep turning through the frost. Type a question and a short answer slides up out of the bar.",
+  "motion": "The wheels and pedals keep turning through the frost. Type a question and a short answer slides up out of the bar. Ask with nothing typed and it says so.",
   "notes": [
     "The answers are a short list at the top of the script, matched on a word. Swap in your own, or call your own search there.",
     "It is a real search form with a label, and the answer is announced to screen readers."
@@ -34,7 +34,10 @@
   height: 204px;
   margin: 0;
   color: #121211;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.ask-bar-name, .ask-bar-send { -webkit-user-select: none; user-select: none; }
 .ask-bar-bike { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .ask-bar-bike g { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .ask-bar-wheel, .ask-bar-crank { transform-box: fill-box; transform-origin: center; animation: ask-bar-turn calc(5s / var(--speed)) linear infinite; }
@@ -47,9 +50,11 @@
 .ask-bar-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 23px; font-weight: 500; letter-spacing: -.015em; }
 .ask-bar-input::placeholder { color: #121211; opacity: .74; }
 .ask-bar-input::-webkit-search-cancel-button { display: none; }
-.ask-bar-send { display: grid; place-items: center; flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: calc(var(--round) - 8px); background: #121211; color: #fff; cursor: pointer; box-shadow: inset 0 1px 0 #fff6, 0 7px 9px -4px #1218; transition: transform .2s var(--out); }
-.ask-bar-send:hover { transform: translateY(-2px); }
-.ask-bar-send:active { transform: scale(.94); }
+.ask-bar-send { display: grid; place-items: center; flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: calc(var(--round) - 8px); background: #121211; color: #fff; cursor: pointer; box-shadow: inset 0 1px 0 #fff6, 0 7px 9px -4px #1218; transition: transform .35s var(--out); }
+@media (hover: hover) {
+  .ask-bar-send:hover { transform: translateY(-2px); }
+}
+.ask-bar-send:active { transform: scale(.9); transition-duration: .06s; }
 .ask-bar-send:focus-visible { outline: 2.5px solid #121211; outline-offset: 3px; }
 .ask-bar-send svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .ask-bar-answer { position: absolute; left: 34px; top: 30px; box-sizing: border-box; min-height: 48px; margin: 0; padding: 12px 20px; border-radius: 24px 24px 24px 8px; background: #121211; color: #fff; font-size: 18px; line-height: 24px; white-space: nowrap; box-shadow: inset 0 1px 0 #fff5, 0 14px 16px -8px #4a2a08b3; transform: translateY(52px) scale(.9); transform-origin: 20px 100%; opacity: 0; transition: transform .3s var(--out), opacity .16s; }
@@ -95,13 +100,25 @@ document.querySelectorAll('.ask-bar').forEach(root => {
   const replies = [[/flat|puncture|tire|fix/i, 'Yes. Bring it in before 4.'], [/tandem|rent|hire/i, 'Two of them, $30 a half day.'], [/open|sunday|hours/i, 'Sunday, 10 until 3.']];
   const field = root.querySelector('.ask-bar-input'), answer = root.querySelector('.ask-bar-answer');
   let wait;
-  const reply = () => {
-    if (field.value.trim().length < 4) return;
-    const hit = replies.find(([word]) => word.test(field.value));
-    answer.textContent = hit ? hit[1] : 'Good question. Call us and ask Sam.';
+  const short = () => field.value.trim().length < 4;
+  const say = words => {
+    if (root.classList.contains('has-answer')) answer.animate({ translate: ['0 0', '0 -7px', '0 0'] }, { duration: 320, easing: 'ease-out' });
+    answer.textContent = words;
     root.classList.add('has-answer');
   };
+  const reply = () => {
+    if (short()) return;
+    const hit = replies.find(([word]) => word.test(field.value));
+    say(hit ? hit[1] : 'Good question. Call us and ask Sam.');
+  };
   field.addEventListener('input', () => { root.classList.remove('has-answer'); clearTimeout(wait); wait = setTimeout(reply, 600); });
-  root.addEventListener('submit', e => { e.preventDefault(); clearTimeout(wait); reply(); });
+  root.addEventListener('submit', e => {
+    e.preventDefault();
+    clearTimeout(wait);
+    if (!short()) return reply();
+    say('Type a question first.');
+    field.focus();
+    wait = setTimeout(() => root.classList.remove('has-answer'), 2600);
+  });
 });
 </script>

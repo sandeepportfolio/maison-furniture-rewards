@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -34,12 +35,13 @@
   --c1: #7c6bff;
   --surface: #151518;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -56,11 +58,12 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-sleep :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-sleep :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-sleep :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-sleep-card { position: relative; box-sizing: border-box; display: grid; grid-template-columns: 164px 1fr; gap: 30px; height: 236px; padding: 26px 32px 22px 28px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-sleep-card { position: relative; box-sizing: border-box; display: grid; grid-template-columns: 164px 1fr; gap: 30px; height: 236px; padding: 26px 32px 22px 28px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 
 /* The ring: its length is the quality */
 .soft-sleep-dial { position: relative; width: 102px; height: 102px; border-radius: 50%; background: var(--base); box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 6px var(--dark), -3px -3px 7px var(--lite), 4px 5px 10px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
@@ -83,14 +86,16 @@
 .soft-sleep-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: 44px; }
 .soft-sleep-now b { display: block; font-weight: 600; font-size: 17px; line-height: 22px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .soft-sleep-now span { display: block; color: var(--quiet); white-space: nowrap; }
-.soft-sleep-seg { position: relative; flex: none; display: grid; grid-template-columns: 1fr 1fr; box-sizing: border-box; width: 196px; height: 44px; padding: 4px; border-radius: 16px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-sleep-seg::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc(50% - 4px); border-radius: 12.5px; background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); translate: calc(var(--at, 0) * 100%) 0; transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-sleep-seg { position: relative; flex: none; display: grid; grid-template-columns: 1fr 1fr; box-sizing: border-box; width: 196px; height: 44px; padding: 4px; border-radius: calc(16px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-sleep-seg::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc(50% - 4px); border-radius: calc(12.5px * var(--round)); background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); translate: calc(var(--at, 0) * 100%) 0; transition: translate calc(.5s / var(--speed)) var(--out); }
 .soft-sleep-seg button { position: relative; color: var(--quiet); font-weight: 600; font-size: 12px; text-align: center; transition: color calc(.3s / var(--speed)); }
 .soft-sleep-seg button::after { content: ""; position: absolute; inset: -4px 0; }
 .soft-sleep-seg [aria-checked="true"] { color: var(--ink); }
+.soft-sleep-seg span { display: block; transition: scale calc(.2s / var(--speed)); }
+.soft-sleep-seg button:active span { scale: .95; transition-duration: calc(.05s / var(--speed)); }
 
 /* The night */
-.soft-sleep-plot { position: relative; flex: 1; margin: 12px 0 0 52px; border-radius: 12px; outline-offset: 8px; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-sleep-plot { position: relative; flex: 1; margin: 12px 0 0 52px; border-radius: calc(12px * var(--round)); outline-offset: 8px; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-sleep-lines, .soft-sleep-lines svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .soft-sleep-lines path { stroke-width: 11; color: var(--lite); translate: 1.2px 1.2px; }
 .soft-sleep-lines path + path { color: var(--dark); translate: -.8px -.8px; }
@@ -200,12 +205,13 @@ document.querySelectorAll('.soft-sleep').forEach(root => {
   plot.addEventListener('pointerdown', event => { held = true; try { plot.setPointerCapture(event.pointerId); } catch {} place(under(event)); });
   plot.addEventListener('pointermove', event => { if (held) place(under(event)); });
   ['pointerup', 'pointercancel'].forEach(end => plot.addEventListener(end, () => { if (held) { held = false; place(Math.round(now)); tell(); } }));
+  plot.addEventListener('mousedown', event => { event.preventDefault(); plot.focus({ preventScroll: true, focusVisible: false }); }); // Safari would mark the words beside it
   plot.addEventListener('keydown', event => {
     const to = { ArrowRight: now + 5, ArrowUp: now + 5, ArrowLeft: now - 5, ArrowDown: now - 5, PageUp: now + 60, PageDown: now - 60, Home: 0, End: long }[event.key]; if (to === undefined) return;
     event.preventDefault(); place(to); tell();
   });
 
-  seg.innerHTML = nights.map((n, i) => `<button type="button" role="radio" data-night="${i}">${n.name}</button>`).join('');
+  seg.innerHTML = nights.map((n, i) => `<button type="button" role="radio" data-night="${i}"><span>${n.name}</span></button>`).join('');
   seg.addEventListener('click', event => { const tab = event.target.closest('button'); if (tab && +tab.dataset.night !== night) show(+tab.dataset.night); });
   seg.addEventListener('keydown', event => { if (!event.key.startsWith('Arrow')) return; event.preventDefault(); show(1 - night); seg.children[night].focus(); });
   short.forEach(word => { const label = document.createElement('span'); label.textContent = word; plot.append(label); });

@@ -17,8 +17,9 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
-    { "key": "plan", "label": "Plan", "type": "text", "value": "Studio", "max": 14 }
+    { "key": "plan", "label": "Plan", "type": "text", "value": "Studio", "max": 12 }
   ],
   "demo": {
     "play": [
@@ -39,12 +40,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -60,17 +62,18 @@
   width: 100%;
   max-width: 340px;
   height: 566px;
-  border-radius: 46px;
+  border-radius: calc(46px * var(--round));
   background: var(--base);
   box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark);
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-pricing :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-pricing :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-pricing :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-pricing-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-pricing-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-pricing-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-pricing-key > * { position: relative; }
 .soft-pricing-key:active::before, .soft-pricing-key.is-down::before, .soft-pricing-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
@@ -82,14 +85,17 @@
 .soft-pricing-round:active::before, .soft-pricing-round.is-down::before, .soft-pricing-round[aria-pressed="true"]::before { opacity: 1; }
 .soft-pricing-round:active > *, .soft-pricing-round.is-down > * { scale: .92; }
 .soft-pricing-round[aria-pressed="true"] { color: var(--c1); }
-.soft-pricing h3 { position: absolute; left: 27px; top: 32px; margin: 0; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
+.soft-pricing h3 { position: absolute; left: 27px; right: 187px; top: 32px; margin: 0; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* Monthly or yearly */
-.soft-pricing-bill { position: absolute; right: 27px; top: 25px; display: grid; grid-template-columns: 78px 78px; height: 42px; padding: 4px; border-radius: 16px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-pricing-bill::before { content: ""; position: absolute; left: 4px; top: 4px; width: 78px; height: 42px; border-radius: 13px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 7px var(--dark); transition: translate calc(.5s / var(--speed)) var(--out); }
-.soft-pricing.is-yearly .soft-pricing-bill::before { translate: 78px 0; }
+.soft-pricing-bill { position: absolute; right: 27px; top: 25px; display: grid; grid-template-columns: 72px 72px; height: 42px; padding: 4px; border-radius: calc(16px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-pricing-bill::before { content: ""; position: absolute; left: 4px; top: 4px; width: 72px; height: 42px; border-radius: calc(13px * var(--round)); background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 7px var(--dark); transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-pricing.is-yearly .soft-pricing-bill::before { translate: 72px 0; }
 .soft-pricing-bill button { position: relative; color: var(--quiet); font-weight: 600; text-align: center; transition: color calc(.3s / var(--speed)); }
 .soft-pricing-bill [aria-checked="true"] { color: var(--ink); }
+.soft-pricing-bill button::after { content: ""; position: absolute; inset: -4px 0; }
+.soft-pricing-bill span { display: block; transition: scale calc(.2s / var(--speed)); }
+.soft-pricing-bill button:active span { scale: .95; transition-duration: calc(.05s / var(--speed)); }
 
 /* The price */
 .soft-pricing-price { position: absolute; left: 27px; top: 91px; display: flex; align-items: flex-start; height: 60px; font-weight: 600; font-size: 54px; line-height: 60px; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
@@ -99,12 +105,12 @@
 .soft-pricing-roll u { display: block; text-decoration: none; translate: 0 calc(var(--n) * -60px); transition: translate calc(.8s / var(--speed)) var(--out); }
 .soft-pricing-per { margin: 22px 0 0 7px; color: var(--quiet); font-weight: 500; font-size: 11.5px; line-height: 15px; letter-spacing: 0; }
 .soft-pricing-per span, .soft-pricing-sum span { display: block; animation: soft-pricing-in calc(.45s / var(--speed)) var(--out); }
-.soft-pricing-off { position: absolute; right: 27px; top: 108px; height: 26px; padding: 0 11px; border-radius: 13px; box-shadow: var(--well); color: var(--c1); font-weight: 600; font-size: 11px; line-height: 26px; opacity: 0; scale: .7; transition: opacity calc(.25s / var(--speed)), scale calc(.45s / var(--speed)) var(--pop); }
+.soft-pricing-off { position: absolute; right: 27px; top: 108px; height: 26px; padding: 0 11px; border-radius: calc(13px * var(--round)); box-shadow: var(--well); color: var(--c1); font-weight: 600; font-size: 11px; line-height: 26px; opacity: 0; scale: .7; transition: opacity calc(.25s / var(--speed)), scale calc(.45s / var(--speed)) var(--pop); }
 .soft-pricing.is-yearly .soft-pricing-off { opacity: 1; scale: 1; }
 .soft-pricing-sum { position: absolute; left: 27px; right: 27px; top: 154px; margin: 0; color: var(--quiet); }
 
 /* Seats */
-.soft-pricing-seats { position: absolute; left: 27px; right: 27px; top: 188px; height: 60px; border-radius: 20px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-pricing-seats { position: absolute; left: 27px; right: 27px; top: 188px; height: 60px; border-radius: calc(20px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
 .soft-pricing-seats > svg { position: absolute; left: 18px; top: 21px; width: 18px; height: 18px; color: var(--mark); stroke-width: 2.2; }
 .soft-pricing-seats b { position: absolute; left: 47px; top: 21px; font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
 .soft-pricing-step { position: absolute; right: 12px; top: 12px; display: flex; align-items: center; }
@@ -129,7 +135,7 @@
 .soft-pricing-list .is-in small { opacity: 0; translate: 8px 0; }
 
 /* The button: sinks, runs, rests on a check */
-.soft-pricing-join.soft-pricing-key { position: absolute; left: 27px; right: 27px; top: 446px; height: 54px; width: auto; border-radius: 19px; font-weight: 600; font-size: 14px; letter-spacing: -.01em; transition: box-shadow calc(.2s / var(--speed)); }
+.soft-pricing-join.soft-pricing-key { position: absolute; left: 27px; right: 27px; top: 446px; height: 54px; width: auto; border-radius: calc(19px * var(--round)); font-weight: 600; font-size: 14px; letter-spacing: -.01em; transition: box-shadow calc(.2s / var(--speed)); }
 .soft-pricing.is-busy .soft-pricing-join, .soft-pricing.is-done .soft-pricing-join { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; cursor: default; }
 .soft-pricing.is-busy .soft-pricing-join::before, .soft-pricing.is-done .soft-pricing-join::before { opacity: 1; }
 .soft-pricing-join::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: radial-gradient(60% 130% at 50% 50%, color-mix(in srgb, var(--c1) 24%, transparent), transparent 74%); opacity: 0; transition: opacity calc(.6s / var(--speed)); }
@@ -147,7 +153,7 @@
 .soft-pricing.is-busy .soft-pricing-spin { opacity: 1; animation: soft-pricing-round calc(.9s / var(--speed)) linear infinite; }
 .soft-pricing-foot { position: absolute; left: 27px; right: 27px; top: 510px; height: 30px; margin: 0; color: var(--quiet); text-align: center; }
 .soft-pricing-foot > * { position: absolute; left: 50%; top: 0; height: 30px; padding: 0 14px; translate: -50% 0; line-height: 30px; white-space: nowrap; transition: opacity calc(.3s / var(--speed)), visibility 0s; }
-.soft-pricing-foot .soft-pricing-again { border-radius: 12px; color: var(--ink); font-weight: 600; opacity: 0; visibility: hidden; }
+.soft-pricing-foot .soft-pricing-again { border-radius: calc(12px * var(--round)); color: var(--ink); font-weight: 600; opacity: 0; visibility: hidden; }
 .soft-pricing-again::before { content: ""; position: absolute; inset: -8px; }
 .soft-pricing.is-done .soft-pricing-foot > span { opacity: 0; }
 .soft-pricing.is-done .soft-pricing-again { opacity: 1; visibility: visible; }
@@ -163,8 +169,8 @@
 <section class="soft-pricing" aria-label="Plan" data-month="15" data-year="12">
   <h3 data-edit="plan">Studio</h3>
   <div class="soft-pricing-bill" role="radiogroup" aria-label="Billing">
-    <button class="soft-pricing-month" type="button" role="radio" aria-checked="true">Monthly</button>
-    <button class="soft-pricing-year" type="button" role="radio" aria-checked="false" tabindex="-1">Yearly</button>
+    <button class="soft-pricing-month" type="button" role="radio" aria-checked="true"><span>Monthly</span></button>
+    <button class="soft-pricing-year" type="button" role="radio" aria-checked="false" tabindex="-1"><span>Yearly</span></button>
   </div>
   <div class="soft-pricing-price"><small aria-hidden="true">$</small><span class="soft-pricing-roll" aria-hidden="true"></span><div class="soft-pricing-per" aria-hidden="true"></div></div>
   <span class="soft-pricing-off"></span>
@@ -224,23 +230,24 @@ document.querySelectorAll('.soft-pricing').forEach(root => {
     $('label').textContent = 'Start with ' + some;
     if (tell) { hear(`${some}, $${money(seats * each)} a month`); root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: choice() })); }
   }
-  const bill = on => { if (open && on !== yearly) { yearly = on; show(true); } };
-  const step = by => { const next = Math.min(most, Math.max(1, seats + by)); if (!open || next === seats) return; n.classList.toggle('is-down', by < 0); seats = next; show(true); };
+  const again = () => root.classList.remove('is-done');
+  const bill = on => { if (open && on !== yearly) { again(); yearly = on; show(true); } };
+  const step = by => { const next = Math.min(most, Math.max(1, seats + by)); if (!open || next === seats) return; again(); n.classList.toggle('is-down', by < 0); seats = next; show(true); };
   month.addEventListener('click', () => bill(false)); year.addEventListener('click', () => bill(true));
   $('bill').addEventListener('keydown', event => { if (!/^Arrow/.test(event.key)) return; event.preventDefault(); bill(!yearly); (yearly ? year : month).focus(); });
   less.addEventListener('click', () => step(-1)); more.addEventListener('click', () => step(1));
 
   const lock = on => { open = !on; $('bill').inert = $('seats').inert = on; };
   $('join').addEventListener('click', async () => {
-    if (!open) return;
+    if (!open || root.classList.contains('is-done')) return;
     lock(true); root.classList.add('is-busy'); hear('One moment');
     const [good] = await Promise.all([join(choice()), wait(1500)]);
-    root.classList.remove('is-busy');
-    if (!good) return lock(false);
+    root.classList.remove('is-busy'); lock(false);
+    if (!good) return;
     root.classList.add('is-done'); hear('You’re in');
     root.dispatchEvent(new CustomEvent('joined', { bubbles: true, detail: choice() }));
   });
-  $('again').addEventListener('click', () => { root.classList.remove('is-done'); lock(false); $('join').focus({ preventScroll: true }); });
+  $('again').addEventListener('click', () => { again(); $('join').focus({ preventScroll: true }); });
   show();
 });
 </script>

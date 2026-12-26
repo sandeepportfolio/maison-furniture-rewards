@@ -5,7 +5,7 @@
   "motion": "The mower speeds up and slows like a real upload, wheels turning at the true rate, clippings flying. At the end it drives off and the grass grows back.",
   "notes": [
     "One number drives it all. Remove the animation from the root and set --mower-progress-at from 0 to 100 yourself.",
-    "Update aria-valuenow at the same time so screen readers hear the progress."
+    "The script reads that number, writes the percentage and keeps aria-valuenow right, so screen readers hear the progress."
   ],
   "tags": ["progress", "progress bar", "lawn", "garden", "mower", "loader", "service", "upload"],
   "size": "w",
@@ -22,14 +22,12 @@
 -->
 <style>
 @property --mower-progress-at { syntax: "<number>"; inherits: true; initial-value: 46; }
-@property --mower-progress-n { syntax: "<integer>"; inherits: true; initial-value: 0; }
 .mower-progress {
   --c1: #3f9a4d;
   --c2: #ff5a36;
   --tall: 1;
   --speed: 1;
   --t: calc(9s / var(--speed));
-  --mower-progress-n: clamp(0, var(--mower-progress-at), 100);
   position: relative;
   width: 600px;
   height: 212px;
@@ -40,7 +38,6 @@
 .mower-progress-label, .mower-progress-num { position: absolute; top: 0; margin: 0; line-height: 1; }
 .mower-progress-label { left: 12px; font-size: 22px; font-weight: 600; top: 6px; }
 .mower-progress-num { top: -2px; right: 12px; font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.mower-progress-num::after { counter-reset: mower-progress var(--mower-progress-n); content: counter(mower-progress) "%"; }
 .mower-progress-long { clip-path: inset(-90px 0 -20px calc(var(--mower-progress-at) * 1%)); }
 .mower-progress-short { clip-path: inset(-20px calc(100% - var(--mower-progress-at) * 1%) -20px 0); }
 .mower-progress-grow { transform-origin: 0 152px; transform: scaleY(var(--tall)); animation: mower-progress-grow var(--t) infinite; }
@@ -105,5 +102,18 @@
     </g></g>
   </svg>
   <p class="mower-progress-label" data-edit="label">Mowing your lawn</p>
-  <p class="mower-progress-num" aria-hidden="true"></p>
+  <p class="mower-progress-num" aria-hidden="true">0%</p>
 </div>
+<script>
+document.querySelectorAll('.mower-progress').forEach(root => {
+  const number = root.querySelector('.mower-progress-num').firstChild;
+  let last = -1;
+  const count = () => { // written by hand, because Safari never repaints a counter() that runs along
+    if (!root.isConnected) return;
+    const at = Math.round(Math.max(0, Math.min(100, parseFloat(getComputedStyle(root).getPropertyValue('--mower-progress-at')) || 0)));
+    if (at !== last) { last = at; number.data = at + '%'; root.setAttribute('aria-valuenow', at); }
+    requestAnimationFrame(count);
+  };
+  count();
+});
+</script>

@@ -62,7 +62,9 @@
   font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
   letter-spacing: -.02em;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
+.bright-crowd-rows button, .bright-crowd-asks label { -webkit-user-select: none; user-select: none; }
 .bright-crowd-card {
   --at: 0; /* 0 is the first group, 1 the last */
   /* --x, --y and --r: the middle and size of the disc, from the script. */
@@ -349,7 +351,7 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
     for (const { el, room, turn } of cells) {
       const open = Math.max(0, room.x);
       el.style.transform = `translateX(${x.toFixed(4)}em)`; el.style.clipPath = `inset(.08em ${(1 - open - Math.min(open, .036)).toFixed(3)}em .1em 0)`;
-      el.firstChild.style.transform = `translateY(${-((turn.x % 10 + 10) % 10).toFixed(4)}em)`;
+      el.firstChild.style.transform = `translateY(${((turn.x % 10 + 10) % 10 / -.11).toFixed(3)}%)`;
       x += room.x;
     }
     total.style.transform = `translate(${px(cx - size * .018)}, ${px(cy - size * .65)})`;
@@ -369,8 +371,9 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
   let dragged = false, before = null;
   const under = event => {
     const box = card.getBoundingClientRect(), k = box.width / W, x = (event.clientX - box.left) / k, y = (event.clientY - box.top) / k, far = dot => Math.hypot(dot.home[0] - x, dot.home[1] - y);
-    return Math.hypot(x - cx, y - cy) < groups[chosen].hole ? null : groups[chosen].order.reduce((a, b) => far(b) < far(a) ? b : a);
+    return met && Math.hypot(x - cx, y - cy) < groups[chosen].hole ? null : groups[chosen].order.reduce((a, b) => far(b) < far(a) ? b : a);
   };
+  disc.addEventListener('mousedown', event => { event.preventDefault(); disc.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls the page
   disc.addEventListener('pointerdown', event => {
     const dot = event.pointerType === 'mouse' && under(event); held = event; dragged = false; before = met; // a finger may be about to scroll
     if (dot) meet(dot);
@@ -383,7 +386,7 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
   for (const type of ['pointerup', 'pointercancel']) disc.addEventListener(type, () => { if (held && met) $('heard').textContent = disc.ariaValueText; held = null; });
   disc.addEventListener('click', event => {
     const dot = event.detail && under(event);
-    if (dot && (dragged || dot !== before)) meet(dot); else if (!dragged) leave(); // the same one again, or the middle
+    if (dot && (dragged || dot !== before)) meet(dot); else if (!dragged && (before || !event.detail)) leave(); // the same one again, or the middle
     dragged = false;
   });
   disc.addEventListener('keydown', event => {

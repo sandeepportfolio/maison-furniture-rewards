@@ -1,7 +1,7 @@
 <!--
 {
   "name": "Soft thermostat",
-  "about": "One room and its climate. Turn the dial to set the temperature, choose heat, cool or eco, and set the fan and the night schedule.",
+  "about": "One room and its climate. Turn the dial or press a tick to set the temperature, choose heat, cool or eco, and set the fan and the night schedule.",
   "motion": "The big number rolls, the ticks between the room and the goal light up one after another and go out as the room gets there. Cooling turns the light from warm to cold.",
   "notes": [
     "It sends `change` with { power, mode, goal, room, fan, schedule } for every setting. Off and on again brings back the usual temperatures at the top of the script.",
@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "place", "label": "Room", "type": "text", "value": "Living room", "max": 20 }
   ],
@@ -39,6 +40,7 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
 
   container-type: inline-size;
@@ -48,13 +50,15 @@
   max-width: 340px;
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
+.soft-thermostat-speed { -webkit-user-select: none; user-select: none; }
 .soft-thermostat-face {
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -70,7 +74,7 @@
 .soft-thermostat :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-thermostat :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-thermostat :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-thermostat-face { position: relative; padding-top: 42px; color: var(--ink); }
+.soft-thermostat-face { position: relative; padding-top: 42px; color: var(--ink); box-shadow: 0 0 0 80px transparent; /* Safari paints only this box again, so it holds the shadows */ }
 .soft-thermostat-face.is-turned { --base: oklab(from var(--surface) calc(.96 - .764 * var(--day)) calc(a * .4 + .0014 * var(--day)) calc(b * .4 + .007 - .0143 * var(--day))); }
 .soft-thermostat-old { position: absolute; z-index: -1; inset: 0; }
 .soft-thermostat-old * { transition: none !important; animation-delay: -30s !important; }
@@ -83,7 +87,7 @@
 .soft-thermostat-theme[aria-checked="true"] i { translate: 37px 0; }
 .soft-thermostat-theme[aria-checked="true"] svg { rotate: 90deg; scale: .4; opacity: 0; }
 .soft-thermostat-theme[aria-checked="true"] svg + svg { rotate: 0deg; scale: 1; opacity: 1; }
-.soft-thermostat-card { position: relative; height: 578px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-thermostat-card { position: relative; height: 578px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 .soft-thermostat-dial { position: relative; width: 196px; height: 196px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 3px 3px 7px var(--dark), -3px -3px 9px var(--lite), 5px 6px 12px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
 .soft-thermostat-disc { position: absolute; inset: 14.4px; display: grid; place-items: center; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 6px 1px var(--lite), 8px 9px 13px 1px var(--dark), 2px 3px 6px var(--deep); color: var(--mark); transition: color calc(.35s / var(--speed)); }
 .soft-thermostat-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
@@ -97,11 +101,11 @@
 .soft-thermostat-round:active::before, .soft-thermostat-round.is-down::before, .soft-thermostat-round[aria-pressed="true"]::before { opacity: 1; }
 .soft-thermostat-round:active > *, .soft-thermostat-round.is-down > * { scale: .92; }
 .soft-thermostat-round[aria-pressed="true"] { color: var(--c1); }
-.soft-thermostat-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-thermostat-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-thermostat-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-thermostat-key > * { position: relative; }
 .soft-thermostat-key:active::before, .soft-thermostat-key.is-down::before, .soft-thermostat-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
-.soft-thermostat-row { position: relative; display: block; width: 100%; height: 56px; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); color: var(--mark); text-align: left; }
+.soft-thermostat-row { position: relative; display: block; width: 100%; height: 56px; border-radius: calc(18px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); color: var(--mark); text-align: left; }
 .soft-thermostat-row > svg { position: absolute; left: 18px; top: 20px; width: 16px; height: 16px; stroke-width: 2.6; transition: color calc(.3s / var(--speed)); }
 .soft-thermostat-row > b { position: absolute; left: 47.5px; top: 12px; color: var(--ink); font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
 .soft-thermostat-row > span { position: absolute; left: 47.5px; top: 30px; color: var(--quiet); font-size: 10.5px; line-height: 14px; }
@@ -125,6 +129,7 @@
 /* The dial, with a tick for every half degree */
 .soft-thermostat-card .soft-thermostat-dial { position: absolute; left: 72px; top: 82px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .soft-thermostat-card .soft-thermostat-dial:active { cursor: grabbing; }
+.soft-thermostat-dial::before { content: ""; position: absolute; inset: -30px; border-radius: 50%; }
 .soft-thermostat-ticks { position: absolute; left: -30px; top: -30px; width: 256px; height: 256px; pointer-events: none; }
 .soft-thermostat-ticks line { stroke-width: 1.8; transform-origin: 128px 128px; rotate: calc(var(--i) * 4.5deg - 135deg); transition: opacity calc(.35s / var(--speed)); }
 .soft-thermostat-ticks g { color: oklab(from var(--base) calc(l + .13 - .25 * var(--day)) a b); }
@@ -149,7 +154,7 @@
 
 /* Heat, cool or eco: the chosen one stays down */
 .soft-thermostat-modes { position: absolute; left: 24px; right: 24px; top: 324px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.soft-thermostat-modes button { height: 64px; border-radius: 20px; color: var(--quiet); font-weight: 600; transition: box-shadow calc(.2s / var(--speed)), color calc(.3s / var(--speed)); }
+.soft-thermostat-modes button { height: 64px; border-radius: calc(20px * var(--round)); color: var(--quiet); font-weight: 600; transition: box-shadow calc(.2s / var(--speed)), color calc(.3s / var(--speed)); }
 .soft-thermostat-modes svg { width: 20px; height: 20px; margin: 0 auto 3px; color: var(--mark); transition: color calc(.4s / var(--speed)); }
 .soft-thermostat-modes [aria-checked="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; color: var(--ink); }
 .soft-thermostat-modes [aria-checked="true"]::before { opacity: 1; }
@@ -160,7 +165,7 @@
 .soft-thermostat-fan > svg { left: 16px; top: 18px; width: 20px; height: 20px; stroke-width: 2; }
 .soft-thermostat-card button.soft-thermostat-row { top: 473px; }
 .soft-thermostat .is-airing .soft-thermostat-fan > svg { color: var(--c1); }
-.soft-thermostat-speed { position: absolute; right: 15px; top: 13.5px; width: 118px; height: 29px; border-radius: 15px; box-shadow: var(--well); cursor: pointer; touch-action: none; }
+.soft-thermostat-speed { position: absolute; right: 15px; top: 13.5px; width: 118px; height: 29px; border-radius: 15px; box-shadow: var(--well); cursor: pointer; touch-action: pan-y; }
 .soft-thermostat-speed::before { content: ""; position: absolute; inset: -6px; }
 .soft-thermostat-speed u { position: absolute; left: calc(12px + var(--i) * 30px); top: 12.5px; width: 4px; height: 4px; border-radius: 50%; background: var(--mark); }
 .soft-thermostat-speed u:last-of-type { left: 0; top: 0; width: calc(28px + var(--fan, 0) * 30px); height: 29px; border-radius: 15px; background: linear-gradient(100deg, var(--c1) 20%, color-mix(in oklab, var(--c1), #fff 22%)); box-shadow: inset 1px 2px 4px color-mix(in oklab, var(--c1), #000 22%); opacity: 0; transition: width calc(.45s / var(--speed)) var(--out), opacity calc(.3s / var(--speed)); }
@@ -272,13 +277,15 @@ document.querySelectorAll('.soft-thermostat').forEach(root => {
   power.addEventListener('click', () => { on = !on; if (on) { goals = { ...usual }; fan = 0; } paint(); $('heard').textContent = on ? `On, ${goals[mode]} degrees` : 'Off'; tell(); });
   night.addEventListener('click', () => { const yes = night.getAttribute('aria-checked') !== 'true'; night.setAttribute('aria-checked', yes); say(night.querySelector('span'), yes ? '65° from 10:30 PM' : 'Off'); tell(); });
 
-  // Turn the dial from wherever you take hold of it.
+  // Turn the dial from wherever you take hold of it. A tap on its rim or on a tick brings the mark there.
   const angle = event => { const box = dial.getBoundingClientRect(); return Math.atan2(event.clientX - box.left - box.width / 2, box.top + box.height / 2 - event.clientY) * 180 / Math.PI; };
-  const drop = () => { held = null; };
+  const far = event => { const box = dial.getBoundingClientRect(); return Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2) / box.width; };
+  const drop = event => { if (held && held.tap && event.type === 'pointerup' && far(event) > .3) aim(low + (held.a + 135) / 270 * (high - low)); held = null; };
   const hold = (part, event) => { try { part.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } };
-  dial.addEventListener('pointerdown', event => { if (event.button || !on) return; held = { a: angle(event), to: goals[mode] }; hold(dial, event); });
+  for (const part of [dial, knob]) part.addEventListener('mousedown', event => { event.preventDefault(); part.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
+  dial.addEventListener('pointerdown', event => { if (event.button || !on) return; held = { a: angle(event), to: goals[mode], x: event.clientX, y: event.clientY, tap: true }; hold(dial, event); });
   dial.addEventListener('pointermove', event => {
-    if (!held) return; const a = angle(event);
+    if (!held) return; const a = angle(event); if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > 5) held.tap = false;
     held.to = Math.min(high, Math.max(low, held.to + (((a - held.a + 540) % 360) - 180) / 270 * (high - low))); held.a = a; aim(held.to);
   });
   dial.addEventListener('pointerup', drop); dial.addEventListener('pointercancel', drop);

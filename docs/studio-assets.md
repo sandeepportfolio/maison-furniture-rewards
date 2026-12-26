@@ -33,7 +33,17 @@ downloads the others. A shelf picks its room with `"room": "flat"` in `shelves.j
 The sentence is the interface. The page opens on one line, "Add a glass stack to my
 site, in coral on sky blue, moving steadily.", and its words are the controls: press
 one to change it, and the piece changes with it. The same sentence is what gets
-copied, what follows the visitor down the wall, and what the editor is built from.
+copied, and it stands in the editor above the controls.
+
+**On the wall a piece works in place.** Its buttons, fields and sliders do what they do on a real
+site, and nothing covers them. The name of a piece and its own **Customize** button open the editor.
+Every tile carries that button and a Copy button, on every screen: under the piece on both kits and
+in Glass, and as a sign in the corner of an icon. After a press on a part of a piece the page must
+still be the wall.
+
+**The editor keeps the piece in sight.** The piece and the control for it are on the screen together, on a
+phone too, so a change shows while the finger is still on it. The code is a page of its own on a
+phone and the end of the panel on a desktop.
 
 - No house color. Each piece brings its own ground from `GROUNDS`, and `inkOf()` in
   `prompt.js` works out readable text for any ground, including a visitor's own.
@@ -51,20 +61,19 @@ copied, what follows the visitor down the wall, and what the editor is built fro
 
 ## On a phone
 
-- **The dock belongs to the piece in front of you** (`findFront` in `app.js`). It wears that piece's
-  colors, says its name and place in the shelf, and does what the tile cannot: try another color on it
-  right there, use that color on every piece, save it, or open it. The tile it speaks of has a filled
-  Copy button. Saved pieces get a button at the start of the shelves.
+- **Nothing floats over the wall.** There used to be a bar for "the piece in front of you". It lay on the
+  buttons of the pieces, so it is gone, and what it did is on the tiles and in the editor. Think twice before
+  pinning anything there again.
 - **The strips around the Dynamic Island and under Safari's bar.** iOS 26 ignores `theme-color`. It takes the color of the
   topmost fixed or sticky thing at the middle of that edge, if it is at least 90% as wide as the screen and taller than
   10 px. Two traps:
   - **It remembers.** Once such a thing has touched the bottom edge, even for a moment, its color covers the page under Safari's
-    bar for as long as that thing is visible. So nothing on the wall may be 90% wide and pinned near the bottom: the dock is
-    88% and comes on the spot, and the bar of shelves is an 88% core (`.bar`) with full-width paint inside (`.bar-in`).
+    bar for as long as that thing is visible. So nothing on the wall may be 90% wide and pinned near the bottom: the bar of
+    shelves, which lies there on the first screen, is an 88% core (`.bar`) with full-width paint inside (`.bar-in`).
   - **A layer as large as the screen does not count,** the color from before stays. So the opening, the wall and the editor lend the
     edge a thin strip each: `.lid`, `.bar-lid`. They must be the topmost thing there.
 - **A page that has just opened.** Until Safari has looked at the edges it shows the page's own color behind the Dynamic Island. So
-  the page wears the color of its opening from the first byte (`--edge` on `<html>`), `wearEdge` in `app.js` keeps it the same as
+  the page wears the color of its opening from the first byte (`--page-edge` on `<body>`), `wearEdge` in `app.js` keeps it the same as
   what is at the top, and the white between the parts is painted over it. Anything at the top of a page starts below
   12 px, or the strip cuts it off.
 - To see it without an iPhone: a `WKWebView` on macOS 26 with `obscuredContentInsets` paints the same strips
@@ -74,7 +83,7 @@ copied, what follows the visitor down the wall, and what the editor is built fro
 
 From 1000 px wide, the page has a top bar with the search in the middle, a side bar with
 every shelf, a short opening that says what the page is, three steps, and shelves in even
-rows. Below 1000 px it keeps the sentence as its opening, with the bar of shelves and the dock.
+rows. Below 1000 px it keeps the sentence as its opening, with the bar of shelves.
 
 - The frame is made of [Astryx](https://github.com/facebook/astryx) components: `AppShell`,
   `TopNav`, `SideNav`, `TextInput`, `Button`, `Heading`, `Text`, `Kbd`. `studio-assets/shell/shell.tsx`
@@ -90,7 +99,10 @@ rows. Below 1000 px it keeps the sentence as its opening, with the bar of shelve
   whole wall (color, pause, saved) are in the side bar.
 - `widePlaces()` in `index.js` picks which pieces take two places at each number of columns, so
   every glass shelf ends on a full row.
-- In the editor a desktop shows every control at once. A phone shows the one for the chosen word.
+- In a low window the rows of the side bar stand closer together, so "Pause motion" and "Saved pieces" stay in sight down to 625 px. Lower still, a shade
+  along the edge says that there is more.
+- In the editor a desktop shows every control at once, beside the piece. A phone has a row of tabs under the piece and
+  shows the control of the chosen tab.
 
 ## Caching
 
@@ -102,6 +114,10 @@ rows. Below 1000 px it keeps the sentence as its opening, with the bar of shelve
   An old hash still answers, uncached, so a tab left open over a deploy keeps working.
 - A visitor's edits, saved pieces and color live in `localStorage` under
   `regent-studio-assets`. Nothing is sent to the server.
+- **A link never overwrites a visitor's own version.** The address holds what was changed (`?c1=…&ground=…`). Who opens it sees the version of the
+  link, their own is kept, and a note leads back to it ("Show mine"). It becomes theirs only when they change something or say so.
+- `early.js` runs before the first paint. When the address or `localStorage` has another look for the piece, it keeps the piece hidden until
+  `app.js` has dressed it, so nobody sees the old colors flash. It gives up after three seconds.
 
 ## Rules for a piece
 
@@ -141,30 +157,84 @@ The file is a JSON comment, one `<style>`, the markup, and at most one `<script>
 2. **Settings.** Every control's variable is declared with its default in the
    first `.<id> { }` rule. Colors are six-digit hex. Derive shades with
    `color-mix()` so the piece still looks right in any color a visitor picks.
-   Durations are `calc(3s / var(--speed))`. Three to six controls.
+   Durations are `calc(3s / var(--speed))`. Three to six controls, seven at most on an icon or a soft piece.
 3. **Text controls** point at an element with `data-edit="<key>"` holding only text.
 4. **Already moving.** A piece is alive on the wall before anyone touches it, by
    looping or through `demo`. `demo` plays the real interaction: `hover` toggles the
    hover state, `cycle` walks it along a list, `toggle` flips a checkbox or steps
    radios, `click` clicks, `type` fills a field (`"type": ".x-input", "text": ["…"]`).
    Kit pieces use `play` instead (see Flat UI kits).
-   Hover styles are written as normal `:hover` rules.
-5. **Cheap motion.** Animate `transform`, `opacity`, and small `clip-path` or
+5. **A finger as well as a mouse.** Most visitors have a phone, where nothing can be pointed at.
+   - Whatever pointing at a piece does, a press must do too. Copy the few lines in `door-sign.html`.
+   - Hover styles stand in `@media (hover: hover) { … }`, or they stick after a tap. (The wall finds them there and
+     plays them, see `ghost` in `app.js`.)
+   - The first rule of a piece with controls has `touch-action: manipulation`, or a double press zooms the page. A part that is dragged
+     sideways has `pan-y`, and only one that is dragged every way has `none`.
+   - What is pressed has `user-select: none` (and `-webkit-`), or a long press marks its words.
+   - A field has type of at least 16 px on a touch screen (`@media (pointer: coarse)`), or an iPhone zooms in on it.
+   - Every press has an answer that can be seen, and an area of about 44 px in the app kits, 24 px at the very least.
+6. **Cheap motion.** Animate `transform`, `opacity`, and small `clip-path` or
    `background-position` changes. Never `transition: all`, never an animated blur.
-6. **Scripts** start with `document.querySelectorAll('.<id>').forEach(root => {`, find
+7. **Scripts** start with `document.querySelectorAll('.<id>').forEach(root => {`, find
    everything inside `root`, listen only on `root` or its children, and end any
    `requestAnimationFrame` loop when `!root.isConnected`. Read settings from
    `getComputedStyle(root)` a few times a second, so edits show while it runs.
-7. **Calm version.** A `prefers-reduced-motion` rule leaves a finished, good-looking still.
-8. **Real controls.** Buttons are buttons, fields have labels, icons are drawn inline.
-9. **Nothing from outside.** No images, fonts, libraries, links or brand logos.
+8. **Calm version.** A `prefers-reduced-motion` rule leaves a finished, good-looking still.
+9. **Real controls.** Buttons are buttons, fields have labels, icons are drawn inline.
+10. **Nothing from outside.** No images, fonts, libraries, links or brand logos.
    Borrowed work must be MIT, ISC, BSD, Apache-2.0 or CC0, with `credit` filled in.
-10. **Size.** Under 12 KB, 26 KB for isometric scenes, 32 KB for filters, 26 KB for
-    kit pieces, 6 KB for icons.
-11. **Filters.** The count is worked out from the piece's own sample data, never typed in.
+11. **Size.** Under 12 KB, 26 KB for isometric scenes, 32 KB for filters, 26 KB for flat kit pieces,
+    32 KB for soft ones (34 KB for a whole flow), 6 KB for flat icons, 9 KB for soft ones. The test knows the exact numbers.
+12. **Filters.** The count is worked out from the piece's own sample data, never typed in.
     Choices that would give nothing are visibly unavailable. Everything applied can be
     removed one at a time and all at once. App filters have 44px targets, dashboard
     filters at least 24px. Controls work by keyboard, and the demo stops when used.
+
+## Look at it in the Safari people have
+
+Playwright's WebKit is newer than the Safari on a Mac or an iPhone, and Chrome forgives things that Safari does not. On
+26 December 2026 the whole library stood on its head in Safari 26.2 while every check here was green. So look at a change in the
+Mac's own engine as well: a `WKWebView` in a small Swift program is enough and needs no Xcode. What it has taught us:
+
+- **`atan2()` with a relative length is wrong in Safari up to 26.2.** It takes the degrees for radians as soon as `cqw`, `svh`, `vw`, `em` or a
+  percentage stands inside. The page works out the scale of every piece with `tan(atan2(a, b))`, so only pixels and registered lengths
+  (`@property … syntax: "<length>"`) go in there. A registered length grows with the page zoom (Cmd and +) and a plain `1px` does not, so next to
+  one stands another: `atan2(var(--w), var(--one))`, with `--one: 1px` set on the element. The test refuses anything else.
+- **`@property` counts for the whole document**, shadow roots included. A name that `app.css` or a kit registers must not be the name of anything
+  in a piece (the test looks for it): `--rim`, registered on the page as "not handed down", left the switch "Day and night" an empty pill.
+- **A variable on `<html>` is expensive in Safari**: it works out every shadow tree on the page again, 100 to 180 ms on a desktop. What changes
+  while somebody looks (`--page-edge`, the color behind the movement into the editor) sits on one element and is not handed down, or is set
+  straight on the part it belongs to.
+- **A preloaded file and its `fetch()` must ask alike in Safari.** `<link rel="preload" as="fetch">` without `crossorigin` and
+  `fetch(url, { mode: 'no-cors', credentials: 'include' })` share one request in every browser. With `crossorigin` Safari loads the whole
+  catalog twice.
+- **Zoom counts some sizes twice.** Font sizes in `vw`, `svh`, `cqw` or `cqh` do, and so does a registered length used as it is. `app.css` turns them
+  into plain numbers first: `tan(atan2(var(--cqw), var(--one))) * 1px`. A `@container` rule compares zoomed pixels, so on the page its limits are in `rem`.
+- **`position: sticky` lands in the wrong place inside a scaled box.** Pieces are scaled, so they do not use it. `bright-chat.html` shows
+  the other way: the box lies over the thread, and the thread leaves room for it.
+- **`A:has(D) B` stays as it was after a press, inside a shadow root.** The wall and the editor show every piece in one, so a checkbox was checked and
+  nothing looked different. Safari does follow when one of the two is a direct child (`A:has(> D) B`, `A:has(D) > B`), when the rule styles A
+  itself, and when A sets a variable (`A:has(D) { --on: 1; }`) that its parts use. The test refuses the rest.
+- **`A:has(#x:empty) B` stays as it was too, even on the page itself,** once something is put into `#x`. The parts are painted and take no press. A class
+  set by the script does not have this problem. After a change to `:has()` rules in `app.css`, press through the page in the Mac's own engine.
+- **The pressed look needs a listener on an iPhone.** `:active` shows only on a page that listens for `touchstart`. Our page does, and `code()` in `prompt.js`
+  gives a copied piece an empty one. A tap is over in about 80 ms, so the way back from a pressed look takes a little longer than the way in.
+- **A press is lost when the words under it are written again.** `button.textContent = 'Pause'` puts in a new text, even when it says the same. When that
+  happens between press and release, no click comes. So write only when the words differ, and change the text itself: `button.firstChild.data = words`.
+- **Dragging marks words.** A selection begins on a dragged `div`, `span` or `svg` even with `user-select: none`, and then takes in every word the mouse passes,
+  far outside the piece. Every dragged part says no: `part.addEventListener('selectstart', event => event.preventDefault())`. In a card that is all
+  `user-select: none` the first selection begins outside, where the part never hears of it. There the part takes the press itself:
+  `part.addEventListener('mousedown', event => { event.preventDefault(); part.focus({ preventScroll: true, focusVisible: false }); })`, but never on a part
+  that holds a text field. The test asks for one of the two. On our own pages `app.js` keeps every press on a piece from marking anything.
+- **The page runs away under a drag.** While a dragged part is held near the edge of the window, Safari scrolls the whole page, as if words were being marked.
+  Only a refused `mousedown` stops that, so the line with `mousedown` above is the better one for everything that is dragged.
+- **A finger is held where `touch-action: none` lies.** Give it to the handle, not to the whole field, or nobody can scroll past the piece. The page around
+  a list that scrolls goes on when the list has reached its end, so a list has no `overscroll-behavior: contain`.
+- **A running animation keeps the size it began with** when the size comes from a variable that changes. Start it again, or animate `scale`.
+- **A `counter()` stands still** when its number comes from an animated variable. Write the number by script.
+- **A text keeps the first width it is measured with.** Pieces are built before they are seen, and a hidden one has no width, so a text sized in `cqw` stayed
+  a sliver. `Preview.sync()` lays every piece out once before it hides it.
+- Playwright's own pictures of WebKit flatten 3D, so the back of a card looks mirrored there. That is the picture, not the piece.
 
 ## Flat UI kits
 
@@ -214,7 +284,8 @@ of the flat kits apply here too. What is different:
   (`.solid`). Nothing with a shadow may be clipped.
 - **Day and night.** A flow has a switch above its card. It sends `ground` with `{ color, x, y, ms }`, and the
   site spreads the new color over the tile behind it from the same point and at the same pace.
-- **Settings.** `--c1`, `--surface`, `--depth` and `--speed`, then up to two texts.
+- **Settings.** `--c1`, `--surface`, `--depth`, `--round` (Corners) and `--speed`, then up to two texts. Every radius is
+  `calc(18px * var(--round))`. A round thing stays round, so a dial or a knob leaves `--round` out when nothing else is left.
 - **Frame.** A flow is 340 by 620, the switch included. The rest is as in the flat kits.
 - **Rows.** The order in `shelves.json` leaves no hole at 2, 3 and 4 columns.
 - **Icons.** Ids start with `soft-icon-`. The button is the dial, `--size` scales all of it, and the drawing
@@ -268,7 +339,9 @@ Settings go in the address (`?c1=0f62fe&speed=1.5`) and pass through `clean()`, 
 editor's own share links. The MCP server is read-only, needs no sign-in and keeps nothing
 between calls. It speaks the stateless 2026-07-28 protocol and the older ones that begin
 with `initialize`. React output is made on the server by a small markup reader in
-`prompt.js`, so keep pieces to plain, well-formed HTML.
+`prompt.js`, so keep pieces to plain, well-formed HTML. JSX drops the spaces at both ends of a
+line, so a space between a word and a tag is written out (`{"9 "}<b>of 25</b>`). After a change
+there, show every piece both ways and compare where each word stands.
 
 Run `node scripts/test-studio-assets.cjs` after adding one, and look at it at
 `http://localhost:4180/studio/assets?only=<id>` on a desktop and a phone width.

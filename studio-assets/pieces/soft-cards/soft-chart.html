@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "title", "label": "Title", "type": "text", "value": "Sales", "max": 14 }
   ],
@@ -35,12 +36,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -57,11 +59,12 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-chart :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-chart :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-chart :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-chart-card { position: relative; box-sizing: border-box; display: grid; grid-template-columns: 200px 1fr; gap: 26px; height: 236px; padding: 28px 30px 24px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-chart-card { position: relative; box-sizing: border-box; display: grid; grid-template-columns: 200px 1fr; gap: 26px; height: 236px; padding: 28px 30px 24px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 .soft-chart-side { display: flex; flex-direction: column; min-width: 0; }
 .soft-chart-side h3 { display: flex; gap: .4em; margin: 0; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
 .soft-chart-side h3 span + span { color: var(--quiet); font-weight: 500; }
@@ -76,14 +79,16 @@
 .soft-chart-than svg { width: 13px; height: 13px; stroke-width: 2.8; color: var(--mark); transition: rotate calc(.45s / var(--speed)) var(--out), color calc(.3s / var(--speed)); }
 .soft-chart-than.is-up svg { rotate: -90deg; color: var(--c1); }
 
-.soft-chart-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 186px; box-sizing: border-box; height: 46px; margin-top: auto; padding: 4px; border-radius: 16px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-chart-seg::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc(50% - 4px); border-radius: 12.5px; background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); translate: calc(var(--at, 0) * 100%) 0; transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-chart-seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: 186px; box-sizing: border-box; height: 46px; margin-top: auto; padding: 4px; border-radius: calc(16px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-chart-seg::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc(50% - 4px); border-radius: calc(12.5px * var(--round)); background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); translate: calc(var(--at, 0) * 100%) 0; transition: translate calc(.5s / var(--speed)) var(--out); }
 .soft-chart-seg button { position: relative; color: var(--quiet); font-weight: 600; font-size: 12.5px; text-align: center; transition: color calc(.3s / var(--speed)); }
 .soft-chart-seg button::after { content: ""; position: absolute; inset: -4px 0; }
 .soft-chart-seg [aria-checked="true"] { color: var(--ink); }
+.soft-chart-seg span { display: block; transition: scale calc(.2s / var(--speed)); }
+.soft-chart-seg button:active span { scale: .95; transition-duration: calc(.05s / var(--speed)); }
 
 /* The bars. Each stands in a groove as high as the scale. */
-.soft-chart-plot { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; min-width: 0; border-radius: 18px; outline-offset: 6px; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-chart-plot { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; min-width: 0; border-radius: calc(18px * var(--round)); outline-offset: 6px; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-chart-bar { position: relative; display: flex; flex-direction: column; align-items: center; gap: 9px; color: var(--quiet); font-size: 10.5px; line-height: 14px; }
 .soft-chart-groove { position: relative; flex: 1; width: 30px; border-radius: 15px; box-shadow: var(--well); }
 .soft-chart-hold { position: absolute; inset: 3px; border-radius: 12px; overflow: hidden; }
@@ -116,7 +121,7 @@
       <h3><span data-edit="title">Sales</span><span class="soft-chart-when"></span></h3>
       <div class="soft-chart-sum" aria-hidden="true"></div>
       <p class="soft-chart-than"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg><span></span></p>
-      <div class="soft-chart-seg" role="radiogroup" aria-label="Time"><button type="button" role="radio" data-set="week">Week</button><button type="button" role="radio" data-set="year">Year</button></div>
+      <div class="soft-chart-seg" role="radiogroup" aria-label="Time"><button type="button" role="radio" data-set="week"><span>Week</span></button><button type="button" role="radio" data-set="year"><span>Year</span></button></div>
     </div>
     <div class="soft-chart-plot" role="slider" tabindex="0" aria-label="Bars" aria-valuemin="1"></div>
   </section>
@@ -168,6 +173,7 @@ document.querySelectorAll('.soft-chart').forEach(root => {
   plot.addEventListener('pointerdown', event => { held = true; try { plot.setPointerCapture(event.pointerId); } catch {} pick(under(event)); });
   plot.addEventListener('pointermove', event => { if (held) pick(under(event)); });
   ['pointerup', 'pointercancel'].forEach(end => plot.addEventListener(end, () => { held = false; }));
+  plot.addEventListener('mousedown', event => { event.preventDefault(); plot.focus({ preventScroll: true, focusVisible: false }); }); // Safari would mark the words beside it
   plot.addEventListener('keydown', event => {
     const to = { ArrowRight: on + 1, ArrowUp: on + 1, ArrowLeft: on - 1, ArrowDown: on - 1, Home: 0, End: 99 }[event.key]; if (to === undefined) return;
     event.preventDefault(); pick(to);

@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "ask", "label": "Waiting text", "type": "text", "value": "Leave a voice note", "max": 24 }
   ],
@@ -36,12 +37,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -60,7 +62,9 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
+.soft-mic-scrub { -webkit-user-select: none; user-select: none; }
 .soft-mic :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-mic :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-mic :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -84,8 +88,8 @@
 .soft-mic.is-empty .soft-mic-as-mic, .soft-mic.is-recording .soft-mic-as-stop, .soft-mic.is-ready .soft-mic-as-play, .soft-mic.is-playing .soft-mic-as-pause { opacity: 1 !important; scale: 1 !important; }
 
 /* The well and what is said */
-.soft-mic-well { position: absolute; left: 104px; right: 0; top: 4px; height: 62px; border-radius: 24px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-mic-window { position: absolute; inset: 4px; overflow: hidden; border-radius: 20px; }
+.soft-mic-well { position: absolute; left: 104px; right: 0; top: 4px; height: 62px; border-radius: calc(24px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-mic-window { position: absolute; inset: 4px; overflow: hidden; border-radius: calc(20px * var(--round)); }
 .soft-mic .soft-mic-window svg { position: absolute; left: 0; top: 0; width: 100%; height: 54px; stroke-width: 2.8; }
 .soft-mic-wave { color: var(--mark); }
 .soft-mic .soft-mic-lit { color: var(--c1); clip-path: inset(0 calc(100% - var(--at, 0) * 1px) 0 0); }
@@ -93,7 +97,7 @@
 .soft-mic.is-empty .soft-mic-wave { opacity: .7; }
 .soft-mic-needle { position: absolute; left: 0; top: 13px; width: 2.500px; height: 36px; margin-left: -1.200px; border-radius: 2px; background: var(--c1); box-shadow: 0 0 7px color-mix(in srgb, var(--c1) 60%, transparent); translate: calc(var(--at, 0) * 1px + 4px) 0; opacity: 0; transition: opacity calc(.25s / var(--speed)); }
 .soft-mic.is-kept .soft-mic-needle { opacity: 1; }
-.soft-mic-scrub { position: absolute; left: 0; right: 56px; top: 0; bottom: 0; border-radius: 24px; cursor: pointer; touch-action: pan-y; visibility: hidden; -webkit-tap-highlight-color: transparent; }
+.soft-mic-scrub { position: absolute; left: 0; right: 56px; top: 0; bottom: 0; border-radius: calc(24px * var(--round)); cursor: pointer; touch-action: pan-y; visibility: hidden; -webkit-tap-highlight-color: transparent; }
 .soft-mic.is-kept .soft-mic-scrub { visibility: visible; }
 .soft-mic .soft-mic-bin { position: absolute; right: 11px; top: 11px; width: 40px; height: 40px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 5px var(--lite), 3px 4px 8px var(--dark), 1px 1px 3px var(--dark); color: var(--mark); display: grid; place-items: center; opacity: 0; scale: .4; visibility: hidden; transition: opacity calc(.2s / var(--speed)), scale calc(.25s / var(--speed)) var(--out), color calc(.2s / var(--speed)), visibility 0s calc(.25s / var(--speed)); }
 .soft-mic.is-kept .soft-mic-bin { opacity: 1; scale: 1; visibility: visible; transition: opacity calc(.25s / var(--speed)) calc(.2s / var(--speed)), scale calc(.5s / var(--speed)) calc(.2s / var(--speed)) var(--pop), color calc(.2s / var(--speed)), visibility 0s; }
@@ -192,6 +196,7 @@ document.querySelectorAll('.soft-mic').forEach(root => {
 
   const jump = seconds => { at = Math.min(long - .01, Math.max(0, seconds)); show(); };
   const seek = event => { const box = scrub.getBoundingClientRect(), k = box.width / scrub.offsetWidth || 1; jump(((event.clientX - box.left) / k - 13) / ((kept - 1) * gap) * long); };
+  scrub.addEventListener('mousedown', event => { event.preventDefault(); scrub.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
   scrub.addEventListener('pointerdown', event => { if (event.button) return; try { scrub.setPointerCapture(event.pointerId); } catch {} held = true; seek(event); });
   scrub.addEventListener('pointermove', event => { if (held) seek(event); });
   const drop = () => { if (!held) return; held = false; tell('seek', { seconds: at }); if (state === 'playing' && !frame) { last = 0; frame = requestAnimationFrame(tick); } };

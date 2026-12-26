@@ -2,7 +2,7 @@
 {
   "name": "Harbor sign-in",
   "about": "A frosted sign-in form in front of a lighthouse at night.",
-  "motion": "The lamp swings its beam round to one side, flares as it faces you, then sweeps to the other. The swell rolls below.",
+  "motion": "The lamp swings its beam round to one side, flares as it faces you, then sweeps to the other. The swell rolls below. Sign in and the arrow turns into a tick, or the empty field asks for you.",
   "notes": [
     "The beam is one flat wedge scaled from 1 to -1, which reads as a turn. The flare is timed to the moment it is edge on.",
     "Both fields have visible labels and the right autocomplete values, so password managers fill them."
@@ -35,7 +35,10 @@
   width: 272px;
   height: 440px;
   color: #121211;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.sign-in-pane-field label, .sign-in-pane-eye, .sign-in-pane-go { -webkit-user-select: none; user-select: none; }
 .sign-in-pane-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .sign-in-pane-beam { transform-origin: 136px 66px; animation: sign-in-pane-beam var(--turn) var(--go) infinite; }
 .sign-in-pane-flare { transform-origin: 136px 66px; animation: sign-in-pane-flare calc(var(--turn) / 2) linear infinite; }
@@ -52,10 +55,15 @@
 .sign-in-pane-eye svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .sign-in-pane-lid { stroke-dasharray: 26; stroke-dashoffset: 26; transition: stroke-dashoffset .3s cubic-bezier(.22, 1, .36, 1); }
 .sign-in-pane-eye[aria-pressed="false"] .sign-in-pane-lid { stroke-dashoffset: 0; }
-.sign-in-pane-go { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 54px; margin-top: 12px; padding: 0 18px; border: 0; border-radius: calc(var(--round) * .52); background: #121211; color: #fff; font: inherit; font-size: 18px; font-weight: 500; cursor: pointer; box-shadow: inset 0 1px 0 #fff5, 0 10px 12px -6px #0a0f3aa6; transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
-.sign-in-pane-go:active { transform: scale(.975); }
+.sign-in-pane-go { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 54px; margin-top: 12px; padding: 0 18px; border: 0; border-radius: calc(var(--round) * .52); background: #121211; color: #fff; font: inherit; font-size: 18px; font-weight: 500; cursor: pointer; box-shadow: inset 0 1px 0 #fff5, 0 10px 12px -6px #0a0f3aa6; transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
+.sign-in-pane-go:active { transform: scale(.955); transition-duration: .06s; }
+.sign-in-pane-go span, .sign-in-pane-go path { transition: opacity .2s, transform .2s; }
+.sign-in-pane-go span + span { position: absolute; }
+.sign-in-pane-go:not(.is-in) span + span, .sign-in-pane-go:not(.is-in) path + path, .sign-in-pane-go.is-in span:first-child, .sign-in-pane-go.is-in path:first-child { opacity: 0; transform: translateY(8px); }
 .sign-in-pane-go svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
-.sign-in-pane-go:hover svg { transform: translateX(4px); }
+@media (hover: hover) {
+  .sign-in-pane-go:hover svg { transform: translateX(4px); }
+}
 @keyframes sign-in-pane-beam { 0%, 26%, 100% { transform: scaleX(1); } 50%, 76% { transform: scaleX(-1); } }
 @keyframes sign-in-pane-flare { 0%, 64% { opacity: 0; transform: scale(.4); } 76% { opacity: 1; transform: scale(1); } 88%, 100% { opacity: 0; transform: scale(.4); } }
 @keyframes sign-in-pane-swell { from { transform: translateX(-9px); } to { transform: translateX(9px); } }
@@ -86,18 +94,29 @@
   <div class="sign-in-pane-glass">
     <h2 data-edit="title">Welcome back</h2>
     <label class="sign-in-pane-field"><span>Email</span><input class="sign-in-pane-email" type="email" autocomplete="email"></label>
-    <div class="sign-in-pane-field"><label for="sign-in-pane-word"><span>Password</span></label><input id="sign-in-pane-word" type="password" autocomplete="current-password" value="lantern22"><button class="sign-in-pane-eye" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path class="sign-in-pane-lid" d="M4 20L20 4"/></svg></button></div>
-    <button class="sign-in-pane-go" type="submit">Sign in <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19M13 6l6 6-6 6"/></svg></button>
+    <div class="sign-in-pane-field"><label for="sign-in-pane-word"><span>Password</span></label><input id="sign-in-pane-word" type="password" autocomplete="current-password"><button class="sign-in-pane-eye" type="button" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/><path class="sign-in-pane-lid" d="M4 20L20 4"/></svg></button></div>
+    <button class="sign-in-pane-go" type="submit"><span>Sign in</span><span aria-hidden="true">Signed in</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19M13 6l6 6-6 6"/><path d="M4.5 12.5l5 5L19.5 7"/></svg></button>
   </div>
 </form>
 <script>
 document.querySelectorAll('.sign-in-pane').forEach(root => {
-  const eye = root.querySelector('.sign-in-pane-eye'), word = root.querySelector('#sign-in-pane-word');
+  const eye = root.querySelector('.sign-in-pane-eye'), word = root.querySelector('#sign-in-pane-word'), go = root.querySelector('.sign-in-pane-go');
+  let back;
+  // The word goes in once the fonts are there: Safari shows dots from before that as boxes.
+  root.ownerDocument.fonts.ready.then(() => { if (!word.value) word.value = 'lantern22'; });
+  const say = on => { go.classList.toggle('is-in', on); go.querySelectorAll('span').forEach((words, i) => { words.ariaHidden = on === !i; }); };
   eye.addEventListener('click', () => {
     const open = word.type === 'password';
     word.type = open ? 'text' : 'password';
     eye.setAttribute('aria-pressed', open);
   });
-  root.addEventListener('submit', e => e.preventDefault());
+  root.addEventListener('submit', e => {
+    e.preventDefault();
+    const empty = [root.querySelector('.sign-in-pane-email'), word].find(field => !field.value);
+    if (empty) return empty.focus();
+    say(true);
+    clearTimeout(back);
+    back = setTimeout(() => say(false), 2400);
+  });
 });
 </script>

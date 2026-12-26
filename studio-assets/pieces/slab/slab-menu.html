@@ -6,7 +6,7 @@
   "notes": [
     "The lists are in the data object at the top of the script. An item with a list opens it, any other item ends the path.",
     "It sends choose with the path, for example Move a guest, Theo Lind, Room 208.",
-    "Type to search, use the arrow keys and Enter, and Escape to go back."
+    "Type to search, use the arrow keys and Enter, and Escape to go back. When nothing is found, a press brings the list back."
   ],
   "tags": ["command menu", "command palette", "quick actions", "search menu", "nested menu", "launcher", "dropdown"],
   "size": "t",
@@ -52,7 +52,9 @@
   letter-spacing: -.02em;
   text-align: left;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
+.slab-menu-back { -webkit-user-select: none; user-select: none; }
 .slab-menu *, .slab-menu *::before { box-sizing: border-box; margin: 0; }
 .slab-menu-block { display: grid; grid: 76px minmax(0, 1fr) / minmax(0, 1fr); gap: 3px; position: relative; height: 580px; border-radius: 32px; overflow: clip; -webkit-tap-highlight-color: transparent; }
 
@@ -407,8 +409,10 @@ document.querySelectorAll('.slab-menu').forEach(root => {
   on(lists, 'pointerdown', point);
   on(lists, 'mousedown', e => e.preventDefault()); // the field keeps the keyboard
   on(lists, 'click', e => {
-    if (open().say) home();
+    const p = open();
+    if (p.say) home();
     else if (point(e)) pick();
+    else if (!p.shown.length) { input.value = ''; layout(p); wake(); } // nothing found, so back to the whole list
   });
   on($('back'), 'mousedown', e => e.preventDefault());
   on($('back'), 'click', () => {

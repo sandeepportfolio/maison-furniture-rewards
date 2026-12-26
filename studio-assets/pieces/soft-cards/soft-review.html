@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -34,12 +35,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -58,7 +60,10 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.soft-review-pile { -webkit-user-select: none; user-select: none; }
 .soft-review :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-review :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-review :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -70,12 +75,12 @@
 .soft-review-round:active::before, .soft-review-round.is-down::before, .soft-review-round[aria-pressed="true"]::before { opacity: 1; }
 .soft-review-round:active > *, .soft-review-round.is-down > * { scale: .92; }
 .soft-review-round[aria-pressed="true"] { color: var(--c1); }
-.soft-review-pile { position: absolute; left: 0; right: 0; top: 0; height: 152px; border-radius: 40px; }
+.soft-review-pile { position: absolute; left: 0; right: 0; top: 0; height: 152px; border-radius: calc(40px * var(--round)); }
 .soft-review .soft-review-pile:focus-visible { outline: 0; }
 .soft-review-pile:focus-visible .is-front { outline: 2px solid var(--c1); outline-offset: 3px; }
-.soft-review-card { position: absolute; inset: 0; box-sizing: border-box; padding: 24px 28px 0; border-radius: 40px; background: var(--base); box-shadow: -12px -12px 18px var(--lite), 13px 15px 26px var(--dark), 1px 2px 5px var(--dark); z-index: calc(9 - var(--i)); transform-origin: 50% 100%; translate: var(--x, 0px) calc(var(--i) * 9px); rotate: var(--tilt, 0deg); scale: calc(1 - var(--i) * .06); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; transition: translate calc(.55s / var(--speed)) var(--out), rotate calc(.55s / var(--speed)) var(--out), scale calc(.55s / var(--speed)) var(--out), opacity calc(.3s / var(--speed)); }
+.soft-review-card { position: absolute; inset: 0; box-sizing: border-box; padding: 24px 28px 0; border-radius: calc(40px * var(--round)); background: var(--base); box-shadow: -12px -12px 18px var(--lite), 13px 15px 26px var(--dark), 1px 2px 5px var(--dark); z-index: calc(9 - var(--i)); transform-origin: 50% 100%; translate: var(--x, 0px) calc(var(--i) * 9px); rotate: var(--tilt, 0deg); scale: calc(1 - var(--i) * .06); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; transition: translate calc(.55s / var(--speed)) var(--out), rotate calc(.55s / var(--speed)) var(--out), scale calc(.55s / var(--speed)) var(--out), opacity calc(.3s / var(--speed)); }
 .soft-review-card.is-held { cursor: grabbing; transition: none; }
-.soft-review-card.is-gone { z-index: 10; opacity: 0; pointer-events: none; transition: translate calc(.42s / var(--speed)) cubic-bezier(.3, .5, .5, 1), rotate calc(.42s / var(--speed)) ease-out, opacity calc(.34s / var(--speed)) ease-in; }
+.soft-review-card.is-gone { z-index: 10; scale: 1; opacity: 0; pointer-events: none; transition: translate calc(.42s / var(--speed)) cubic-bezier(.3, .5, .5, 1), rotate calc(.42s / var(--speed)) ease-out, opacity calc(.34s / var(--speed)) ease-in; }
 .soft-review-card.is-set { transition: none; }
 .soft-review-card > * { transition: opacity calc(.3s / var(--speed)); }
 .soft-review-card:not(.is-front):not(.is-gone) > * { opacity: 0; }
@@ -98,6 +103,7 @@
 .soft-review-round.soft-review-prev { right: 60px; color: var(--mark); }
 .soft-review-round.soft-review-round:active { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
 .soft-review-round > svg { stroke-width: 2.3; }
+.soft-review-round::after { content: ""; position: absolute; inset: -5px; }
 .soft-review-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (prefers-reduced-motion: reduce) { .soft-review *, .soft-review *::before, .soft-review *::after { transition: none !important; animation: none !important; } }
 </style>
@@ -128,7 +134,7 @@ document.querySelectorAll('.soft-review').forEach(root => {
     el.querySelector('.soft-review-text').textContent = review.text; el.querySelector('.soft-review-what').textContent = review.what;
     pile.append(el); dots.append(document.createElement('i')); return { el, index };
   });
-  let order = [...cards], busy = 0;
+  let order = [...cards];
 
   const push = (card, x) => { card.el.style.setProperty('--x', x + 'px'); card.el.style.setProperty('--tilt', x * .03 + 'deg'); };
   function show(tell = true) {
@@ -138,24 +144,24 @@ document.querySelectorAll('.soft-review').forEach(root => {
     const { index } = order[0]; heard.textContent = `Review ${index + 1} of ${reviews.length}. ${reviews[index].text}`; clearTimeout(quiet); quiet = setTimeout(() => heard.textContent = '', 1000);
     root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { index } }));
   }
+  const land = card => { clearTimeout(card.timer); card.timer = 0; card.el.classList.add('is-set'); card.el.classList.remove('is-gone'); push(card, 0); void card.el.offsetWidth; card.el.classList.remove('is-set'); };
   /** The top card leaves to one side and goes to the bottom of the pile. */
   function next(side = -1) {
-    if (busy) return; busy = 1; const card = order.shift(); order.push(card);
-    card.el.classList.add('is-gone'); push(card, side * 370); show();
-    setTimeout(() => { card.el.classList.add('is-set'); card.el.classList.remove('is-gone'); push(card, 0); void card.el.offsetWidth; card.el.classList.remove('is-set'); busy = 0; }, 430 / speed());
+    const card = order.shift(); order.push(card); if (order[0].timer) land(order[0]);
+    card.el.classList.add('is-gone'); push(card, side * 370); show(); card.timer = setTimeout(() => land(card), 430 / speed());
   }
   /** The bottom card comes back from where it left. */
   function prev() {
-    if (busy) return; busy = 1; const card = order.pop(); order.unshift(card);
+    const card = order.pop(); order.unshift(card); clearTimeout(card.timer); card.timer = 0;
     card.el.classList.add('is-set', 'is-gone'); push(card, -370); void card.el.offsetWidth; card.el.classList.remove('is-set'); void card.el.offsetWidth;
-    card.el.classList.remove('is-gone'); push(card, 0); show(); setTimeout(() => busy = 0, 430 / speed());
+    card.el.classList.remove('is-gone'); push(card, 0); show();
   }
   $('next').addEventListener('click', () => next()); $('prev').addEventListener('click', prev);
   pile.addEventListener('keydown', event => { if (event.key === 'ArrowRight') { event.preventDefault(); next(); } if (event.key === 'ArrowLeft') { event.preventDefault(); prev(); } });
 
   let hold = null;
   pile.addEventListener('pointerdown', event => {
-    if (event.button || busy) return; try { pile.setPointerCapture(event.pointerId); } catch {}
+    if (event.button) return; try { pile.setPointerCapture(event.pointerId); } catch {}
     hold = { x: event.clientX, at: event.timeStamp, to: 0, k: pile.getBoundingClientRect().width / pile.offsetWidth || 1 }; order[0].el.classList.add('is-held');
   });
   pile.addEventListener('pointermove', event => { if (hold) { hold.to = (event.clientX - hold.x) / hold.k; push(order[0], hold.to); } });
@@ -164,6 +170,7 @@ document.querySelectorAll('.soft-review').forEach(root => {
     if (event.type === 'pointerup' && (Math.abs(to) > 90 || quick && Math.abs(to) > 24)) next(Math.sign(to)); else push(order[0], 0);
   };
   ['pointerup', 'pointercancel'].forEach(name => pile.addEventListener(name, drop));
+  pile.addEventListener('mousedown', event => { event.preventDefault(); pile.focus({ preventScroll: true, focusVisible: false }); }); // Safari would mark the words beside it
   show(false);
 });
 </script>

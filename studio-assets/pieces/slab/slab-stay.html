@@ -53,6 +53,7 @@
   letter-spacing: -.02em;
   text-align: left;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 .slab-stay * { box-sizing: border-box; margin: 0; }
 .slab-stay-block { position: relative; height: 580px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -83,7 +84,8 @@
 }
 @media (hover: hover) { .slab-stay button:hover { --slab-stay-open: 16px; } }
 .slab-stay button:is(:active, :focus-visible, .is-on) { --slab-stay-open: 32px; }
-.slab-stay button:focus-visible, .slab-stay-weeks:has(:focus-visible) .is-cursor { outline: 3px solid; outline-offset: -7px; }
+.slab-stay button:focus-visible { outline: 3px solid; outline-offset: -7px; }
+.slab-stay-weeks:has(:focus-visible) { --ring: 3px; }
 
 /* What cannot be had is a missing slab. */
 .slab-stay-day:not(.slab-stay-paint, span), .slab-stay-month :disabled { background: none; color: inherit; opacity: .62; }
@@ -94,7 +96,8 @@
 .slab-stay svg { display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.7; }
 .slab-stay-letters, .slab-stay-week > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
 .slab-stay-letters { grid-area: letters; place-items: center; }
-.slab-stay-weeks { grid-area: weeks; position: relative; cursor: pointer; touch-action: pan-y; }
+.slab-stay-weeks { --ring: 0px; grid-area: weeks; position: relative; cursor: pointer; touch-action: pan-y; }
+.slab-stay-weeks .is-cursor { outline: var(--ring) solid; outline-offset: -7px; }
 .slab-stay-sheet, .slab-stay-week > div { position: absolute; inset: 0; }
 .slab-stay-sheet { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 3px; }
 
@@ -105,7 +108,7 @@
 .slab-stay-day b { font-weight: 650; line-height: 28px; }
 .slab-stay-blank { --fill: color-mix(in oklab, color(from var(--surface) srgb-linear var(--ink) var(--ink) var(--ink)) 14%, var(--surface)); grid-row: 1; align-content: end; padding: 12px 15px; }
 
-.slab-stay .slab-stay-end { display: grid; align-content: space-between; justify-items: start; padding: 19px 20px; }
+.slab-stay .slab-stay-end { display: grid; align-content: space-between; justify-items: start; min-width: 0; padding: 19px 20px; }
 .slab-stay-arrive { grid-area: arrive; }
 .slab-stay-leave { grid-area: leave; }
 
@@ -359,7 +362,7 @@ document.querySelectorAll('.slab-stay').forEach(root => {
     $('leave').classList.toggle('is-on', picking === 'to');
     words($('arrive').lastElementChild, say(from, 'short'));
     words($('leave').lastElementChild, last ? say(last, 'short') : 'Choose');
-    words($('title'), last ? long(n) : 'Now the day you leave');
+    words($('title'), last ? long(n) : `Now the day you ${picking === 'from' ? 'arrive' : 'leave'}`);
     words($('note'), last ? `${money(sum(from, last) / n)} a night` : 'The first night');
     count(money(last ? sum(from, last) : price(from)));
 
@@ -418,7 +421,7 @@ document.querySelectorAll('.slab-stay').forEach(root => {
   const flip = (by, other) => () => { const had = document.activeElement; month += by; update(); if (had?.disabled) $(other).focus(); };
   on($('prev'), 'click', flip(-1, 'next'));
   on($('next'), 'click', flip(1, 'prev'));
-  on($('arrive'), 'click', () => { picking = to ? 'from' : 'to'; update(); });
+  on($('arrive'), 'click', () => { picking = 'from'; update(); });
   on($('leave'), 'click', () => { [to, picking] = [0, 'to']; update(); });
 
   let down = 0, dragged = false, held;
@@ -427,6 +430,7 @@ document.querySelectorAll('.slab-stay').forEach(root => {
     const d = zero + Math.floor((e.clientX - b.left) / b.width * 7) + 7 * Math.floor((e.clientY - b.top) / b.height * weeks.length);
     return days.has(d) ? d : 0;
   }
+  on(area, 'mousedown', e => { e.preventDefault(); e.target.closest('button')?.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls the page
   on(area, 'pointerdown', e => { [down, dragged, held] = [dayAt(e), false, [from, to, picking]]; });
   on(area, 'pointercancel', () => { [down, hover, [from, to, picking]] = [0, 0, held]; update(); }); // the page scrolls
   on(area, 'pointermove', e => {

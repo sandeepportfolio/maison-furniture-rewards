@@ -2,10 +2,10 @@
 {
   "name": "Notice stack",
   "about": "Three glass notifications for a flower shop, stacked in front of a row of tulips.",
-  "motion": "Point at the stack and it fans up the bunch, each notice a beat behind the last. The tulips lean and sway behind the frost.",
+  "motion": "Point at the stack or press it and it fans up the bunch, each notice a beat behind the last. Press one and it comes to the front as the others close up behind it. The tulips lean and sway behind the frost.",
   "notes": [
     "Only the front notice is readable while stacked. The words on the others fade in as they come out.",
-    "Each notice is a button, so focus opens the stack from the keyboard."
+    "Each notice is a button, so focus opens the stack from the keyboard.", "`--n` is a notice's place in the stack: 0 is in front."
   ],
   "tags": ["notifications", "stack", "alerts", "messages", "florist", "tulips", "glass"],
   "size": "s",
@@ -18,7 +18,7 @@
     { "var": "--round", "label": "Corners", "type": "range", "min": 6, "max": 28, "step": 1, "unit": "px" },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
-  "demo": { "hover": ".notice-stack", "every": 2500 }
+  "demo": { "click": ".notice-stack-item", "every": 2500 }
 }
 -->
 <style>
@@ -32,18 +32,17 @@
   width: 280px;
   height: 206px;
   color: #121211;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.notice-stack-item { -webkit-user-select: none; user-select: none; }
 .notice-stack-bed { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .notice-stack-bloom { transform-box: fill-box; transform-origin: 50% 100%; animation: notice-stack-sway calc(3.6s / var(--speed)) cubic-bezier(.45, 0, .55, 1) infinite alternate; animation-delay: calc(var(--i) * -.55s); }
-.notice-stack-item { --y: 0px; --s: 1; position: absolute; left: 12px; bottom: 6px; box-sizing: border-box; display: flex; align-items: center; gap: 11px; width: 256px; height: 60px; padding: 0 14px 0 10px; border: 0; border-radius: var(--round); color: inherit; font: inherit; text-align: left; cursor: pointer; background: linear-gradient(165deg, #ffffffcc, #ffffff80 48%, #ffffffa3); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.8); backdrop-filter: blur(var(--frost)) saturate(1.8); box-shadow: inset 0 1px 0 #fff, inset 1px 0 0 #ffffffa6, inset 0 -1px 0 #ffffff73, 0 1px 2px #40102033, 0 12px 14px -8px color-mix(in srgb, var(--c1) 45%, #40102099); transform: translateY(var(--y)) scale(var(--s)); transform-origin: 50% 0; transition: transform calc(.75s / var(--speed)) linear(0, .34 11%, .86 26%, 1.045 38%, 1.05 46%, 1.005 64%, .996 78%, 1); }
-.notice-stack-item:nth-of-type(1) { --y: -20px; --s: .86; }
-.notice-stack-item:nth-of-type(2) { --y: -10px; --s: .93; transition-delay: .04s; }
-.notice-stack-item > * { transition: opacity .25s; }
-.notice-stack-item:not(:last-of-type) > * { opacity: 0; }
-.notice-stack:hover .notice-stack-item, .notice-stack:focus-within .notice-stack-item { --s: 1; }
-.notice-stack:hover .notice-stack-item:nth-of-type(1), .notice-stack:focus-within .notice-stack-item:nth-of-type(1) { --y: -134px; transition-delay: .07s; }
-.notice-stack:hover .notice-stack-item:nth-of-type(2), .notice-stack:focus-within .notice-stack-item:nth-of-type(2) { --y: -67px; }
-.notice-stack:hover .notice-stack-item > *, .notice-stack:focus-within .notice-stack-item > * { opacity: 1; transition-delay: .12s; }
+.notice-stack-item { --y: calc(var(--n) * -10px); --s: calc(1 - var(--n) * .07); z-index: calc(3 - var(--n)); position: absolute; left: 12px; bottom: 6px; box-sizing: border-box; display: flex; align-items: center; gap: 11px; width: 256px; height: 60px; padding: 0 14px 0 10px; border: 0; border-radius: var(--round); color: inherit; font: inherit; text-align: left; cursor: pointer; background: linear-gradient(165deg, #ffffffcc, #ffffff80 48%, #ffffffa3); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.8); backdrop-filter: blur(var(--frost)) saturate(1.8); box-shadow: inset 0 1px 0 #fff, inset 1px 0 0 #ffffffa6, inset 0 -1px 0 #ffffff73, 0 1px 2px #40102033, 0 12px 14px -8px color-mix(in srgb, var(--c1) 45%, #40102099); transform: translateY(var(--y)) scale(var(--s)); transform-origin: 50% 0; transition: transform calc(.75s / var(--speed)) linear(0, .34 11%, .86 26%, 1.045 38%, 1.05 46%, 1.005 64%, .996 78%, 1) calc(var(--n) * .035s), scale .15s; }
+.notice-stack-item > * { opacity: calc(1 - var(--n)); transition: opacity .25s; }
+.notice-stack.is-open .notice-stack-item { --y: calc(var(--n) * -67px); --s: 1; }
+.notice-stack.is-open .notice-stack-item > * { opacity: 1; transition-delay: .12s; }
+.notice-stack-item:active { scale: .97; }
 .notice-stack-item:focus-visible { outline: 2.5px solid #121211; outline-offset: 2px; }
 .notice-stack-pic { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: calc(var(--round) * .66); background: color-mix(in oklab, var(--c1) 42%, #fff); box-shadow: inset 0 1px 0 #fff9, 0 3px 5px -2px #40102066; }
 .notice-stack-item:nth-of-type(2) .notice-stack-pic { background: color-mix(in oklab, var(--c2) 62%, #fff); }
@@ -69,7 +68,26 @@
     <g transform="translate(87 6)"><g class="notice-stack-bloom" style="--i:5"><use href="#notice-stack-t"/><use href="#notice-stack-h" fill="var(--c2)"/></g></g>
     <g transform="translate(194 2)"><g class="notice-stack-bloom" style="--i:1"><use href="#notice-stack-t"/><use href="#notice-stack-h" fill="var(--c2)"/></g></g>
   </svg>
-  <button class="notice-stack-item" type="button"><span class="notice-stack-pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3.5V16h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg></span><span><b>Van is loaded</b><small>First drop at 9:40</small></span></button>
-  <button class="notice-stack-item" type="button"><span class="notice-stack-pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.5-7.5-10A4 4 0 0 1 12 7.5 4 4 0 0 1 19.5 10C19.5 15.5 12 20 12 20z"/></svg></span><span><b>Thanks from Mill Lane</b><small>The table looked lovely</small></span></button>
-  <button class="notice-stack-item" type="button"><span class="notice-stack-pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 12c-3.5 0-5-2.5-5-7 2 0 3.5 1 5 3 1.5-2 3-3 5-3 0 4.5-1.5 7-5 7zM12 19c-3.5 0-5-1.5-6-4M12 19c3 0 4.5-1.5 5.5-3.5"/></svg></span><span><b>Bouquet for Ana</b><small>Pickup today, 4:15</small></span></button>
+  <button class="notice-stack-item" type="button" style="--n:0"><span class="notice-stack-pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9M12 12c-3.5 0-5-2.5-5-7 2 0 3.5 1 5 3 1.5-2 3-3 5-3 0 4.5-1.5 7-5 7zM12 19c-3.5 0-5-1.5-6-4M12 19c3 0 4.5-1.5 5.5-3.5"/></svg></span><span><b>Bouquet for Ana</b><small>Pickup today, 4:15</small></span></button>
+  <button class="notice-stack-item" type="button" style="--n:1"><span class="notice-stack-pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.5-7.5-10A4 4 0 0 1 12 7.5 4 4 0 0 1 19.5 10C19.5 15.5 12 20 12 20z"/></svg></span><span><b>Thanks from Mill Lane</b><small>The table looked lovely</small></span></button>
+  <button class="notice-stack-item" type="button" style="--n:2"><span class="notice-stack-pic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3.5V16h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/></svg></span><span><b>Van is loaded</b><small>First drop at 9:40</small></span></button>
 </div>
+
+<script>
+document.querySelectorAll('.notice-stack').forEach(root => {
+  const items = [...root.querySelectorAll('.notice-stack-item')]; // the first one is in front
+  const open = on => root.classList.toggle('is-open', on);
+  // A mouse opens it by pointing and a keyboard by moving to it. A finger opens it with a press.
+  root.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') open(true); });
+  root.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') open(false); });
+  root.addEventListener('focusin', event => { if (event.target.matches(':focus-visible')) open(true); });
+  root.addEventListener('focusout', event => { if (!root.contains(event.relatedTarget)) open(false); });
+  root.addEventListener('click', event => {
+    const item = event.target.closest('.notice-stack-item');
+    if (!root.classList.contains('is-open')) return open(true);
+    if (item) items.unshift(...items.splice(items.indexOf(item), 1));
+    items.forEach((each, n) => each.style.setProperty('--n', n));
+    open(false);
+  });
+});
+</script>

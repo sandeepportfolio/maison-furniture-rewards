@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "label", "label": "Label", "type": "text", "value": "Time in", "max": 18 }
   ],
@@ -36,12 +37,13 @@
   --c1: #7c6bff;
   --surface: #151518;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -60,15 +62,17 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-select :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-select :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-select :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-select-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-select-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-select-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-select-key > * { position: relative; }
 .soft-select-key:active::before, .soft-select-key.is-down::before, .soft-select-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
-.soft-select .soft-select-field { z-index: 2; display: block; width: 100%; height: 58px; border-radius: 19px; box-shadow: -5px -5px 8px var(--lite), 6px 7px 14px var(--dark), 1px 1px 4px var(--deep); text-align: left; }
+.soft-select .soft-select-field { z-index: 2; display: block; width: 100%; height: 58px; border-radius: calc(19px * var(--round)); box-shadow: -5px -5px 8px var(--lite), 6px 7px 14px var(--dark), 1px 1px 4px var(--deep); text-align: left; }
 .soft-select-mark { position: absolute; left: 12px; top: 12px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; box-shadow: var(--well); color: var(--c1); }
 .soft-select-mark svg { width: 18px; height: 18px; stroke-width: 2.1; }
 .soft-select-mark.is-new svg { animation: soft-select-drop calc(.45s / var(--speed)) var(--pop); }
@@ -79,8 +83,8 @@
 .soft-select-field[aria-expanded="true"] > .soft-select-fold { rotate: x 180deg; color: var(--c1); }
 
 /* The time there */
-.soft-select-clock { position: absolute; left: 0; right: 0; top: 98px; text-align: center; transition: opacity calc(.35s / var(--speed)), translate calc(.5s / var(--speed)) var(--out); }
-.soft-select.is-open .soft-select-clock { opacity: 0; translate: 0 14px; }
+.soft-select-clock { position: absolute; left: 0; right: 0; top: 98px; text-align: center; transition: opacity calc(.35s / var(--speed)) calc(.15s / var(--speed)), translate calc(.5s / var(--speed)) calc(.1s / var(--speed)) var(--out); }
+.soft-select.is-open .soft-select-clock { opacity: 0; translate: 0 14px; transition-duration: calc(.15s / var(--speed)); transition-delay: 0s; }
 .soft-select-roll { display: flex; justify-content: center; height: 72px; overflow: hidden; font-weight: 600; font-size: 64px; line-height: 72px; letter-spacing: -.045em; font-variant-numeric: tabular-nums; -webkit-mask: linear-gradient(#0000, #000 17%, #000 85%, #0000); mask: linear-gradient(#0000, #000 17%, #000 85%, #0000); }
 .soft-select-roll i { position: relative; font-style: normal; }
 .soft-select-roll i[style]::before { content: "0"; visibility: hidden; }
@@ -89,11 +93,11 @@
 .soft-select-clock p { margin: 8px 0 0; color: var(--quiet); font-size: 12px; }
 
 /* The list, folded away under the field */
-.soft-select-panel { position: absolute; z-index: 1; left: 0; right: 0; top: 69px; height: 160px; border-radius: 22px; background: var(--base); box-shadow: -12px -10px 18px var(--lite), 14px 18px 30px var(--dark), 2px 3px 8px var(--dark); transform: perspective(700px) rotateX(-82deg); transform-origin: 50% 0; opacity: 0; visibility: hidden; transition: transform calc(.24s / var(--speed)) ease-in, opacity calc(.2s / var(--speed)), visibility 0s calc(.24s / var(--speed)); }
+.soft-select-panel { position: absolute; z-index: 1; left: 0; right: 0; top: 69px; height: 160px; border-radius: calc(22px * var(--round)); background: var(--base); box-shadow: -12px -10px 18px var(--lite), 14px 18px 30px var(--dark), 2px 3px 8px var(--dark); transform: perspective(700px) rotateX(-82deg); transform-origin: 50% 0; opacity: 0; visibility: hidden; transition: transform calc(.24s / var(--speed)) ease-in, opacity calc(.2s / var(--speed)), visibility 0s calc(.24s / var(--speed)); }
 .soft-select.is-open .soft-select-panel { transform: perspective(700px) rotateX(0deg); opacity: 1; visibility: visible; transition: transform calc(.5s / var(--speed)) var(--out), opacity calc(.15s / var(--speed)), visibility 0s; }
-.soft-select-list { position: relative; box-sizing: border-box; height: 100%; margin: 0; padding: 6px 6px 22px; border-radius: 22px; overflow-y: auto; scrollbar-width: none; list-style: none; -webkit-mask: linear-gradient(#0000, #000 var(--up), #000 var(--down), #0003); mask: linear-gradient(#0000, #000 var(--up), #000 var(--down), #0003); }
-.soft-select-here { position: absolute; left: 6px; right: 6px; top: 6px; height: 44px; border-radius: 16px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 6px var(--dark), 1px 1px 2px var(--dark); translate: 0 calc(var(--on) * 44px); transition: translate calc(.35s / var(--speed)) var(--out); }
-.soft-select-row { position: relative; display: flex; align-items: center; height: 44px; padding: 0 14px 0 5px; border-radius: 16px; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-select-list { position: relative; box-sizing: border-box; height: 100%; margin: 0; padding: 6px 6px 22px; border-radius: calc(22px * var(--round)); overflow-y: auto; scrollbar-width: none; list-style: none; -webkit-mask: linear-gradient(#0000, #000 var(--up), #000 var(--down), #0003); mask: linear-gradient(#0000, #000 var(--up), #000 var(--down), #0003); }
+.soft-select-here { position: absolute; left: 6px; right: 6px; top: 6px; height: 44px; border-radius: calc(16px * var(--round)); background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 6px var(--dark), 1px 1px 2px var(--dark); translate: 0 calc(var(--on) * 44px); transition: translate calc(.35s / var(--speed)) var(--out); }
+.soft-select-row { position: relative; display: flex; align-items: center; height: 44px; padding: 0 14px 0 5px; border-radius: calc(16px * var(--round)); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-select-row span { display: grid; place-items: center; width: 34px; height: 34px; margin-right: 12px; color: var(--mark); transition: color calc(.25s / var(--speed)); }
 .soft-select-row svg { width: 18px; height: 18px; stroke-width: 2.1; }
 .soft-select-row b { font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
@@ -191,7 +195,8 @@ document.querySelectorAll('.soft-select').forEach((root, copy) => {
     light();
   };
 
-  field.addEventListener('click', e => { if (e.detail) field.focus({ preventScroll: true }); show(!open); });
+  field.addEventListener('mousedown', e => e.preventDefault()); // or Safari takes the focus away, the list closes, and the same press opens it again
+  field.addEventListener('click', e => { if (e.detail) field.focus({ preventScroll: true, focusVisible: false }); show(!open); });
   field.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const key = e.key, letter = key.length === 1 && key !== ' ' || key === ' ' && typed;
@@ -205,11 +210,13 @@ document.querySelectorAll('.soft-select').forEach((root, copy) => {
     else { typed = ''; light(); move({ ArrowDown: on + 1, ArrowUp: on - 1, PageDown: on + 3, PageUp: on - 3, Home: 0, End: rows.length - 1 }[key]); }
   });
   field.addEventListener('keyup', e => { if (e.key === ' ') e.preventDefault(); });
+  let spot = ''; // where the mouse was last: a row that slides under a still mouse is left alone
+  const moved = e => { const was = spot; spot = `${e.clientX} ${e.clientY}`; return was && was !== spot; };
   rows.forEach((row, i) => {
-    row.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && i !== on && (e.movementX || e.movementY)) { on = i; here.style.setProperty('--on', on); field.setAttribute('aria-activedescendant', row.id); } });
-    row.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') e.preventDefault(); });
+    row.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && moved(e) && i !== on) { on = i; here.style.setProperty('--on', on); field.setAttribute('aria-activedescendant', row.id); } });
     row.addEventListener('click', () => { move(i); choose(i); });
   });
+  list.addEventListener('mousedown', e => e.preventDefault()); // the field keeps the focus, or the list is gone before the press arrives
   // The list fades where it goes on.
   const fade = () => { list.style.setProperty('--up', Math.min(18, list.scrollTop) + 'px'); list.style.setProperty('--down', `calc(100% - ${Math.min(42, Math.max(0, list.scrollHeight - list.clientHeight - list.scrollTop))}px)`); };
   list.addEventListener('scroll', fade); fade();

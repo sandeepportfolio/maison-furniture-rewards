@@ -53,6 +53,7 @@
   letter-spacing: -.02em;
   text-align: left;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 .slab-note *, .slab-note *::before { box-sizing: border-box; margin: 0; }
 .slab-note-block { position: relative; height: 240px; border-radius: 32px; overflow: clip; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -97,7 +98,7 @@
 .slab-note-page.is-no { direction: rtl; }
 .slab-note-page > * { direction: ltr; }
 .slab-note .slab-note-said { position: relative; overflow: clip; background: none; text-align: left; }
-.slab-note-said > span { position: absolute; inset: 0; padding: 23px 20px 21px 24px; display: flex; flex-direction: column; justify-content: space-between; }
+.slab-note-said > span { position: absolute; inset: 0; pointer-events: none; /* or Safari loses the press when these words change */ padding: 23px 20px 21px 24px; display: flex; flex-direction: column; justify-content: space-between; }
 .slab-note-say { font-size: 34px; line-height: 1.08; letter-spacing: -.04em; text-wrap: balance; }
 .slab-note-page.is-long .slab-note-say { font-size: 25px; line-height: 1.14; letter-spacing: -.035em; }
 .slab-note-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
@@ -235,7 +236,8 @@ document.querySelectorAll('.slab-note').forEach(root => {
     clip(first, `inset(0 0 0 ${done * (w + SEAM)}px)`);
     clip(second, `inset(0 ${w + SEAM - done * (w + SEAM)}px 0 0)`);
     for (const { lastElementChild: small } of [first, second]) {
-      small.firstElementChild.textContent = left > 0 ? 'Sends in ' : 'Sent';
+      const [label] = small.children, says = left > 0 ? 'Sends in ' : 'Sent';
+      if (label.textContent !== says) label.textContent = says;
       if (left > 0) words(small.lastElementChild, `${Math.ceil(left / 1000)}`);
       else small.lastElementChild.textContent = '';
     }

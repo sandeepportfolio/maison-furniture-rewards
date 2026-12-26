@@ -28,7 +28,10 @@
   position: relative;
   width: 328px;
   height: 190px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.tab-lift-tab { -webkit-user-select: none; user-select: none; }
 .tab-lift-shadow { position: absolute; left: 24px; right: 24px; top: 112px; height: 56px; border-radius: 30px; box-shadow: 0 16px 18px rgb(4 58 34 / .6); }
 .tab-lift-pool { position: absolute; left: 8px; top: 70px; width: 312px; height: 102px; border-radius: 10px 10px 30px 30px; overflow: hidden; }
 .tab-lift-pool svg { position: absolute; left: -312px; top: 0; width: 936px; height: 124px; overflow: visible; fill: var(--c2); stroke: color-mix(in oklab, var(--c2) 66%, #fff); stroke-width: 4; transform: translateX(calc(var(--at) * -72px)); transition: transform calc(.95s / var(--speed)) cubic-bezier(.4, 0, .1, 1); }
@@ -46,7 +49,9 @@
 .tab-lift-tab { position: relative; width: 72px; height: 100px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; color: #fff; color: oklch(from var(--c2) clamp(.17, (.62 - l) * 999, 1) 0 0); }
 .tab-lift-tab svg { position: absolute; left: 21px; top: 27px; width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform calc(.42s / var(--speed)) cubic-bezier(.22, 1, .36, 1), color .2s; }
 .tab-lift-tab span { position: absolute; left: 0; right: 0; top: 64px; font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -.01em; text-align: center; transition: transform calc(.42s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
-.tab-lift-tab:hover svg { transform: translateY(-3px); }
+@media (hover: hover) {
+  .tab-lift-tab:hover svg { transform: translateY(-3px); }
+}
 .tab-lift-tab:focus-visible { outline: 3px solid currentColor; outline-offset: -6px; border-radius: 20px; }
 .tab-lift-tab[aria-current="page"] svg { transform: translateY(-56px) scale(.8); color: #121211; transition: transform calc(.42s / var(--speed)) calc(.4s / var(--speed)) cubic-bezier(.3, 1.5, .5, 1), color .15s calc(.4s / var(--speed)); }
 .tab-lift-tab[aria-current="page"] span { transform: translateY(-15px) scale(1.12); transition-delay: calc(.46s / var(--speed)); }
@@ -72,11 +77,15 @@ document.querySelectorAll('.tab-lift').forEach(root => {
   const tabs = [...root.querySelectorAll('.tab-lift-tab')], ball = root.querySelector('.tab-lift-ball i');
   const drops = root.querySelectorAll('.tab-lift-splash circle');
   tabs.forEach((tab, i) => tab.addEventListener('click', () => {
-    if (tab.hasAttribute('aria-current')) return;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (tab.hasAttribute('aria-current')) { // pressed again: the ring and its icon bob on the spot
+      if (!calm) for (const part of [ball, tab.firstElementChild]) part.animate({ translate: ['0 0', '0 7px', '0 -14px', '0 4px', '0 0'] }, { duration: 640, easing: 'ease-in-out' });
+      return;
+    }
     tabs.forEach(other => other.removeAttribute('aria-current'));
     tab.setAttribute('aria-current', 'page');
     root.style.setProperty('--at', i);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (calm) return;
     const look = getComputedStyle(root), speed = parseFloat(look.getPropertyValue('--speed')) || 1;
     const hop = parseFloat(look.getPropertyValue('--hop')) || 0;
     ball.animate([

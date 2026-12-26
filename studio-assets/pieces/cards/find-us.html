@@ -2,7 +2,7 @@
 {
   "name": "Find us map",
   "about": "A paper map unfolded on the table, with a pin on your door and your address on a card.",
-  "motion": "The pin drops, squashes and settles, a ring spreads from the spot, and a dotted route walks over from the station.",
+  "motion": "The pin drops, squashes and settles, a ring spreads from the spot, and a dotted route walks over from the station. Ask for directions and the route sets off at once.",
   "notes": ["The folds are one map drawing shown four times through skewed windows, alternately light and dark.", "Draw your own streets inside #find-us-map. The pin sits at 196, 60 on it."],
   "tags": ["map", "location", "address", "contact", "directions", "pin"],
   "size": "s",
@@ -29,19 +29,27 @@
   width: 324px;
   height: 232px;
   color: #121211;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.find-us-go { -webkit-user-select: none; user-select: none; }
 .find-us-sheet { position: absolute; left: 0; top: 0; width: 324px; height: 232px; overflow: visible; }
 .find-us-pin { transform-origin: 218px 84px; animation: find-us-drop var(--beat) infinite; }
 .find-us-shade { transform-box: fill-box; transform-origin: 0 50%; animation: find-us-shade var(--beat) infinite; }
 .find-us-ring { transform-box: fill-box; transform-origin: center; animation: find-us-ring var(--beat) cubic-bezier(.16, .8, .3, 1) infinite; }
-.find-us-route { clip-path: inset(-10px -10px -10px -10px); animation: find-us-route var(--beat) infinite; }
+.find-us-route { clip-path: inset(-10px -10px -10px -10px); animation: find-us-route var(--beat) calc(var(--beat) * var(--from, 0)) infinite; }
 .find-us-card { position: absolute; left: 14px; bottom: 9px; display: flex; align-items: center; gap: 13px; height: 62px; padding: 0 10px 0 17px; border-radius: 18px; background: #fffdf8; box-shadow: 0 14px 16px -7px rgb(28 40 56 / .5), 0 3px 5px rgb(28 40 56 / .18); }
 .find-us-card p { margin: 0; font-size: 14px; line-height: 19px; color: #4b5058; }
 .find-us-card .find-us-street { font-size: 18px; line-height: 21px; font-weight: 700; letter-spacing: -.02em; color: #121211; }
-.find-us-go { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px; background: var(--c1); color: #121211; color: oklch(from var(--c1) clamp(.17, (.62 - l) * 999, 1) 0 0); cursor: pointer; transition: transform .16s cubic-bezier(.22, 1, .36, 1); }
+.find-us-go { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 13px; background: var(--c1); color: #121211; color: oklch(from var(--c1) clamp(.17, (.62 - l) * 999, 1) 0 0); cursor: pointer; transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
+.find-us-go::before { content: ""; position: absolute; inset: -9px; }
 .find-us-go svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
-.find-us-go:hover svg { transform: translate(2px, -2px); }
-.find-us-go:active { transform: scale(.95); }
+@media (hover: hover) {
+  .find-us-go:hover svg { transform: translate(2px, -2px); }
+}
+.find-us-go:active { transform: scale(.9); transition-duration: .06s; }
+.find-us.is-asked .find-us-pin, .find-us.is-asked .find-us-shade, .find-us.is-asked .find-us-ring { animation-delay: calc(var(--beat) * -.07); }
+.find-us.is-asked { --from: -.24; }
 .find-us-go:focus-visible { outline: 3px solid #121211; outline-offset: 2px; }
 @keyframes find-us-drop {
   0% { transform: translateY(-190px) scale(.94, 1.1); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
@@ -93,3 +101,12 @@
     <button class="find-us-go" type="button" aria-label="Get directions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M8.5 6H18v9.5"/></svg></button>
   </div>
 </div>
+<script>
+document.querySelectorAll('.find-us').forEach(root => {
+  root.querySelector('.find-us-go').addEventListener('click', () => {
+    const sheet = root.querySelector('.find-us-sheet');
+    root.classList.add('is-asked'); // from now on the show begins where the route sets off
+    sheet.replaceWith(sheet.cloneNode(true)); // a new drawing plays from the start, with its copies on the folds
+  });
+});
+</script>

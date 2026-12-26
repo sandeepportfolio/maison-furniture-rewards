@@ -54,6 +54,7 @@
   letter-spacing: -.02em;
   text-align: left;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 .slab-inbox *, .slab-inbox *::before { box-sizing: border-box; margin: 0; }
 .slab-inbox-block { position: relative; height: 580px; border-radius: 32px; overflow: clip; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -319,16 +320,17 @@ document.querySelectorAll('.slab-inbox').forEach(root => {
       if (r.cleared) put(r, false);
       else go('inbox', open === r ? null : r);
     });
+    on(r.el, 'selectstart', e => e.preventDefault()); // or Safari marks the words it passes
     on(r.el, 'pointerdown', e => { swiped = false; if (!r.cleared) drag = { r, x: e.clientX, y: e.clientY, at: e.timeStamp, by: 0, speed: 0 }; });
     on(r.el, 'pointermove', e => {
       if (drag?.r !== r || !e.buttons) return;
-      const by = e.clientX - drag.x;
       if (!swiped) {
-        if (Math.abs(by) < 6) return;
-        swiped = true;
+        if (Math.abs(e.clientX - drag.x) < (e.pointerType === 'mouse' ? 4 : 10)) return; // a finger that presses is never quite still
+        [swiped, drag.x] = [true, e.clientX];
         r.el.querySelector('.slab-inbox-does').textContent = 'Clear';
         try { r.el.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
       }
+      const by = e.clientX - drag.x;
       drag.speed = (by - drag.by) / Math.max(1, e.timeStamp - drag.at);
       [drag.by, drag.at] = [by, e.timeStamp];
       r.side = Math.sign(by) || 1;

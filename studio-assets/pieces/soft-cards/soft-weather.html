@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "place", "label": "Place", "type": "text", "value": "Portland", "max": 16 }
   ],
@@ -37,12 +38,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -59,11 +61,12 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-weather :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-weather :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-weather :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-weather-card { position: relative; box-sizing: border-box; height: 574px; padding: 26px 24px 0; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); text-align: center; }
+.soft-weather-card { position: relative; box-sizing: border-box; height: 574px; padding: 26px 24px 0; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); text-align: center; }
 .soft-weather-top { display: flex; justify-content: space-between; align-items: baseline; margin: 0 5px; }
 .soft-weather-top h3 { margin: 0; font-weight: 600; font-size: 17px; line-height: 24px; letter-spacing: -.02em; }
 .soft-weather-top p { margin: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
@@ -111,14 +114,14 @@
 .soft-weather-say b { display: block; color: var(--ink); font-weight: 600; font-size: 13px; }
 
 /* The hours */
-.soft-weather-hours { position: relative; height: 104px; margin-top: 14px; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-weather-hours { position: relative; height: 104px; margin-top: 14px; border-radius: calc(18px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-weather-hours svg { position: absolute; left: 0; top: 0; width: 292px; height: 104px; color: color-mix(in oklab, var(--mark) 42%, var(--base)); stroke-width: 3.6; }
 .soft-weather-hours svg + svg { color: var(--c1); clip-path: inset(0 calc(292px - var(--x)) 0 0); filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--c1) 45%, transparent)); }
 .soft-weather-hours > i { position: absolute; left: 0; top: 0; width: 24px; height: 24px; margin: -12px; border-radius: 50%; background: radial-gradient(circle, var(--c1) 3.6px, transparent 4.4px), var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); translate: var(--x) var(--y); }
 .soft-weather-hours span { position: absolute; bottom: 9px; width: 40px; margin-left: -20px; color: var(--quiet); font-size: 10px; line-height: 14px; pointer-events: none; }
 
 /* The days */
-.soft-weather-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-weather-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-weather-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-weather-key > * { position: relative; }
 .soft-weather-key:active::before, .soft-weather-key.is-down::before, .soft-weather-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
@@ -221,6 +224,7 @@ document.querySelectorAll('.soft-weather').forEach(root => {
   hours.addEventListener('pointermove', event => { if (!held) return; run++; hour = point(event); shown = days[day][2]; draw(); });
   const drop = () => { if (!held) return; held = false; setTimeout(() => { if (!held) { move(Math.round(hour), 260); tell(); } }, 270 / speed()); };
   hours.addEventListener('pointerup', drop); hours.addEventListener('pointercancel', drop);
+  hours.addEventListener('mousedown', event => { event.preventDefault(); hours.focus({ preventScroll: true, focusVisible: false }); }); // Safari would mark the words beside it
   hours.addEventListener('keydown', event => {
     const to = { ArrowRight: hour + 1, ArrowUp: hour + 1, ArrowLeft: hour - 1, ArrowDown: hour - 1, Home: 0, End: 12 }[event.key]; if (to === undefined) return;
     event.preventDefault(); move(Math.min(12, Math.max(0, Math.round(to))), 260); setTimeout(tell, 280 / speed());

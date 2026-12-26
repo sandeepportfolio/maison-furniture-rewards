@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -35,12 +36,13 @@
   --c1: #f96149;
   --surface: #151518;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -57,19 +59,21 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
+.soft-battery-cell { -webkit-user-select: none; user-select: none; }
 .soft-battery :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-battery :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-battery :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-battery-card { --hot: var(--c1); position: relative; height: 228px; border-radius: 40px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-battery-card { --hot: var(--c1); position: relative; height: 228px; border-radius: calc(40px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 .soft-battery-card.is-low { --hot: #ee4438; }
 
 /* The cell */
 .soft-battery-cap { position: absolute; left: 58px; top: 23px; width: 40px; height: 12px; border-radius: 6px 6px 3px 3px; background: linear-gradient(145deg, var(--lite), var(--base)); box-shadow: -2px -2px 3px var(--lite), 3px 3px 6px var(--dark); }
-.soft-battery-cell { position: absolute; left: 28px; top: 34px; width: 100px; height: 168px; border-radius: 30px; background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 6px 7px 14px var(--dark), 2px 2px 5px var(--deep); cursor: ns-resize; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.soft-battery-cell { position: absolute; left: 28px; top: 34px; width: 100px; height: 168px; border-radius: calc(30px * var(--round)); background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 6px 7px 14px var(--dark), 2px 2px 5px var(--deep); cursor: ns-resize; touch-action: none; -webkit-tap-highlight-color: transparent; }
 .soft-battery:not([data-try]) .soft-battery-cell { cursor: default; touch-action: auto; }
-.soft-battery-well { position: absolute; inset: 7px; border-radius: 23px; box-shadow: inset -2px -2px 4px var(--lite), inset 3px 3px 7px var(--dark); background: var(--base); }
-.soft-battery-hold { position: absolute; inset: 11px; border-radius: 19px; overflow: hidden; }
+.soft-battery-well { position: absolute; inset: 7px; border-radius: calc(23px * var(--round)); box-shadow: inset -2px -2px 4px var(--lite), inset 3px 3px 7px var(--dark); background: var(--base); }
+.soft-battery-hold { position: absolute; inset: 11px; border-radius: calc(19px * var(--round)); overflow: hidden; }
 .soft-battery-tank { position: absolute; inset: 0; transform: translateY(calc(146px - var(--level) * 1.46px)); color: var(--hot); transition: color calc(.5s / var(--speed)); }
 .soft-battery-tank::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 160px; background: linear-gradient(color-mix(in oklab, currentColor, #fff 18%), currentColor 46px, color-mix(in oklab, currentColor, #000 16%)); }
 .soft-battery-wave { position: absolute; left: -78px; bottom: calc(100% - 1px); width: 312px; height: 9px; fill: currentColor; stroke: none; transform-origin: 50% 100%; scale: 1 var(--swell); }
@@ -79,7 +83,7 @@
 .soft-battery .is-plugged:not(.is-full) .soft-battery-tank i { animation: soft-battery-bubble calc(var(--t) / var(--speed)) calc(var(--d) / var(--speed)) ease-in infinite; }
 @keyframes soft-battery-bubble { from { translate: 0 0; opacity: 0; } 15% { opacity: 1; } 80% { opacity: .8; } to { translate: 5px calc(var(--level) * -1.4px + 12px); opacity: 0; } }
 .soft-battery-tank::before { content: ""; position: absolute; z-index: 1; left: 9px; top: 14px; width: 6px; height: 74px; border-radius: 3px; background: linear-gradient(color-mix(in srgb, #fff 36%, transparent), transparent); }
-.soft-battery-glow { position: absolute; inset: 11px; border-radius: 19px; box-shadow: 0 0 22px color-mix(in srgb, var(--hot) 45%, transparent); opacity: calc(.12 + var(--level) * .0045); }
+.soft-battery-glow { position: absolute; inset: 11px; border-radius: calc(19px * var(--round)); box-shadow: 0 0 22px color-mix(in srgb, var(--hot) 45%, transparent); opacity: calc(.12 + var(--level) * .0045); }
 .soft-battery-bolt { position: absolute; z-index: 1; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px; color: #fff; fill: currentColor; stroke-width: 1.4; opacity: 0; scale: .5; transition: opacity calc(.25s / var(--speed)), scale calc(.5s / var(--speed)) var(--pop); }
 .soft-battery .is-plugged .soft-battery-bolt { opacity: 1; scale: 1; }
 
@@ -90,7 +94,7 @@
 .soft-battery-say h3 { margin: 5px 0 0; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; transition: color calc(.4s / var(--speed)); }
 .soft-battery-say p { margin: 1px 0 0; color: var(--quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .soft-battery .is-low h3 { color: var(--hot); }
-.soft-battery-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-battery-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-battery-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-battery-key > * { position: relative; }
 .soft-battery-key:active::before, .soft-battery-key.is-down::before, .soft-battery-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
@@ -128,6 +132,7 @@ document.querySelectorAll('.soft-battery').forEach(root => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
   const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
+  const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   const long = m => m >= 90 ? `${Math.round(m / 60)} hours` : `${Math.max(1, Math.round(m))} min`;
   const pace = 13; // percent in a second while you try it out
   let level = +root.dataset.level || 0, goal = level, on = 'plugged' in root.dataset, swell = .25, drift = 0, last = 0, going = false, said = '';
@@ -138,11 +143,11 @@ document.querySelectorAll('.soft-battery').forEach(root => {
     const n = Math.round(level), low = n <= 20, full = on && n >= 100;
     card.style.setProperty('--level', level.toFixed(2)); card.style.setProperty('--swell', swell.toFixed(3));
     waves[0].style.translate = `${drift % 78 - 39}px 0`; waves[1].style.translate = `${-drift * 1.3 % 78 + 39}px 0`;
-    if (count.textContent !== String(n)) count.textContent = n;
+    put(count, String(n));
     card.classList.toggle('is-low', low); card.classList.toggle('is-full', full); card.classList.toggle('is-plugged', on);
     const state = full ? 'Charged' : on ? 'Charging' : low ? 'Low battery' : n >= 100 ? 'Full' : 'On battery', left = (100 - n) / 100 * root.dataset.fill, runs = n / 100 * root.dataset.last;
-    head.textContent = state; more.textContent = full ? 'Ready to go' : on ? `Full in ${long(left)}` : n ? `About ${long(runs)} left` : 'Plug it in to go on';
-    plug.setAttribute('aria-pressed', on); plug.lastChild.textContent = on ? 'Unplug' : 'Plug in';
+    put(head, state); put(more, full ? 'Ready to go' : on ? `Full in ${long(left)}` : n ? `About ${long(runs)} left` : 'Plug it in to go on');
+    plug.setAttribute('aria-pressed', on); put(plug.lastChild, on ? 'Unplug' : 'Plug in'); // written again on every frame, Safari would lose the press
     cell.setAttribute('aria-valuenow', n); cell.setAttribute('aria-valuetext', `${n} percent, ${state.toLowerCase()}`);
     if (said && said !== state) { $('heard').textContent = `${state}, ${n} percent`; setTimeout(() => { $('heard').textContent = ''; }, 900); }
     said = state;
@@ -168,6 +173,7 @@ document.querySelectorAll('.soft-battery').forEach(root => {
   cell.addEventListener('pointerdown', event => { if (!('try' in root.dataset)) return; held = { y: event.clientY, level: goal, k: cell.getBoundingClientRect().height / 168 }; try { cell.setPointerCapture(event.pointerId); } catch {} });
   cell.addEventListener('pointermove', event => { if (held) set(held.level + (held.y - event.clientY) / held.k / 1.46); });
   ['pointerup', 'pointercancel'].forEach(end => cell.addEventListener(end, () => { if (!held) return; held = null; stir(.4); go(); tell('change', { level: Math.round(goal) }); }));
+  cell.addEventListener('mousedown', event => { event.preventDefault(); cell.focus({ preventScroll: true, focusVisible: false }); }); // Safari would mark the words beside it
   cell.addEventListener('keydown', event => {
     const to = { ArrowUp: goal + 5, ArrowRight: goal + 5, ArrowDown: goal - 5, ArrowLeft: goal - 5, Home: 0, End: 100 }[event.key]; if (to === undefined || !('try' in root.dataset)) return;
     event.preventDefault(); set(to, true);

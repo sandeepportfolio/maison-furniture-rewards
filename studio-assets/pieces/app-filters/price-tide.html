@@ -87,19 +87,24 @@
   font: inherit;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.price-tide-quick { -webkit-user-select: none; user-select: none; }
 .price-tide-top { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; gap: 8px; font-size: 16px; }
-.price-tide-field { position: relative; display: flex; align-items: center; width: 80px; height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 14px; background: color-mix(in oklab, var(--ink) 14%, transparent); font-size: 17px; font-weight: 600; cursor: text; }
+.price-tide-field { position: relative; display: flex; align-items: center; flex: none; width: 80px; height: 44px; box-sizing: border-box; padding: 0 4px 0 12px; border-radius: 14px; background: color-mix(in oklab, var(--ink) 14%, transparent); font-size: 17px; font-weight: 600; cursor: text; }
 .price-tide-field input { width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; outline: 0; }
 .price-tide-field:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
 .price-tide-top > span { width: 16px; text-align: center; }
-.price-tide-quicks { display: flex; gap: 4px; margin-left: auto; }
-.price-tide-quick { display: grid; align-content: center; justify-items: center; height: 44px; min-width: 88px; margin: 0; padding: 0 9px; border: 0; border-radius: 14px; background: color-mix(in oklab, var(--ink) 14%, transparent); color: inherit; font: inherit; font-size: 15px; line-height: 19px; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s, transform .15s; }
+.price-tide-quicks { display: flex; gap: 4px; min-width: 0; margin-left: auto; }
+.price-tide-quick { display: grid; place-content: center; justify-items: center; height: 44px; min-width: 82px; margin: 0; padding: 0 9px; white-space: nowrap; border: 0; border-radius: 14px; background: color-mix(in oklab, var(--ink) 14%, transparent); color: inherit; font: inherit; font-size: 15px; line-height: 19px; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s, transform .15s; }
 .price-tide-quick em { font-style: normal; }
 .price-tide-quick span { display: flex; align-items: center; font-size: 14px; line-height: 17px; font-weight: 400; }
 .price-tide-quick b { font-weight: 400; }
 .price-tide-quick svg { width: 0; height: 10px; opacity: 0; transition: width .25s cubic-bezier(.22, 1, .36, 1), opacity .15s; }
-.price-tide-quick:hover { background: color-mix(in oklab, var(--ink) 24%, transparent); }
+@media (hover: hover) {
+  .price-tide-quick:hover { background: color-mix(in oklab, var(--ink) 24%, transparent); }
+}
 .price-tide-quick:active { transform: scale(.97); }
 .price-tide-quick[aria-pressed="true"] { background: var(--ink); color: #121211; color: oklch(from var(--ink) calc((.6 - l) * 100) 0 0); }
 .price-tide-quick[aria-pressed="true"] svg { width: 14px; opacity: 1; }
@@ -194,11 +199,12 @@ document.querySelectorAll('.price-tide').forEach(root => {
       ranges[i].value = price; ranges[i].setAttribute('aria-valuetext', '$' + price); boxes[i].value = price.toLocaleString('en-US');
     });
     ranges[0].style.zIndex = a > COLS / 2 ? 2 : 1; ranges[1].style.zIndex = a > COLS / 2 ? 1 : 2;
-    $('number').textContent = within(a, b); speak();
+    $('number').textContent = within(a, b) + (b - a < COLS ? ' of ' + bikes.length : ''); speak();
     if (b - a < COLS) before = null;
     quicks.forEach(q => q.setAttribute('aria-pressed', +q.dataset.a === a && +q.dataset.b === b && !(q === any && before)));
-    any.querySelector('em').textContent = before ? 'Undo' : 'Any price';
-    any.querySelector('b').textContent = before ? within(...before) : bikes.length;
+    // Changed in place: a press here that also ends the typing keeps its click.
+    any.querySelector('em').firstChild.data = before ? 'Undo' : 'Any price';
+    any.querySelector('b').firstChild.data = before ? within(...before) : bikes.length;
   };
   // Move one end. The two ends always stay at least one step apart.
   const move = (end, price) => {
@@ -242,6 +248,8 @@ document.querySelectorAll('.price-tide').forEach(root => {
   });
   rail.addEventListener('pointermove', event => { if (end >= 0) move(end, at(event)); });
   for (const type of ['pointerup', 'pointercancel']) rail.addEventListener(type, () => { end = -1; });
+  // A drag in Safari would mark words and scroll the page. The handles themselves need this event, the browser moves them.
+  rail.addEventListener('mousedown', event => { if (end >= 0) event.preventDefault(); });
   show(0, COLS);
 });
 </script>

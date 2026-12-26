@@ -59,7 +59,10 @@
   max-width: 700px;
   font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
   letter-spacing: -.02em;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
+.bright-ask-depth label, .bright-ask-copy, .bright-ask-go { -webkit-user-select: none; user-select: none; }
 .bright-ask-card {
   --at: 0; /* 0 is just sent, 1 is answered */
   --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
@@ -285,7 +288,7 @@ document.querySelectorAll('.bright-ask').forEach((root, copy) => {
     arrange(depth); go(at, 1, .5, 0);
     $('asked').textContent = question; reply.textContent = words; fit(reply);
     // Under the full cover the page has already changed. Then the color drains back into the button.
-    put(page, 1); put(icon, 1); copyButton.textContent = 'Copy';
+    put(page, 1); put(icon, 1); clearTimeout(copied); label('Copy');
     go(stop, 0, .26, 0, .3); go(cover, 0, .72, 0, .34); become('answered', words);
   }
   button.addEventListener('click', () => {
@@ -294,8 +297,12 @@ document.querySelectorAll('.bright-ask').forEach((root, copy) => {
     else { go(page, 0, .44, .06); go(icon, 0, .4, .1); go(at, 0, .6, 0); }
     become('asking');
   });
+  let copied = 0;
+  const label = words => { copyButton.firstChild.data = words; }; // a new text would lose a press that is under way
   copyButton.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(reply.textContent); copyButton.textContent = 'Copied'; } catch { copyButton.textContent = 'Press again'; }
+    clearTimeout(copied);
+    try { await navigator.clipboard.writeText(reply.textContent); label('Copied'); } catch { label('Press again'); }
+    copied = setTimeout(() => label('Copy'), 1600);
   });
   card.addEventListener('submit', event => event.preventDefault());
   field.addEventListener('input', () => fit(field));

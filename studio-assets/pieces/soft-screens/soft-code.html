@@ -1,7 +1,7 @@
 <!--
 {
   "name": "Soft code entry",
-  "about": "A six digit code with its own keypad. It takes typing, pasting, the code from a text message and a passkey, and says so when a code is wrong.",
+  "about": "A six digit code with its own keypad. It takes typing, pasting, the code from a text message and a passkey, says so when a code is wrong and starts over when it was right.",
   "motion": "Keys sink with a ripple, digits drop into their wells and the ring grows a sixth at a time. While it checks, a light runs round the ring. Wrong turns red and shakes, right lights the wells one by one.",
   "notes": [
     "Check the code on your server in `check` at the top of the script. It gets the six digits and returns true, false or a promise of one. Any code passes but 482915, until you change it.",
@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "title", "label": "Title", "type": "text", "value": "Enter the code", "max": 22 }
   ],
@@ -31,7 +32,7 @@
       { "press": ".soft-code-theme", "then": 1700 },
       { "press": ".soft-code-pill", "then": 5200 },
       { "press": ".soft-code-theme", "then": 1300 },
-      { "press": ".soft-code-dial", "then": 1400 }
+      { "press": ".soft-code-again", "then": 1400 }
     ]
   }
 }
@@ -41,6 +42,7 @@
   --c1: #7c6bff;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
 
   container-type: inline-size;
@@ -50,14 +52,15 @@
   max-width: 340px;
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 /* One surface, lit from the top left. Every color but the accent is that surface, a little lighter or darker. */
 .soft-code-face {
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -70,6 +73,7 @@
   position: relative;
   padding-top: 42px;
   color: var(--ink);
+  box-shadow: 0 0 0 80px transparent; /* Safari paints only this box again, so it holds the shadows */
 }
 .soft-code-face.is-turned { --base: oklab(from var(--surface) calc(.96 - .764 * var(--day)) calc(a * .4 + .0014 * var(--day)) calc(b * .4 + .007 - .0143 * var(--day))); }
 .soft-code-face.is-wrong { --hot: #e4574e; }
@@ -89,7 +93,7 @@
 .soft-code-theme[aria-checked="true"] svg { rotate: 90deg; scale: .4; opacity: 0; }
 .soft-code-theme[aria-checked="true"] svg + svg { rotate: 0deg; scale: 1; opacity: 1; }
 
-.soft-code-card { position: relative; height: 578px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); text-align: center; }
+.soft-code-card { position: relative; height: 578px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); text-align: center; }
 
 /* The dial and its ring */
 .soft-code-card .soft-code-dial { position: absolute; left: 50%; top: 44.5px; width: 102px; height: 102px; margin-left: -51px; border-radius: 50%; background: var(--base); box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 6px var(--dark), -3px -3px 7px var(--lite), 4px 5px 10px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); cursor: default; }
@@ -120,12 +124,12 @@
 
 /* The wells */
 .soft-code-cells { position: absolute; left: 31.4px; top: 222.6px; width: 277.2px; height: 49.4px; }
-.soft-code-cell { position: absolute; left: calc(var(--i) * 47.62px); top: 0; width: 39.1px; height: 49.4px; border-radius: 14.5px; box-shadow: var(--well), inset 1px 1px 2px var(--dark); transition: color calc(.3s / var(--speed)); }
-.soft-code-cell::after { content: ""; position: absolute; inset: -1.3px; border: 1.4px solid color-mix(in srgb, var(--hot) 46%, transparent); border-radius: 15.8px; opacity: 0; transition: opacity calc(.25s / var(--speed)); }
+.soft-code-cell { position: absolute; left: calc(var(--i) * 47.62px); top: 0; width: 39.1px; height: 49.4px; border-radius: calc(14.5px * var(--round)); box-shadow: var(--well), inset 1px 1px 2px var(--dark); transition: color calc(.3s / var(--speed)); }
+.soft-code-cell::after { content: ""; position: absolute; inset: -1.3px; border: 1.4px solid color-mix(in srgb, var(--hot) 46%, transparent); border-radius: calc(15.8px * var(--round)); opacity: 0; transition: opacity calc(.25s / var(--speed)); }
 .soft-code-cell::before { content: ""; position: absolute; left: 18.6px; top: 14.5px; width: 1.7px; height: 20.4px; border-radius: 1px; background: var(--c1); opacity: 0; }
 .soft-code-cell b { position: absolute; inset: 0; font-weight: 650; font-size: 22.4px; line-height: 49.4px; animation: soft-code-drop calc(.32s / var(--speed)) var(--out); }
 .soft-code-cell b.is-gone { opacity: 0; translate: 0 -9px; transition: opacity calc(.2s / var(--speed)), translate calc(.25s / var(--speed)) ease-in; }
-.soft-code-cell.is-now::after { opacity: 1; }
+.soft-code-cell.is-now::after { opacity: 1; border-color: var(--caret, color-mix(in srgb, var(--hot) 46%, transparent)); }
 .soft-code-cell.is-now::before { opacity: 1; animation: soft-code-blink 1.1s steps(1) infinite; }
 .soft-code .is-wrong .soft-code-cells { animation: soft-code-shake calc(.45s / var(--speed)) ease-in-out; }
 .soft-code .is-wrong .soft-code-cell { color: var(--hot); }
@@ -134,10 +138,11 @@
 .soft-code .is-right .soft-code-cell::after { opacity: 1; transition-delay: calc((.25s + var(--i) * .08s) / var(--speed)); }
 /* A real field lies over the wells, for typing, pasting and filling in. */
 .soft-code-input { position: absolute; inset: -6px 0; width: 100%; box-sizing: border-box; height: calc(100% + 12px); margin: 0; border: 0; padding: 0; background: none; color: transparent; caret-color: transparent; font: 16px/1 sans-serif; opacity: 0; cursor: text; }
-.soft-code-cells:has(:focus-visible) .is-now::after { border-color: var(--c1); }
+.soft-code-cells:has(:focus-visible) { --caret: var(--c1); }
 
 /* Send again, or take the code from the message */
-.soft-code-card .soft-code-again { position: absolute; left: 50%; top: 279px; height: 24px; padding: 0 12px; border-radius: 9px; translate: -50% 0; color: var(--quiet); font-size: 10.7px; white-space: nowrap; transition: opacity calc(.25s / var(--speed)); }
+.soft-code-card .soft-code-again { position: absolute; left: 50%; top: 279px; height: 24px; padding: 0 12px; border-radius: calc(9px * var(--round)); translate: -50% 0; color: var(--quiet); font-size: 10.7px; white-space: nowrap; transition: opacity calc(.25s / var(--speed)), visibility calc(.25s / var(--speed)); }
+.soft-code-again::before, .soft-code-pill::before { content: ""; position: absolute; inset: -5px -6px -15px; }
 .soft-code-again:disabled { cursor: default; }
 .soft-code-again:not(:disabled) { color: var(--c1); font-weight: 600; }
 .soft-code-card .soft-code-pill { position: absolute; left: 50%; top: 281px; display: flex; align-items: center; gap: 7px; width: 208px; height: 33px; margin-left: -104px; padding: 0 0 0 25px; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 4px 5px 10px var(--dark); color: var(--quiet); font-size: 11px; white-space: nowrap; opacity: 0; scale: .92; translate: 0 6px; visibility: hidden; transition: opacity calc(.3s / var(--speed)), scale calc(.45s / var(--speed)) var(--out), translate calc(.45s / var(--speed)) var(--out), visibility 0s calc(.3s / var(--speed)); }
@@ -145,12 +150,13 @@
 .soft-code-pill b { color: var(--ink); font-weight: 600; font-size: 13.4px; letter-spacing: .02em; }
 .soft-code .has-message .soft-code-pill { opacity: 1; scale: 1; translate: 0 0; visibility: visible; transition-delay: 0s; }
 .soft-code .has-message .soft-code-pill:active { scale: .97; }
-.soft-code .has-message .soft-code-again, .soft-code .is-right .soft-code-again { opacity: 0; visibility: hidden; }
+.soft-code .has-message .soft-code-again, .soft-code .is-busy .soft-code-again { opacity: 0; visibility: hidden; }
+.soft-code .is-right .soft-code-again { transition-delay: calc(.75s / var(--speed)); }
 
 /* The keypad */
 .soft-code-keys { position: absolute; left: 37.5px; top: 333.4px; display: grid; grid-template-columns: repeat(3, 81.6px); grid-auto-rows: 47.6px; gap: 8.3px 10.15px; transition: opacity calc(.4s / var(--speed)); }
-.soft-code-keys button { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); }
-.soft-code-keys button::before { content: ""; position: absolute; inset: 0; border-radius: 17px; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-code-keys button { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); }
+.soft-code-keys button::before { content: ""; position: absolute; inset: 0; border-radius: calc(17px * var(--round)); background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-code-keys button:active::before, .soft-code-keys .is-down::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
 .soft-code-keys button::after { content: ""; position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border: 1px solid var(--mark); border-radius: 50%; opacity: 0; pointer-events: none; }
 .soft-code-keys .is-hit::after { animation: soft-code-ripple calc(.55s / var(--speed)) ease-out; }
@@ -176,14 +182,14 @@
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.4a5 5 0 1 0 6.2 6.2 4.6 4.6 0 0 1-6.2-6.2z"/></svg>
     </i></button>
     <section class="soft-code-card" aria-label="Verification" data-full="0">
-      <button class="soft-code-dial" type="button" tabindex="-1" aria-label="Enter another code">
+      <button class="soft-code-dial" type="button" tabindex="-1" aria-label="Enter another code" disabled>
         <span class="soft-code-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M12 1.6l9.1 3.4v7.3c0 5.8-4.4 9.3-9.1 11.1-4.7-1.8-9.1-5.3-9.1-11.1V5z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M3.4 12.6l5.2 5.2L20.6 6.2"/></svg></span>
         <svg class="soft-code-ring" viewBox="0 0 102 102" aria-hidden="true"><linearGradient id="soft-code-fade" gradientUnits="userSpaceOnUse" x1="87" y1="15" x2="15" y2="87"><stop/><stop offset="1"/></linearGradient><circle pathLength="100" cx="51" cy="51" r="46"/><circle class="soft-code-light" pathLength="100" cx="51" cy="51" r="46"/></svg>
       </button>
       <h3><span class="is-said" data-say="ask" data-edit="title">Enter the code</span><span data-say="right">You’re verified</span></h3>
       <p class="soft-code-sub"><span class="is-said" data-say="ask">Sent to +1 (555) •••-0142</span><span data-say="wrong">That code didn’t work</span><span data-say="right">Welcome back, it’s really you</span></p>
       <div class="soft-code-cells"><input class="soft-code-input" inputmode="none" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Six digit code"></div>
-      <button class="soft-code-again" type="button" disabled></button>
+      <button class="soft-code-again" type="button" disabled>Resend code</button>
       <button class="soft-code-pill" type="button"><svg viewBox="0 0 13 13" aria-hidden="true"><path d="M1.2 1.6h10.4v7.2H5.3l-2.7 2.4-.1-2.4H1.2z"/></svg><span>From Messages</span><b></b></button>
       <div class="soft-code-keys" role="group" aria-label="Keypad"></div>
       <output class="soft-code-heard"></output>
@@ -200,7 +206,7 @@ document.querySelectorAll('.soft-code').forEach(root => {
   const resend = async () => {};
 
   const $ = name => root.querySelector('.soft-code-' + name);
-  const face = $('face'), card = $('card'), input = $('input'), again = $('again'), pill = $('pill'), theme = $('theme'), keys = $('keys');
+  const face = $('face'), card = $('card'), input = $('input'), again = $('again'), words = again.firstChild, dial = $('dial'), pill = $('pill'), theme = $('theme'), keys = $('keys');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
   const wait = ms => new Promise(done => setTimeout(done, ms / speed()));
@@ -240,7 +246,7 @@ document.querySelectorAll('.soft-code').forEach(root => {
     open = false; state('busy');
     const [good] = await Promise.all([ask(), wait(1250)]);
     if (!root.isConnected) return;
-    if (good) { state('right'); say('right'); offer(''); card.style.setProperty('--part', 1); card.dataset.full = 6; keys.inert = true; return tell('verified'); }
+    if (good) { state('right'); say('right'); count(); offer(''); card.style.setProperty('--part', 1); card.dataset.full = 6; keys.inert = true; return tell('verified'); }
     state('wrong'); say('wrong'); await wait(1500);
     for (let n = 5; n >= 0; n--) { show(code.slice(0, n)); await wait(70); }
     state(''); say('ask'); open = true; show(''); arrive();
@@ -261,11 +267,15 @@ document.querySelectorAll('.soft-code').forEach(root => {
     const digits = pill.lastChild.textContent.replace(/\D/g, ''); if (!open) return; offer('');
     for (let n = 1; n <= 6; n++) { enter(digits.slice(0, n)); await wait(130); }
   });
-  $('dial').addEventListener('click', () => { if (face.classList.contains('is-right')) start(); });
+  dial.addEventListener('click', start);
 
-  // A new code can be sent when the time is up.
-  const count = () => { again.disabled = left > 0; again.textContent = left > 0 ? `Resend code in 0:${String(left).padStart(2, '0')}` : 'Resend code'; };
-  again.addEventListener('click', async () => { left = 24; count(); await resend(); arrive(); });
+  // A new code can be sent when the time is up. Once the code was right, the same line starts over.
+  const right = () => face.classList.contains('is-right');
+  const count = () => {
+    const text = right() ? 'Enter another code' : left > 0 ? `Resend code in 0:${String(left).padStart(2, '0')}` : 'Resend code';
+    dial.disabled = !right(); again.disabled = !right() && left > 0; if (words.data !== text) words.data = text; // a new text under a finger would lose the press
+  };
+  again.addEventListener('click', async () => { if (right()) return start(); left = 24; count(); await resend(); arrive(); });
   const clock = setInterval(() => { if (!root.isConnected) return clearInterval(clock); if (left > 0) { left--; count(); } }, 1000);
 
   // Night spreads from the switch. The old look stays behind it with a hole that grows, so both casts of shadow are right.

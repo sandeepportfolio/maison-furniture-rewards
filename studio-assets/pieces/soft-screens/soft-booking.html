@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "action", "label": "Button", "type": "text", "value": "Reserve", "max": 9 }
   ],
@@ -37,6 +38,7 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
 
   container-type: inline-size;
@@ -46,13 +48,14 @@
   max-width: 340px;
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-booking-face {
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -69,7 +72,7 @@
 .soft-booking :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-booking :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-booking :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-booking-face { position: relative; padding-top: 42px; color: var(--ink); }
+.soft-booking-face { position: relative; padding-top: 42px; color: var(--ink); box-shadow: 0 0 0 80px transparent; /* Safari paints only this box again, so it holds the shadows */ }
 .soft-booking-face.is-turned { --base: oklab(from var(--surface) calc(.96 - .764 * var(--day)) calc(a * .4 + .0014 * var(--day)) calc(b * .4 + .007 - .0143 * var(--day))); }
 .soft-booking-old { position: absolute; z-index: -1; inset: 0; }
 .soft-booking-old * { transition: none !important; animation-delay: -30s !important; }
@@ -82,14 +85,14 @@
 .soft-booking-theme[aria-checked="true"] i { translate: 37px 0; }
 .soft-booking-theme[aria-checked="true"] svg { rotate: 90deg; scale: .4; opacity: 0; }
 .soft-booking-theme[aria-checked="true"] svg + svg { rotate: 0deg; scale: 1; opacity: 1; }
-.soft-booking-card { position: relative; height: 578px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
-.soft-booking-pick, .soft-booking-done { transition: opacity calc(.3s / var(--speed)), translate calc(.55s / var(--speed)) var(--out); }
-.soft-booking [data-at="done"] .soft-booking-pick, .soft-booking-card:not([data-at="done"]) .soft-booking-done { opacity: 0; translate: 0 14px; pointer-events: none; }
+.soft-booking-card { position: relative; height: 578px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-booking-pick, .soft-booking-done { transition: opacity calc(.3s / var(--speed)) calc(.13s / var(--speed)), translate calc(.55s / var(--speed)) calc(.06s / var(--speed)) var(--out); }
+.soft-booking [data-at="done"] .soft-booking-pick, .soft-booking-card:not([data-at="done"]) .soft-booking-done { opacity: 0; translate: 0 14px; pointer-events: none; transition-duration: calc(.13s / var(--speed)); transition-delay: 0s; }
 
 .soft-booking-say { position: absolute; left: 27px; height: 17px; margin: 0; color: var(--quiet); white-space: nowrap; }
-.soft-booking-say span { position: absolute; left: 0; top: 0; animation: soft-booking-say calc(.45s / var(--speed)) var(--out); }
+.soft-booking-say span { position: absolute; left: 0; top: 0; animation: soft-booking-say calc(.45s / var(--speed)) calc(.1s / var(--speed)) var(--out) backwards; }
 .soft-booking-say .is-hot { color: var(--bad); font-weight: 600; }
-.soft-booking-say .is-gone { opacity: 0; translate: 0 -6px; transition: opacity calc(.15s / var(--speed)), translate calc(.2s / var(--speed)); }
+.soft-booking-say .is-gone { opacity: 0; translate: 0 -6px; transition: opacity calc(.12s / var(--speed)), translate calc(.2s / var(--speed)); }
 .soft-booking h3 { top: 24px; height: 28px; color: var(--ink); font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
 .soft-booking-ask { top: 54px; }
 .soft-booking-roll { display: flex; font-variant-numeric: tabular-nums; }
@@ -109,10 +112,10 @@
 .soft-booking-days { position: absolute; left: 27px; top: 106px; width: 286px; height: 264px; }
 .soft-booking-month { position: absolute; inset: 0; isolation: isolate; --tall: calc(264px / var(--rows)); animation: soft-booking-slide calc(.5s / var(--speed)) var(--out); }
 .soft-booking-month.is-gone { opacity: 0; transition: opacity calc(.2s / var(--speed)); }
-.soft-booking-month button { position: absolute; left: calc(var(--x) * 40.86px); top: calc(var(--y) * var(--tall)); width: 40.86px; height: var(--tall); border-radius: 16px; }
+.soft-booking-month button { position: absolute; left: calc(var(--x) * 40.86px); top: calc(var(--y) * var(--tall)); width: 40.86px; height: var(--tall); border-radius: calc(16px * var(--round)); }
 .soft-booking-month button:focus-visible { outline-offset: -2px; }
-.soft-booking-month b { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 12px; font-weight: 600; font-size: 13px; line-height: 34px; text-align: center; transition: scale calc(.2s / var(--speed)); }
-.soft-booking-month b::before, .soft-booking-month b::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 12px; background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 3px 4px 7px var(--dark), 1px 1px 2px var(--dark); transition: opacity calc(.3s / var(--speed)), scale calc(.4s / var(--speed)) var(--out); }
+.soft-booking-month b { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: calc(12px * var(--round)); font-weight: 600; font-size: 13px; line-height: 34px; text-align: center; transition: scale calc(.2s / var(--speed)); }
+.soft-booking-month b::before, .soft-booking-month b::after { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: calc(12px * var(--round)); background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 3px 4px 7px var(--dark), 1px 1px 2px var(--dark); transition: opacity calc(.3s / var(--speed)), scale calc(.4s / var(--speed)) var(--out); }
 .soft-booking-month b::after { background: radial-gradient(circle, var(--glow), var(--haze) 70%); box-shadow: 0 0 0 1.4px var(--glow), 0 2px 9px var(--glow); opacity: 0; }
 .soft-booking-month button:active b { scale: .92; }
 .soft-booking-month button:active b::before { opacity: .3; }
@@ -122,9 +125,9 @@
 .soft-booking-month .is-taken b { color: var(--quiet); font-weight: 500; }
 .soft-booking-month .is-taken b::before { display: none; }
 .soft-booking-month .is-bad b { color: var(--bad); animation: soft-booking-shake calc(.45s / var(--speed)) ease-in-out; }
-.soft-booking-run { position: absolute; z-index: -2; left: calc(var(--x) * 40.86px); top: calc((var(--y) + .5) * var(--tall) - 20.5px); width: calc(var(--n) * 40.86px); height: 41px; border-radius: 15px; background: var(--haze); box-shadow: inset -2px -2px 4px .5px var(--lite), inset 2.5px 3px 6px var(--dark); animation: soft-booking-run calc(var(--n) * .055s / var(--speed)) calc(var(--i) * .055s / var(--speed)) linear backwards; }
+.soft-booking-run { position: absolute; z-index: -2; left: calc(var(--x) * 40.86px); top: calc((var(--y) + .5) * var(--tall) - 20.5px); width: calc(var(--n) * 40.86px); height: 41px; border-radius: calc(15px * var(--round)); background: var(--haze); box-shadow: inset -2px -2px 4px .5px var(--lite), inset 2.5px 3px 6px var(--dark); animation: soft-booking-run calc(var(--n) * .055s / var(--speed)) calc(var(--i) * .055s / var(--speed)) linear backwards; }
 
-.soft-booking-guests { position: absolute; left: 27px; right: 27px; top: 389px; height: 56px; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-booking-guests { position: absolute; left: 27px; right: 27px; top: 389px; height: 56px; border-radius: calc(18px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
 .soft-booking-guests > svg { position: absolute; left: 17px; top: 19px; width: 18px; height: 18px; stroke-width: 2.3; color: var(--mark); }
 .soft-booking-guests > b { position: absolute; left: 47.5px; top: 12px; font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
 .soft-booking-guests > span { position: absolute; left: 47.5px; top: 30px; color: var(--quiet); font-size: 10.5px; line-height: 14px; }
@@ -133,11 +136,11 @@
 
 .soft-booking-cost { position: absolute; left: 27px; top: 463px; font-weight: 600; font-size: 34px; line-height: 40px; letter-spacing: -.045em; }
 .soft-booking-sum { top: 503px; }
-.soft-booking-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-booking-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-booking-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-booking-key > * { position: relative; }
 .soft-booking-key:active::before, .soft-booking-key.is-down::before, .soft-booking-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
-.soft-booking-card .soft-booking-go { position: absolute; right: 27px; top: 466px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 132px; height: 53px; border-radius: 18px; color: var(--quiet); font-weight: 600; font-size: 13.5px; }
+.soft-booking-card .soft-booking-go { position: absolute; right: 27px; top: 466px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 132px; height: 53px; border-radius: calc(18px * var(--round)); color: var(--quiet); font-weight: 600; font-size: 13.5px; }
 .soft-booking-go svg { width: 16px; height: 16px; stroke-width: 2.3; }
 .soft-booking .is-ready .soft-booking-go { color: var(--ink); }
 .soft-booking .is-ready .soft-booking-go svg { color: var(--c1); }
@@ -154,7 +157,7 @@
 .soft-booking-done > p { top: 199px; color: var(--quiet); font: inherit; letter-spacing: 0; }
 .soft-booking-ticket { position: absolute; left: 27px; top: 235px; width: 286px; height: 212px; filter: drop-shadow(-5px -5px 5px var(--lite)) drop-shadow(5px 7px 8px var(--dark)); transform-origin: 50% 0; }
 .soft-booking [data-at="done"] .soft-booking-ticket { animation: soft-booking-ticket calc(.95s / var(--speed)) calc(.2s / var(--speed)) var(--out) backwards; }
-.soft-booking-ticket > div { position: absolute; inset: 0; border-radius: 24px; background: var(--dome); mask: radial-gradient(circle at 0 126px, #0000 9.5px, #000 10px) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 126px, #0000 9.5px, #000 10px) 100% 0 / 51% 100% no-repeat; }
+.soft-booking-ticket > div { position: absolute; inset: 0; border-radius: calc(24px * var(--round)); background: var(--dome); mask: radial-gradient(circle at 0 126px, #0000 9.5px, #000 10px) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% 126px, #0000 9.5px, #000 10px) 100% 0 / 51% 100% no-repeat; }
 .soft-booking-ticket span, .soft-booking-ticket b { position: absolute; left: 22px; font-weight: 500; color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .soft-booking-ticket b { color: var(--ink); font-weight: 600; font-size: 13px; }
 .soft-booking-ticket .soft-booking-r { left: auto; right: 22px; }
@@ -162,14 +165,14 @@
 .soft-booking-ticket svg { position: absolute; left: 50%; top: 68px; width: 19px; height: 19px; margin-left: -9.5px; color: var(--c1); }
 .soft-booking-ticket hr { position: absolute; left: 19px; right: 19px; top: 124.5px; height: 3px; margin: 0; border: 0; background: radial-gradient(circle, var(--mark) 1px, #0000 1.4px) 0 0 / 7px 3px repeat-x; }
 .soft-booking-code { position: absolute; left: 21px; top: 163px; display: flex; gap: 6px; }
-.soft-booking-ticket .soft-booking-code i { width: 26px; height: 32px; border-radius: 10px; box-shadow: var(--well); color: var(--c1); font: 600 15px/32px "Inter", system-ui, sans-serif; text-align: center; }
-.soft-booking-card .soft-booking-again { position: absolute; left: 27px; right: 27px; top: 472px; height: 52px; border-radius: 18px; background: linear-gradient(176deg, var(--top) 5%, var(--base) 55%, var(--low) 130%); font-weight: 600; font-size: 13.5px; }
+.soft-booking-ticket .soft-booking-code i { width: 26px; height: 32px; border-radius: calc(10px * var(--round)); box-shadow: var(--well); color: var(--c1); font: 600 15px/32px "Inter", system-ui, sans-serif; text-align: center; }
+.soft-booking-card .soft-booking-again { position: absolute; left: 27px; right: 27px; top: 472px; height: 52px; border-radius: calc(18px * var(--round)); background: linear-gradient(176deg, var(--top) 5%, var(--base) 55%, var(--low) 130%); font-weight: 600; font-size: 13.5px; }
 .soft-booking-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @keyframes soft-booking-say { from { opacity: 0; translate: 0 6px; } }
 @keyframes soft-booking-roll { from { opacity: 0; translate: 0 calc(var(--way, 1) * 60%); } }
 @keyframes soft-booking-slide { from { opacity: 0; translate: calc(var(--from) * 30px) 0; } }
-@keyframes soft-booking-run { from { clip-path: inset(0 100% 0 0 round 15px); } to { clip-path: inset(0 0 0 0 round 15px); } }
+@keyframes soft-booking-run { from { clip-path: inset(0 100% 0 0 round calc(15px * var(--round))); } to { clip-path: inset(0 0 0 0 round calc(15px * var(--round))); } }
 @keyframes soft-booking-shake { 15% { translate: -5px 0; } 35% { translate: 4px 0; } 55% { translate: -3px 0; } 75% { translate: 2px 0; } }
 @keyframes soft-booking-leave { 50% { translate: 9px 0; opacity: 0; } 51% { translate: -9px 0; opacity: 0; } }
 @keyframes soft-booking-key { 0% { translate: 17px -17px; opacity: 0; animation-timing-function: cubic-bezier(.3, 0, .2, 1); } 38%, 48% { translate: 0 0; opacity: 1; rotate: 0deg; animation-timing-function: cubic-bezier(.4, 0, .3, 1.4); } 74%, 80% { rotate: 80deg; animation-timing-function: cubic-bezier(.4, 0, .2, 1); } 100% { rotate: 0deg; } }
@@ -311,7 +314,7 @@ document.querySelectorAll('.soft-booking').forEach(root => {
     const [code] = await Promise.all([reserve(all), wait(1100)]);
     if (!root.isConnected) return;
     if (!code) { turn('pick'); return wrong('That did not work. Try again'); }
-    const put = { nights: some(all.nights, ' night'), in: brief(from), inday: `${write(from, { weekday: 'long' })}, from 3 pm`, out: brief(to), outday: `${write(to, { weekday: 'long' })}, by 11 am`, who: some(guests, ' guest'), price: '$' + all.price.toLocaleString('en-US') };
+    const put = { nights: some(all.nights, ' night'), in: brief(from), inday: `${write(from, { weekday: 'short' })}, from 3 pm`, out: brief(to), outday: `${write(to, { weekday: 'short' })}, by 11 am`, who: some(guests, ' guest'), price: '$' + all.price.toLocaleString('en-US') };
     Object.entries(put).forEach(([name, text]) => { root.querySelector(`[data-of="${name}"]`).textContent = text; });
     $('code').innerHTML = [...String(code)].map(n => `<i>${n}</i>`).join('');
     turn('done'); $('heard').textContent = `Booked. ${put.in} to ${put.out}. Door code ${code}`; tell('booked', all);

@@ -47,7 +47,10 @@
   font-variation-settings: "ROND" 100;
   letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.signal-live-go { -webkit-user-select: none; user-select: none; }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-live, .signal-live-go, .signal-live-tag {
   --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
@@ -104,7 +107,7 @@
       <div class="signal-live-tag" aria-hidden="true"></div>
     </div>
     <div class="signal-live-side">
-      <div class="signal-live-top"><h3 class="signal-live-title">Solar power</h3><button class="signal-live-go" type="button"></button></div>
+      <div class="signal-live-top"><h3 class="signal-live-title">Solar power</h3><button class="signal-live-go" type="button">Pause</button></div>
       <div class="signal-live-total" aria-hidden="true"></div>
       <p class="signal-live-line"></p>
     </div>
@@ -222,13 +225,13 @@ document.querySelectorAll('.signal-live').forEach(root => {
     const late = Math.min(.06, .9 / values.length);
     strokes.forEach((s, i) => s.age.go(i, i < values.length ? (values.length - 1 - i) * late : (i - values.length) * .004));
   }
-  function write(jump, say = jump) {
+  function write(jump, say = jump) { // the button keeps its text node, or Safari would drop a press during which it changes
     const how = jump ? 'set' : 'go', i = picked ? strokes.indexOf(picked) : 0, s = strokes[i], ago = i + waiting.length, before = strokes[Math.min(i + 10, strokes.length - 1)].value, change = Math.round((s.value - before) * 10) / 10;
     at[how](i); rise[how](s.value); show[how](held() ? 1 : 0);
     if (held()) { tag.textContent = ago ? `${ago} s ago` : 'Now'; tagWide = tag.offsetWidth; }
     for (const one of strokes) one.el.classList.toggle('is-far', !!picked && one !== picked);
     line.innerHTML = `<b>${unit}</b>${change ? `, ${change > 0 ? 'up' : 'down'} ${k(Math.abs(change))} in 10 s` : ', the same as 10 s ago'}`;
-    go.textContent = paused ? waiting.length ? `Catch up ${waiting.length} s` : 'Resume' : 'Pause'; go.classList.toggle('is-held', paused);
+    go.firstChild.data = paused ? waiting.length ? `Catch up ${waiting.length} s` : 'Resume' : 'Pause'; go.classList.toggle('is-held', paused);
     find('total').classList.toggle('is-past', !!(held() && ago));
     if (say || held() || document.activeElement !== plot) for (const [a, v] of [['min', 0], ['max', strokes.length - 1], ['now', i], ['text', `${k(s.value)} ${unit}, ${ago ? ago + ' seconds ago' : 'now'}`]]) plot.setAttribute('aria-value' + a, v); // not every second while it has the focus, or a screen reader would never stop
     total.show(k(s.value), jump);
@@ -249,7 +252,7 @@ document.querySelectorAll('.signal-live').forEach(root => {
     const top = height - tall(rise.x);
     needle.style.transform = `translate(${center}px,${top}px)`;
     stem.style.transform = `translate(${center}px,${top - 292}px)`; stem.style.clipPath = `inset(${Math.max(0, head - 12 - top + 292)}px 0 0)`;
-    stem.style.opacity = tag.style.opacity = show.x;
+    stem.style.opacity = tag.style.opacity = show.x; tag.style.visibility = show.x > .01 ? '' : 'hidden';
     tag.style.transform = `translateX(${keep(center - tagWide / 2, 14, room - tagWide + 4)}px)`;
     total.draw();
   }
@@ -267,6 +270,7 @@ document.querySelectorAll('.signal-live').forEach(root => {
     const box = plot.getBoundingClientRect(), n = Math.round((room - (e.clientX - box.left) * plot.clientWidth / box.width) / pitch);
     clearTimeout(back); pick(n < 1 ? null : strokes[Math.min(n, strokes.length - 1)]);
   }
+  plot.addEventListener('mousedown', e => { e.preventDefault(); plot.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page meanwhile
   plot.addEventListener('pointerdown', read);
   plot.addEventListener('pointermove', read);
   plot.addEventListener('pointerleave', e => { clearTimeout(back); back = setTimeout(() => pick(null), e.pointerType === 'mouse' ? 120 : 2600); });

@@ -2,7 +2,7 @@
 {
   "name": "Bike shop card",
   "about": "A product card for a city bike, with three paint colors to pick from.",
-  "motion": "Pick a color and the old bike rides off while a freshly painted one rolls in, brakes and rocks back on its wheels.",
+  "motion": "Pick a color and the old bike rides off while a freshly painted one rolls in, brakes and rocks back on its wheels. Add it and the bike dips under the weight while the button says so.",
   "notes": ["The wheels turn by exactly the distance the bike travels, so they never look like they are skidding.", "Two copies of one SVG take turns. Only transforms are animated."],
   "tags": ["product", "shop", "card", "color picker", "bicycle", "store"],
   "size": "l",
@@ -30,7 +30,10 @@
   width: 440px;
   height: 372px;
   color: #121211;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.bike-card-dot, .bike-card-buy { -webkit-user-select: none; user-select: none; }
 .bike-card-box { position: absolute; inset: 6px 10px 20px; border-radius: 24px; background: #fdfbf7; overflow: hidden; box-shadow: 0 1px 0 #fff inset, 0 22px 30px -16px rgb(92 60 0 / .5), 0 3px 6px rgb(92 60 0 / .14); }
 .bike-card-stage { position: absolute; inset: 0 0 auto; height: 236px; overflow: hidden; background: color-mix(in oklab, var(--wall) 24%, #fff); transition: background-color calc(.7s / var(--speed)); }
 .bike-card-stage::after { content: ""; position: absolute; inset: 206px 0 0; background: color-mix(in oklab, var(--wall) 40%, #fff); transition: background-color calc(.7s / var(--speed)); }
@@ -44,6 +47,7 @@
 .bike-card-crank { transform-origin: 196px 164px; }
 .bike-card-body { transform-origin: 306px 214px; }
 .bike-card-bike[data-go="in"] .bike-card-body { animation: bike-card-brake calc(1.5s / var(--speed)) both; }
+.bike-card.is-added .bike-card-bike .bike-card-body { animation: bike-card-load calc(.7s / var(--speed)) both; }
 .bike-card-text { position: absolute; inset: 236px 0 0; padding: 15px 22px 0; }
 .bike-card-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .bike-card-name { margin: 0; font-size: 23px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; }
@@ -52,17 +56,26 @@
 .bike-card-dot { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -4px; cursor: pointer; }
 .bike-card-dot input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .bike-card-dot i { width: 28px; height: 28px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / .38) 0 16%, transparent 17%), var(--dot); outline: 2.5px solid transparent; outline-offset: 3px; transition: outline-color .2s, transform .35s cubic-bezier(.34, 1.7, .5, 1); }
-.bike-card-dot:hover i { transform: scale(1.1); }
+@media (hover: hover) {
+  .bike-card-dot:hover i { transform: scale(1.1); }
+}
 .bike-card-dot input:checked + i { outline-color: var(--dot); }
 .bike-card-dot input:focus-visible + i { outline-color: #121211; }
-.bike-card-buy { margin-top: 3px; padding: 0 20px; height: 44px; border: 0; border-radius: 22px; background: #121211; color: #fdfbf7; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform .16s cubic-bezier(.22, 1, .36, 1), background-color .16s; }
-.bike-card-buy:hover { background: #33302b; }
-.bike-card-buy:active { transform: scale(.97); }
+.bike-card-buy { position: relative; margin-top: 3px; padding: 0 20px; height: 44px; border: 0; border-radius: 22px; background: #121211; color: #fdfbf7; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform .35s cubic-bezier(.22, 1, .36, 1), background-color .16s; }
+.bike-card-buy span { display: block; transition: opacity .2s, transform .35s cubic-bezier(.22, 1, .36, 1); }
+.bike-card-buy .bike-card-done { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.bike-card-done svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.bike-card-buy:not(.is-added) .bike-card-done, .bike-card-buy.is-added .bike-card-ask { opacity: 0; transform: translateY(9px); }
+@media (hover: hover) {
+  .bike-card-buy:hover { background: #33302b; }
+}
+.bike-card-buy:active { transform: scale(.95); transition-duration: .06s; }
 .bike-card-buy:focus-visible { outline: 3px solid var(--wall); outline-offset: 3px; }
 @keyframes bike-card-in { from { transform: translateX(-440px); } }
 @keyframes bike-card-out { to { transform: translateX(440px); } }
 @keyframes bike-card-in-turn { from { transform: rotate(-450deg); } }
 @keyframes bike-card-out-turn { to { transform: rotate(450deg); } }
+@keyframes bike-card-load { 25% { transform: translateY(3px) rotate(1.6deg); } 55% { transform: rotate(-.5deg); } to { transform: none; } }
 @keyframes bike-card-brake { 0%, 42% { transform: none; animation-timing-function: cubic-bezier(.3, 0, .3, 1); } 60% { transform: rotate(3.2deg); animation-timing-function: cubic-bezier(.4, 0, .5, 1); } 78% { transform: rotate(-.7deg); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .bike-card *, .bike-card .bike-card-bike { animation: none !important; transition: none; }
@@ -107,7 +120,7 @@
           <label class="bike-card-dot" style="--dot: var(--c2)"><input type="radio" name="bike-card-paint" value="c2" aria-label="Second paint"><i></i></label>
           <label class="bike-card-dot" style="--dot: var(--c3)"><input type="radio" name="bike-card-paint" value="c3" aria-label="Third paint"><i></i></label>
         </fieldset>
-        <button class="bike-card-buy" type="button">Add to basket</button>
+        <button class="bike-card-buy" type="button"><span class="bike-card-ask">Add to basket</span><span class="bike-card-done" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Added</span></button>
       </div>
     </div>
   </div>
@@ -121,11 +134,26 @@ document.querySelectorAll('.bike-card').forEach(root => {
   stage.append(spare);
   root.querySelectorAll('.bike-card-dot input').forEach(dot => dot.addEventListener('change', () => {
     const paint = 'var(--' + dot.value + ')';
+    root.classList.remove('is-added');
     stage.style.setProperty('--wall', paint);
     spare.style.setProperty('--paint', paint);
     bike.dataset.go = 'out';
     spare.dataset.go = 'in';
     [bike, spare] = [spare, bike];
   }));
+  const buy = root.querySelector('.bike-card-buy');
+  let done = 0;
+  const say = on => {
+    buy.classList.toggle('is-added', on);
+    [...buy.children].forEach((words, i) => { words.ariaHidden = on === !i; });
+  };
+  buy.addEventListener('click', () => {
+    clearTimeout(done);
+    root.classList.remove('is-added');
+    void root.offsetWidth;
+    root.classList.add('is-added');
+    say(true);
+    done = setTimeout(() => say(false), 2200);
+  });
 });
 </script>

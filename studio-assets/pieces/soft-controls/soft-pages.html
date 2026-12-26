@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -36,12 +37,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -61,20 +63,23 @@
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
   font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-pages :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-pages :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-pages :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The trough, the disc in it and the numbers over both */
-.soft-pages-trough { position: relative; height: 56px; border-radius: 28px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-pages-trough { position: relative; height: 56px; border-radius: calc(28px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
 .soft-pages-disc { position: absolute; left: 5px; top: 6px; width: calc((100cqw - 10px) / var(--n, 7)); height: 44px; translate: calc(var(--at, 0) * var(--slot)) 0; transition: translate calc(.55s / var(--speed)) var(--out); }
 .soft-pages-disc i { position: absolute; left: 50%; top: 0; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 4px 5px 9px 1px var(--dark), 1px 2px 3px var(--deep); }
 .soft-pages-disc i::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 26%, transparent), color-mix(in srgb, var(--c1) 9%, transparent) 45%, transparent 70%); }
 .soft-pages-slots { position: absolute; inset: 0 5px; display: flex; }
-.soft-pages-slot { position: relative; width: calc((100cqw - 10px) / var(--n, 7)); height: 44px; margin-top: 6px; border-radius: 22px; color: var(--quiet); transition: color calc(.3s / var(--speed)); }
+.soft-pages-slot { position: relative; width: calc((100cqw - 10px) / var(--n, 7)); height: 44px; margin-top: 6px; border-radius: calc(22px * var(--round)); color: var(--quiet); transition: color calc(.3s / var(--speed)); }
 .soft-pages-slot::before { content: ""; position: absolute; inset: -6px 0; }
-.soft-pages-slot:hover { color: var(--ink); }
+@media (hover: hover) {
+  .soft-pages-slot:hover { color: var(--ink); }
+}
 .soft-pages-slot[aria-current] { color: var(--c1); cursor: default; }
 .soft-pages-slot span { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 600; font-size: 14.5px; letter-spacing: -.01em; animation: soft-pages-in calc(.45s / var(--speed)) var(--out) backwards; }
 .soft-pages-slot span.is-gone { opacity: 0; translate: calc(var(--way) * -15px) 0; transition: opacity calc(.2s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }

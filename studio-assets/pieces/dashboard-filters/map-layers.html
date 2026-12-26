@@ -3,7 +3,7 @@
   "name": "Lifted map",
   "about": "Map filters where each kind of place sits on its own sheet of glass above the town.",
   "motion": "Sheets lift apart as they are switched on and settle back as they go, and the chosen one can be faded with a slider.",
-  "notes": ["Each row is a radio that chooses a layer and a switch that shows it. The slider belongs to the chosen layer and moves on when that layer is hidden."],
+  "notes": ["Each row is a radio that chooses a layer and a switch that shows it. Choosing a hidden layer shows it again. The slider belongs to the chosen layer and moves on when that layer is hidden."],
   "tags": ["filter", "map", "layers", "switches", "opacity", "isometric", "glass", "travel"],
   "size": "t",
   "frame": [248, 464],
@@ -37,7 +37,10 @@
   font: inherit;
   font-size: 16px;
   line-height: 20px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.map-layers-all, .map-layers-pick, .map-layers-switch, .map-layers-fade { -webkit-user-select: none; user-select: none; }
 .map-layers-defs { position: absolute; width: 0; height: 0; }
 .map-layers-layer { position: absolute; }
 .map-layers-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -59,6 +62,7 @@
 .map-layers-sum { position: absolute; left: 0; top: 0; margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
 .map-layers-sum b { display: block; font-size: 44px; line-height: 40px; font-weight: 700; letter-spacing: -.03em; }
 .map-layers-all { position: absolute; right: 0; top: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: inherit; background: #ffffff80; cursor: pointer; }
+.map-layers-all::after { content: ""; position: absolute; inset: -4px; }
 .map-layers-row { box-sizing: border-box; display: flex; align-items: center; height: 44px; padding: 0 10px; border: solid #0000; border-width: 3px 0; border-radius: 15px; background-clip: padding-box; }
 .map-layers-row:has(.map-layers-radio:checked) { background: #ffffffa6; }
 .map-layers-pick { flex: 1; display: flex; align-items: center; gap: 8px; height: 44px; font-weight: 600; cursor: pointer; }
@@ -78,7 +82,7 @@
 .map-layers-range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
 .map-layers-range::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
 .map-layers-range:disabled { opacity: .45; cursor: default; }
-.map-layers :focus-visible, .map-layers-row:has(.map-layers-radio:focus-visible), .map-layers-switch:has(:focus-visible) i { outline: 3px solid var(--ink); outline-offset: 2px; }
+.map-layers :focus-visible, .map-layers-row:has(.map-layers-radio:focus-visible), .map-layers-switch:has(> :focus-visible) i { outline: 3px solid var(--ink); outline-offset: 2px; }
 .map-layers [hidden] { display: none; }
 .map-layers-say { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 @media (prefers-reduced-motion: reduce) {
@@ -144,7 +148,8 @@ document.querySelectorAll('.map-layers').forEach(root => {
     if (say.textContent !== words) say.textContent = words;
   };
   switches.forEach((box, i) => box.addEventListener('change', () => { before = null; if (box.checked) radios[i].checked = true; show(); }));
-  radios.forEach(radio => radio.addEventListener('change', show));
+  // Choosing a hidden layer brings it back.
+  radios.forEach((radio, i) => radio.addEventListener('change', () => { if (!switches[i].checked) { before = null; switches[i].checked = true; } show(); }));
   range.addEventListener('input', () => { before = null; clear[radios.findIndex(radio => radio.checked)] = +range.value; show(); });
   all.addEventListener('click', () => {
     const pick = radios.findIndex(radio => radio.checked), now = [switches.map(box => box.checked), [...clear], pick], [on, seen, chosen] = before || [places.map(() => true), start, 0];

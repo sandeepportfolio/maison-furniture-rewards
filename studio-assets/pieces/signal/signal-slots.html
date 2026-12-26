@@ -48,7 +48,10 @@
   font-variation-settings: "ROND" 100;
   letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.signal-slots-go { -webkit-user-select: none; user-select: none; }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-slots, .signal-slots-go {
   --flip: (.18 - y) * 99999;                      /* huge on a dark color, below zero on a light one */
@@ -94,6 +97,7 @@
 .signal-slots-go { --surface: var(--c1); height: 56px; margin-top: auto; border: 0; border-radius: 28px; background: var(--surface); font: inherit; font-size: 19px; font-weight: 600; letter-spacing: -.02em; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.15s / var(--speed)); -webkit-tap-highlight-color: transparent; }
 .signal-slots-go.is-done { --surface: var(--c2); }
 .signal-slots-go:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-slots-go:active::after { content: ""; position: absolute; inset: -3%; } /* it keeps its size for the mouse, or a press near its end is lost */
 .signal-slots-go:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .signal-slots-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (prefers-reduced-motion: reduce) {
@@ -265,6 +269,7 @@ document.querySelectorAll('.signal-slots').forEach(root => {
   // ── Hands. The picture may be shown scaled, so screen pixels are turned back into its own.
   const at = e => { const box = rail.getBoundingClientRect(); return opens + ((e.clientY - box.top) * rail.clientHeight / box.height - top) / pitch * step; };
   let held = null;
+  rail.addEventListener('mousedown', e => { e.preventDefault(); e.target.closest('[tabindex]')?.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page meanwhile
   rail.addEventListener('pointerdown', e => {
     if (e.button > 0 || held && held.id !== e.pointerId) return;
     const t = at(e), last = to - step / 2, end = Math.abs(t - last) < step * 1.8 && Math.abs(t - last) < Math.abs(t - from - step / 2), on = end || t > from - step * 2 && t < to;

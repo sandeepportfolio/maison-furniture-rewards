@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -35,12 +36,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -57,11 +59,12 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-air :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-air :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-air :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-air-card { position: relative; height: 236px; border-radius: 40px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-air-card { position: relative; height: 236px; border-radius: calc(40px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 
 /* The gauge: a groove as half a circle, 0 to 1 from left to right */
 .soft-air-gauge { position: absolute; left: 24px; top: 28px; width: 152px; height: 122px; text-align: center; }
@@ -83,7 +86,7 @@
 .soft-air-say { position: absolute; left: 194px; right: 22px; top: 27px; }
 .soft-air-say h3 { margin: 0; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
 .soft-air-say p { height: 34px; margin: 3px 0 0; color: var(--quiet); text-wrap: balance; }
-.soft-air-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-air-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-air-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-air-key > * { position: relative; }
 .soft-air-key:active::before, .soft-air-key.is-down::before, .soft-air-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
@@ -96,12 +99,14 @@
 .soft-air .is-open .soft-air-left, .soft-air .is-open .soft-air-right { scale: .42 1; }
 
 /* The readings */
-.soft-air-seg { position: absolute; left: 24px; right: 24px; bottom: 24px; display: grid; grid-template-columns: repeat(3, 1fr); box-sizing: border-box; height: 46px; padding: 4px; border-radius: 17px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-air-seg::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 3); border-radius: 13px; background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); translate: calc(var(--on, 0) * 100%) 0; transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-air-seg { position: absolute; left: 24px; right: 24px; bottom: 24px; display: grid; grid-template-columns: repeat(3, 1fr); box-sizing: border-box; height: 46px; padding: 4px; border-radius: calc(17px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-air-seg::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 3); border-radius: calc(13px * var(--round)); background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); translate: calc(var(--on, 0) * 100%) 0; transition: translate calc(.5s / var(--speed)) var(--out); }
 .soft-air-seg button { position: relative; color: var(--quiet); font-weight: 600; font-size: 12px; text-align: center; transition: color calc(.3s / var(--speed)); }
 .soft-air-seg button::after { content: ""; position: absolute; inset: -4px 0; }
 .soft-air-seg sub { font-size: 10px; line-height: 0; vertical-align: -.2em; }
 .soft-air-seg [aria-checked="true"] { color: var(--ink); }
+.soft-air-seg span { display: block; transition: scale calc(.2s / var(--speed)); }
+.soft-air-seg button:active span { scale: .95; transition-duration: calc(.05s / var(--speed)); }
 .soft-air-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (prefers-reduced-motion: reduce) { .soft-air *, .soft-air *::before, .soft-air *::after { transition: none !important; animation: none !important; } }
 </style>
@@ -111,7 +116,7 @@
     <div class="soft-air-gauge" role="meter" aria-label="CO2"><svg viewBox="0 0 152 122" aria-hidden="true"><path d="M10 76a66 66 0 0 1 132 0"/><path d="M10 76a66 66 0 0 1 132 0"/><path d="M10 76a66 66 0 0 1 132 0"/><path pathLength="100" d="M10 76a66 66 0 0 1 132 0"/></svg><div class="soft-air-bead" aria-hidden="true"><i></i></div><b></b><span></span><small></small><small></small></div>
     <div class="soft-air-say"><h3></h3><p></p></div>
     <button class="soft-air-key soft-air-window" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4z"/><path class="soft-air-left" d="M4 3h8v18H4M9.300 11v2"/><path class="soft-air-right" d="M20 3h-8v18h8M14.700 11v2"/></svg><span></span></button>
-    <div class="soft-air-seg" role="radiogroup" aria-label="Reading"><button type="button" role="radio" data-reading="co2" aria-label="CO2">CO<sub>2</sub></button><button type="button" role="radio" data-reading="dust">Dust</button><button type="button" role="radio" data-reading="humidity">Humidity</button></div>
+    <div class="soft-air-seg" role="radiogroup" aria-label="Reading"><button type="button" role="radio" data-reading="co2" aria-label="CO2"><span>CO<sub>2</sub></span></button><button type="button" role="radio" data-reading="dust"><span>Dust</span></button><button type="button" role="radio" data-reading="humidity"><span>Humidity</span></button></div>
     <output class="soft-air-heard"></output>
   </section>
 </div>

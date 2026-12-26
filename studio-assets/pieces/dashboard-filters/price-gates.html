@@ -37,7 +37,10 @@
   font-size: 17px;
   line-height: 20px;
   font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.price-gates-clear { -webkit-user-select: none; user-select: none; }
 .price-gates-floor { position: absolute; left: 0; top: 0; width: 100%; height: 144px; overflow: visible; }
 .price-gates-col { position: absolute; left: 0; top: 106px; width: 1px; height: 1px; overflow: visible; z-index: 1; transition: z-index 0s calc(var(--n) * 1ms); }
 .price-gates-col.is-in { z-index: 3; }
@@ -65,8 +68,11 @@
 .price-gates-sum { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0; }
 .price-gates-sum strong { font-size: 28px; line-height: 40px; font-weight: 600; letter-spacing: -.03em; }
 .price-gates-mid { display: flex; align-items: center; justify-content: center; gap: 12px; }
-.price-gates-clear { height: 36px; width: 60px; padding: 0; border: 0; border-radius: 10px; background: color-mix(in oklab, var(--ink) 12%, transparent); color: inherit; font: inherit; font-weight: 500; cursor: pointer; transition: background-color .2s, opacity .2s; }
-.price-gates-clear:hover { background: color-mix(in oklab, var(--ink) 20%, transparent); }
+.price-gates-clear::after { content: ""; position: absolute; inset: -4px 0; }
+.price-gates-clear { position: relative; height: 36px; width: 60px; padding: 0; border: 0; border-radius: 10px; background: color-mix(in oklab, var(--ink) 12%, transparent); color: inherit; font: inherit; font-weight: 500; cursor: pointer; transition: background-color .2s, opacity .2s; }
+@media (hover: hover) {
+  .price-gates-clear:hover { background: color-mix(in oklab, var(--ink) 20%, transparent); }
+}
 .price-gates-clear:focus-visible { outline: 3px solid var(--c1); outline-offset: 2px; }
 .price-gates-clear:disabled { opacity: .5; cursor: default; }
 @supports (field-sizing: content) {
@@ -129,7 +135,7 @@ document.querySelectorAll('.price-gates').forEach(root => {
     number.textContent = prices.filter(fits).length;
     of.textContent = 'of ' + prices.length;
     if (!open()) undo = null;
-    clear.textContent = open() && undo ? 'Undo' : 'Clear';
+    clear.firstChild.data = open() && undo ? 'Undo' : 'Clear'; // in place: a press that also ends the typing keeps its click
     clear.disabled = open() && !undo;
     bars.forEach((bar, i) => {
       const n = bar.filter(fits).length, mid = (i + .5) * STEP;

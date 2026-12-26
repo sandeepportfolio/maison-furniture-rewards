@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "label", "label": "Label", "type": "text", "value": "Steps", "max": 14 }
   ],
@@ -33,12 +34,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -56,14 +58,15 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-segments :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-segments :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-segments :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-.soft-segments-bar { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 56px; padding: 0 5px; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); touch-action: pan-y; }
-.soft-segments-pill { position: absolute; left: 5px; top: 5px; width: calc((100% - 10px) / 3); height: 46px; border-radius: 13.5px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); }
-.soft-segments-bar button { position: relative; border-radius: 14px; color: var(--quiet); font-weight: 600; font-size: 13px; letter-spacing: -.005em; text-align: center; transition: color calc(.3s / var(--speed)); }
+.soft-segments-bar { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 56px; padding: 0 5px; border-radius: calc(18px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); touch-action: pan-y; }
+.soft-segments-pill { position: absolute; left: 5px; top: 5px; width: calc((100% - 10px) / 3); height: 46px; border-radius: calc(13.5px * var(--round)); background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); }
+.soft-segments-bar button { position: relative; border-radius: calc(14px * var(--round)); color: var(--quiet); font-weight: 600; font-size: 13px; letter-spacing: -.005em; text-align: center; transition: color calc(.3s / var(--speed)); }
 .soft-segments-bar button[aria-checked="true"] { color: var(--ink); }
 .soft-segments-bar span { display: block; transition: scale calc(.2s / var(--speed)); }
 .soft-segments-bar button:active span { scale: .95; }
@@ -163,8 +166,10 @@ document.querySelectorAll('.soft-segments').forEach(root => {
   };
 
   let grip = null, dragged = false;
-  bar.addEventListener('pointerdown', e => { if (!e.button) grip = { x: e.clientX, on: false }; });
+  bar.addEventListener('mousedown', e => { e.preventDefault(); const tab = e.target.closest('button'); if (tab) tab.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
+  bar.addEventListener('pointerdown', e => { if (!e.button) grip = { x: e.clientX, on: false, down: e.buttons }; });
   bar.addEventListener('pointermove', e => {
+    if (grip && grip.down && !e.buttons) let_go(); // it was let go outside
     if (!grip || !grip.on && Math.abs(e.clientX - grip.x) < 5) return;
     if (!grip.on) { grip.on = true; try { bar.setPointerCapture(e.pointerId); } catch {} }
     const box = bar.getBoundingClientRect(), edge = 5 * box.width / bar.offsetWidth;

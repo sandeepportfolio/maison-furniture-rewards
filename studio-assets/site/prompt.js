@@ -32,7 +32,8 @@
   function show(control, value) {
     if (control.type === 'range') return value + (control.unit || (/speed/i.test(control.label) ? '×' : ''));
     if (control.type === 'text') return '“' + value + '”';
-    if (control.type === 'select') { const hit = control.options.find(o => o.value === value); return hit ? hit.label.toLowerCase() : value; }
+    // In the text the editor shows, what was changed stands between two marks (see MARK_IN in app.js). They stay round the word it is said with.
+    if (control.type === 'select') { const raw = bare(value), hit = control.options.find(o => o.value === raw), said = hit ? hit.label.toLowerCase() : raw; return raw === value ? said : String(value).replace(raw, () => said); }
     return String(value).toUpperCase();
   }
 
@@ -139,14 +140,19 @@
   const ALIAS = { on: 'on side', 'when on': 'pressed color', off: 'off side', magnify: 'zoom', 'hold for': 'hold', 'raised by': 'height', 'count from': 'count', first: 'first word', second: 'second word', third: 'third word', 'fabric one': 'first fabric', 'fabric two': 'second fabric', 'fabric three': 'third fabric', 'fabric four': 'fourth fabric' };
   const labelOf = control => { const l = control.label.toLowerCase().replace(/ says$/, ''); return ALIAS[l] || l; };
   const list = (items, last) => items.flatMap((item, i) => i === 0 ? item : [{ text: i === items.length - 1 ? last : ', ' }, ...item]);
-  const word = (control, values) => { const raw = valueOf(control, values); return { text: wordFor(control, raw), key: keyOf(control), kind: isSpeed(control) ? 'speed' : control.type, color: control.type === 'color' ? bare(raw) : null }; };
+  const word = (control, values, ground) => {
+    const raw = valueOf(control, values), color = control.type === 'color' ? bare(raw) : null;
+    // A color almost the same as the ground behind the sentence gets a line round it.
+    return { text: wordFor(control, raw), key: keyOf(control), kind: isSpeed(control) ? 'speed' : control.type, color, near: !!color && !!ground && gap(color.toLowerCase(), ground.toLowerCase()) < .09 };
+  };
 
   const onGround = (piece, ground) => ({ text: nameOf(ground || piece.ground), key: '@ground', kind: 'ground', color: ground || piece.ground });
   /** The opening sentence: which piece, what color, on what, how fast. */
   function lead(piece, values, ground) {
     const main = mainOf(piece), base = baseOf(piece), speed = piece.controls.find(isSpeed), out = [{ text: 'Add ' }, { text: callOf(piece), key: '@piece', kind: 'piece' }, { text: ' to my site' }];
-    if (main) out.push({ text: ', in ' }, word(main, values));
-    if (base) out.push({ text: ' on ' }, word(base, values));
+    const behind = ground || piece.ground;
+    if (main) out.push({ text: ', in ' }, word(main, values, behind));
+    if (base) out.push({ text: ' on ' }, word(base, values, behind));
     else if (!piece.fill) out.push({ text: ' on ' }, onGround(piece, ground));
     if (speed) out.push({ text: ', moving ' }, word(speed, values));
     out.push({ text: '.' });
@@ -157,7 +163,7 @@
     const main = mainOf(piece), base = baseOf(piece), out = [];
     const looks = piece.controls.filter(c => c !== main && c !== base && !isSpeed(c) && c.type !== 'text');
     const texts = piece.controls.filter(c => c.type === 'text');
-    if (looks.length) out.push({ text: ' Make ' }, ...list(looks.map(c => [{ text: 'the ' + labelOf(c) + ' ' }, word(c, values)]), ' and '), { text: '.' });
+    if (looks.length) out.push({ text: ' Make ' }, ...list(looks.map(c => [{ text: 'the ' + labelOf(c) + ' ' }, word(c, values, ground || piece.ground)]), ' and '), { text: '.' });
     if (texts.length) out.push({ text: ' Use ' }, ...list(texts.map(c => {
       const label = labelOf(c);
       return [word(c, values), { text: /^(once|while|when|after|before) /.test(label) ? ' ' + label : ' as the ' + label }];
@@ -170,10 +176,10 @@
   const safe = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const HINT = { piece: 'Change the piece', color: 'Change this color', ground: 'Change the background', speed: 'Change the speed', range: 'Change this setting', select: 'Change this setting', text: 'Change these words' };
   function wordHtml(p, live, href) {
-    const paint = p.kind === 'color' ? ` style="--c:${p.color};--ci:${inkOf(p.color.toLowerCase()).ink}"` : '', body = safe(p.text) + (p.kind === 'speed' ? '<i></i>' : '');
-    if (!live) return `<span class="w ${p.kind}"${paint}>${body}</span>`;
+    const paint = p.kind === 'color' ? ` style="--c:${p.color};--ci:${inkOf(p.color.toLowerCase()).ink}"` : '', body = safe(p.text) + (p.kind === 'speed' ? '<i></i>' : ''), kind = p.kind + (p.near ? ' near' : '');
+    if (!live) return `<span class="w ${kind}"${paint}>${body}</span>`;
     const does = ` data-w="${safe(p.key)}" aria-description="${HINT[p.kind]}"`;
-    return p.kind === 'piece' ? `<a class="w piece" href="${href}" draggable="false"${does}>${body}</a>` : `<button type="button" class="w ${p.kind}"${does}${paint}>${body}</button>`;
+    return p.kind === 'piece' ? `<a class="w piece" href="${href}" draggable="false"${does}>${body}</a>` : `<button type="button" class="w ${kind}"${does}${paint}>${body}</button>`;
   }
   /** The sentence as HTML. A comma or a full stop never leaves the word before it. */
   function say(parts, live, href) {
@@ -202,6 +208,11 @@
     }
     return piece.css.slice(0, at) + head + piece.css.slice(end);
   }
+  /** The same CSS for a preview. When a page is zoomed, Safari compares the px in @container with zoomed pixels, and rem as it should, and counts the zoom twice
+      in a font size that is given in cqw or cqh. So a preview says the first in rem and the second as a number times 1px. The code a visitor copies stays as it was written. */
+  const shownCss = (piece, rem = 16) => piece.css
+    .replace(/@container[^{]+/g, rule => rule.replace(/([\d.]+)px/g, (_, n) => n / rem + 'rem'))
+    .replace(/font-size:([^;}]*\dcq[whib][^;}]*)/g, (_, size) => `--one:1px;${[...new Set(size.match(/cq[whib]/g))].map(unit => `--${unit}:1${unit};`).join('')}font-size:${size.replace(/([\d.]+)(cq[whib])/g, (_, n, unit) => `calc(${n}*tan(atan2(var(--${unit}),var(--one)))*1px)`)}`);
   function htmlFor(piece, values) {
     let html = piece.html;
     for (const control of piece.controls) {
@@ -228,8 +239,11 @@
     const c = piece.credit, text = c && NOTICE[c.license || 'MIT'];
     return text ? (c.license || 'MIT') + ' License. ' + (c.copyright || 'Copyright (c) ' + c.by) + '. ' + text : '';
   }
+  /** An iPhone shows the pressed look (:active) only where the page listens for touches, so a piece that has one brings an empty listener. React listens anyway. */
+  const pressed = piece => piece.css.includes(':active');
+  const forTouch = (piece, html) => pressed(piece) ? html.replace(/^(\s*<[\w-]+)/, '$1 ontouchstart=""') : html;
   function code(piece, values) {
-    return '<!-- ' + credit(piece) + ' -->\n<style>\n' + cssFor(piece, values) + '\n</style>\n\n' + htmlFor(piece, values) +
+    return '<!-- ' + credit(piece) + ' -->\n<style>\n' + cssFor(piece, values) + '\n</style>\n\n' + forTouch(piece, htmlFor(piece, values)) +
       (piece.js ? '\n\n<script>\n' + jsFor(piece) + '\n</script>' : '') + (notice(piece) ? '\n\n<!-- ' + notice(piece) + ' -->' : '');
   }
   /** Each copy on a page is set up once, however often the script runs: two copies pasted in, or React running effects twice. */
@@ -260,7 +274,7 @@
       '- Use the code below as the source of truth. Keep its proportions, colors, layering and timing.',
       '- If my project uses a framework, turn it into one component there and keep the class names.',
       '- The settings are CSS variables on the outer class. Leave them there so I can change them later.',
-    ].concat(typeNote(piece.css), piece.notes.map(note => '- ' + note), piece.fill ? [] : piece.melt ? ['- Give the page behind it the same color as the card, ' + String(valueOf(baseOf(piece), values)).toUpperCase() + '. The light and the shadow only look soft when the two are one surface.'] : ['- It is shown on ' + nameOf(ground || piece.ground) + ' (' + bare(ground || piece.ground).toUpperCase() + '). Match its contrast if my background is different.'], [
+    ].concat(typeNote(piece.css), pressed(piece) ? ['- Keep the empty ontouchstart on the outer element. Without it an iPhone does not show the pressed look. React needs none.'] : [], piece.notes.map(note => '- ' + note), piece.fill ? [] : piece.melt ? ['- Give the page behind it the same color as the card, ' + String(valueOf(baseOf(piece), values)).toUpperCase() + '. The light and the shadow only look soft when the two are one surface.'] : ['- It is shown on ' + nameOf(ground || piece.ground) + ' (' + bare(ground || piece.ground).toUpperCase() + '). Match its contrast if my background is different.'], [
       '- Do not add any libraries, and keep the prefers-reduced-motion rules.',
       '- Place it where it fits my page, then check it at phone width.',
       '',
@@ -273,6 +287,8 @@
   // ── React ────────────────────────────────────────────────────────────────
   const ATTR = { class: 'className', for: 'htmlFor', tabindex: 'tabIndex', maxlength: 'maxLength', minlength: 'minLength', readonly: 'readOnly', autocomplete: 'autoComplete', inputmode: 'inputMode', viewbox: 'viewBox', novalidate: 'noValidate', spellcheck: 'spellCheck', datetime: 'dateTime', enterkeyhint: 'enterKeyHint', autocapitalize: 'autoCapitalize', autocorrect: 'autoCorrect', autofocus: 'autoFocus', srcset: 'srcSet', colspan: 'colSpan', rowspan: 'rowSpan', checked: 'defaultChecked', value: 'defaultValue', 'xlink:href': 'xlinkHref' };
   const VOID = /^(area|br|col|hr|img|input|wbr)$/;
+  /** Only these may stand without a value: React reads a bare name as true, and data-x or d want an empty text. */
+  const BARE = /^(defaultChecked|hidden|disabled|required|multiple|inert|noValidate|readOnly|autoFocus|open|selected)$/;
   const camel = name => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
   const ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', bull: '•', middot: '·', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', hellip: '…', times: '×', deg: '°', ndash: '–', mdash: '—', rarr: '→', larr: '←', euro: '€', pound: '£', copy: '©' };
   const decode = text => text.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => hex ? String.fromCodePoint(parseInt(hex, 16)) : dec ? String.fromCodePoint(Number(dec)) : ENTITY[name] ?? all);
@@ -287,15 +303,19 @@
         const svg = m[2] === 'svg' || !!into.svg && into.tag !== 'foreignObject', node = { tag: svg ? m[2] : m[2].toLowerCase(), svg, kids: [], attrs: [] };
         for (const [, name, , a, b, c] of m[3].matchAll(/([^\s=>/]+)(\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g)) node.attrs.push([svg ? name : name.toLowerCase(), decode(a ?? b ?? c ?? '')]);
         into.kids.push(node); if (!m[4] && !VOID.test(node.tag)) open.push(node);
-      } else if (!m[0].startsWith('<!--')) into.kids.push({ text: decode(m[0]) });
+      } else if (!m[0].startsWith('<!--')) into.kids.push({ text: decode(m[0]), svg: into.svg });
     }
     return top.kids;
   }
-  function jsx(node, depth, own) {
+  const INLINE = /^(a|b|button|code|data|em|i|img|input|kbd|label|mark|small|span|strong|sub|sup|svg|time|u)$/;
+  function jsx(node, depth, own, before, after) {
     const pad = '  '.repeat(depth);
     if (node.text !== undefined) {
-      const text = node.text.replace(/\s+/g, ' ');
-      return text.trim() ? pad + (/[{}<>]/.test(text) ? '{' + JSON.stringify(text.trim()) + '}' : text.trim()) + '\n' : '';
+      // JSX drops the spaces at both ends of a line. One between a word and a tag has to stay (“9 of <b>25</b>”), and in one text with the word:
+      // on its own behind a tag, a flex row leaves it out.
+      const inline = n => !!n && INLINE.test(n.tag), text = node.text.replace(/[ \t\r\n\f]+/g, ' ').replace(/^ /, inline(before) ? ' ' : '').replace(/ $/, inline(after) ? ' ' : '');
+      if (!text.trim() && (node.svg || !inline(before) || !inline(after) || /\n/.test(node.text))) return '';
+      return pad + (/^ | $|[{}<>]|&#?\w+;/.test(text) ? '{' + JSON.stringify(text).replace(/\u00a0/g, '\\u00a0') + '}' : text.replace(/\u00a0/g, '&nbsp;')) + '\n';
     }
     const { tag } = node;
     if (tag === 'textarea' && node.kids.length) node = { ...node, kids: [], attrs: [...node.attrs, ['value', node.kids.map(k => k.text || '').join('')]] };
@@ -313,9 +333,9 @@
       else if (/^(aria|data)-/.test(name)) name = key;
       else if (node.svg || name.includes('-')) name = camel(name);
       if (own.has(value) && /^(id|name|for|aria-\w+)$/.test(key)) return ' ' + name + '={id + "-' + value + '"}';
-      return value === '' && !/^(alt|className)$/.test(name) ? ' ' + name : ' ' + name + '=' + (/["{}\\]/.test(value) ? '{' + JSON.stringify(value) + '}' : '"' + value + '"');
+      return value === '' && BARE.test(name) ? ' ' + name : ' ' + name + '=' + (/["{}\\]|&#?\w+;/.test(value) ? '{' + JSON.stringify(value) + '}' : '"' + value + '"');
     }).join('');
-    const inner = node.kids.map(child => jsx(child, depth + 1, own)).join('');
+    const inner = node.kids.map((child, i) => jsx(child, depth + 1, own, node.kids[i - 1], node.kids[i + 1])).join('');
     if (!inner || VOID.test(tag)) return pad + '<' + tag + attrs + ' />\n';
     const only = node.kids.length === 1 && node.kids[0].text !== undefined;
     return only ? pad + '<' + tag + attrs + '>' + inner.trim() + '</' + tag + '>\n' : pad + '<' + tag + attrs + '>\n' + inner + pad + '</' + tag + '>\n';
@@ -332,6 +352,36 @@
       (piece.js ? '  useEffect(() => {\n' + jsFor(piece).split('\n').map(l => l ? '    ' + l : l).join('\n') + '\n  }, []);\n\n' : '') +
       '  return (\n    <>\n      <style>{css}</style>\n' + roots + '    </>\n  );\n}\n' + (notice(piece) ? '\n// ' + notice(piece) + '\n' : '');
   }
+  // ── The editor's frame ───────────────────────────────────────────────────
+  // The server draws it on a piece's own page and app.js draws the same one everywhere else, so nothing moves when the scripts arrive.
+  const ICON = {
+    close: '<path d="M5 5l10 10M15 5L5 15"/>', prev: '<path d="M12.2 4.5L6.7 10l5.5 5.5"/>', next: '<path d="M7.8 4.5l5.5 5.5-5.5 5.5"/>',
+    pause: '<path d="M7 4.5v11M13 4.5v11"/>', play: '<path class="fillable" d="M6.5 4.2v11.6L15.6 10z"/>',
+    save: '<path class="fillable" d="M5.5 3.5h9v13L10 13l-4.5 3.5z"/>', link: '<path d="M8.4 11.6a3 3 0 0 0 4.3 0l2.4-2.4a3 3 0 0 0-4.3-4.3l-.9.9M11.6 8.4a3 3 0 0 0-4.3 0l-2.4 2.4a3 3 0 0 0 4.3 4.3l.9-.9"/>',
+    send: '<path d="M16.5 3.5L3.6 8.2l5.3 2.9 2.9 5.3z"/><path d="M16.5 3.5L8.9 11.1"/>', out: '<path d="M6.5 13.5l7-7M7.6 6.5h5.9v5.9"/>',
+    tune: '<path d="M3.5 6.6h6.1M14.4 6.6h2.1M3.5 13.4h2.1M10.4 13.4h6.1"/><circle cx="12" cy="6.6" r="2.3"/><circle cx="8" cy="13.4" r="2.3"/>',
+    undo: '<path d="M4.6 4.4v4h4"/><path d="M5 8.2a5.9 5.9 0 1 1-.6 4"/>'
+  };
+  const icon = name => `<svg viewBox="0 0 20 20" aria-hidden="true">${ICON[name]}</svg>`;
+  const FORMATS = [['prompt', 'Prompt'], ['html', 'HTML'], ['react', 'React']];
+  const COPIES = { prompt: 'Copy the prompt', html: 'Copy the HTML', react: 'Copy the React code' };
+  /** How a piece stands in the editor: to the edges, never much larger than life, or as large as there is room. */
+  const kindOf = piece => piece.fill ? ' full' : piece.phone ? ' real' : '';
+  /** Everything handed in is HTML already. A phone stacks these parts, a wider screen sets the panel beside the piece. */
+  function frame({ host = '', kind = '', name = '', title = '', about = '', motion = '', say = '', text = '', more = '', format = 'prompt' } = {}) {
+    const round = (does, label, inner, kind = '') => `<button class="round${kind}" type="button" data-do="${does}" aria-label="${label}">${inner}</button>`;
+    return '<i class="lid" aria-hidden="true"></i><i class="lid low" aria-hidden="true"></i>' +
+      `<div class="bench-top">${round('prev', 'Previous piece', icon('prev'))}${round('next', 'Next piece', icon('next'))}<h2 class="bench-at" tabindex="-1">${name}</h2>` +
+      `${round('share', 'Copy a link to your version', icon('link'))}<button class="round words" type="button" data-do="look" aria-expanded="false" aria-controls="benchCode">Code</button>${round('close', 'Back to the pieces', icon('close'))}</div>` +
+      `<div class="bench-stage${kind}">${host}</div><div class="bench-panel"><div class="bench-in" id="benchCode">` +
+      `<div class="bench-head"><p class="bench-title">${title}</p><p class="bench-sub">${about}</p></div><p class="cue">Your prompt</p><h1 class="bench-name" tabindex="-1">${say}</h1>` +
+      `<div class="as"><div class="seg" role="radiogroup" aria-label="Copy it as">${FORMATS.map(([v, n]) => `<label><input type="radio" name="format" value="${v}"${format === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div><button class="text-btn" type="button" data-do="look" aria-expanded="false" aria-controls="benchCode">See the code</button></div>` +
+      `<p class="bench-about">${about} ${motion}</p><div class="code"><div><pre class="wrapped" tabindex="0" aria-label="Everything you copy">${text}</pre></div></div><p class="fine"></p>${more}</div>` +
+      `<div class="tray"><div class="ctl-head"><span>Change it</span><button class="text-btn" type="button" data-do="reset" disabled>Start over</button></div>` +
+      `<div class="tabs"><div class="tabs-in" id="tabs" role="tablist" aria-label="What to change"></div><button class="again" type="button" data-do="reset" aria-label="Start over" title="Start over" disabled>${icon('undo')}</button></div><div id="trayBody"></div></div>` +
+      `<div class="act"><button class="go main" type="button" data-do="copy"><span class="txt">${COPIES[format]}</span></button><button class="side" type="button" data-do="save" aria-label="Save this piece" title="Save">${icon('save')}</button><button class="side" type="button" data-do="send" aria-label="Send it to your AI tool" title="Send it to your AI tool" aria-haspopup="menu" aria-controls="send">${icon('send')}</button></div></div>`;
+  }
+
   // How the wall is laid out. Here because the browser needs it too: search results are packed again.
   /** The box a piece is shown in, and the narrower one it is shown in on a phone. */
   const frameCss = p => p.frame ? `--w0:${p.frame[0]};--h0:${p.frame[1]}` + (p.phone ? `;--w1:${p.phone[0]};--h1:${p.phone[1]}` : '') : '';
@@ -403,5 +453,5 @@
   /** Does a text have this search word? Short ones count only at the start of a word, so that “ai” does not find “daily”. */
   const says = (text, word) => word.length > 3 ? text.includes(word) : (' ' + text.replace(/[^\p{L}\p{N}]+/gu, ' ')).includes(' ' + word);
 
-  return { says, holes, fitSizes, frameCss, slotCss, along, style, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, baseOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, htmlFor, jsFor, nameFor, credit, notice, NOTICE, code, prompt, react, keyOf, valueOf, cssValue, show };
+  return { icon, frame, kindOf, COPIES, says, holes, fitSizes, frameCss, slotCss, along, style, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, baseOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, shownCss, htmlFor, jsFor, nameFor, credit, notice, NOTICE, code, prompt, react, keyOf, valueOf, cssValue, show };
 });

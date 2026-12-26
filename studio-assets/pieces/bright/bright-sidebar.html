@@ -5,7 +5,7 @@
   "motion": "The page is one sheet of hot color that reaches into the sidebar as the chosen row. Its edge comes in like a wall, eats the words from the right, pushes the counts onto their icons, and the page grows into the room it wins.",
   "notes": [
     "Your sections and pages are at the top of the script. A page with `count` carries its number in the sidebar as well.",
-    "Drag the edge or the arrow, press the arrow, or use the left and right arrow keys on it.",
+    "Drag the edge or the arrow, press the arrow, or use the left and right arrow keys on it. A press on the page closes the sidebar as well.",
     "It sends `change` with { page, open } when somebody goes to another page or opens or closes the sidebar. Replace the page on the right with your own and place it from `--wall`."
   ],
   "tags": ["sidebar", "side navigation", "app shell", "menu", "collapse", "drawer", "nav rail"],
@@ -62,7 +62,10 @@
   max-width: 358px;
   font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
   letter-spacing: -.02em;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
+.bright-sidebar-go, .bright-sidebar-knob, .bright-sidebar-hot { -webkit-user-select: none; user-select: none; }
 .bright-sidebar-card {
   --at: 0; /* 0 is the first page, 1 is the last */
   --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
@@ -106,17 +109,20 @@
 /* What you press lies on top, without a drawing of its own. */
 .bright-sidebar button { position: absolute; margin: 0; border: 0; padding: 0; background: none; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .bright-sidebar-go { left: 12px; width: calc(var(--wall) - 18px); height: 56px; border-radius: 28px; }
+.bright-sidebar .bright-sidebar-go { transition: background-color calc(.3s / var(--speed)); }
+.bright-sidebar .bright-sidebar-go:active { background: color-mix(in oklab, currentColor 14%, transparent); transition-duration: 0s; }
 .bright-sidebar .bright-sidebar-go[aria-current] { color: var(--on); }
 .bright-sidebar button:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
 .bright-sidebar-edge { position: absolute; left: calc(var(--wall) - 10px); top: 0; width: 20px; height: 100%; cursor: ew-resize; touch-action: none; }
 .bright-sidebar .bright-sidebar-knob { left: calc(var(--wall) - 12px); top: 16px; width: 56px; height: 56px; border-radius: 28px; cursor: ew-resize; touch-action: none; }
-.bright-sidebar-knob svg { display: block; width: 24px; height: 24px; margin: 0 auto; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.bright-sidebar-knob svg { display: block; width: 24px; height: 24px; margin: 0 auto; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; transition: scale calc(.18s / var(--speed)); }
+.bright-sidebar-knob:active svg { scale: .8; }
 .bright-sidebar-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @container (max-width: 320px) {
   .bright-sidebar-list div { right: 8px; }
   .bright-sidebar-list p { padding: 0 10px; font-size: 15px; }
 }
-@media (prefers-reduced-motion: reduce) { .bright-sidebar-knob { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .bright-sidebar .bright-sidebar-go, .bright-sidebar-knob svg { transition: none; } }
 </style>
 
 <section class="bright-sidebar" aria-label="Bakery">
@@ -245,7 +251,7 @@ document.querySelectorAll('.bright-sidebar').forEach(root => {
     // The wall pushes the counts along, and at the end they ride on their icons.
     for (const el of marks) el.style.transform = `translate(${px(w - 14 + 9 * shut - el.offsetWidth)}, ${px(-15 * part((shut - .7) / .3))})`;
     for (const el of names) { const mark = el.nextElementSibling; el.style.clipPath = `inset(0 ${px(el.offsetWidth + 72 - w + (mark ? mark.offsetWidth + 20 : 0))} 0 0)`; }
-    const near = (W - OPEN - 28) / 88; // the page starts at the size that fits and grows with its room
+    const near = (W - OPEN - 30) / 92; // the page starts at the size that fits and grows with its room
     const size = near + (1.75 - near) * shut;
     sum.style.transform = `translateX(${px(w + 16)}) scale(${size.toFixed(4)})`;
     sum.lastChild.style.scale = Math.max(1, .77 / size); // small words stay readable
@@ -255,6 +261,7 @@ document.querySelectorAll('.bright-sidebar').forEach(root => {
   }
 
   // The edge follows the pointer and locks open or shut when it is let go.
+  card.addEventListener('mousedown', event => { event.preventDefault(); (event.target.closest('button') || knob).focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls the page
   for (const el of [knob, edge]) {
     el.addEventListener('pointerdown', event => {
       if (event.button) return;
@@ -263,9 +270,12 @@ document.querySelectorAll('.bright-sidebar').forEach(root => {
     });
     el.addEventListener('pointermove', event => {
       if (!held) return;
-      const by = event.clientX - held.x; if (!moved && Math.abs(by) < 4) return;
-      const goal = held.from + by, past = goal > OPEN ? goal - OPEN : Math.min(0, goal - SHUT); // it gives a little beyond both ends
-      moved = true; held.way = held.way * .6 + (goal - (held.at ?? goal)) * .4; held.at = goal;
+      if (!moved) {
+        if (Math.abs(event.clientX - held.x) < (event.pointerType === 'mouse' ? 4 : 10)) return; // a finger that presses is never quite still
+        moved = true; held.x = event.clientX;
+      }
+      const goal = held.from + event.clientX - held.x, past = goal > OPEN ? goal - OPEN : Math.min(0, goal - SHUT); // it gives a little beyond both ends
+      held.way = held.way * .6 + (goal - (held.at ?? goal)) * .4; held.at = goal;
       put(wall, Math.min(OPEN, Math.max(SHUT, goal)) + 14 * past / (40 + Math.abs(past))); wake();
     });
     for (const type of ['pointerup', 'pointercancel']) el.addEventListener(type, () => {
@@ -274,6 +284,7 @@ document.querySelectorAll('.bright-sidebar').forEach(root => {
     });
   }
   knob.addEventListener('click', event => { if (!event.detail || !moved) fold(!open); });
+  hot.addEventListener('click', () => { if (open) fold(false); }); // the page under the open sidebar
   knob.addEventListener('keydown', event => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault(); fold(event.key === 'ArrowRight');

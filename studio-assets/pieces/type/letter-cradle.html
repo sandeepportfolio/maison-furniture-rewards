@@ -2,7 +2,7 @@
 {
   "name": "Letter cradle",
   "about": "A word hung letter by letter from a brass rail, like the steel balls of a Newton's cradle.",
-  "motion": "The first letter is pulled back and let go. It knocks the row, the last letter kicks out, and the swing passes back and forth until it dies down.",
+  "motion": "The first letter is pulled back and let go. It knocks the row, the last letter kicks out, and the swing passes back and forth until it dies down. Drag a letter, or tap one to knock the row.",
   "notes": [
     "Each letter is one pendulum turned around the rail. When two touch, they trade speeds, which is all a cradle needs.",
     "Letters can be dragged. Keep the pointer events if you move this into a component."
@@ -30,6 +30,7 @@
   position: relative;
   width: 640px;
   height: 232px;
+  -webkit-tap-highlight-color: transparent;
 }
 .letter-cradle-word { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .letter-cradle-rail { position: absolute; z-index: 2; left: 34px; right: 34px; top: 12px; height: 15px; border-radius: 8px; background: linear-gradient(color-mix(in oklab, var(--c2) 78%, #fff) 0 12%, color-mix(in oklab, var(--c2) 38%, #fff) 22%, var(--c2) 48%, color-mix(in oklab, var(--c2) 66%, #3a1c00) 92%); box-shadow: 12px 20px 12px -3px color-mix(in oklab, var(--c1) 34%, transparent); }
@@ -37,7 +38,7 @@
 .letter-cradle-rail::before { left: -13px; }
 .letter-cradle-rail::after { right: -13px; }
 .letter-cradle-row { position: absolute; left: 0; right: 0; top: 20px; display: flex; justify-content: center; transform-origin: 50% 0; }
-.letter-cradle-letter { position: relative; padding-top: 72px; margin: 0 1.5px; font-size: 122px; line-height: 108px; font-weight: 800; letter-spacing: 0; color: color-mix(in oklab, var(--c1) 92%, #fff); transform-origin: 50% 0; will-change: transform; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.letter-cradle-letter { position: relative; padding-top: 72px; margin: 0 1.5px; font-size: 122px; line-height: 108px; font-weight: 800; letter-spacing: 0; color: color-mix(in oklab, var(--c1) 92%, #fff); transform-origin: 50% 0; will-change: transform; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .letter-cradle-letter span { display: block; text-shadow: -1px -1px 0 color-mix(in oklab, var(--c1) 58%, #fff), 1px 1px 0 color-mix(in oklab, var(--c1) 78%, #000), 2px 2px 0 color-mix(in oklab, var(--c1) 74%, #000), 3px 3px 0 color-mix(in oklab, var(--c1) 70%, #000), 4px 4px 0 color-mix(in oklab, var(--c1) 66%, #000), 5px 5px 0 color-mix(in oklab, var(--c1) 62%, #000), 18px 24px 16px color-mix(in oklab, var(--c1) 40%, transparent); }
 .letter-cradle-letter svg { position: absolute; left: 50%; top: 0; width: 36px; height: 94px; margin-left: -18px; overflow: visible; fill: none; stroke: color-mix(in oklab, var(--c1) 56%, #000); stroke-width: 1.7; stroke-linecap: round; }
 .letter-cradle-letter:active { cursor: grabbing; }
@@ -74,10 +75,15 @@ document.querySelectorAll('.letter-cradle').forEach(root => {
   };
   row.addEventListener('pointerdown', e => {
     const el = e.target.closest('.letter-cradle-letter'); if (!el) return;
-    held = letters.find(l => l.el === el); held.grab = held.a - angle(e); held.to = held.a; el.setPointerCapture(e.pointerId); lift = 0;
+    held = letters.find(l => l.el === el); held.grab = held.a - angle(e); held.to = held.a; held.tap = true; el.setPointerCapture(e.pointerId); lift = 0;
   });
-  row.addEventListener('pointermove', e => { if (held) held.to = angle(e) + held.grab; });
-  const drop = () => { if (held) { held = null; next = performance.now() + 7000; } };
+  row.addEventListener('pointermove', e => { if (held) { const to = angle(e) + held.grab; if (Math.abs(to - held.to) > .02) held.tap = false; if (!held.tap) held.to = to; } });
+  const drop = e => {
+    if (!held) return;
+    if (held.tap && e.type === 'pointerup') held.v = letters.indexOf(held) < letters.length / 2 ? 3.4 : -3.4; // a tap pushes it into its neighbors
+    held = null; next = performance.now() + 7000;
+  };
+  row.addEventListener('mousedown', e => e.preventDefault());
   row.addEventListener('pointerup', drop); row.addEventListener('pointercancel', drop);
 
   const step = () => {

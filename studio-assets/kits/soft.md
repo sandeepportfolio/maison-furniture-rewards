@@ -6,12 +6,12 @@ By day the sheet is `#f3f2ee`, by night `#151518`. The accent is coral `#f96149`
 
 ```css
 .piece {
-  --c1: #f96149; --surface: #f3f2ee; --depth: 1;
+  --c1: #f96149; --surface: #f3f2ee; --depth: 1; --round: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1); /* 1 on a light sheet, 0 on a dark one */
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);  /* small text */
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));  /* icons that are off */
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);  /* small text */
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));  /* icons that are off */
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -53,7 +53,8 @@ Inter with its round “a” (`font-feature-settings: "cv11"`), weights 500 and 
 - Cards: 340 wide, 46px corners. Text starts 24px from the edge, troughs 27px.
 - Trough 56px high with 18px corners, icon 16px at 18px, words at 47px, the switch 15px from the end.
 - Switch 53 by 29. Key 82 by 48 with 17px corners, 8 to 10px apart. Tile 68 with 21px corners. Well for one letter 39 by 49 with 14.5px corners.
-- Everything you press reaches 44px, with an unseen edge where the drawing is smaller.
+- Write each of these corners as `calc(46px * var(--round))`, so one number makes everything rounder or squarer. Dials, knobs, switches and round buttons stay round.
+- Everything you press reaches 44px, with an unseen edge where the drawing is smaller. What works by pointing also works with a finger.
 - Icons: 24 grid, one line, round ends, about 2 thick. Gray when off, accent when on.
 
 ## States

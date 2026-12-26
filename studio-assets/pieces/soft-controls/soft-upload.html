@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "title", "label": "Title", "type": "text", "value": "Drop your files here", "max": 24 }
   ],
@@ -36,12 +37,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -59,6 +61,7 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-upload :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-upload :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
@@ -66,11 +69,11 @@
 .soft-upload-box { position: relative; height: 208px; }
 
 /* The well. Its edge is a row of small pressed dots. */
-.soft-upload-well { position: absolute; left: 0; top: 0; width: 100%; height: 208px; border-radius: 34px; background: var(--base); box-shadow: inset -3px -3px 5px .5px var(--lite), inset 3px 3px 7px .5px var(--dark); text-align: center; transition: width calc(.65s / var(--speed)) var(--out), height calc(.65s / var(--speed)) var(--out); }
+.soft-upload-well { position: absolute; left: 0; top: 0; width: 100%; height: 208px; border-radius: calc(34px * var(--round)); background: var(--base); box-shadow: inset -3px -3px 5px .5px var(--lite), inset 3px 3px 7px .5px var(--dark); text-align: center; transition: width calc(.65s / var(--speed)) var(--out), height calc(.65s / var(--speed)) var(--out); }
 .soft-upload .has-files .soft-upload-well { width: 272px; }
 .soft-upload-well:has(:focus-visible) { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-upload-dots { position: absolute; inset: 0; width: 100%; height: 100%; }
-.soft-upload-dots rect { x: 13px; y: 13px; width: calc(100% - 26px); height: calc(100% - 26px); rx: 22px; stroke-width: 5; stroke-dasharray: 0 var(--gap, 11px); stroke: var(--dark); transition: stroke calc(.3s / var(--speed)); }
+.soft-upload-dots rect { x: 13px; y: 13px; width: calc(100% - 26px); height: calc(100% - 26px); rx: calc(22px * var(--round)); stroke-width: 5; stroke-dasharray: 0 1; stroke: var(--dark); transition: stroke calc(.3s / var(--speed)); }
 .soft-upload-dots rect:first-child { stroke: var(--lite); translate: 1.2px 1.2px; }
 .soft-upload-dots rect:last-child { stroke: color-mix(in oklab, var(--base), var(--dark) 45%); stroke-width: 3.2; translate: .7px .7px; }
 .soft-upload .is-over .soft-upload-dots rect:last-child { stroke: var(--c1); }
@@ -90,21 +93,21 @@
 .soft-upload .is-dropped .soft-upload-arrow { animation: soft-upload-lift calc(.75s / var(--speed)) ease-out; }
 .soft-upload-middle h3 { margin: 11px 0 0; font-weight: 600; font-size: 15.5px; line-height: 22px; letter-spacing: -.02em; }
 .soft-upload-middle p { margin: 1px 0 0; color: var(--quiet); }
-.soft-upload-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border-radius: 34px; opacity: 0; cursor: pointer; font-size: 16px; }
+.soft-upload-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border-radius: calc(34px * var(--round)); opacity: 0; cursor: pointer; font-size: 16px; }
 
 /* The button for the show lies on the well */
-.soft-upload-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-upload-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-upload-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-upload-key > * { position: relative; }
 .soft-upload-key:active::before, .soft-upload-key.is-down::before, .soft-upload-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
-.soft-upload-well .soft-upload-key { position: absolute; right: 30px; bottom: 28px; height: 40px; padding: 0 16px; border-radius: 15px; color: var(--c1); font-weight: 600; font-size: 12px; transition: opacity calc(.25s / var(--speed)), scale calc(.35s / var(--speed)) var(--out), visibility 0s; }
+.soft-upload-well .soft-upload-key { position: absolute; right: 30px; bottom: 28px; height: 40px; padding: 0 16px; border-radius: calc(15px * var(--round)); color: var(--c1); font-weight: 600; font-size: 12px; transition: opacity calc(.25s / var(--speed)) calc(.28s / var(--speed)), scale calc(.35s / var(--speed)) calc(.28s / var(--speed)) var(--out), visibility 0s; }
 .soft-upload-well .soft-upload-key::after { content: ""; position: absolute; inset: -4px; }
 .soft-upload .has-files .soft-upload-key { opacity: 0; scale: .9; visibility: hidden; transition-delay: 0s, 0s, calc(.25s / var(--speed)); }
 
 /* The list */
-.soft-upload-list { position: absolute; right: 0; top: 0; width: calc(100% - 290px); height: 208px; margin: 0; padding: 0; list-style: none; overflow: auto; scrollbar-width: none; border-radius: 18px; pointer-events: none; }
+.soft-upload-list { position: absolute; right: 0; top: 0; width: calc(100% - 290px); height: 208px; margin: 0; padding: 0; list-style: none; overflow: auto; scrollbar-width: none; border-radius: calc(18px * var(--round)); pointer-events: none; }
 .soft-upload .has-files .soft-upload-list { pointer-events: auto; }
-.soft-upload-file { position: relative; height: 63px; margin-bottom: 9.5px; border-radius: 20px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); animation: soft-upload-come calc(.55s / var(--speed)) calc((.2s + var(--i) * .09s) / var(--speed)) var(--out) backwards; }
+.soft-upload-file { position: relative; height: 63px; margin-bottom: 9.5px; border-radius: calc(20px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); animation: soft-upload-come calc(.55s / var(--speed)) calc((.2s + var(--i) * .09s) / var(--speed)) var(--out) backwards; }
 .soft-upload-file:last-child { margin-bottom: 0; }
 .soft-upload-ring { position: absolute; left: 14px; top: 14px; width: 35px; height: 35px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 4px 7px var(--dark); color: var(--c1); }
 .soft-upload-ring svg { position: absolute; inset: 0; width: 35px; height: 35px; }
@@ -121,7 +124,9 @@
 .soft-upload-state { position: absolute; left: 62px; right: 56px; top: 33px; height: 15px; color: var(--quiet); font-size: 10.7px; line-height: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .soft-upload-file button { position: absolute; right: 12px; top: 15px; display: grid; place-items: center; width: 33px; height: 33px; border-radius: 50%; color: var(--mark); transition: color calc(.25s / var(--speed)), box-shadow calc(.2s / var(--speed)); }
 .soft-upload-file button::before { content: ""; position: absolute; inset: -6px; }
-.soft-upload-file button:hover { color: var(--ink); }
+@media (hover: hover) {
+  .soft-upload-file button:hover { color: var(--ink); }
+}
 .soft-upload-file button:active { box-shadow: var(--well); }
 .soft-upload-file button svg { width: 15px; height: 15px; stroke-width: 2.6; }
 .soft-upload-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -137,7 +142,7 @@
   .soft-upload-middle { top: 43%; }
   .soft-upload .has-files .soft-upload-middle { top: 50%; }
 }
-@keyframes soft-upload-march { to { stroke-dashoffset: calc(-1 * var(--gap, 11px)); } }
+@keyframes soft-upload-march { to { stroke-dashoffset: -1; } }
 @keyframes soft-upload-lift { 0% { translate: 0 0; opacity: 1; } 38% { translate: 0 -13px; opacity: 0; } 39% { translate: 0 11px; opacity: 0; } 100% { translate: 0 0; opacity: 1; } }
 @keyframes soft-upload-come { from { opacity: 0; translate: 0 16px; } }
 @keyframes soft-upload-bump { 40% { scale: 1.1; } }
@@ -148,7 +153,7 @@
 <div class="soft-upload" data-limit="10">
   <div class="soft-upload-box">
     <div class="soft-upload-well">
-      <svg class="soft-upload-dots" aria-hidden="true"><rect/><rect/><rect/></svg>
+      <svg class="soft-upload-dots" aria-hidden="true"><rect pathLength="100"/><rect pathLength="100"/><rect pathLength="100"/></svg>
       <div class="soft-upload-middle">
         <div class="soft-upload-dial"><span class="soft-upload-disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="soft-upload-arrow" d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M4 15.5v2.7a2.3 2.3 0 0 0 2.3 2.3h11.4a2.3 2.3 0 0 0 2.3-2.3v-2.7"/></svg></span></div>
         <h3 data-edit="title">Drop your files here</h3>
@@ -224,7 +229,7 @@ document.querySelectorAll('.soft-upload').forEach(root => {
 
   // A whole number of dots, however large the well is.
   new ResizeObserver(() => {
-    const round = 2 * (well.offsetWidth + well.offsetHeight - 52) - 8 * 22 + 2 * Math.PI * 22; dots.style.setProperty('--gap', round / Math.round(round / 11) + 'px');
+    const round = 2 * (well.offsetWidth + well.offsetHeight - 52) - 8 * 22 + 2 * Math.PI * 22; [...dots.children].forEach(line => line.setAttribute('pathLength', Math.round(round / 11)));
   }).observe(well);
 });
 </script>

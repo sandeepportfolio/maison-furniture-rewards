@@ -36,6 +36,9 @@
   color: color-mix(in oklab, var(--c2) 34%, oklch(from var(--c1) clamp(.16, (.58 - l) * 99, .99) .03 h));
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .tear-ticket svg { position: absolute; left: 9px; top: 28px; width: 236px; height: 100px; overflow: visible; }
 .tear-ticket-lean { position: absolute; inset: 0; transform: rotate(-3deg); transition: transform calc(.4s / var(--speed)) cubic-bezier(.34, 1.6, .5, 1); }
@@ -45,9 +48,11 @@
 .tear-ticket-stub { transform-origin: 168px 92px; transition: transform calc(.35s / var(--speed)) cubic-bezier(.34, 1.6, .5, 1); }
 .tear-ticket-label { position: absolute; left: 31px; top: 41px; font-size: 26px; line-height: 1.1; font-weight: 750; letter-spacing: -.02em; white-space: nowrap; }
 .tear-ticket-small { position: absolute; left: 32px; top: 71px; font-size: 13.5px; line-height: 1.2; font-weight: 600; white-space: nowrap; }
-.tear-ticket:hover .tear-ticket-lean { transform: rotate(-1deg) translateY(-2px); }
-.tear-ticket:hover .tear-ticket-stub { transform: rotate(3.5deg); }
-.tear-ticket:active .tear-ticket-lean { transform: rotate(-1deg) scale(.98); }
+@media (hover: hover) {
+  .tear-ticket:hover .tear-ticket-lean { transform: rotate(-1deg) translateY(-2px); }
+  .tear-ticket:hover .tear-ticket-stub { transform: rotate(3.5deg); }
+}
+.tear-ticket:active .tear-ticket-lean { transform: rotate(-3deg) translateY(4px) scale(.97); transition-duration: .06s; }
 .tear-ticket:focus-visible { outline: 3px solid var(--c1); outline-offset: 0; border-radius: 14px; }
 .tear-ticket.is-torn .tear-ticket-stub { animation: tear-ticket-off var(--t) linear; }
 .tear-ticket.is-torn .tear-ticket-body { animation: tear-ticket-tug var(--t) linear; }
@@ -104,11 +109,17 @@
 </button>
 <script>
 document.querySelectorAll('.tear-ticket').forEach(root => {
-  root.addEventListener('click', () => {
-    if (root.classList.contains('is-torn')) return;
+  let whole = 0;
+  root.addEventListener('click', event => {
+    if (root.classList.contains('is-torn')) {
+      if (!event.isTrusted) return; // a click from code waits, a press tears the next one
+      clearTimeout(whole);
+      root.classList.remove('is-torn');
+      void root.offsetWidth;
+    }
     root.classList.add('is-torn');
     const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
-    setTimeout(() => root.classList.remove('is-torn'), 2500 / speed);
+    whole = setTimeout(() => root.classList.remove('is-torn'), 2500 / speed);
   });
 });
 </script>

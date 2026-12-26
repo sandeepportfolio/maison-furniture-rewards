@@ -36,7 +36,10 @@
   font: inherit;
   font-size: 16px;
   line-height: 20px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.rule-sorter-joins label, .rule-sorter-clear, .rule-sorter-cell, .rule-sorter-cut, .rule-sorter-add { -webkit-user-select: none; user-select: none; }
 .rule-sorter-defs { position: absolute; width: 0; height: 0; }
 .rule-sorter-layer { position: absolute; }
 .rule-sorter-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -59,16 +62,21 @@
 .rule-sorter-joins { display: flex; margin: 0; padding: 3px; border: 0; border-radius: 12px; background: color-mix(in oklab, var(--ink) 12%, transparent); }
 .rule-sorter-joins label { position: relative; display: grid; place-items: center; width: 48px; height: 32px; border-radius: 9px; cursor: pointer; }
 .rule-sorter-joins label:has(:checked) { color: #fff; background: var(--c1); }
-.rule-sorter-join, .rule-sorter-cell select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; font: inherit; }
+.rule-sorter-join, .rule-sorter-cell select { position: absolute; inset: -4px 0; width: 100%; height: calc(100% + 8px); margin: 0; opacity: 0; cursor: pointer; font: inherit; }
 .rule-sorter-clear { margin-left: auto; height: 36px; padding: 0 12px; background: #ffffff8c; }
 .rule-sorter-row { display: grid; grid-template-columns: 28px 1fr 84px 1fr 40px 36px; align-items: center; gap: 6px; height: 40px; padding-left: 8px; }
 .rule-sorter-no { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; font-style: normal; font-weight: 700; font-size: 15px; color: #fff; background: var(--c1); }
 .rule-sorter-cell { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 12px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: inherit; background: #fff; cursor: pointer; }
 .rule-sorter-op { justify-content: center; }
-.rule-sorter-cell:hover { background: #ffffffc4; }
-.rule-sorter button { border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+@media (hover: hover) {
+  .rule-sorter-cell:hover { background: #ffffffc4; }
+}
+.rule-sorter button { position: relative; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
 .rule-sorter .rule-sorter-cut, .rule-sorter .rule-sorter-add { background: none; }
-.rule-sorter .rule-sorter-clear:hover, .rule-sorter .rule-sorter-cut:hover, .rule-sorter .rule-sorter-add:hover { background: color-mix(in oklab, var(--ink) 10%, transparent); }
+@media (hover: hover) {
+  .rule-sorter .rule-sorter-clear:hover, .rule-sorter .rule-sorter-cut:hover, .rule-sorter .rule-sorter-add:hover { background: color-mix(in oklab, var(--ink) 10%, transparent); }
+}
+.rule-sorter button::after { content: ""; position: absolute; inset: -4px -3px; }
 .rule-sorter-hits { justify-self: end; font-weight: 600; font-variant-numeric: tabular-nums; }
 .rule-sorter-cut { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
 .rule-sorter-panel svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -250,7 +258,7 @@ document.querySelectorAll('.rule-sorter').forEach(root => {
     find('value').addEventListener('change', event => change({ value: +event.target.value }));
     find('op').addEventListener('click', () => change({ not: !rules[i].not }));
     find('cut').addEventListener('click', () => { change({ on: false }); find('add').focus({ preventScroll: true }); });
-    find('add').addEventListener('click', () => { change({ on: true }); find('field').focus({ preventScroll: true }); });
+    find('add').addEventListener('click', event => { change({ on: true }); if (!event.detail) find('field').focus({ preventScroll: true }); });
   });
   clear.addEventListener('click', () => {
     if (before) { rules = before; before = null; } else { before = rules; rules = rules.map(rule => ({ ...rule, on: false })); }

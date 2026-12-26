@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -32,12 +33,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -54,11 +56,12 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-clock :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-clock :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-clock :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-clock-card { position: relative; height: 232px; border-radius: 40px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-clock-card { position: relative; height: 232px; border-radius: calc(40px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 
 /* The dial stands up, the face is pressed into it */
 .soft-clock-dial { position: absolute; left: 24px; top: 28px; width: 176px; height: 176px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 1px var(--lite), 8px 9px 16px var(--dark), 2px 3px 6px var(--deep); }
@@ -87,11 +90,16 @@
 @keyframes soft-clock-away { from { opacity: 1; } to { opacity: 0; translate: 0 calc(var(--way, 1) * -.5em); } }
 .soft-clock-day { margin: 0 0 9px 12px; color: var(--quiet); white-space: nowrap; }
 .soft-clock-list { position: relative; }
-.soft-clock-list::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 40px; border-radius: 15px; background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: 0 calc(var(--at, 0) * 40px); transition: translate calc(.5s / var(--speed)) var(--out); }
-.soft-clock-list button { position: relative; display: block; width: 100%; height: 40px; padding-left: 12px; border-radius: 15px; }
-.soft-clock-list b { display: block; font-weight: 600; font-size: 12.5px; line-height: 15px; letter-spacing: -.005em; color: var(--quiet); transition: color calc(.3s / var(--speed)); }
-.soft-clock-list span { display: block; color: var(--quiet); font-size: 10.5px; line-height: 13px; font-variant-numeric: tabular-nums; }
+.soft-clock-list::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 40px; border-radius: calc(15px * var(--round)); background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: 0 calc(var(--at, 0) * 40px); transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-clock-list button { position: relative; display: block; width: 100%; height: 40px; padding-left: 12px; border-radius: calc(15px * var(--round)); }
+.soft-clock-list b { display: block; font-weight: 600; font-size: 12.5px; line-height: 15px; letter-spacing: -.005em; color: var(--quiet); transition: color calc(.3s / var(--speed)), scale calc(.2s / var(--speed)); }
+.soft-clock-list span { display: block; color: var(--quiet); font-size: 10.5px; line-height: 13px; font-variant-numeric: tabular-nums; transition: scale calc(.2s / var(--speed)); }
 .soft-clock-list [aria-checked="true"] b { color: var(--ink); }
+.soft-clock-list button > * { transform-origin: 0 50%; }
+.soft-clock-list button:active > * { scale: .95; transition-duration: calc(.05s / var(--speed)); }
+.soft-clock-list button::after { content: ""; position: absolute; inset: 0; }
+.soft-clock-list button:first-child::after { top: -4px; }
+.soft-clock-list button:last-child::after { bottom: -4px; }
 @media (prefers-reduced-motion: reduce) { .soft-clock *, .soft-clock *::before, .soft-clock *::after { transition: none !important; animation: none !important; } }
 </style>
 

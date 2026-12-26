@@ -14,6 +14,7 @@
     {"var": "--size", "label": "Size", "type": "range", "min": 44, "max": 116, "step": 1, "unit": "px"},
     {"var": "--weight", "label": "Line", "type": "range", "min": 1.4, "max": 2.8, "step": 0.1},
     {"var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1},
+    {"var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1, "step": 0.05},
     {"var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2, "step": 0.05}
   ],
   "demo": {"click": ".soft-icon-star", "every": 2400},
@@ -27,10 +28,11 @@
   --size: 100px;
   --weight: 2;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -48,24 +50,26 @@
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: calc(50% * var(--round));
   background: var(--base);
   box-shadow: inset calc(var(--u) * -2) calc(var(--u) * -2) calc(var(--u) * 4) var(--lite), inset calc(var(--u) * 2) calc(var(--u) * 2) calc(var(--u) * 6) var(--dark), calc(var(--u) * -3) calc(var(--u) * -3) calc(var(--u) * 7) var(--lite), calc(var(--u) * 4) calc(var(--u) * 5) calc(var(--u) * 10) oklab(from var(--base) calc(l - .045 * var(--depth)) a b);
   color: var(--mark);
   cursor: pointer;
   touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition: color calc(.35s / var(--speed));
 }
 .soft-icon-star[aria-pressed="true"] { color: var(--c1); }
 .soft-icon-star:focus-visible { outline: 2px solid var(--c1); outline-offset: 5px; }
-.soft-icon-star-disc { position: absolute; inset: 9.5%; display: grid; place-items: center; border-radius: 50%; background: var(--dome); box-shadow: calc(var(--u) * -3) calc(var(--u) * -3) calc(var(--u) * 5) var(--u) var(--lite), calc(var(--u) * 5) calc(var(--u) * 6) calc(var(--u) * 9) var(--u) var(--dark), var(--u) calc(var(--u) * 2) calc(var(--u) * 4) var(--deep); transition: scale calc(.3s / var(--speed)) var(--pop); }
-.soft-icon-star-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
-.soft-icon-star-disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset calc(var(--u) * -3) calc(var(--u) * -3) calc(var(--u) * 5) var(--lite), inset calc(var(--u) * 3) calc(var(--u) * 3) calc(var(--u) * 6) var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
+.soft-icon-star-disc { position: absolute; inset: 9.5%; display: grid; place-items: center; border-radius: calc(50% * var(--round)); background: var(--dome); box-shadow: calc(var(--u) * -3) calc(var(--u) * -3) calc(var(--u) * 5) var(--u) var(--lite), calc(var(--u) * 5) calc(var(--u) * 6) calc(var(--u) * 9) var(--u) var(--dark), var(--u) calc(var(--u) * 2) calc(var(--u) * 4) var(--deep); transition: scale calc(.3s / var(--speed)) var(--pop); }
+.soft-icon-star-disc::before { content: ""; position: absolute; inset: 0; border-radius: calc(50% * var(--round)); background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
+.soft-icon-star-disc::after { content: ""; position: absolute; inset: 0; border-radius: calc(50% * var(--round)); background: var(--base); box-shadow: inset calc(var(--u) * -3) calc(var(--u) * -3) calc(var(--u) * 5) var(--lite), inset calc(var(--u) * 3) calc(var(--u) * 3) calc(var(--u) * 6) var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-icon-star[aria-pressed="true"] .soft-icon-star-disc::before { opacity: 1; }
 .soft-icon-star:active .soft-icon-star-disc { scale: .965; }
 .soft-icon-star:active .soft-icon-star-disc::after { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
-.soft-icon-star svg { position: relative; z-index: 1; display: block; width: 46%; height: 46%; overflow: visible; filter: drop-shadow(0 calc(var(--u) * .8) 0 var(--lite)); fill: none; stroke: currentColor; stroke-width: var(--weight); stroke-linecap: round; stroke-linejoin: round; transition: filter calc(.4s / var(--speed)); }
+.soft-icon-star svg { position: relative; z-index: 1; display: block; width: 46%; height: 46%; overflow: visible; will-change: transform; box-shadow: 0 0 0 calc(var(--u) * 20) transparent; /* a layer with room to spare, or Safari leaves squares in the glow */ filter: drop-shadow(0 calc(var(--u) * .8) 0 var(--lite)); fill: none; stroke: currentColor; stroke-width: var(--weight); stroke-linecap: round; stroke-linejoin: round; transition: filter calc(.4s / var(--speed)); }
 .soft-icon-star[aria-pressed="true"] svg { filter: drop-shadow(0 calc(var(--u) * 3) calc(var(--u) * 3) color-mix(in srgb, var(--c1) 38%, transparent)); }
 .soft-icon-star-g stop { stop-color: var(--c1); stop-opacity: .07; }
 .soft-icon-star-g stop:last-child { stop-opacity: .38; }

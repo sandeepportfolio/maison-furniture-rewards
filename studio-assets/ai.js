@@ -20,6 +20,11 @@ function fromQuery(piece, query) {
   }
   return words.clean(piece, given);
 }
+/** ?ground=1c2148 -> '#1c2148', the color behind the piece. A piece that fills its frame or melts into the page has none of its own. */
+function groundFrom(piece, query) {
+  const code = String(query.ground ?? '').replace(/^#/, '');
+  return !piece.fill && !piece.melt && /^[0-9a-f]{6}$/i.test(code) ? '#' + code.toLowerCase() : undefined;
+}
 const settingLine = c => {
   const name = words.keyOf(c).replace(/^--/, '');
   const takes = c.type === 'color' ? 'six-digit hex' : c.type === 'range' ? `${c.min} to ${c.max}` : c.type === 'select' ? c.options.map(o => o.value).join(', ') : `text, up to ${c.max || 60} letters`;
@@ -47,10 +52,10 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
     for (const room of Object.values(lib.rooms)) for (const shelf of room.shelves) out.push(`## ${shelf.title}`, '', shelf.blurb, '', ...shelf.pieces.map(p => `- [${p.name}](${home}/${p.id}.md): ${p.about}`), '');
     return out.join('\n');
   }
-  function sheet(piece, values) {
+  function sheet(piece, values, ground) {
     return [`# ${piece.name}`, '', piece.about + ' ' + piece.motion, '', `Live: ${home}/${piece.id}`, `Install in a shadcn project: \`npx shadcn@latest add ${home}/r/${piece.id}.json\``, '',
       '## Settings', '', 'Add any of these to this address to get the code with them applied.', '', ...piece.controls.map(settingLine), '',
-      '## HTML', '', words.prompt(piece, values), '', '## React', '', '```tsx', words.react(piece, values).trim(), '```', ''].join('\n');
+      '## HTML', '', words.prompt(piece, values, ground), '', '## React', '', '```tsx', words.react(piece, values).trim(), '```', ''].join('\n');
   }
   function item(piece, values, whole = true) {
     const file = `components/${piece.id}.tsx`;
@@ -72,7 +77,7 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
     if (!/text\/markdown/.test(req.headers.accept || '') || req.accepts(['text/html', 'text/markdown']) !== 'text/markdown') return next();
     const lib = fresh(req), piece = req.params.id && lib.byId.get(req.params.id);
     if (req.params.id && !piece) return next();
-    return plain(req, res, piece ? sheet(piece, fromQuery(piece, req.query)) : list(lib), MD);
+    return plain(req, res, piece ? sheet(piece, fromQuery(piece, req.query), groundFrom(piece, req.query)) : list(lib), MD);
   });
   app.get(`${base}/SKILL.md`, (req, res) => plain(req, res, skill(fresh(req)), MD));
   app.get(`${base}/llms.txt`, (req, res) => plain(req, res, list(fresh(req)), 'text/plain; charset=utf-8'));
@@ -90,7 +95,7 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
   });
   app.get(`${base}/:id([a-z0-9-]+).md`, (req, res) => {
     const piece = fresh(req).byId.get(req.params.id);
-    return plain(req, res, piece ? sheet(piece, fromQuery(piece, req.query)) : none(req.params.id), MD, piece ? 200 : 404);
+    return plain(req, res, piece ? sheet(piece, fromQuery(piece, req.query), groundFrom(piece, req.query)) : none(req.params.id), MD, piece ? 200 : 404);
   });
 
   // ── MCP ──────────────────────────────────────────────────────────────────
@@ -192,4 +197,4 @@ function mountAi(app, { base, origin, paths: ROOM_PATHS, fresh, send, sha }) {
   });
 }
 
-module.exports = { mountAi, fromQuery };
+module.exports = { mountAi, fromQuery, groundFrom };

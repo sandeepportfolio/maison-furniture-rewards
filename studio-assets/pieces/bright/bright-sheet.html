@@ -5,7 +5,7 @@
   "motion": "The sheet follows your finger and pushes the huge title up in front of it, then runs over it, so the words turn over exactly at its edge, while the lines open up and the grip bends the way you pull.",
   "notes": [
     "Your trip is at the top of the script. The total, the days to go and the part still to pay are worked out from it.",
-    "Drag or flick the sheet, press the grip for the next height, or use the arrow keys, Home, End and Escape on the grip.",
+    "Drag or flick the sheet, press the grip or the total for the next height, or use the arrow keys, Home, End and Escape on the grip.",
     "It sends `change` with { height } when it settles on another height: `peek`, `half` or `full`."
   ],
   "tags": ["bottom sheet", "drawer", "sheet", "trip summary", "order summary", "pull up", "snap points", "modal", "dialog"],
@@ -47,6 +47,8 @@
   max-width: 358px;
   font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
   letter-spacing: -.02em;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 .bright-sheet-card { position: relative; height: 580px; border-radius: 44px; clip-path: inset(0 round 44px); background: var(--surface); color: color(from var(--surface) var(--words)); }
 .bright-sheet p { margin: 0; white-space: nowrap; }
@@ -189,16 +191,19 @@ document.querySelectorAll('.bright-sheet').forEach(root => {
     list.setAttribute('aria-hidden', !state); paid.setAttribute('aria-hidden', state < 2);
   }
 
+  flood.addEventListener('mousedown', event => { event.preventDefault(); grip.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls the page
   flood.addEventListener('pointerdown', event => {
     if (event.button > 0) return;
     dragged = false; held = { y: event.clientY, from: edge.x, trail: [[performance.now(), event.clientY]] };
   });
   flood.addEventListener('pointermove', event => {
     if (!held) return;
-    const zoom = card.getBoundingClientRect().height / H || 1, now = performance.now(), by = (event.clientY - held.y) / zoom;
-    if (!dragged && Math.abs(by) < 4) return;
-    if (!dragged) { dragged = true; try { flood.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } }
-    const y = held.from + by;
+    const zoom = card.getBoundingClientRect().height / H || 1, now = performance.now();
+    if (!dragged) {
+      if (Math.abs(event.clientY - held.y) < (event.pointerType === 'mouse' ? 4 : 10)) return; // a finger that presses is never quite still
+      dragged = true; held.y = event.clientY; try { flood.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+    }
+    const y = held.from + (event.clientY - held.y) / zoom;
     put(edge, y < 0 ? y * .2 : y > stops[0] ? stops[0] + (y - stops[0]) * .3 : y); // it gives a little past its ends
     held.trail = [...held.trail.filter(([t]) => now - t < 90), [now, event.clientY]];
     const [t, first] = held.trail[0]; held.speed = (event.clientY - first) / zoom / Math.max(16, now - t) * 1000;
@@ -214,7 +219,7 @@ document.querySelectorAll('.bright-sheet').forEach(root => {
   });
   flood.addEventListener('click', event => {
     if (dragged && event.detail) { dragged = false; return; } // a drag ends in a click too
-    if (!state || event.target.closest('.bright-sheet-grip')) settle((state + 1) % 3);
+    if (!state || event.target.closest('.bright-sheet-head')) settle((state + 1) % 3);
   });
   grip.addEventListener('keydown', event => {
     const to = { ArrowUp: Math.min(2, state + 1), ArrowDown: Math.max(0, state - 1), Home: 0, End: 2, Escape: 0 }[event.key];

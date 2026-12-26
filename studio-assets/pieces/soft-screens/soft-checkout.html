@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "title", "label": "Title", "type": "text", "value": "Your order", "max": 18 }
   ],
@@ -36,6 +37,7 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
 
   container-type: inline-size;
@@ -45,13 +47,14 @@
   max-width: 340px;
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-checkout-face {
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -67,7 +70,7 @@
 .soft-checkout :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-checkout :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-checkout :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-checkout-face { position: relative; padding-top: 42px; color: var(--ink); }
+.soft-checkout-face { position: relative; padding-top: 42px; color: var(--ink); box-shadow: 0 0 0 80px transparent; /* Safari paints only this box again, so it holds the shadows */ }
 .soft-checkout-face.is-turned { --base: oklab(from var(--surface) calc(.96 - .764 * var(--day)) calc(a * .4 + .0014 * var(--day)) calc(b * .4 + .007 - .0143 * var(--day))); }
 .soft-checkout-old { position: absolute; z-index: -1; inset: 0; }
 .soft-checkout-old * { transition: none !important; animation-delay: -30s !important; }
@@ -80,17 +83,17 @@
 .soft-checkout-theme[aria-checked="true"] i { translate: 37px 0; }
 .soft-checkout-theme[aria-checked="true"] svg { rotate: 90deg; scale: .4; opacity: 0; }
 .soft-checkout-theme[aria-checked="true"] svg + svg { rotate: 0deg; scale: 1; opacity: 1; }
-.soft-checkout-card { position: relative; height: 578px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-checkout-card { position: relative; height: 578px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 .soft-checkout-card.is-wrong { --hot: #e4574e; }
 
 /* What you buy */
-.soft-checkout-bag { transition: opacity calc(.3s / var(--speed)), translate calc(.5s / var(--speed)) var(--out); }
-.soft-checkout-card:not([data-at="bag"]) .soft-checkout-bag { opacity: .4; }
+.soft-checkout-bag { transition: opacity calc(.3s / var(--speed)) calc(.18s / var(--speed)), translate calc(.5s / var(--speed)) var(--out); }
+.soft-checkout-card:not([data-at="bag"]) .soft-checkout-bag { opacity: .4; transition-delay: 0s; }
 .soft-checkout-card[data-at="done"] .soft-checkout-bag { opacity: 0; translate: 0 -16px; }
 .soft-checkout h3 { position: absolute; left: 27px; top: 25px; margin: 0; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
 .soft-checkout-count { position: absolute; right: 28px; top: 31.5px; margin: 0; color: var(--quiet); }
 .soft-checkout-item { position: absolute; left: 27px; right: 27px; top: calc(69px + var(--i) * 57px); height: 48px; }
-.soft-checkout-item > svg { box-sizing: border-box; width: 47px; height: 47px; padding: 12.5px; border-radius: 15px; background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 4px 5px 10px var(--dark); color: var(--c1); transition: color calc(.3s / var(--speed)); }
+.soft-checkout-item > svg { box-sizing: border-box; width: 47px; height: 47px; padding: 12.5px; border-radius: calc(15px * var(--round)); background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 4px 5px 10px var(--dark); color: var(--c1); transition: color calc(.3s / var(--speed)); }
 .soft-checkout-item > b { position: absolute; left: 62px; top: 7px; font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
 .soft-checkout-item > span { position: absolute; left: 62px; top: 24.5px; color: var(--quiet); }
 .soft-checkout-item.is-none > svg { color: var(--mark); }
@@ -112,9 +115,9 @@
 .soft-checkout-roll .is-gone { opacity: 0; translate: 0 calc(var(--way, 1) * -55%); transition: opacity calc(.2s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
 
 /* How you pay: the raised part slides to the one you choose */
-.soft-checkout-ways { position: absolute; left: 27px; top: 190px; display: flex; box-sizing: border-box; width: 286px; height: 60px; padding: 5px; border-radius: 19px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-checkout-ways > i { position: absolute; left: 5px; top: 5px; width: 92px; height: 50px; border-radius: 15px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: calc(var(--pick, 0) * 92px) 0; transition: translate calc(.5s / var(--speed)) var(--out); }
-.soft-checkout-ways button { position: relative; flex: 1; border-radius: 15px; color: var(--quiet); text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; transition: color calc(.3s / var(--speed)); }
+.soft-checkout-ways { position: absolute; left: 27px; top: 190px; display: flex; box-sizing: border-box; width: 286px; height: 60px; padding: 5px; border-radius: calc(19px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-checkout-ways > i { position: absolute; left: 5px; top: 5px; width: 92px; height: 50px; border-radius: calc(15px * var(--round)); background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: calc(var(--pick, 0) * 92px) 0; transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-checkout-ways button { position: relative; flex: 1; border-radius: calc(15px * var(--round)); color: var(--quiet); text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; transition: color calc(.3s / var(--speed)); }
 .soft-checkout-ways svg { width: 21px; height: 21px; margin: 1px auto 0; stroke-width: 1.9; color: var(--mark); transition: color calc(.3s / var(--speed)); }
 .soft-checkout-ways [aria-checked="true"] { color: var(--ink); font-weight: 600; }
 .soft-checkout-ways [aria-checked="true"] svg { color: var(--c1); }
@@ -125,7 +128,7 @@
 .soft-checkout-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
 .soft-checkout .is-on .soft-checkout-disc { color: var(--c1); }
 .soft-checkout .is-on .soft-checkout-disc::before { opacity: 1; }
-.soft-checkout-card .soft-checkout-dial { position: absolute; left: 50%; top: 271px; margin-left: -80px; touch-action: none; transition: translate calc(.75s / var(--speed)) var(--out), scale calc(.75s / var(--speed)) var(--out); }
+.soft-checkout-card .soft-checkout-dial { position: absolute; left: 50%; top: 271px; margin-left: -80px; touch-action: pan-y; transition: translate calc(.75s / var(--speed)) var(--out), scale calc(.75s / var(--speed)) var(--out); }
 .soft-checkout-disc { isolation: isolate; transition: box-shadow calc(.2s / var(--speed)), color calc(.35s / var(--speed)); }
 .soft-checkout-disc::before { z-index: 1; opacity: calc(var(--part, 0) * .9); transition: none; }
 .soft-checkout-disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -4px -4px 7px var(--lite), inset 4px 4px 9px var(--dark); opacity: 0; transition: opacity calc(.22s / var(--speed)); }
@@ -152,12 +155,12 @@
 
 /* Lines of words that take turns */
 .soft-checkout-say { position: absolute; left: 24px; right: 24px; top: 446px; height: 17px; margin: 0; text-align: center; color: var(--quiet); }
-.soft-checkout-say span { position: absolute; inset: 0; animation: soft-checkout-say calc(.45s / var(--speed)) var(--out); }
+.soft-checkout-say span { position: absolute; inset: 0; animation: soft-checkout-say calc(.45s / var(--speed)) calc(.1s / var(--speed)) var(--out) backwards; }
 .soft-checkout-say .is-hot { color: color-mix(in oklab, #e4574e 82%, var(--ink)); font-weight: 600; }
-.soft-checkout-say .is-gone { opacity: 0; translate: 0 -6px; transition: opacity calc(.15s / var(--speed)), translate calc(.2s / var(--speed)); }
+.soft-checkout-say .is-gone { opacity: 0; translate: 0 -6px; transition: opacity calc(.12s / var(--speed)), translate calc(.2s / var(--speed)); }
 .soft-checkout-paid { pointer-events: none; position: absolute; left: 24px; right: 24px; top: 130px; text-align: center; color: var(--quiet); opacity: 0; translate: 0 10px; transition: opacity calc(.2s / var(--speed)), translate calc(.5s / var(--speed)) var(--out); }
 .soft-checkout-paid b { display: block; color: var(--ink); font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
-.soft-checkout [data-at="done"] .soft-checkout-paid { opacity: 1; translate: 0 0; transition-delay: calc(.35s / var(--speed)); }
+.soft-checkout [data-at="done"]:not(.is-torn) .soft-checkout-paid { opacity: 1; translate: 0 0; transition-delay: calc(.35s / var(--speed)); }
 
 /* The slot, and the paper in it */
 .soft-checkout-slot { position: absolute; left: 47px; right: 47px; top: 507px; height: 13px; border-radius: 7px; background: var(--low); box-shadow: inset -1px -2px 2px var(--lite), inset 2px 3px 5px var(--deep); }
@@ -176,7 +179,7 @@
 .soft-checkout-paper .soft-checkout-with { justify-content: flex-start; align-items: center; gap: 7px; margin: 0; }
 .soft-checkout-with svg { width: 17px; height: 17px; padding: 4px; box-sizing: border-box; border-radius: 50%; background: var(--c1); color: #fff; stroke-width: 4; }
 .soft-checkout-bars { height: 42px; margin-top: 19px; opacity: .82; background: repeating-linear-gradient(90deg, var(--ink) 0 2px, #0000 0 4px, var(--ink) 0 5px, #0000 0 8px, var(--ink) 0 11px, #0000 0 12px, var(--ink) 0 13px, #0000 0 17px, var(--ink) 0 19px, #0000 0 22px); }
-.soft-checkout-card .soft-checkout-tear { position: absolute; left: 50%; top: 529px; width: 120px; height: 24px; margin-left: -60px; border-radius: 9px; color: var(--c1); font-weight: 600; text-align: center; opacity: 0; transition: opacity calc(.25s / var(--speed)); }
+.soft-checkout-card .soft-checkout-tear { position: absolute; left: 50%; top: 529px; width: 120px; height: 24px; margin-left: -60px; border-radius: calc(9px * var(--round)); color: var(--c1); font-weight: 600; text-align: center; opacity: 0; transition: opacity calc(.25s / var(--speed)); }
 .soft-checkout-tear::before { content: ""; position: absolute; inset: -10px; }
 .soft-checkout [data-at="done"]:not(.is-torn) .soft-checkout-tear { opacity: 1; transition-delay: calc(2.2s / var(--speed)); }
 .soft-checkout-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -319,6 +322,7 @@ document.querySelectorAll('.soft-checkout').forEach(root => {
     items.forEach((item, i) => { item.n = first[i]; }); pick = 0; part = 0; card.style.setProperty('--part', 0); $('heard').textContent = '';
     turn('bag'); card.classList.remove('is-torn'); $('paper').firstElementChild.textContent = ''; show(); tell('done');
   }
+  dial.addEventListener('mousedown', event => { event.preventDefault(); dial.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
   dial.addEventListener('pointerdown', event => { if (event.button) return; try { dial.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } hold(true); });
   ['pointerup', 'pointercancel', 'blur'].forEach(name => dial.addEventListener(name, () => hold(false)));
   dial.addEventListener('keydown', event => { if (event.key !== ' ' && event.key !== 'Enter') return; event.preventDefault(); if (!event.repeat) hold(true); });

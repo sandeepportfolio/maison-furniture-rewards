@@ -49,6 +49,8 @@
   font-variation-settings: "ROND" 100;
   letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-note, .signal-note-row button {
@@ -88,6 +90,7 @@
 .signal-note-row .is-chosen { --surface: var(--c2); z-index: 1; }
 .signal-note-row .is-done { --surface: var(--soft); }
 .signal-note-row button:active { transform: scale(.965); transition-duration: calc(.08s / var(--speed)); }
+.signal-note-row button:active::after { content: ""; position: absolute; inset: -3%; } /* it keeps its size for the mouse, or a press near its end is lost */
 .signal-note-row button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 @container (max-width: 315px) {
   .signal-note-say { font-size: 15px; }
@@ -213,8 +216,8 @@ document.querySelectorAll('.signal-note').forEach(root => {
     say.innerHTML = ask ? `${driver} is late. Move ${guest}’s flowers to` : `${pick ? 'Moved' : 'Kept'}. <span>${state === 'done' ? who + ' knows' : `Telling ${who} in ${Math.ceil(left)} s`}</span>`;
     side.innerHTML = `<b>${half(time)}</b>${time === planned ? 'as planned' : `${later} min later`}`;
     buttons.forEach((b, i) => {
-      const chosen = !ask && i === pick;
-      b.textContent = chosen ? state === 'done' ? 'Change' : 'Undo' : i ? 'Move' : 'Keep ' + clock(planned);
+      const chosen = !ask && i === pick, word = chosen ? state === 'done' ? 'Change' : 'Undo' : i ? 'Move' : 'Keep ' + clock(planned);
+      if (b.textContent !== word) b.textContent = word; // Safari drops a press on a button whose text is written again meanwhile
       b.classList.toggle('is-chosen', chosen); b.classList.toggle('is-done', chosen && state === 'done'); b.inert = !ask && !chosen;
       wide[i][how](chosen ? 1 : 0);
     });
@@ -243,7 +246,7 @@ document.querySelectorAll('.signal-note').forEach(root => {
       s.el.style.transform = `translate(${(i + .5) * pitch}px,${long}px)`;
     });
     needle.style.transform = `translate(${x}px,${30 + 18 * near.x}px)`;
-    buttons.forEach((b, i) => { const slim = (room - 6) / 2; b.style.width = slim + (room - slim) * keep(wide[i].x, 0, 1.02) + 'px'; });
+    buttons.forEach((b, i) => { const slim = (room - 6) / 2; b.style.width = slim + (room - slim) * keep(wide[i].x, 0, 1.02) + 'px'; b.style.visibility = wide[1 - i].x > .99 ? 'hidden' : ''; }); // covered, its color would show round the edge
     total.draw();
     return state === 'wait';
   }
@@ -252,6 +255,7 @@ document.querySelectorAll('.signal-note').forEach(root => {
   let held = false, before = offer;
   function move(t) { t = keep(t, planned + 5, first + count - 4); if (state === 'ask' && t !== offer) { offer = t; write(); } }
   function pull(e) { const box = dial.getBoundingClientRect(); move(first + Math.floor((e.clientX - box.left) / box.width * count)); }
+  dial.addEventListener('mousedown', e => { e.preventDefault(); dial.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page meanwhile
   dial.addEventListener('pointerdown', e => { if (e.button > 0) return; held = true; before = offer; try { dial.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } pull(e); });
   dial.addEventListener('pointermove', e => { if (held) pull(e); });
   dial.addEventListener('pointerup', () => { held = false; });

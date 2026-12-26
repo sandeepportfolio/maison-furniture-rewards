@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "label", "label": "Label", "type": "text", "value": "Hold to delete", "max": 18 },
     { "key": "what", "label": "Line below", "type": "text", "value": "38 photos, 212 MB", "max": 34 }
@@ -34,12 +35,13 @@
   --c1: #7c6bff;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -58,13 +60,14 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-hold :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-hold :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-hold :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The button. Only its width changes when it crumples, so the check lands where the hand was looking. */
-.soft-hold .soft-hold-button { position: absolute; left: 0; top: 2px; width: 280px; height: 74px; border-radius: 37px; background: var(--dome); box-shadow: -6px -6px 10px 1px var(--lite), 7px 8px 16px var(--dark), 2px 3px 6px var(--deep); transition: width calc(.5s / var(--speed)) var(--out), box-shadow calc(.2s / var(--speed)); -webkit-touch-callout: none; touch-action: none; }
+.soft-hold .soft-hold-button { position: absolute; left: 0; top: 2px; width: 280px; height: 74px; border-radius: calc(37px * var(--round)); background: var(--dome); box-shadow: -6px -6px 10px 1px var(--lite), 7px 8px 16px var(--dark), 2px 3px 6px var(--deep); transition: width calc(.5s / var(--speed)) var(--out), box-shadow calc(.2s / var(--speed)); -webkit-touch-callout: none; touch-action: pan-y; }
 .soft-hold-button::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 4px 4px 8px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-hold .is-held.soft-hold-button { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
 .soft-hold-button.is-held::before { opacity: 1; }
@@ -91,7 +94,7 @@
 .soft-hold .is-done.soft-hold-button::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 26%, transparent), transparent 68%); animation: soft-hold-in calc(.6s / var(--speed)) calc(.3s / var(--speed)) backwards; }
 
 /* Undo and its five seconds */
-.soft-hold .soft-hold-undo { position: absolute; right: 0; top: 11px; display: flex; align-items: center; gap: 12px; width: 182px; height: 56px; padding: 0 20px 0 14px; border-radius: 28px; background: var(--dome); box-shadow: -4px -4px 7px var(--lite), 5px 6px 12px var(--dark), 1px 2px 4px var(--dark); font-weight: 600; font-size: 14px; letter-spacing: -.01em; opacity: 0; scale: .8; translate: -26px 0; visibility: hidden; transition: opacity calc(.2s / var(--speed)), scale calc(.35s / var(--speed)) var(--out), translate calc(.35s / var(--speed)) var(--out), box-shadow calc(.16s / var(--speed)), visibility 0s calc(.35s / var(--speed)); }
+.soft-hold .soft-hold-undo { position: absolute; right: 0; top: 11px; display: flex; align-items: center; gap: 12px; width: 182px; height: 56px; padding: 0 20px 0 14px; border-radius: calc(28px * var(--round)); background: var(--dome); box-shadow: -4px -4px 7px var(--lite), 5px 6px 12px var(--dark), 1px 2px 4px var(--dark); font-weight: 600; font-size: 14px; letter-spacing: -.01em; opacity: 0; scale: .8; translate: -26px 0; visibility: hidden; transition: opacity calc(.2s / var(--speed)), scale calc(.35s / var(--speed)) var(--out), translate calc(.35s / var(--speed)) var(--out), box-shadow calc(.16s / var(--speed)), visibility 0s calc(.35s / var(--speed)); }
 .soft-hold .is-open.soft-hold-undo { opacity: 1; scale: 1; translate: 0 0; visibility: visible; transition: opacity calc(.3s / var(--speed)) calc(.3s / var(--speed)), scale calc(.55s / var(--speed)) calc(.3s / var(--speed)) var(--pop), translate calc(.55s / var(--speed)) calc(.3s / var(--speed)) var(--out), box-shadow calc(.16s / var(--speed)), visibility 0s; }
 .soft-hold-undo::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
 .soft-hold-undo:active::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
@@ -119,7 +122,7 @@
     <span class="soft-hold-inner"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="soft-hold-lid"><path d="M3.500 6h17M8.500 6V4.500a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V6"/></g><path d="M5.500 9.500l.8 10a2 2 0 0 0 2 1.900h7.400a2 2 0 0 0 2-1.900l.8-10M10 12.500v5M14 12.500v5"/></svg><span data-edit="label">Hold to delete</span></span>
     <svg class="soft-hold-check" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="100" d="M4 12.600l5.200 5.200L20 6.800"/></svg>
   </button>
-  <button class="soft-hold-undo" type="button"><span class="soft-hold-clock" aria-hidden="true"><svg viewBox="0 0 34 34"><circle pathLength="100" cx="17" cy="17" r="15"/></svg><b></b></span><span>Undo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg></button>
+  <button class="soft-hold-undo" type="button"><span class="soft-hold-clock" aria-hidden="true"><svg viewBox="0 0 34 34"><circle pathLength="100" cx="17" cy="17" r="15"/></svg><b>5</b></span><span>Undo</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H11"/></svg></button>
   <p class="soft-hold-says" aria-hidden="true"><span class="is-said" data-say="rest" id="soft-hold-what" data-edit="what">38 photos, 212 MB</span><span data-say="hold">Keep holding</span><span data-say="early">Nothing was deleted</span><span data-say="done">Gone in a moment</span><span data-say="back">Everything is back</span><span data-say="gone">Deleted for good</span></p>
   <output class="soft-hold-heard"></output>
 </div>
@@ -128,7 +131,7 @@
 document.querySelectorAll('.soft-hold').forEach(root => {
   const long = 1300, seconds = 5; // how long to hold, and how long it can be undone
   const $ = name => root.querySelector('.soft-hold-' + name);
-  const button = $('button'), undo = $('undo'), count = undo.querySelector('b');
+  const button = $('button'), undo = $('undo'), count = undo.querySelector('b').firstChild; // the clock writes into this text, for a new one under a finger loses the press
   const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
   const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true }));
   let state = 'rest', timer = 0, words = 0, clock = 0;
@@ -150,14 +153,15 @@ document.querySelectorAll('.soft-hold').forEach(root => {
   function done() {
     clearTimeout(timer); state = 'done'; button.classList.remove('is-held', 'is-back'); button.classList.add('is-done'); button.setAttribute('aria-disabled', 'true');
     root.style.setProperty('--left', seconds + 's'); undo.classList.add('is-open'); say('done'); tell('hold');
-    let left = seconds; count.textContent = left; clearInterval(clock);
-    clock = setInterval(() => { if (!root.isConnected) return clearInterval(clock); count.textContent = Math.max(0, --left); if (left <= 0) end(); }, 1000);
+    let left = seconds; count.data = left; clearInterval(clock);
+    clock = setInterval(() => { if (!root.isConnected) return clearInterval(clock); count.data = Math.max(0, --left); if (left <= 0) end(); }, 1000);
   }
   function open() { state = 'rest'; button.classList.remove('is-done'); button.removeAttribute('aria-disabled'); back(); }
   function end() {
     clearInterval(clock); state = 'gone'; undo.classList.remove('is-open'); say('gone'); tell('delete');
     if (!('once' in root.dataset)) setTimeout(() => { open(); say('rest'); }, 2200);
   }
+  button.addEventListener('mousedown', event => { event.preventDefault(); button.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
   button.addEventListener('pointerdown', event => { if (event.button) return; try { button.setPointerCapture(event.pointerId); } catch {} press(); });
   button.addEventListener('pointerup', release); button.addEventListener('pointercancel', release);
   button.addEventListener('contextmenu', event => event.preventDefault());

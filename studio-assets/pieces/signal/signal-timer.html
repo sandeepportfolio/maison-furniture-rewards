@@ -50,6 +50,8 @@
   font-variation-settings: "ROND" 100;
   letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-timer, .signal-timer-go, .signal-timer-less, .signal-timer-more {
@@ -129,6 +131,7 @@ document.querySelectorAll('.signal-timer').forEach(root => {
   const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-timer-' + name; parent.append(el); return el; };
   const keep = (n, low, high) => Math.max(low, Math.min(high, n)), mix = (a, b, t) => a + (b - a) * t, sum = list => list.reduce((a, b) => a + b, 0);
   const many = n => `${n} minute${n === 1 ? '' : 's'}`;
+  const label = (button, word) => { if (button.textContent !== word) button.firstChild.textContent = word; }; // Safari drops a press on a button whose text is written again meanwhile
   const clock = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
 
   // ── Springs. Each can be sent somewhere new at any moment, and always ends on its target.
@@ -233,8 +236,8 @@ document.querySelectorAll('.signal-timer').forEach(root => {
     say.lastChild.textContent = done ? spent ? early ? 'stopped early' : 'as planned' : '' : all ? `${all} min today` : '';
     const size = total.show(done ? String(all) : `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`, jump);
     if (done) { unit.style.transform = `translateX(${24 + size + 8}px)`; unit.firstChild.data = all === 1 ? 'minute' : 'minutes'; }
-    go.firstChild.textContent = { set: 'Start', run: 'Pause', rest: 'Resume', done: 'New session' }[state]; go.classList.toggle('is-run', run);
-    less.firstChild.textContent = set ? '−5 min' : 'Finish'; more.firstChild.textContent = '+5 min';
+    label(go, { set: 'Start', run: 'Pause', rest: 'Resume', done: 'New session' }[state]); go.classList.toggle('is-run', run);
+    label(less, set ? '−5 min' : 'Finish'); label(more, '+5 min');
     less.setAttribute('aria-disabled', set && minutes <= 5); more.setAttribute('aria-disabled', set ? minutes >= 60 : left > 55 * 60); // not disabled, which would lose the focus
     less.inert = more.inert = done;
     less.setAttribute('aria-label', set ? '5 minutes less' : 'Finish early'); more.setAttribute('aria-label', '5 minutes more');
@@ -329,6 +332,7 @@ document.querySelectorAll('.signal-timer').forEach(root => {
   // ── The ring. Press anywhere on it, then turn. It stops at 5 and at 60 and never jumps across the top.
   let grip = null, finger = 0, turned = 0; // finger is the one that turns it
   function spot(e) { const box = dial.getBoundingClientRect(); return (Math.atan2(e.clientX - box.left - box.width / 2, box.top + box.height / 2 - e.clientY) / Math.PI * 30 + 60) % 60; }
+  dial.addEventListener('mousedown', e => { e.preventDefault(); dial.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page meanwhile
   dial.addEventListener('pointerdown', e => {
     if (e.button > 0 || state !== 'set' || grip !== null && finger !== e.pointerId) return;
     try { dial.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }

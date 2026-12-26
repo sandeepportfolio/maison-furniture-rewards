@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -38,12 +39,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -60,11 +62,12 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-rings :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-rings :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-rings :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-rings-card { position: relative; height: 224px; border-radius: 40px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-rings-card { position: relative; height: 224px; border-radius: calc(40px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 
 /* The rings lie in three grooves cut into a raised disc */
 .soft-rings-dial { position: absolute; left: 23px; top: 24px; width: 176px; height: 176px; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 7px 1px var(--lite), 7px 8px 14px var(--dark), 2px 3px 6px var(--deep); }
@@ -91,10 +94,10 @@
 @keyframes soft-rings-crown { from { opacity: 1; transform: rotate(calc(var(--i) * 22.5deg)) translateY(-82px) scaleY(.4); } 40% { opacity: 1; } to { opacity: 0; transform: rotate(calc(var(--i) * 22.5deg)) translateY(-104px) scaleY(1); } }
 
 /* The words. The chosen one stands up. */
-.soft-rings-list { position: absolute; left: 212px; right: 16px; top: 24px; }
-.soft-rings-list::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 53px; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: 0 calc(var(--at, 0) * 61.5px); transition: translate calc(.5s / var(--speed)) var(--out); }
-.soft-rings-item { position: relative; display: block; width: 100%; height: 53px; margin-bottom: 8.5px; border-radius: 17px; }
-.soft-rings-item .soft-rings-pick { display: block; width: 100%; height: 53px; padding: 0 0 0 13px; border-radius: 17px; }
+.soft-rings-list { position: absolute; left: 210px; right: 13px; top: 24px; }
+.soft-rings-list::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 53px; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: 0 calc(var(--at, 0) * 61.5px); transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-rings-item { position: relative; display: block; width: 100%; height: 53px; margin-bottom: 8.5px; border-radius: calc(17px * var(--round)); }
+.soft-rings-item .soft-rings-pick { display: block; width: 100%; height: 53px; padding: 0 0 0 13px; border-radius: calc(17px * var(--round)); }
 .soft-rings-pick b { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
 .soft-rings-pick b::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tint); transition: background-color calc(.35s / var(--speed)), box-shadow calc(.35s / var(--speed)); }
 .soft-rings-pick[aria-checked="true"] b::before { background: var(--c1); box-shadow: 0 0 7px color-mix(in srgb, var(--c1) 70%, transparent); }
@@ -102,10 +105,12 @@
 /* Take back rides on the chosen words and only shows when there is something to take back. */
 .soft-rings-list .soft-rings-back { position: absolute; right: 2px; top: 3px; translate: 0 calc(var(--at, 0) * 61.5px); }
 .soft-rings-back { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--mark); opacity: 0; scale: .6; visibility: hidden; transition: opacity calc(.25s / var(--speed)), scale calc(.4s / var(--speed)) var(--pop), color calc(.2s / var(--speed)), visibility 0s calc(.25s / var(--speed)); }
-.soft-rings-back::before { content: ""; position: absolute; inset: -6px; }
+.soft-rings-back::before { content: ""; position: absolute; inset: -8px; }
 .soft-rings-back svg { width: 13px; height: 13px; stroke-width: 2.6; }
 .soft-rings-back.is-on { opacity: 1; scale: 1; visibility: visible; transition-delay: 0s; }
-.soft-rings-back:hover { color: var(--ink); }
+@media (hover: hover) {
+  .soft-rings-back:hover { color: var(--ink); }
+}
 .soft-rings-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (prefers-reduced-motion: reduce) { .soft-rings *, .soft-rings *::before, .soft-rings *::after { transition: none !important; animation: none !important; } }
 </style>

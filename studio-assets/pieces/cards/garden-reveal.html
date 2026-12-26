@@ -3,7 +3,7 @@
   "name": "Before and after",
   "about": "A before and after slider for a garden service: the same house, overgrown and then looked after.",
   "motion": "The divider sweeps across by itself and rests at each side. Take hold of it and it is yours.",
-  "notes": ["The slider is a real range input laid over the picture, so it works with a finger, a mouse and the arrow keys.", "Swap the two drawings for two photos taken from the same spot. Only a clip-path and one transform move."],
+  "notes": ["The picture follows the finger or the mouse and tells a real range input, so the arrow keys and screen readers work too.", "Swap the two drawings for two photos taken from the same spot. Only a clip-path and one transform move."],
   "tags": ["before after", "slider", "compare", "garden", "lawn", "renovation"],
   "size": "l",
   "frame": [448, 372],
@@ -29,9 +29,11 @@
   width: 448px;
   height: 372px;
   animation: garden-reveal-sweep calc(8s / var(--speed)) cubic-bezier(.65, 0, .35, 1) infinite;
+  -webkit-tap-highlight-color: transparent;
 }
-.garden-reveal.is-held { animation: none; }
-.garden-reveal-photo { position: absolute; inset: 6px 10px 24px; border: 9px solid #fdfbf7; border-radius: 18px; background: #fdfbf7; box-shadow: 0 24px 28px -14px rgb(18 42 66 / .5), 0 4px 7px rgb(18 42 66 / .2); }
+.garden-reveal.is-held { animation: none; transition: --garden-reveal-at .3s cubic-bezier(.22, 1, .36, 1); }
+.garden-reveal.is-dragged { transition: none; }
+.garden-reveal-photo { position: absolute; inset: 6px 10px 24px; border: 9px solid #fdfbf7; border-radius: 18px; background: #fdfbf7; box-shadow: 0 24px 28px -14px rgb(18 42 66 / .5), 0 4px 7px rgb(18 42 66 / .2); touch-action: pan-y; cursor: ew-resize; -webkit-user-select: none; user-select: none; }
 .garden-reveal-photo svg, .garden-reveal-before { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; }
 .garden-reveal-before { clip-path: inset(0 calc(100% - var(--garden-reveal-at)) 0 0); }
 .garden-reveal-tag { position: absolute; bottom: 14px; padding: 5px 12px 6px; border-radius: 9px; background: #fdfbf7; color: #121211; font-size: 14px; line-height: 1.2; font-weight: 600; box-shadow: 0 3px 5px rgb(18 42 66 / .28); }
@@ -40,11 +42,11 @@
 .garden-reveal-bar { position: absolute; inset: 0; transform: translateX(var(--garden-reveal-at)); pointer-events: none; }
 .garden-reveal-bar::before { content: ""; position: absolute; left: -2.5px; top: 0; bottom: 0; width: 5px; background: #fdfbf7; box-shadow: 3px 0 5px rgb(18 42 66 / .3); }
 .garden-reveal-bar svg { inset: auto; left: -25px; top: calc(50% - 25px); width: 50px; height: 50px; border-radius: 50%; background: #fdfbf7; box-shadow: 0 6px 9px rgb(18 42 66 / .36); fill: none; stroke: #121211; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.garden-reveal-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.garden-reveal-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 .garden-reveal-range:focus-visible ~ .garden-reveal-bar svg { outline: 3px solid var(--c1); outline-offset: 2px; }
-@keyframes garden-reveal-sweep { 0%, 14% { --garden-reveal-at: 84%; } 46%, 62% { --garden-reveal-at: 15%; } 100% { --garden-reveal-at: 84%; } }
+@keyframes garden-reveal-sweep { 0%, 14% { --garden-reveal-at: 77%; } 46%, 62% { --garden-reveal-at: 25%; } 100% { --garden-reveal-at: 77%; } }
 @media (prefers-reduced-motion: reduce) {
-  .garden-reveal { animation: none; }
+  .garden-reveal, .garden-reveal.is-held { animation: none; transition: none; }
 }
 </style>
 
@@ -96,10 +98,34 @@
 </div>
 <script>
 document.querySelectorAll('.garden-reveal').forEach(root => {
-  const range = root.querySelector('.garden-reveal-range');
-  range.addEventListener('input', () => {
+  const range = root.querySelector('.garden-reveal-range'), photo = root.querySelector('.garden-reveal-photo');
+  let from = null;
+  const set = at => root.style.setProperty('--garden-reveal-at', at + '%');
+  // Stops the sweep where it is, so a finger or a key goes on from there.
+  const hold = () => {
+    if (root.classList.contains('is-held')) return;
+    set(range.value = parseFloat(getComputedStyle(root).getPropertyValue('--garden-reveal-at')));
     root.classList.add('is-held');
-    root.style.setProperty('--garden-reveal-at', range.value + '%');
+    void root.offsetWidth;
+  };
+  const aim = e => {
+    const box = photo.getBoundingClientRect(), k = box.width / photo.offsetWidth, edge = photo.clientLeft * k;
+    const at = Math.min(100, Math.max(0, (e.clientX - box.left - edge) / (box.width - 2 * edge) * 100));
+    hold(); range.value = at; set(at);
+  };
+  range.addEventListener('keydown', hold);
+  range.addEventListener('input', () => { hold(); set(range.value); });
+  // A mouse takes it at once. A finger may be about to scroll, so it takes it when it moves sideways or lets go.
+  photo.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    from = e.clientX;
+    try { photo.setPointerCapture(e.pointerId); } catch {}
+    if (e.pointerType === 'mouse') aim(e);
   });
+  photo.addEventListener('pointermove', e => { if (from !== null && Math.abs(e.clientX - from) > 3) { from = -999; aim(e); root.classList.add('is-dragged'); } });
+  const free = () => { from = null; root.classList.remove('is-dragged'); };
+  photo.addEventListener('pointerup', e => { if (from !== null) aim(e); free(); if (e.pointerType === 'mouse') range.focus({ preventScroll: true }); });
+  photo.addEventListener('pointercancel', free);
+  photo.addEventListener('mousedown', e => e.preventDefault());
 });
 </script>

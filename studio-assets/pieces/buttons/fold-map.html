@@ -2,8 +2,8 @@
 {
   "name": "Folding map",
   "about": "A paper map button. The cover says where to go and the town is folded up beside it.",
-  "motion": "It rests half folded. On hover the panels swing out along their creases, the route draws itself across the folds and a pin drops on the shop.",
-  "notes": ["Each panel is nested inside the one before it, so one small turn per crease opens the whole sheet.", "Put your own street plan in the four panel drawings. They are slices of one 312 by 128 picture."],
+  "motion": "It rests half folded. Point at it or press it and the panels swing out along their creases, the route draws itself across the folds and a pin drops on the shop.",
+  "notes": ["Each panel is nested inside the one before it, so one small turn per crease opens the whole sheet.", "Put your own street plan in the four panel drawings. They are slices of one 312 by 128 picture.", "A finger or a key opens it with one press and folds it up with the next."],
   "tags": ["button", "paper", "map", "fold", "directions", "3d", "contact"],
   "size": "w",
   "frame": [446, 156],
@@ -15,7 +15,7 @@
     { "var": "--crease", "label": "Crease", "type": "range", "min": 0, "max": 44, "step": 1, "unit": "deg" },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
-  "demo": { "hover": ".fold-map", "every": 2300 }
+  "demo": { "click": ".fold-map", "every": 2300 }
 }
 -->
 <style>
@@ -41,6 +41,9 @@
   perspective: 900px;
   perspective-origin: 50% 20%;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .fold-map-sheet, .fold-map-panel { transform-style: preserve-3d; }
 .fold-map-sheet { position: absolute; left: 0; top: 0; width: 104px; height: 128px; transform: translateX(94px) rotateX(6deg); transition: transform var(--t) var(--ease); }
@@ -71,18 +74,19 @@
 .fold-map-shade { position: absolute; left: 4px; top: 108px; width: 100px; height: 26px; border-radius: 50%; background: color-mix(in oklab, var(--c1) 40%, #10180f); opacity: .34; filter: blur(8px); transform: translate(104px, 6px) scaleX(2.1); transform-origin: 0 50%; transition: transform var(--t) var(--ease); }
 .fold-map-route { fill: none; stroke: var(--c2); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 100 200; stroke-dashoffset: 101; transition: stroke-dashoffset calc(.16s / var(--speed)) linear; }
 .fold-map-pin { transform-box: fill-box; transform-origin: 50% 100%; transform: translateY(-90px); opacity: 0; transition: transform calc(.2s / var(--speed)), opacity calc(.15s / var(--speed)); }
-.fold-map:hover .fold-map-sheet { transform: translateX(0) rotateX(6deg); }
-.fold-map:hover .fold-map-shade { transform: translate(14px, 6px) scaleX(3.86); }
-.fold-map:hover .fold-map-panel { transform: rotateY(var(--crease)); }
-.fold-map:hover .fold-map-panel .fold-map-panel { transform: rotateY(calc(var(--crease) * -2)); }
-.fold-map:hover .fold-map-panel .fold-map-panel .fold-map-panel { transform: rotateY(calc(var(--crease) * 2)); }
-.fold-map:hover .fold-map-panel .fold-map-panel .fold-map-panel .fold-map-panel { transform: rotateY(calc(var(--crease) * -2)); }
-.fold-map:hover .fold-map-route { stroke-dashoffset: 0; transition: stroke-dashoffset calc(.2s / var(--speed)) linear calc((.5s + var(--n) * .2s) / var(--speed)); }
-.fold-map:hover .fold-map-pin { transform: none; opacity: 1; transition: transform calc(.5s / var(--speed)) cubic-bezier(.3, 1.6, .5, 1) calc(1.2s / var(--speed)), opacity calc(.1s / var(--speed)) linear calc(1.2s / var(--speed)); }
-.fold-map:active .fold-map-cover { transform: translateZ(-4px); }
+.fold-map.is-open .fold-map-sheet { transform: translateX(0) rotateX(6deg); }
+.fold-map.is-open .fold-map-shade { transform: translate(14px, 6px) scaleX(3.86); }
+.fold-map.is-open .fold-map-panel { transform: rotateY(var(--crease)); }
+.fold-map.is-open .fold-map-panel .fold-map-panel { transform: rotateY(calc(var(--crease) * -2)); }
+.fold-map.is-open .fold-map-panel .fold-map-panel .fold-map-panel { transform: rotateY(calc(var(--crease) * 2)); }
+.fold-map.is-open .fold-map-panel .fold-map-panel .fold-map-panel .fold-map-panel { transform: rotateY(calc(var(--crease) * -2)); }
+.fold-map.is-open .fold-map-route { stroke-dashoffset: 0; transition: stroke-dashoffset calc(.2s / var(--speed)) linear calc((.5s + var(--n) * .2s) / var(--speed)); }
+.fold-map.is-open .fold-map-pin { transform: none; opacity: 1; transition: transform calc(.5s / var(--speed)) cubic-bezier(.3, 1.6, .5, 1) calc(1.2s / var(--speed)), opacity calc(.1s / var(--speed)) linear calc(1.2s / var(--speed)); }
+.fold-map:active .fold-map-sheet { transform: translateX(94px) rotateX(20deg); transition-duration: .16s; }
+.fold-map.is-open:active .fold-map-sheet { transform: translateX(0) rotateX(20deg); }
 .fold-map:focus-visible:not(:active) { outline: 3px solid var(--c1); outline-offset: 6px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) {
-  .fold-map *, .fold-map:hover * { transition: none; }
+  .fold-map * { transition: none !important; }
   .fold-map .fold-map-sheet { transform: rotateX(6deg); }
   .fold-map .fold-map-shade { transform: translate(14px, 6px) scaleX(3.86); }
   .fold-map .fold-map-panel { transform: rotateY(var(--crease)); }
@@ -114,3 +118,13 @@
     </span>
   </span>
 </button>
+
+<script>
+document.querySelectorAll('.fold-map').forEach(root => {
+  // A mouse opens it by pointing. A finger or a key opens it with one press and folds it up with the next.
+  let mouse = false;
+  root.addEventListener('pointerenter', event => { mouse = event.pointerType === 'mouse'; if (mouse) root.classList.add('is-open'); });
+  root.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') root.classList.remove('is-open'); });
+  root.addEventListener('click', event => { if (!mouse || !event.detail) root.classList.toggle('is-open'); });
+});
+</script>

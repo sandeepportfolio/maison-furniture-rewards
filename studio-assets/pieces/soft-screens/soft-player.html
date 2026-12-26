@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "label", "label": "Label", "type": "text", "value": "Now playing", "max": 20 }
   ],
@@ -40,6 +41,7 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
 
   container-type: inline-size;
@@ -49,13 +51,14 @@
   max-width: 340px;
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-player-face {
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -69,7 +72,7 @@
 .soft-player :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-player :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-player :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-player-face { position: relative; padding-top: 42px; color: var(--ink); }
+.soft-player-face { position: relative; padding-top: 42px; color: var(--ink); box-shadow: 0 0 0 80px transparent; /* Safari paints only this box again, so it holds the shadows */ }
 .soft-player-face.is-turned { --base: oklab(from var(--surface) calc(.96 - .764 * var(--day)) calc(a * .4 + .0014 * var(--day)) calc(b * .4 + .007 - .0143 * var(--day))); }
 .soft-player-old { position: absolute; z-index: -1; inset: 0; }
 .soft-player-old * { transition: none !important; animation-delay: -30s !important; }
@@ -82,7 +85,7 @@
 .soft-player-theme[aria-checked="true"] i { translate: 37px 0; }
 .soft-player-theme[aria-checked="true"] svg { rotate: 90deg; scale: .4; opacity: 0; }
 .soft-player-theme[aria-checked="true"] svg + svg { rotate: 0deg; scale: 1; opacity: 1; }
-.soft-player-card { position: relative; height: 578px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-player-card { position: relative; height: 578px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 .soft-player-dial { position: relative; width: 204px; height: 204px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 3px 3px 7px var(--dark), -3px -3px 9px var(--lite), 5px 6px 12px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
 .soft-player-disc { position: absolute; inset: 15.0px; display: grid; place-items: center; border-radius: 50%; background: var(--dome); box-shadow: -4px -4px 6px 1px var(--lite), 8px 9px 13px 1px var(--dark), 2px 3px 6px var(--deep); color: var(--mark); transition: color calc(.35s / var(--speed)); }
 .soft-player-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
@@ -96,7 +99,7 @@
 .soft-player-round:active::before, .soft-player-round.is-down::before, .soft-player-round[aria-pressed="true"]::before { opacity: 1; }
 .soft-player-round:active > *, .soft-player-round.is-down > * { scale: .92; }
 .soft-player-round[aria-pressed="true"] { color: var(--c1); }
-.soft-player-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-player-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-player-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-player-key > * { position: relative; }
 .soft-player-key:active::before, .soft-player-key.is-down::before, .soft-player-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
@@ -120,18 +123,19 @@
 .soft-player .is-on .soft-player-art { color: #fff; }
 .soft-player-ring { position: absolute; inset: 0; width: 204px; height: 204px; rotate: -90deg; pointer-events: none; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c1) 50%, transparent)); }
 .soft-player-ring circle { stroke: color-mix(in oklab, var(--c1), #fff 6%); stroke-width: 4.8; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - 100 * var(--part, 0)); }
-.soft-player-arm { position: absolute; inset: 0; pointer-events: none; rotate: calc(var(--part, 0) * 360deg); }
+.soft-player-arm { position: absolute; inset: 0; pointer-events: none; rotate: calc(var(--part, 0) * 360deg); transition: opacity calc(.25s / var(--speed)); }
+.soft-player .is-open .soft-player-arm { opacity: 0; }
 .soft-player-knob { position: absolute; left: 92px; top: -2.5px; width: 20px; height: 20px; border-radius: 50%; background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 2px 3px 6px 1px var(--dark); rotate: calc(var(--part, 0) * -360deg); pointer-events: auto; }
 .soft-player-knob::after { content: ""; position: absolute; inset: 6.5px; border-radius: 50%; background: var(--c1); }
 .soft-player-time { position: absolute; left: 27px; top: 246px; width: 44px; color: var(--quiet); font-variant-numeric: tabular-nums; text-align: left; }
 .soft-player-time + .soft-player-time { left: auto; right: 27px; text-align: right; }
 
-.soft-player-main { position: absolute; inset: 0; pointer-events: none; transition: opacity calc(.3s / var(--speed)), translate calc(.5s / var(--speed)) var(--out); }
+.soft-player-main { position: absolute; inset: 0; pointer-events: none; transition: opacity calc(.3s / var(--speed)) calc(.14s / var(--speed)), translate calc(.5s / var(--speed)) var(--out); }
 .soft-player-main > * { pointer-events: auto; }
-.soft-player .is-open .soft-player-main { opacity: 0; translate: 0 22px; }
+.soft-player .is-open .soft-player-main { opacity: 0; translate: 0 22px; transition: opacity calc(.13s / var(--speed)), translate calc(.5s / var(--speed)) var(--out); }
 .soft-player-words { position: absolute; left: 76px; right: 76px; top: 288px; height: 48px; }
-.soft-player-words div { position: absolute; inset: 0 -8px; animation: soft-player-come calc(.55s / var(--speed)) var(--out); }
-.soft-player-words .is-gone { opacity: 0; translate: calc(var(--to) * -46px) 0; animation: none; transition: opacity calc(.2s / var(--speed)), translate calc(.35s / var(--speed)) cubic-bezier(.5, 0, .9, .6); }
+.soft-player-words div { position: absolute; inset: 0 -8px; animation: soft-player-come calc(.55s / var(--speed)) calc(.08s / var(--speed)) var(--out) backwards; }
+.soft-player-words .is-gone { opacity: 0; translate: calc(var(--to) * -46px) 0; animation: none; transition: opacity calc(.13s / var(--speed)), translate calc(.35s / var(--speed)) cubic-bezier(.5, 0, .9, .6); }
 .soft-player h3 { margin: 0; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; white-space: nowrap; }
 .soft-player-words p { margin: 2px 0 0; color: var(--quiet); }
 .soft-player-main .soft-player-side { position: absolute; left: 24px; top: 290px; width: 42px; height: 42px; }
@@ -146,20 +150,20 @@
 .soft-player-play > svg { width: 27px; height: 27px; fill: currentColor; stroke-width: 2.2; }
 .soft-player-row [data-go] svg { width: 19px; height: 19px; fill: currentColor; }
 
-.soft-player-card .soft-player-more { position: absolute; inset: 480px 24px 44px; border-radius: 19px; }
-.soft-player-more span { position: absolute; left: 20px; right: 52px; top: 18.5px; overflow: hidden; color: var(--quiet); text-align: left; text-overflow: ellipsis; white-space: nowrap; transition: opacity calc(.25s / var(--speed)), translate calc(.45s / var(--speed)) var(--out); }
+.soft-player-card .soft-player-more { position: absolute; inset: 480px 24px 44px; border-radius: calc(19px * var(--round)); }
+.soft-player-more span { position: absolute; left: 20px; right: 52px; top: 18.5px; overflow: hidden; color: var(--quiet); text-align: left; text-overflow: ellipsis; white-space: nowrap; transition: opacity calc((.1s + var(--in, 1) * .15s) / var(--speed)) calc(var(--in, 1) * .1s / var(--speed)), translate calc(.45s / var(--speed)) var(--out); }
 .soft-player-more b { margin-left: 5px; color: var(--ink); }
 .soft-player-more b, .soft-player-list b { font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
 .soft-player-more svg { position: absolute; right: 19px; top: 18.5px; width: 17px; height: 17px; color: var(--mark); transition: rotate calc(.5s / var(--speed)) var(--out); }
-.soft-player-more span + span, .soft-player .is-open .soft-player-more span { opacity: 0; translate: 0 6px; }
-.soft-player .is-open .soft-player-more span + span { opacity: 1; translate: 0 0; }
+.soft-player-more span + span, .soft-player .is-open .soft-player-more span { --in: 0; opacity: 0; translate: 0 6px; }
+.soft-player .is-open .soft-player-more span + span { --in: 1; opacity: 1; translate: 0 0; }
 .soft-player .is-open .soft-player-more svg { rotate: 180deg; }
 
 /* The queue */
 .soft-player-list { position: absolute; left: 24px; right: 24px; top: 182px; }
-.soft-player-plate { position: absolute; left: 0; right: 0; top: 0; height: 62px; border-radius: 20px; background: var(--dome); box-shadow: -5px -5px 8px var(--lite), 5px 6px 12px var(--dark), 1px 1px 3px var(--dark); opacity: 0; translate: 0 calc(var(--song, 0) * 68px + 60px); transition: opacity calc(.2s / var(--speed)), translate calc(.5s / var(--speed)) var(--out); }
+.soft-player-plate { position: absolute; left: 0; right: 0; top: 0; height: 62px; border-radius: calc(20px * var(--round)); background: var(--dome); box-shadow: -5px -5px 8px var(--lite), 5px 6px 12px var(--dark), 1px 1px 3px var(--dark); opacity: 0; translate: 0 calc(var(--song, 0) * 68px + 60px); transition: opacity calc(.2s / var(--speed)), translate calc(.5s / var(--speed)) var(--out); }
 .soft-player .is-open .soft-player-plate { opacity: 1; translate: 0 calc(var(--song, 0) * 68px); }
-.soft-player-list button { position: relative; display: block; width: 100%; height: 62px; margin-bottom: 6px; border-radius: 20px; opacity: 0; translate: 0 60px; transition: opacity calc(.2s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }
+.soft-player-list button { position: relative; display: block; width: 100%; height: 62px; margin-bottom: 6px; border-radius: calc(20px * var(--round)); opacity: 0; translate: 0 60px; transition: opacity calc(.15s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }
 .soft-player .is-open .soft-player-list button { opacity: 1; translate: 0 0; transition: opacity calc(.3s / var(--speed)) calc((.08s + var(--i) * .05s) / var(--speed)), translate calc(.6s / var(--speed)) calc((.04s + var(--i) * .05s) / var(--speed)) var(--out); }
 .soft-player-list svg { position: absolute; left: 20px; top: 21px; width: 20px; height: 20px; color: var(--mark); stroke-width: 1.9; transition: color calc(.3s / var(--speed)); }
 .soft-player-list b { position: absolute; left: 56px; top: 14px; }
@@ -308,6 +312,7 @@ document.querySelectorAll('.soft-player').forEach(root => {
   // Drag the ring to seek. Drag the record to move a few seconds, twelve to a turn.
   const angle = event => { const box = dial.getBoundingClientRect(), half = box.width / 2, x = event.clientX - box.left - half, y = box.top + half - event.clientY; return { a: Math.atan2(x, y) * 180 / Math.PI, far: Math.hypot(x, y) / half }; };
   const turnBy = (a, b) => ((b - a + 540) % 360) - 180;
+  dial.addEventListener('mousedown', event => { event.preventDefault(); dial.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
   dial.addEventListener('pointerdown', event => {
     if (event.button) return;
     const { a, far } = angle(event), ring = far > .8, now = time / songs[at].long * 360, off = turnBy(now, a);

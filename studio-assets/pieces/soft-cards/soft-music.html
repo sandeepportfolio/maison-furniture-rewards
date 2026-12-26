@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -37,12 +38,13 @@
   --c1: #f96149;
   --surface: #151518;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -60,7 +62,9 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
+.soft-music-wave { -webkit-user-select: none; user-select: none; }
 .soft-music :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-music :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-music :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -72,14 +76,14 @@
 .soft-music-round:active::before, .soft-music-round.is-down::before, .soft-music-round[aria-pressed="true"]::before { opacity: 1; }
 .soft-music-round:active > *, .soft-music-round.is-down > * { scale: .92; }
 .soft-music-round[aria-pressed="true"] { color: var(--c1); }
-.soft-music-card { position: relative; height: 220px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-music-card { position: relative; height: 220px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 
 /* The cover has two sides. The next picture waits on the back. */
 .soft-music-cover { position: absolute; left: 26px; top: 26px; width: 168px; height: 168px; perspective: 700px; }
 .soft-music-turn { position: absolute; inset: 0; transform: rotateY(calc(var(--turn, 0) * 180deg)); transform-style: preserve-3d; transition: transform calc(.85s / var(--speed)) var(--out); }
-.soft-music-side { position: absolute; inset: 0; border-radius: 30px; background: var(--dome); box-shadow: -6px -6px 10px var(--lite), 7px 8px 16px var(--dark), 1px 2px 5px var(--dark); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.soft-music-side { position: absolute; inset: 0; border-radius: calc(30px * var(--round)); background: var(--dome); box-shadow: -6px -6px 10px var(--lite), 7px 8px 16px var(--dark), 1px 2px 5px var(--dark); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
 .soft-music-side + .soft-music-side { transform: rotateY(180deg); }
-.soft-music-art { position: absolute; inset: 0; overflow: hidden; border-radius: 30px; }
+.soft-music-art { position: absolute; inset: 0; overflow: hidden; border-radius: calc(30px * var(--round)); }
 .soft-music-art svg { width: 100%; height: 100%; stroke: none; }
 .soft-music-art g { filter: drop-shadow(-1.5px -1.5px 2px var(--lite)) drop-shadow(3px 4px 5px var(--dark)); }
 .soft-music-a { fill: var(--c1); }
@@ -96,7 +100,7 @@
 .soft-music-time b { color: var(--ink); font-weight: 600; }
 
 /* The waveform: pits in the card, and the same shape in light over it */
-.soft-music-wave { position: absolute; left: 226px; right: 30px; top: 82px; height: 52px; border-radius: 12px; cursor: pointer; touch-action: none; }
+.soft-music-wave { position: absolute; left: 226px; right: 30px; top: 82px; height: 52px; border-radius: calc(12px * var(--round)); cursor: pointer; touch-action: pan-y; }
 .soft-music-pits, .soft-music-fill, .soft-music-clip { position: absolute; inset: 0; display: flex; align-items: center; gap: 3px; }
 .soft-music-fill { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c1) 45%, transparent)); }
 .soft-music-clip { clip-path: inset(-8px calc(100% - var(--at, 0) * 100%) -8px -8px); }
@@ -116,7 +120,8 @@
 .soft-music-play svg + svg, .soft-music-play[aria-pressed="true"] svg { opacity: 0; scale: .4; }
 .soft-music-play[aria-pressed="true"] svg + svg { opacity: 1; scale: 1; }
 .soft-music-volume { position: absolute; right: 30px; top: 156px; display: flex; align-items: center; gap: 8px; width: 176px; height: 40px; }
-.soft-music-mute { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; color: var(--mark); }
+.soft-music-mute { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: calc(14px * var(--round)); color: var(--mark); }
+.soft-music-mute::after { content: ""; position: absolute; inset: -4px; }
 .soft-music-mute svg { width: 20px; height: 20px; }
 .soft-music-mute path { transition: opacity calc(.25s / var(--speed)), stroke-dashoffset calc(.3s / var(--speed)); }
 .soft-music-mute .soft-music-off { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; }
@@ -125,13 +130,13 @@
 .soft-music-bar { position: relative; flex: 1; height: 12px; border-radius: 6px; box-shadow: var(--well); }
 .soft-music-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: calc(12px + var(--v) * (100% - 24px)); border-radius: 6px; background: linear-gradient(90deg, color-mix(in oklab, var(--c1), var(--base) 30%), var(--c1)); }
 .soft-music-bar b { position: absolute; left: calc(var(--v) * (100% - 24px)); top: -6px; width: 24px; height: 24px; border-radius: 50%; background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); }
-.soft-music-bar input { position: absolute; left: 0; top: -14px; width: 100%; height: 40px; margin: 0; opacity: 0; cursor: pointer; }
-.soft-music-bar:has(:focus-visible) b { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-music-bar input { position: absolute; left: 0; top: -16px; width: 100%; height: 44px; margin: 0; opacity: 0; cursor: pointer; }
+.soft-music-bar:has(> :focus-visible) b { outline: 2px solid var(--c1); outline-offset: 3px; }
 
 @container (max-width: 560px) {
   .soft-music-card { height: 416px; }
   .soft-music-cover { width: 124px; height: 124px; }
-  .soft-music-side, .soft-music-art { border-radius: 26px; }
+  .soft-music-side, .soft-music-art { border-radius: calc(26px * var(--round)); }
   .soft-music h3 { left: 174px; right: 20px; top: 46px; font-size: 20px; }
   .soft-music-by { left: 174px; right: 20px; top: 76px; }
   .soft-music-time { left: 174px; right: auto; top: 108px; }
@@ -218,6 +223,7 @@ document.querySelectorAll('.soft-music').forEach(root => {
   wave.addEventListener('pointerdown', event => { if (event.button) return; scrub = true; try { wave.setPointerCapture(event.pointerId); } catch {} reach(event); });
   wave.addEventListener('pointermove', event => scrub && reach(event));
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(name => wave.addEventListener(name, () => scrub = false));
+  wave.addEventListener('mousedown', event => { event.preventDefault(); wave.focus({ preventScroll: true, focusVisible: false }); }); // Safari would mark the words beside it
   wave.addEventListener('keydown', event => {
     const to = { ArrowRight: track().at + 5, ArrowUp: track().at + 5, ArrowLeft: track().at - 5, ArrowDown: track().at - 5, Home: 0, End: track().long }[event.key];
     if (to !== undefined) { event.preventDefault(); seek(to); }

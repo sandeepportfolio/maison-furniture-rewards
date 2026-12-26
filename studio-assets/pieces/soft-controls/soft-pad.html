@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -34,12 +35,13 @@
   --c1: #7c6bff;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -58,6 +60,7 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-pad :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-pad :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
@@ -90,8 +93,8 @@
 .soft-pad.is-away .soft-pad-home { color: var(--c1); }
 
 /* The window. The ball runs 54 each way from the middle. */
-.soft-pad-window { position: absolute; right: 0; top: 5px; width: 140px; height: 140px; border-radius: 26px; box-shadow: inset -3px -3px 5px .5px var(--lite), inset 4px 4px 8px .5px var(--dark); }
-.soft-pad-window::before { content: ""; position: absolute; inset: 9px; border-radius: 18px; background: radial-gradient(circle, var(--mark) 1px, transparent 1.4px) center / 20.300px 20.300px; opacity: .55; }
+.soft-pad-window { position: absolute; right: 0; top: 5px; width: 140px; height: 140px; border-radius: calc(26px * var(--round)); box-shadow: inset -3px -3px 5px .5px var(--lite), inset 4px 4px 8px .5px var(--dark); }
+.soft-pad-window::before { content: ""; position: absolute; inset: 9px; border-radius: calc(18px * var(--round)); background: radial-gradient(circle, var(--mark) 1px, transparent 1.4px) center / 20.300px 20.300px; opacity: .55; }
 .soft-pad-spot { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: var(--base); box-shadow: inset -1.5px -1.5px 2px var(--lite), inset 1.5px 1.5px 3px var(--dark); }
 .soft-pad-ball { position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px; }
 .soft-pad-ball i { position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(145deg, color-mix(in oklab, var(--c1), #fff 38%) 8%, var(--c1) 56%, color-mix(in oklab, var(--c1), #000 14%)); box-shadow: 0 0 12px color-mix(in srgb, var(--c1) 55%, transparent), 3px 4px 6px var(--dark), 1px 2px 3px color-mix(in oklab, var(--c1), var(--deep) 60%); transition: scale calc(.28s / var(--speed)) var(--pop); }
@@ -164,6 +167,7 @@ document.querySelectorAll('.soft-pad').forEach(root => {
 
   // An arrow goes straight. Anywhere else, and once the finger moves, the direction is where the finger is.
   const toward = event => { const box = dial.getBoundingClientRect(), x = (event.clientX - box.left) / box.width * 2 - 1, y = (event.clientY - box.top) / box.height * 2 - 1, far = Math.hypot(x, y) || 1; steer(+(x / far).toFixed(3), +(y / far).toFixed(3)); };
+  disc.addEventListener('mousedown', event => { event.preventDefault(); const arrow = event.target.closest('button'); if (arrow) arrow.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
   disc.addEventListener('pointerdown', event => {
     if (event.button) return; const arrow = arrows.find(a => a.el.contains(event.target));
     try { disc.setPointerCapture(event.pointerId); } catch {}

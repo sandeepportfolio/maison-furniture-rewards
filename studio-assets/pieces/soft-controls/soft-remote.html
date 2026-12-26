@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -39,12 +40,13 @@
   --c1: #f96149;
   --surface: #151518;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -62,14 +64,15 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-remote :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-remote :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-remote :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-remote-body { position: relative; height: 564px; border-radius: 62px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-remote-body { position: relative; height: 564px; border-radius: calc(62px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 
 /* The screen */
-.soft-remote-screen { position: absolute; left: 24px; top: 26px; width: 158px; height: 102px; border-radius: 30px; background: oklab(from var(--base) calc(l - .012 * var(--depth)) a b); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 7px .5px var(--dark); }
+.soft-remote-screen { position: absolute; left: 24px; top: 26px; width: 158px; height: 102px; border-radius: calc(30px * var(--round)); background: oklab(from var(--base) calc(l - .012 * var(--depth)) a b); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 7px .5px var(--dark); }
 .soft-remote-show { position: absolute; inset: 0; transition: opacity calc(.3s / var(--speed)) calc(.2s / var(--speed)), scale calc(.45s / var(--speed)) calc(.15s / var(--speed)) var(--out); }
 .soft-remote .is-off .soft-remote-show { opacity: 0; scale: 1 .04; transition: opacity calc(.1s / var(--speed)) calc(.18s / var(--speed)), scale calc(.26s / var(--speed)) ease-in; }
 .soft-remote-beam { position: absolute; left: 20px; right: 20px; top: 50px; height: 2px; border-radius: 1px; background: var(--c1); box-shadow: 0 0 8px var(--c1); opacity: 0; }
@@ -107,6 +110,9 @@
 .soft-remote-lamp::after { content: ""; position: absolute; inset: 2px; border-radius: 50%; background: var(--c1); box-shadow: 0 0 8px 1px color-mix(in srgb, var(--c1) 85%, transparent); transition: opacity calc(.3s / var(--speed)), scale calc(.3s / var(--speed)); }
 .soft-remote .is-off .soft-remote-lamp::after { opacity: 0; scale: .4; }
 .soft-remote .is-hit .soft-remote-lamp::after { scale: 1.35; }
+/* Switched off, every key still sends its light, and the power key shows itself */
+.soft-remote .is-off.is-hit .soft-remote-lamp::after { opacity: 1; }
+.soft-remote .is-off.is-hit [data-key="power"] { color: var(--c1); }
 
 /* The round pad tips where you press */
 .soft-remote-dial { position: relative; width: 176px; height: 176px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 3px 3px 7px var(--dark), -3px -3px 9px var(--lite), 5px 6px 12px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
@@ -117,7 +123,7 @@
 .soft-remote-body .soft-remote-dial { position: absolute; left: 52px; top: 148px; perspective: 460px; }
 .soft-remote-disc { transform: rotateX(var(--tip-x, 0deg)) rotateY(var(--tip-y, 0deg)); transition: transform calc(.4s / var(--speed)) var(--pop); }
 .soft-remote .is-tipped .soft-remote-disc { transition-duration: calc(.09s / var(--speed)); }
-.soft-remote-disc button { position: absolute; display: grid; place-items: center; width: 60px; height: 43px; border-radius: 20px; color: var(--mark); transition: color calc(.3s / var(--speed)); }
+.soft-remote-disc button { position: absolute; display: grid; place-items: center; width: 60px; height: 43px; border-radius: calc(20px * var(--round)); color: var(--mark); transition: color calc(.3s / var(--speed)); }
 .soft-remote-disc button svg { width: 18px; height: 18px; stroke-width: 2.5; }
 .soft-remote-disc button.is-down, .soft-remote-disc button:active { color: var(--c1); transition-duration: 0s; }
 .soft-remote-disc .soft-remote-top { left: 50%; top: 2px; margin-left: -30px; }
@@ -134,15 +140,15 @@
 .soft-remote-side { position: absolute; top: 346px; width: 62px; height: 120px; perspective: 300px; }
 .soft-remote-side + .soft-remote-side { left: 194px; }
 .soft-remote-volume { left: 24px; }
-.soft-remote-rock { position: absolute; inset: 0; border-radius: 31px; background: var(--dome); box-shadow: -5px -5px 8px 1px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); transition: transform calc(.42s / var(--speed)) var(--pop); }
-.soft-remote-rock::before, .soft-remote-rock::after { content: ""; position: absolute; inset: 0; border-radius: 31px; opacity: 0; transition: opacity calc(.25s / var(--speed)); }
+.soft-remote-rock { position: absolute; inset: 0; border-radius: calc(31px * var(--round)); background: var(--dome); box-shadow: -5px -5px 8px 1px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); transition: transform calc(.42s / var(--speed)) var(--pop); }
+.soft-remote-rock::before, .soft-remote-rock::after { content: ""; position: absolute; inset: 0; border-radius: calc(31px * var(--round)); opacity: 0; transition: opacity calc(.25s / var(--speed)); }
 .soft-remote-rock::before { background: linear-gradient(to bottom, var(--dark), transparent 62%); }
 .soft-remote-rock::after { background: linear-gradient(to top, var(--dark), transparent 62%); }
 .soft-remote-rock.is-up { transform: rotateX(15deg) scale(.985); transition-duration: calc(.09s / var(--speed)); }
 .soft-remote-rock.is-low { transform: rotateX(-15deg) scale(.985); transition-duration: calc(.09s / var(--speed)); }
 .soft-remote-rock.is-up::before, .soft-remote-rock.is-low::after { opacity: .85; transition-duration: calc(.06s / var(--speed)); }
-.soft-remote-rock button { position: absolute; z-index: 1; left: 0; top: 0; display: grid; place-items: center; width: 62px; height: 60px; border-radius: 31px 31px 14px 14px; color: var(--mark); transition: color calc(.3s / var(--speed)); }
-.soft-remote-rock button + button { top: 60px; border-radius: 14px 14px 31px 31px; }
+.soft-remote-rock button { position: absolute; z-index: 1; left: 0; top: 0; display: grid; place-items: center; width: 62px; height: 60px; border-radius: calc(31px * var(--round)) calc(31px * var(--round)) calc(14px * var(--round)) calc(14px * var(--round)); color: var(--mark); transition: color calc(.3s / var(--speed)); }
+.soft-remote-rock button + button { top: 60px; border-radius: calc(14px * var(--round)) calc(14px * var(--round)) calc(31px * var(--round)) calc(31px * var(--round)); }
 .soft-remote-rock button svg { width: 18px; height: 18px; stroke-width: 2.4; translate: 0 -6px; }
 .soft-remote-rock button + button svg { translate: 0 6px; }
 .soft-remote-rock button.is-down { color: var(--c1); transition-duration: 0s; }
@@ -206,7 +212,7 @@ document.querySelectorAll('.soft-remote').forEach(root => {
   const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
   const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
   const wrap = n => (n + names.length) % names.length;
-  let on = true, channel = wrap((+root.dataset.channel || 1) - 1), last = channel, look = -1, volume = +root.dataset.volume || 0, muted = false, paused = false, subtitles = false, noteTimer = 0, heardTimer = 0;
+  let on = true, channel = wrap((+root.dataset.channel || 1) - 1), last = channel, look = -1, volume = +root.dataset.volume || 0, muted = false, paused = false, subtitles = false, hitTimer = 0, noteTimer = 0, heardTimer = 0;
 
   /** Old words leave, new ones come from the other side. */
   const swap = (box, text) => {
@@ -239,7 +245,7 @@ document.querySelectorAll('.soft-remote').forEach(root => {
     subtitles: () => { subtitles = !subtitles; note(subtitles ? 'Subtitles' : 'No subtitles'); say(subtitles ? 'Subtitles on' : 'Subtitles off'); }
   };
   function act(name) {
-    root.classList.add('is-live'); body.classList.add('is-hit'); setTimeout(() => body.classList.remove('is-hit'), 160 / speed());
+    root.classList.add('is-live'); body.classList.add('is-hit'); clearTimeout(hitTimer); hitTimer = setTimeout(() => body.classList.remove('is-hit'), (on ? 160 : 420) / speed());
     if (name === 'power') { on = !on; look = -1; if (on) note(''); say(on ? 'On' : 'Off'); } else if (!on) return; else does[name]();
     show(); tell('change', { on, channel: channel + 1, volume, muted, paused, subtitles });
   }

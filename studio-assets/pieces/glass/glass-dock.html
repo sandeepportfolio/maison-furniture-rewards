@@ -2,7 +2,7 @@
 {
   "name": "Koi dock",
   "about": "A glass icon dock laid over a pond, with two koi swimming under it.",
-  "motion": "The icons swell in a wave that follows the big fish as it passes beneath. Point at the dock and the wave follows you instead.",
+  "motion": "The icons swell in a wave that follows the big fish as it passes beneath. Point at the dock or slide a finger along it and the wave follows you instead. A pressed icon hops.",
   "notes": [
     "Each icon is pushed sideways by the growth of its neighbours, so the gaps stay even through the wave.",
     "The dock is a real toolbar: every icon is a button with a name."
@@ -30,7 +30,11 @@
   position: relative;
   width: 540px;
   height: 190px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.glass-dock-btn { -webkit-user-select: none; user-select: none; }
+.glass-dock-bar { touch-action: pan-y; }
 .glass-dock-pond { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .glass-dock-pad { transform-box: fill-box; transform-origin: center; animation: glass-dock-float calc(7s / var(--speed)) cubic-bezier(.65, 0, .35, 1) infinite alternate; }
 .glass-dock-pad:nth-of-type(2n) { animation-direction: alternate-reverse; animation-duration: calc(9s / var(--speed)); }
@@ -111,8 +115,14 @@ document.querySelectorAll('.glass-dock').forEach(root => {
     });
     requestAnimationFrame(frame);
   };
-  bar.addEventListener('pointermove', e => { const b = root.getBoundingClientRect(); pointer = (e.clientX - b.left) / b.width * 540; });
-  bar.addEventListener('pointerleave', () => { pointer = null; });
+  let off;
+  const lead = e => { clearTimeout(off); const b = root.getBoundingClientRect(); pointer = (e.clientX - b.left) / b.width * 540; };
+  bar.addEventListener('pointerdown', lead);
+  bar.addEventListener('pointermove', lead);
+  bar.addEventListener('pointerleave', e => { off = setTimeout(() => { pointer = null; }, e.pointerType === 'mouse' ? 0 : 1600); }); // a finger is gone at once, so the wave waits for it
+  icons.forEach(icon => icon.addEventListener('click', () => {
+    if (!calm.matches) icon.animate({ translate: ['0 0', '0 -16px', '0 0', '0 -5px', '0 0'], offset: [0, .3, .6, .8, 1], easing: ['ease-out', 'ease-in', 'ease-out', 'ease-in'] }, 620);
+  }));
   requestAnimationFrame(frame);
 });
 </script>

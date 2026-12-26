@@ -84,13 +84,18 @@
   height: 232px;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.chip-shelf-chip, .chip-shelf-clear { -webkit-user-select: none; user-select: none; }
 .chip-shelf-bar { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; }
-.chip-shelf-row { flex: none; box-sizing: border-box; width: 400px; height: 60px; margin: 0 0 0 -8px; padding: 8px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-padding: 0 40px; overscroll-behavior-x: contain; touch-action: pan-x pan-y; cursor: grab;
+.chip-shelf-row { flex: 0 1 400px; box-sizing: border-box; min-width: 0; height: 60px; margin: 0 0 0 -8px; padding: 8px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-padding: 0 40px; overscroll-behavior-x: contain; touch-action: pan-x pan-y; cursor: grab;
   --l: 0px; --r: 44px; -webkit-mask: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); mask: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
 .chip-shelf-row::-webkit-scrollbar { display: none; }
 .chip-shelf-chip, .chip-shelf-clear { flex: none; display: grid; grid-auto-flow: column; gap: 6px; place-items: center; height: 44px; box-sizing: border-box; margin: 0; padding: 0 16px; border: 0; border-radius: var(--round); background: color-mix(in oklab, var(--ink) 9%, transparent); color: inherit; font: inherit; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s, transform .15s, border-radius .35s cubic-bezier(.34, 1.4, .5, 1); }
-.chip-shelf-chip:hover, .chip-shelf-clear:hover { background: color-mix(in oklab, var(--ink) 15%, transparent); }
+@media (hover: hover) {
+  .chip-shelf-chip:hover, .chip-shelf-clear:hover { background: color-mix(in oklab, var(--ink) 15%, transparent); }
+}
 .chip-shelf-chip:active, .chip-shelf-clear:active { transform: scale(.96); }
 .chip-shelf-chip:focus-visible, .chip-shelf-clear:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .chip-shelf-chip span, .chip-shelf-chip svg { grid-area: 1 / 2; width: 18px; text-align: right; font-weight: 400; transition: opacity .15s, transform .3s cubic-bezier(.34, 1.6, .5, 1); }
@@ -98,7 +103,7 @@
 .chip-shelf-chip[aria-pressed="true"] { background: var(--ink); color: #fff; color: oklch(from var(--ink) calc((.6 - l) * 100) 0 0); border-radius: 22px; }
 .chip-shelf-chip[aria-pressed="true"] svg { opacity: 1; transform: none; }
 .chip-shelf-chip[aria-pressed="true"] span { opacity: 0; transform: scale(.3); }
-.chip-shelf-count { flex: 1; font-size: 24px; line-height: 44px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; text-align: right; }
+.chip-shelf-count { flex: 1; padding-left: 12px; font-size: 24px; line-height: 44px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; text-align: right; }
 .chip-shelf-clear { width: 72px; margin-left: 16px; padding: 0; }
 .chip-shelf-bar [aria-disabled="true"] { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 22%, transparent); color: color-mix(in oklab, var(--ink) 78%, transparent); font-weight: 400; cursor: default; transform: none; }
 .chip-shelf-shelf { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
@@ -184,9 +189,10 @@ document.querySelectorAll('.chip-shelf').forEach(root => {
       chip.setAttribute('aria-disabled', !pressed && n === 0);
       chip.querySelector('span').textContent = n;
     });
-    $('number').textContent = left.length;
+    $('number').textContent = left.length === 1 ? '1 of 12' : left.length;
     clear.textContent = !on.length && before ? 'Undo' : 'Clear';
     clear.setAttribute('aria-disabled', !on.length && !before);
+    fade();
   };
   chips.forEach(chip => chip.addEventListener('click', () => {
     if (chip.getAttribute('aria-disabled') === 'true') return;
@@ -205,12 +211,14 @@ document.querySelectorAll('.chip-shelf').forEach(root => {
   };
   row.addEventListener('scroll', fade, { passive: true });
   // A mouse can drag the row too, without pressing a chip.
-  let from = null, moved = false;
-  row.addEventListener('pointerdown', event => { moved = false; if (event.pointerType === 'mouse') from = event.clientX + row.scrollLeft; });
+  let from = null, moved = false, k = 1;
+  row.addEventListener('pointerdown', event => { moved = false; if (event.pointerType === 'mouse') { k = row.getBoundingClientRect().width / row.offsetWidth; from = event.clientX / k + row.scrollLeft; } });
+  row.addEventListener('mousedown', event => { if (event.target === row) event.preventDefault(); }); // no words are marked
   row.addEventListener('pointermove', event => {
     if (from === null || !event.buttons) { from = null; return; }
-    if (Math.abs(from - event.clientX - row.scrollLeft) > 4) moved = true;
-    if (moved) row.scrollLeft = from - event.clientX;
+    const x = from - event.clientX / k;
+    if (Math.abs(x - row.scrollLeft) > 4) moved = true;
+    if (moved) row.scrollLeft = x;
   });
   row.addEventListener('click', event => { if (moved && event.isTrusted) { event.stopPropagation(); event.preventDefault(); } moved = false; }, true);
   // Arrow keys walk through the choices.
@@ -218,6 +226,6 @@ document.querySelectorAll('.chip-shelf').forEach(root => {
     const i = chips.indexOf(event.target), by = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (i >= 0 && by) { event.preventDefault(); chips[i + by]?.focus(); }
   });
-  show([]); fade();
+  show([]);
 });
 </script>

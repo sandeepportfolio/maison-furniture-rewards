@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "door", "label": "Door", "type": "text", "value": "Front door", "max": 16 }
   ],
@@ -34,12 +35,13 @@
   --c1: #7c6bff;
   --surface: #151518;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -55,12 +57,13 @@
   width: 100%;
   max-width: 340px;
   height: 214px;
-  border-radius: 40px;
+  border-radius: calc(40px * var(--round));
   background: var(--base);
   box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark);
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-lock :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-lock :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
@@ -79,8 +82,9 @@
 .soft-lock-ring circle { stroke-width: 4.6; stroke-dasharray: 100 100; stroke-dashoffset: calc(100 - 100 * var(--left, 0)); opacity: 0; transition: stroke-dashoffset calc(1s / var(--speed)) linear, opacity calc(.3s / var(--speed)); }
 .soft-lock.is-open .soft-lock-ring circle { opacity: 1; }
 .soft-lock.is-fresh .soft-lock-ring circle { transition: stroke-dashoffset calc(.6s / var(--speed)) var(--out), opacity calc(.2s / var(--speed)); }
-.soft-lock-cast { position: absolute; left: 50%; top: 50%; width: 38px; height: 104px; margin: -52px -19px; filter: drop-shadow(-2px -2px 3px var(--lite)) drop-shadow(5px 6px 6px var(--dark)); }
-.soft-lock-grip { position: absolute; inset: 0; border-radius: 19px; background: linear-gradient(calc(145deg - var(--turn, 0) * 1deg), oklab(from var(--base) calc(l + .05) a b) 6%, oklab(from var(--base) calc(l + .022) a b) 50%, var(--low) 96%); rotate: calc(var(--turn, 0) * 1deg); transition: rotate calc(.5s / var(--speed)) var(--pop); }
+/* As large as the dial: Safari cuts what turns inside a filter to the size of the filtered box. */
+.soft-lock-cast { position: absolute; inset: 0; filter: drop-shadow(-2px -2px 3px var(--lite)) drop-shadow(5px 6px 6px var(--dark)); }
+.soft-lock-grip { position: absolute; inset: 25px 58px; border-radius: calc(19px * var(--round)); background: linear-gradient(calc(145deg - var(--turn, 0) * 1deg), oklab(from var(--base) calc(l + .05) a b) 6%, oklab(from var(--base) calc(l + .022) a b) 50%, var(--low) 96%); rotate: calc(var(--turn, 0) * 1deg); transition: rotate calc(.5s / var(--speed)) var(--pop); }
 .soft-lock.is-held .soft-lock-grip { transition: none; }
 .soft-lock-tip { position: absolute; left: 50%; top: 0; width: 30px; height: 34px; margin-left: -15px; }
 .soft-lock-tip::before { content: ""; position: absolute; left: 13px; top: 11px; width: 4px; height: 15px; border-radius: 2px; background: var(--mark); transition: background-color calc(.3s / var(--speed)), box-shadow calc(.3s / var(--speed)); }
@@ -96,8 +100,8 @@
 /* The bolt: a groove in the door, a gap, and the hole in the frame */
 .soft-lock-edge { position: absolute; left: 202px; top: 126px; width: 114px; height: 54px; }
 .soft-lock-edge::before { content: ""; position: absolute; left: 73px; top: -5px; width: 4px; height: 64px; border-radius: 2px; background: oklab(from var(--base) calc(l - .05 * var(--depth)) a b); box-shadow: inset 1px 1px 2px var(--dark), 1px 0 1px var(--lite); }
-.soft-lock-groove { position: absolute; left: 0; top: 9px; width: 114px; height: 36px; border-radius: 13px; background: var(--base); box-shadow: inset -2px -2px 3px .5px var(--lite), inset 3px 3px 6px var(--dark); }
-.soft-lock-bolt { position: absolute; left: 5px; top: 5px; width: 60px; height: 26px; border-radius: 9px; background: linear-gradient(145deg, oklab(from var(--base) calc(l + .05) a b) 6%, oklab(from var(--base) calc(l + .02) a b) 52%, var(--low) 96%); box-shadow: -2px -2px 3px var(--lite), 3px 3px 6px var(--dark), 1px 1px 2px var(--deep); translate: calc((90 - var(--turn, 0)) / 90 * 44px) 0; transition: translate calc(.45s / var(--speed)) var(--out); }
+.soft-lock-groove { position: absolute; left: 0; top: 9px; width: 114px; height: 36px; border-radius: calc(13px * var(--round)); background: var(--base); box-shadow: inset -2px -2px 3px .5px var(--lite), inset 3px 3px 6px var(--dark); }
+.soft-lock-bolt { position: absolute; left: 5px; top: 5px; width: 60px; height: 26px; border-radius: calc(9px * var(--round)); background: linear-gradient(145deg, oklab(from var(--base) calc(l + .05) a b) 6%, oklab(from var(--base) calc(l + .02) a b) 52%, var(--low) 96%); box-shadow: -2px -2px 3px var(--lite), 3px 3px 6px var(--dark), 1px 1px 2px var(--deep); translate: calc((90 - var(--turn, 0)) / 90 * 44px) 0; transition: translate calc(.45s / var(--speed)) var(--out); }
 .soft-lock.is-held .soft-lock-bolt { transition: none; }
 .soft-lock-bolt::before { content: ""; position: absolute; left: 10px; top: 11px; width: 14px; height: 4px; border-radius: 2px; background: var(--mark); transition: background-color calc(.3s / var(--speed)); }
 .soft-lock.is-open .soft-lock-bolt::before { background: var(--c1); }
@@ -167,6 +171,7 @@ document.querySelectorAll('.soft-lock').forEach(root => {
     settle(still && event.type === 'pointerup' ? !open : undefined);
   };
   ['pointerup', 'pointercancel'].forEach(name => knob.addEventListener(name, drop));
+  knob.addEventListener('mousedown', event => { event.preventDefault(); knob.focus({ preventScroll: true, focusVisible: false }); }); // Safari would mark the words beside it
   knob.addEventListener('keydown', event => {
     const by = { ArrowRight: 30, ArrowUp: 30, ArrowLeft: -30, ArrowDown: -30, Home: -90, End: 90 }[event.key];
     if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); return settle(!open); }

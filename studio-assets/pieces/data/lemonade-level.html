@@ -5,7 +5,7 @@
   "motion": "The level drops or fills with a slosh, waves run into the walls and settle, bubbles rise and the lemon slice rides the surface.",
   "notes": [
     "The levels are sample data, in the list at the top of the script. Set your own number there.",
-    "The surface is 29 points joined by springs. Moving a pointer over the jar stirs it."
+    "The surface is 29 points joined by springs. A mouse or a finger that moves over the jar stirs it, and a press makes a ripple."
   ],
   "tags": ["gauge", "liquid", "percent", "progress", "stock", "level", "drink", "cafe", "water"],
   "size": "s",
@@ -30,7 +30,10 @@
   position: relative;
   width: 292px;
   height: 210px;
+  touch-action: pan-y;
   --word: color-mix(in oklab, var(--c1) 14%, #080502);
+  -webkit-tap-highlight-color: transparent;
+  --drink: oklch(from var(--c1) max(l, .62) c h); /* a dark drink is thinned a little, so the words on it can be read */
 }
 .lemonade-level svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .lemonade-level-read { position: absolute; left: 44px; bottom: 32px; margin: 0; color: var(--word); pointer-events: none; }
@@ -46,15 +49,15 @@
   <svg viewBox="0 0 292 210" role="img" aria-label="Sample gauge: how much lemonade is left">
     <defs>
       <clipPath id="lemonade-level-in"><path d="M20 30H272V158Q272 188 242 188H50Q20 188 20 158z"/></clipPath>
-      <linearGradient id="lemonade-level-deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--c1) 82%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--c1) 88%, #f0a35a)"/></linearGradient>
+      <linearGradient id="lemonade-level-deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="color-mix(in oklab, var(--drink) 82%, #fff)"/><stop offset="1" stop-color="color-mix(in oklab, var(--drink) 88%, #f0a35a)"/></linearGradient>
       <filter id="lemonade-level-soft" x="-20%" y="-60%" width="140%" height="260%"><feGaussianBlur stdDeviation="7"/></filter>
     </defs>
     <ellipse cx="156" cy="194" rx="126" ry="9" fill="#000" fill-opacity=".5" filter="url(#lemonade-level-soft)"/>
     <path d="M11 14H281V160Q281 197 244 197H48Q11 197 11 160z" fill="#eef7f1" fill-opacity=".9"/>
     <path d="M20 22H272V158Q272 188 242 188H50Q20 188 20 158z" fill="#fdfefb"/>
     <g clip-path="url(#lemonade-level-in)">
-      <path class="lemonade-level-back" fill="color-mix(in oklab, var(--c1) 62%, #fff)"/>
-      <g class="lemonade-level-slice"><circle r="33" fill="color-mix(in oklab, var(--c1) 88%, #b05a00)"/><circle r="30" fill="#fffbe9"/><g class="lemonade-level-wedges" fill="color-mix(in oklab, var(--c2) 88%, #ffb400)"></g></g>
+      <path class="lemonade-level-back" fill="color-mix(in oklab, var(--drink) 62%, #fff)"/>
+      <g class="lemonade-level-slice"><circle r="33" fill="color-mix(in oklab, var(--drink) 88%, #b05a00)"/><circle r="30" fill="#fffbe9"/><g class="lemonade-level-wedges" fill="color-mix(in oklab, var(--c2) 88%, #ffb400)"></g></g>
       <path class="lemonade-level-front" fill="url(#lemonade-level-deep)" fill-opacity=".9"/>
       <g class="lemonade-level-fizz" fill="#fff" fill-opacity=".6"></g>
       <path class="lemonade-level-skin" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="3" stroke-linecap="round"/>
@@ -77,11 +80,17 @@ document.querySelectorAll('.lemonade-level').forEach(root => {
   }
   const h = new Float32Array(N), v = new Float32Array(N), bubbles = [];
   let level = 0, rush = 0, turn = 0, spare = 0, last = 0, look = 0, next = 0, slosh = 1, most = 9, spin = 0, clock = 0, said = '';
-  root.addEventListener('pointermove', e => {
-    const box = root.getBoundingClientRect(), i = Math.round(((e.clientX - box.left) / box.width * 292 - LEFT) / WIDE * (N - 1));
-    const push = Math.max(-1, Math.min(1, e.movementX / 14));
-    for (let n = -3; n <= 3; n++) if (i + n >= 0 && i + n < N) v[i + n] += push * n * (4 - Math.abs(n)) * 11 * slosh;
-  });
+  let was = null; // where the pointer was last, since a finger brings no movementX
+  const stir = (e, press) => {
+    const box = root.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * 292, i = Math.round((x - LEFT) / WIDE * (N - 1));
+    const push = was === null ? 0 : Math.max(-1, Math.min(1, (x - was) / 14));
+    was = x;
+    for (let n = -3; n <= 3; n++) if (i + n >= 0 && i + n < N) v[i + n] += (press ? -30 : push * n * 11) * (4 - Math.abs(n)) * slosh;
+  };
+  root.addEventListener('pointerdown', e => stir(e, true));
+  root.addEventListener('pointermove', e => stir(e));
+  root.addEventListener('pointerleave', () => { was = null; });
+  root.addEventListener('mousedown', e => e.preventDefault()); // a stroke marks no words
   const step = () => {
     rush += ((LEVELS[turn] - level) * 26 - rush * 7.6) * STEP; level += rush * STEP;
     for (let i = 0; i < N; i++) {

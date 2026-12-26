@@ -30,19 +30,28 @@
   --round: 24px;
   --speed: 1;
   --dim: .7;
+  --lit: 0;
+  --lamp: 0;
+  --shade: 0;
+  --ajar: 0;
   --out: calc(.7s / var(--speed)) cubic-bezier(.22, 1, .36, 1);
   position: relative;
   width: 270px;
   height: 440px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.control-tiles-tile, .control-tiles-dim { -webkit-user-select: none; user-select: none; }
+.control-tiles:has(#control-tiles-1:checked) { --lit: 1; }
+.control-tiles:has(#control-tiles-2:checked) { --lamp: 1; }
+.control-tiles:has(#control-tiles-3:checked) { --shade: 1; }
+.control-tiles:has(#control-tiles-4:checked) { --ajar: 1; }
 .control-tiles-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.control-tiles-lit { opacity: 0; transition: opacity var(--out); }
-.control-tiles:has(#control-tiles-1:checked) .control-tiles-warm { opacity: calc(.25 + .75 * var(--dim)); }
-.control-tiles:has(#control-tiles-2:checked) .control-tiles-sign { opacity: 1; }
-.control-tiles-awn { transform-origin: 0 164px; transform: scaleY(.24); transition: transform calc(1s / var(--speed)) cubic-bezier(.65, 0, .35, 1); }
-.control-tiles:has(#control-tiles-3:checked) .control-tiles-awn { transform: none; }
-.control-tiles-door { transform-origin: 236px 0; transition: transform calc(1s / var(--speed)) cubic-bezier(.65, 0, .35, 1); }
-.control-tiles:has(#control-tiles-4:checked) .control-tiles-door { transform: scaleX(.3); }
+.control-tiles-lit { transition: opacity var(--out); }
+.control-tiles-warm { opacity: calc(var(--lit) * (.25 + .75 * var(--dim))); }
+.control-tiles-sign { opacity: var(--lamp); }
+.control-tiles-awn { transform-origin: 0 164px; transform: scaleY(calc(.24 + .76 * var(--shade))); transition: transform calc(1s / var(--speed)) cubic-bezier(.65, 0, .35, 1); }
+.control-tiles-door { transform-origin: 236px 0; transform: scaleX(calc(1 - .7 * var(--ajar))); transition: transform calc(1s / var(--speed)) cubic-bezier(.65, 0, .35, 1); }
 .control-tiles-name { font-size: 20px; font-weight: 600; letter-spacing: -.01em; text-anchor: middle; }
 .control-tiles-grid { position: absolute; left: 8px; right: 8px; bottom: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .control-tiles-tile, .control-tiles-dim { position: relative; box-sizing: border-box; border-radius: var(--round); color: #fff; background: linear-gradient(155deg, #ffffff57, #ffffff12 50%, #ffffff2b), color-mix(in srgb, color-mix(in oklab, var(--c1) 34%, #0b0a10) 52%, transparent); -webkit-backdrop-filter: blur(var(--frost)) saturate(2); backdrop-filter: blur(var(--frost)) saturate(2); box-shadow: inset 0 1px 0 #ffffffb3, inset 1px 0 0 #ffffff4d, inset 0 -1px 0 #ffffff33, 0 1px 2px #0006, 0 14px 18px -10px #000b; }
@@ -60,10 +69,10 @@
 .control-tiles-knob::after { content: ""; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: #fff; box-shadow: 0 2px 3px #0006; transition: transform .45s linear(0, .5 18%, 1.08 40%, 1.04 54%, .99 74%, 1); }
 .control-tiles-input:checked ~ .control-tiles-top .control-tiles-knob { background: #121211; }
 .control-tiles-input:checked ~ .control-tiles-top .control-tiles-knob::after { transform: translateX(16px); }
-.control-tiles-dim { grid-column: 1 / -1; height: 48px; overflow: hidden; }
+.control-tiles-dim { grid-column: 1 / -1; height: 48px; overflow: hidden; touch-action: pan-y; cursor: ew-resize; }
 .control-tiles-dim::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(#fff, #fff3d6); transform: translateX(calc((var(--dim) * .82 + .18) * 100% - 100%)); }
 .control-tiles-dim svg { position: absolute; left: 14px; top: 11px; width: 26px; fill: none; stroke: #121211; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.control-tiles-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.control-tiles-range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .control-tiles *, .control-tiles-knob::after { transition-duration: .01s; }
 }
@@ -95,8 +104,8 @@
 </div>
 <script>
 document.querySelectorAll('.control-tiles').forEach(root => {
-  const range = root.querySelector('.control-tiles-range'), lights = root.querySelector('.control-tiles-input');
-  let now = .7, to = .7, moving = false;
+  const range = root.querySelector('.control-tiles-range'), lights = root.querySelector('.control-tiles-input'), dim = root.querySelector('.control-tiles-dim');
+  let now = .7, to = .7, moving = false, from = null;
   const show = v => { now = v; root.style.setProperty('--dim', v.toFixed(3)); };
   const step = () => {
     if (!root.isConnected) return;
@@ -104,7 +113,15 @@ document.querySelectorAll('.control-tiles').forEach(root => {
     range.value = now * 100;
     if (now === to) moving = false; else requestAnimationFrame(step);
   };
-  range.addEventListener('input', () => { show(to = range.value / 100); if (to > 0 && !lights.checked) lights.checked = true; });
+  const set = () => { show(to = range.value / 100); if (to > 0 && !lights.checked) lights.checked = true; };
+  const aim = e => { const box = dim.getBoundingClientRect(); range.value = ((e.clientX - box.left) / box.width * 100 - 18) / .82; set(); };
+  range.addEventListener('input', set);
+  // A mouse sets it at once. A finger may be about to scroll, so it sets it when it moves sideways or lets go.
+  dim.addEventListener('pointerdown', e => { if (e.button) return; from = e.clientX; try { dim.setPointerCapture(e.pointerId); } catch {} if (e.pointerType === 'mouse') aim(e); });
+  dim.addEventListener('pointermove', e => { if (from !== null && (e.pointerType === 'mouse' || Math.abs(e.clientX - from) > 4)) { from = -99; aim(e); } });
+  dim.addEventListener('pointerup', e => { if (from !== null) aim(e); from = null; if (e.pointerType === 'mouse') range.focus({ preventScroll: true }); });
+  dim.addEventListener('pointercancel', () => { from = null; });
+  dim.addEventListener('mousedown', e => e.preventDefault());
   lights.addEventListener('change', () => { to = lights.checked ? .78 : 0; if (!moving) { moving = true; step(); } });
 });
 </script>

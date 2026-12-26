@@ -2,8 +2,8 @@
 {
   "name": "Enamel door sign",
   "about": "A shop door sign in glossy enamel, hung from a brass hook, with a different message on each side.",
-  "motion": "It sways on its cord, and on hover it swings right round to show the back.",
-  "notes": ["Both sides are real text, so either can carry the label you want read aloud."],
+  "motion": "It sways on its cord. Point at it or press it and it swings right round to show its other side.",
+  "notes": ["Both sides are real text, so either can carry the label you want read aloud.", "A finger or a key turns it with one press and back with the next."],
   "tags": ["button", "sign", "enamel", "shop", "flip", "open", "door"],
   "size": "s",
   "frame": [252, 178],
@@ -16,7 +16,7 @@
     { "var": "--sway", "label": "Sway", "type": "range", "min": 0, "max": 6, "step": 0.5, "unit": "deg" },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
-  "demo": { "hover": ".door-sign", "every": 1900 }
+  "demo": { "click": ".door-sign", "every": 1900 }
 }
 -->
 <style>
@@ -35,6 +35,9 @@
   font: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .door-sign-behind { left: 8px; }
 .door-sign-cast { position: absolute; left: 19px; top: 82px; width: 214px; height: 92px; border-radius: 16px; background: color-mix(in oklab, var(--c1) 26%, #3a1c08); opacity: .3; filter: blur(8px); }
@@ -58,12 +61,13 @@
   -webkit-backface-visibility: hidden;
 }
 .door-sign-back { --bg: var(--c2); color: color-mix(in oklab, var(--c1) 48%, oklch(from var(--c2) clamp(.2, (.58 - l) * 99, .98) .03 h)); transform: rotateY(180deg); box-shadow: inset 0 0 0 5px var(--bg), inset 0 0 0 8px currentColor, inset 2px 3px 3px 5px rgb(255 255 255 / .2), -3px 5px 0 color-mix(in oklab, var(--bg) 58%, #1c0d04); }
-.door-sign-face span { font-size: 39px; line-height: 1; font-weight: 750; letter-spacing: -.03em; white-space: nowrap; }
+.door-sign-face span { font-size: 39px; line-height: 1; font-weight: 750; letter-spacing: -.03em; white-space: nowrap; transform: scale(var(--shrink, 1)); }
 .door-sign-face::before, .door-sign-face::after { content: ""; position: absolute; top: 12px; left: 28px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 55% 60%, #2a1608 34%, #8a4a1c 38% 50%, #1c1512 54% 100%); box-shadow: 1px 1px 0 rgb(255 255 255 / .4); }
 .door-sign-face::after { left: auto; right: 28px; }
 .door-sign-hook { position: absolute; left: 114px; top: 0; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #fff, #e8b64a 36%, #8a5a10); box-shadow: 3px 5px 5px rgb(50 20 0 / .4); }
-.door-sign:hover .door-sign-turn { transform: rotateY(180deg); }
-.door-sign:active .door-sign-turn { transition-duration: .3s; transform: rotateY(150deg); }
+.door-sign.is-turned .door-sign-turn { transform: rotateY(180deg); }
+.door-sign:active .door-sign-turn { transition-duration: .2s; transform: rotateY(26deg); }
+.door-sign.is-turned:active .door-sign-turn { transform: rotateY(154deg); }
 .door-sign:focus-visible:not(:active) { outline: 3px solid var(--c1); outline-offset: 0; border-radius: 20px; }
 @keyframes door-sign-sway { from { transform: rotate(calc(var(--sway) * -1)); } to { transform: rotate(var(--sway)); } }
 @media (prefers-reduced-motion: reduce) {
@@ -83,3 +87,14 @@
   </span>
   <span class="door-sign-hook"></span>
 </button>
+
+<script>
+document.querySelectorAll('.door-sign').forEach(root => {
+  // A mouse turns it by pointing. A finger or a key turns it with one press and back with the next.
+  let mouse = false;
+  root.querySelectorAll('.door-sign-face span').forEach(words => new ResizeObserver(() => words.style.setProperty('--shrink', Math.min(1, 186 / words.offsetWidth))).observe(words)); // longer words are set smaller
+  root.addEventListener('pointerenter', event => { mouse = event.pointerType === 'mouse'; if (mouse) root.classList.add('is-turned'); });
+  root.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') root.classList.remove('is-turned'); });
+  root.addEventListener('click', event => { if (!mouse || !event.detail) root.classList.toggle('is-turned'); });
+});
+</script>

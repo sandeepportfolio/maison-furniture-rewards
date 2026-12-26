@@ -38,13 +38,17 @@
   border: 0;
   font: inherit;
   color: var(--c2);
-  --star-flip-n: 4;
+  --to: 3;
+  --star-flip-n: calc(var(--to) + 1);
   transition: --star-flip-n calc(1s / var(--speed)) linear(0, .05, .22, .5, .8, 1.03, 1.15, 1.16, 1.09, 1.01, .95, .94, .97, 1, 1.015, 1.01, 1);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.star-flip:has(.star-flip-star:nth-child(1) :checked) { --star-flip-n: 1; }
-.star-flip:has(.star-flip-star:nth-child(2) :checked) { --star-flip-n: 2; }
-.star-flip:has(.star-flip-star:nth-child(3) :checked) { --star-flip-n: 3; }
-.star-flip:has(.star-flip-star:nth-child(5) :checked) { --star-flip-n: 5; }
+.star-flip-star { -webkit-user-select: none; user-select: none; }
+.star-flip:has(.star-flip-star:nth-child(1) :checked) { --to: 0; }
+.star-flip:has(.star-flip-star:nth-child(2) :checked) { --to: 1; }
+.star-flip:has(.star-flip-star:nth-child(3) :checked) { --to: 2; }
+.star-flip:has(.star-flip-star:nth-child(5) :checked) { --to: 4; }
 .star-flip-ask { position: absolute; left: 114px; top: 9px; width: 122px; font-size: 19px; line-height: 23px; font-weight: 500; text-wrap: balance; }
 .star-flip-row { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; height: 48px; }
 .star-flip-mirror { position: absolute; left: 3px; top: 0; width: 100px; height: 100px; overflow: visible; filter: drop-shadow(4px 8px 6px rgb(40 4 16 / .42)); }
@@ -57,14 +61,14 @@
 .star-flip-star:has(.star-flip-input:focus-visible) { outline: 3px solid var(--c2); outline-offset: 1px; }
 .star-flip-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .star-flip-hole, .star-flip-paper { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.star-flip-paper { transform: rotateY(-180deg) rotateZ(-40deg) scale(.7); backface-visibility: hidden; -webkit-backface-visibility: hidden; filter: drop-shadow(2px 5px 3px rgb(40 4 16 / .42)); transition: transform calc(.42s / var(--speed)) cubic-bezier(.5, 0, .7, .4) calc((4 - var(--i)) * .045s / var(--speed)); }
-.star-flip-star:has(.star-flip-input:checked) .star-flip-paper, .star-flip-star:has(~ .star-flip-star .star-flip-input:checked) .star-flip-paper { transform: none; transition: transform calc(.85s / var(--speed)) linear(0, .16, .5, .853, 1.112, 1.17, 1.15, 1.08, 1.01, .97, .965, .98, 1, 1.006, 1) calc(var(--i) * .075s / var(--speed)); }
-.star-flip-star:hover .star-flip-hole { transform: scale(1.08); }
+.star-flip-paper { transform: var(--lie, rotateY(-180deg) rotateZ(-40deg) scale(.7)); backface-visibility: hidden; -webkit-backface-visibility: hidden; filter: drop-shadow(2px 5px 3px rgb(40 4 16 / .42)); transition: transform var(--land, calc(.42s / var(--speed)) cubic-bezier(.5, 0, .7, .4) calc((4 - var(--i)) * .045s / var(--speed))); }
+.star-flip-star:has(:checked), .star-flip-star:has(~ .star-flip-star :checked) { --lie: none; --land: calc(.85s / var(--speed)) linear(0, .16, .5, .853, 1.112, 1.17, 1.15, 1.08, 1.01, .97, .965, .98, 1, 1.006, 1) calc(var(--i) * .075s / var(--speed)); }
+@media (hover: hover) {
+  .star-flip-star:hover .star-flip-hole { transform: scale(1.08); }
+}
 .star-flip-hole { transition: transform .25s cubic-bezier(.22, 1, .36, 1); }
 .star-flip-words { position: absolute; left: 114px; top: 57px; width: 124px; height: 38px; overflow: hidden; font-size: 31px; line-height: 38px; font-weight: 700; letter-spacing: -.025em; }
-.star-flip-words span { position: absolute; inset: 0; opacity: 0; transform: translateY(105%); transition: transform calc(.5s / var(--speed)) cubic-bezier(.22, 1, .36, 1), opacity .2s; }
-.star-flip:has(.star-flip-star:nth-child(1) :checked) .star-flip-words span:nth-child(1), .star-flip:has(.star-flip-star:nth-child(2) :checked) .star-flip-words span:nth-child(2), .star-flip:has(.star-flip-star:nth-child(3) :checked) .star-flip-words span:nth-child(3), .star-flip:has(.star-flip-star:nth-child(4) :checked) .star-flip-words span:nth-child(4), .star-flip:has(.star-flip-star:nth-child(5) :checked) .star-flip-words span:nth-child(5) { opacity: 1; transform: none; }
-.star-flip:has(.star-flip-star:nth-child(5) :checked) .star-flip-words span:nth-child(-n+4), .star-flip:has(.star-flip-star:nth-child(4) :checked) .star-flip-words span:nth-child(-n+3), .star-flip:has(.star-flip-star:nth-child(3) :checked) .star-flip-words span:nth-child(-n+2), .star-flip:has(.star-flip-star:nth-child(2) :checked) .star-flip-words span:nth-child(1) { transform: translateY(-105%); }
+.star-flip-words span { position: absolute; inset: 0; opacity: calc(1 - max(var(--i) - var(--to), var(--to) - var(--i))); transform: translateY(calc(clamp(-1, var(--i) - var(--to), 1) * 105%)); transition: transform calc(.5s / var(--speed)) cubic-bezier(.22, 1, .36, 1), opacity .2s; }
 @media (prefers-reduced-motion: reduce) {
   .star-flip, .star-flip * { transition-duration: .01s; transition-delay: 0s; }
 }
@@ -100,5 +104,5 @@
     <label class="star-flip-star" style="--i:3"><input class="star-flip-input" type="radio" name="star-flip" value="4" checked aria-label="4 stars, lovely"><svg class="star-flip-hole" aria-hidden="true"><use href="#star-flip-cut"/></svg><svg class="star-flip-paper" aria-hidden="true"><use href="#star-flip-fold"/></svg></label>
     <label class="star-flip-star" style="--i:4"><input class="star-flip-input" type="radio" name="star-flip" value="5" aria-label="5 stars, perfect"><svg class="star-flip-hole" aria-hidden="true"><use href="#star-flip-cut"/></svg><svg class="star-flip-paper" aria-hidden="true"><use href="#star-flip-fold"/></svg></label>
   </div>
-  <div class="star-flip-words" aria-hidden="true"><span>Poor</span><span>Fair</span><span>Good</span><span>Lovely</span><span>Perfect</span></div>
+  <div class="star-flip-words" aria-hidden="true"><span style="--i:0">Poor</span><span style="--i:1">Fair</span><span style="--i:2">Good</span><span style="--i:3">Lovely</span><span style="--i:4">Perfect</span></div>
 </fieldset>

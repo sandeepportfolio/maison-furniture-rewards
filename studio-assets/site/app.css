@@ -9,7 +9,15 @@
 @font-face{font-family:'Inter';src:url('/studio/assets/_/{{v}}/inter.woff2') format('woff2');font-weight:400 700;font-display:swap}
 @font-face{font-family:'Google Sans Flex';src:url('/studio/assets/_/{{v}}/gsflex.woff2') format('woff2');font-weight:400 640;font-stretch:100% 116%;font-display:swap}
 /* A scale is one length divided by another: tan(atan2(a,b)). Safari up to 26.2 gets it wrong, with a minus sign, as soon as one of them is relative
-   (cqw, svh, em). A registered length is worked out in px first, so only px and these names may stand inside atan2(). */
+   (cqw, svh, em), and when the page is zoomed also when only one of them is registered: a registered length counts the zoom, a plain px does not.
+   So both sides of every atan2() are one of these names, and nothing else.
+   For the same reason the widths in @container are rem: there Safari compares px with zoomed pixels, and rem as it should. 1rem is 16 px.
+   And a font size in vw or cqw counts the zoom twice, so it is written as a number times 1px: --vwn is 1vw said that way (see also shownCss in prompt.js). */
+/* --page-edge is for <body> alone. A variable that is handed down makes Safari work out every piece on the page again, which takes it a tenth of a second.
+   A name registered here counts inside the pieces too, so none of them may use it. The test looks for that. */
+@property --page-edge{syntax:"*";inherits:false}
+@property --one{syntax:"<length>";inherits:true;initial-value:0px}@property --vw{syntax:"<length>";inherits:true;initial-value:0px}@property --cqw{syntax:"<length>";inherits:true;initial-value:0px}@property --cqh{syntax:"<length>";inherits:true;initial-value:0px}@property --cqi{syntax:"<length>";inherits:true;initial-value:0px}@property --cqb{syntax:"<length>";inherits:true;initial-value:0px}
+@property --box-w{syntax:"<length>";inherits:true;initial-value:0px}@property --box-h{syntax:"<length>";inherits:true;initial-value:0px}@property --base-w{syntax:"<length>";inherits:true;initial-value:0px}@property --base-p{syntax:"<length>";inherits:true;initial-value:0px}
 @property --say-w{syntax:"<length>";inherits:true;initial-value:0px}@property --say-h{syntax:"<length>";inherits:true;initial-value:0px}@property --strip-h{syntax:"<length>";inherits:true;initial-value:0px}@property --room-w{syntax:"<length>";inherits:true;initial-value:0px}@property --room-h{syntax:"<length>";inherits:true;initial-value:0px}@property --phone-w{syntax:"<length>";inherits:true;initial-value:0px}
 :root{
   color-scheme:only light;
@@ -17,11 +25,13 @@
   --face:'Schibsted Grotesk',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
   --mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
   --out:cubic-bezier(.2,.8,.2,1);--pop:cubic-bezier(.3,1.5,.5,1);
-  --pad:clamp(16px,2.2vw,36px);--gap:4px;--bar:60px;--cap:56px;
+  --one:1px;--vw:1vw;--vwn:calc(tan(atan2(var(--vw),var(--one)))*1px);
+  /* An iPhone on its side has the Dynamic Island at one end and round corners at the other. */
+  --side:clamp(16px,2.2vw,36px);--pad:max(var(--side),env(safe-area-inset-left),env(safe-area-inset-right));--gap:4px;--bar:60px;--cap:56px;
   view-transition-name:none;
 }
 *,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-padding-top:var(--bar);overflow-x:clip}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;scroll-padding-top:var(--bar);overflow-x:clip}
 body{margin:0;background:var(--white);color:var(--ink);font:400 17px/1.45 var(--face);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:clip}
 ::selection{background:var(--i,var(--ink));color:var(--g,var(--white))}
 [hidden]{display:none!important}
@@ -32,6 +42,7 @@ a{color:inherit;-webkit-tap-highlight-color:transparent;text-decoration-thicknes
 button,input,select{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:3px solid var(--i,var(--ink));outline-offset:3px;border-radius:4px}
+.unringed:focus-visible,.unringed:focus-visible::before{outline:0!important}
 svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 }
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
@@ -41,7 +52,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-l
 /* The desktop frame and its words. A phone keeps the sentence as its opening. */
 [data-testid=skip-to-content]{display:none}
 @media(max-width:999.98px){
-  .astryx-app-shell-header,.astryx-layout-panel,.steps3,.cue,.open-hint,.shelf-head .name,.found,.bench-head,.ctl-name,.tool span,.tool b{display:none!important}
+  .astryx-app-shell-header,.astryx-layout-panel,.steps3,.open .cue,.open-hint,.shelf-head .name,.found,.tool span,.tool b{display:none!important}
   .hello{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 
@@ -92,17 +103,23 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .top nav a,.foot nav a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
 @media(hover:hover) and (pointer:fine){.top nav a:hover,.foot nav a:hover{text-decoration:underline}}
 .open-in{flex:1;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,31fr) minmax(0,69fr);padding:clamp(8px,2.4svh,30px) var(--pad) var(--pad)}
-.open .say{--say-w:calc(100vw - 2*var(--pad));--say-h:43svh;grid-column:1/-1;font-size:clamp(40px,7.6vw,150px);font-size:clamp(38px,var(--say-w)*sqrt(tan(atan2(var(--say-h),var(--say-w)))/(var(--len)*.6)),172px)}
+.open .say{--say-w:calc(100vw - 2*var(--pad));--say-h:43svh;grid-column:1/-1;font-size:clamp(38px,tan(atan2(var(--say-w),var(--one)))*1px*sqrt(tan(atan2(var(--say-h),var(--say-w)))/(var(--len)*.6)),172px)}
 .open-stage{cursor:pointer;position:relative;grid-column:2;grid-row:2;min-height:0;container-type:size;display:grid;grid-template:100%/100%;place-items:center;margin:0 calc(-1*var(--pad)) calc(-1*var(--pad)) 0}
 .open-stage .host{--cap-scale:2.4;--room-w:88cqw;--room-h:96cqh}
 .open-stage .host.fill{inset:22px 0 0;height:auto}
-.open-do{grid-column:1;grid-row:2;align-self:end;display:grid;gap:20px;justify-items:start}
+.open-do{grid-column:1;grid-row:2;align-self:end;position:relative;z-index:1;display:grid;gap:20px;justify-items:start}
 .open-act{display:flex;gap:8px;width:100%}
+.go.calm{background:var(--p);color:var(--i)}
 .open-still{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:18px;background:var(--p);transition:transform .16s var(--out)}
 .open-still svg{width:23px;height:23px}.open-still:active{transform:scale(.94)}
 .open-do p{max-width:34ch;font-size:17px;line-height:1.4;font-weight:500;text-wrap:pretty}
 .open-stage.in .host,.bench-stage.in .host{animation:drop .26s var(--pop)}
 @keyframes drop{from{transform:scale(calc(var(--fit)*.93))}}
+/* On the smallest phones the piece gives up some of its height, so the buttons are on the first screen. */
+@media(max-width:699px) and (max-height:660px){.open{--stage-low:160px}}
+@media(max-width:699px) and (max-height:600px){.open{--stage-low:136px}}
+/* On a tablet held upright the buttons have a third of the width, so the first one takes a line of its own. */
+@media(min-width:700px) and (max-width:999.98px){.in-glass .open-act{flex-wrap:wrap;max-width:260px}.in-glass .open-act .go{flex:1 1 auto;padding:0 18px}.in-glass .open-act .go:first-child{flex-basis:100%}}
 /* Three rooms and the name do not fit on the narrowest phones: the mark stays. */
 @media(max-width:371.9px){.top .brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media(max-width:699px){
@@ -110,8 +127,8 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
   .open{min-height:calc(100svh - 52px)}
   /* Clear of the 12 px strip along the top edge (.lid), which would cut the switch off. */
   .top{gap:8px}.top .site{display:none}.top .rooms a{padding:0 11px}
-  .open-act .go{flex:1;padding:0 12px}
-  .open-in{grid-template:minmax(200px,1fr) auto auto/minmax(0,1fr);gap:14px;padding-top:0}
+  .open-act .go{flex:1 1 auto;min-width:0;padding:0 clamp(6px,2.4vw,10px);font-size:clamp(14px,4.5*var(--vwn),18.5px)}.open-still{width:clamp(48px,14.5vw,60px)}
+  .open-in{grid-template:minmax(var(--stage-low,200px),1fr) auto auto/minmax(0,1fr);gap:14px;padding-top:0}
   .open-stage{grid-area:1/1;margin:0 calc(-1*var(--pad))}
   .open .say{grid-area:2/1}.open-do{grid-area:3/1}
   .open .say{--say-h:33svh}
@@ -123,23 +140,39 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 /* ── The flat and the soft room ────────────────────────────────────────────
    Kits and icons, each on one quiet ground. Both rooms open on a line of pieces. */
 .lined .open-in{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);padding-bottom:clamp(20px,3.2svh,34px)}
-.lined .open .say{--say-h:24svh;min-height:min(var(--say-h),2.3em)}
+/* The line moves on by itself and brings other words. The sentence has room for the longest from the start, so nothing under it moves. */
+.lined .open .say{--say-h:24svh;min-height:4lh}
 .lined .open-stage{grid-area:2/1;margin:0 calc(-1*var(--pad));cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .lined .open-stage:active{cursor:grabbing}
-.strip{--strip-h:min(90cqh,560px);--k:tan(atan2(var(--strip-h),600px));position:relative;width:0;height:var(--strip-h);transform:translateX(calc(var(--shift,0)*var(--k)*-1px));will-change:transform}
+.strip{--strip-h:min(90cqh,560px);--base-w:600px;--k:tan(atan2(var(--strip-h),var(--base-w)));position:relative;width:0;height:var(--strip-h);transform:translateX(calc(var(--shift,0)*var(--k)*-1px));will-change:transform}
 /* A piece taller than the rest shrinks to fit, instead of running under the header. */
-.slot{--w:var(--w0);--h:var(--h0);--z:min(var(--k),tan(atan2(var(--strip-h),var(--h)*1px)));position:absolute;left:0;top:50%;width:calc(var(--w)*var(--z)*1px);height:calc(var(--h)*var(--z)*1px);display:grid;grid-template:100%/100%;place-items:center;transform:translate(calc(var(--x)*var(--k)*1px - 50%),-50%)}
-.slot .host{--fit:var(--z)!important;pointer-events:none}
+.slot{--w:var(--w0);--h:var(--h0);--box-h:calc(var(--h)*1px);--z:min(var(--k),tan(atan2(var(--strip-h),var(--box-h))));position:absolute;left:0;top:50%;width:calc(var(--w)*var(--z)*1px);height:calc(var(--h)*var(--z)*1px);display:grid;grid-template:100%/100%;place-items:center;transform:translate(calc(var(--x)*var(--k)*1px - 50%),-50%)}
+.slot{cursor:pointer}.slot.mid{cursor:auto}
+/* With a mouse the piece in the middle can be used. The others come to the middle first. */
+.slot .host{--fit:var(--z)!important;pointer-events:none}@media not (pointer:coarse){.slot.mid .host{pointer-events:auto}}
 .slot.icon{border-radius:calc(64px*var(--k));background:#fff}
 .slot.icon .host{--fit:calc(var(--k)*1.15)!important}
 .lined .open-do{grid-area:3/1;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:24px;width:100%}
 .lined .open-act{width:auto}.lined .open-do p{max-width:62ch;justify-self:end;font-size:16px}
 @media(max-width:699px){
-  .lined .open-in{grid-template:minmax(200px,1fr) auto auto/minmax(0,1fr)}
-  .lined .open-stage{grid-area:1/1}.lined .open .say{grid-area:2/1;--say-h:21svh}.lined .open-do{grid-area:3/1;grid-template-columns:minmax(0,1fr);gap:12px}
+  .lined .open-in{grid-template:minmax(var(--stage-low,200px),1fr) auto auto/minmax(0,1fr)}
+  .lined .open-stage{grid-area:1/1}.lined .open .say{grid-area:2/1;--say-h:21svh;min-height:5lh;align-content:end}.lined .open-do{grid-area:3/1;grid-template-columns:minmax(0,1fr);gap:12px}
   .lined .open-act{width:100%}.lined .open-do p{justify-self:start;font-size:15px}
   .strip{--strip-h:min(96cqh,560px)}
   .slot{--w:var(--w1);--h:var(--h1);transform:translate(calc(var(--px)*var(--k)*1px - 50%),-50%)}
+}
+@media(max-width:349.9px){.lined .open .say{min-height:6lh}}
+@media(min-width:480px) and (max-width:699px){.lined .open .say{min-height:4lh}}
+/* A phone on its side: the words and the buttons on one half and the piece on the other, all of it on the first screen. */
+@media(min-width:600px) and (max-width:999.98px) and (max-height:480px){
+  .open{min-height:calc(100svh - var(--bar))}
+  .open-in,.lined .open-in{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr);gap:12px 20px;padding:8px var(--pad) 16px}
+  .open .say,.lined .open .say{grid-area:1/1;min-height:0;font-size:clamp(19px,3.3*var(--vwn),31px)}.lined .open .say{min-height:3lh}
+  .open-do,.lined .open-do{grid-area:2/1;display:block;width:auto;align-self:end}.open-do p{display:none}
+  .open-act,.lined .open-act,.in-glass .open-act{flex-wrap:nowrap;width:auto;max-width:none}
+  .open-act .go,.in-glass .open-act .go,.in-glass .open-act .go:first-child{flex:none;min-height:46px;padding:0 16px;border-radius:15px;font-size:16px}.open-still{width:46px;height:46px;border-radius:15px}
+  .open-stage,.lined .open-stage{grid-area:1/2/3/3;margin:0 calc(-1*var(--pad)) -16px 0}
+  .lined .open-stage{overflow:clip;mask-image:linear-gradient(90deg,transparent,#000 9%)}
 }
 .lined .shelf+.shelf{margin-top:0}
 .icons,.kit{background:var(--g);color:var(--i)}
@@ -154,31 +187,31 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .kit .grid{--ratio:.76;padding-inline:clamp(0px,1.2cqw,24px)}
 .kit .stage{overflow:visible}
 .kit .stage .host{--cap-scale:1.3;--room-w:calc(100cqw - 40px);--room-h:calc(100cqh - 34px)}
-@container(min-width:700px) and (max-width:1099.9px){.kit .grid{--cols:2}.kit .tile{grid-column:auto;grid-row:auto}.kit .tile[data-c2=w],.kit .tile[data-c2=l]{grid-column:span 2}.kit .tile[data-c2=t],.kit .tile[data-c2=l]{grid-row:span 2}}
+@container(min-width:43.75rem) and (max-width:68.74375rem){.kit .grid{--cols:2}.kit .tile{grid-column:auto;grid-row:auto}.kit .tile[data-c2=w],.kit .tile[data-c2=l]{grid-column:span 2}.kit .tile[data-c2=t],.kit .tile[data-c2=l]{grid-row:span 2}}
 /* On a phone each piece takes its phone shape and the full width. The shelf is named because a tile is a container too. */
-@container shelf (max-width:699.9px){
-  .kit .grid{--cols:1;--phone-w:calc(100cqw - 32px);--pf:min(1.3,tan(atan2(var(--phone-w),358px)));grid-auto-rows:auto;gap:18px;padding-inline:0}
+@container shelf (max-width:43.74375rem){
+  .kit .grid{--cols:1;--phone-w:calc(100cqw - 32px);--base-p:358px;--pf:min(1.3,tan(atan2(var(--phone-w),var(--base-p))));grid-auto-rows:auto;gap:18px;padding-inline:0}
   .kit .tile[data-id]{grid-column:auto;grid-row:auto}
   .kit .stage{flex:none;height:calc(var(--ph)*1px*var(--pf) + 8px)}
   .kit .stage .host{--fit:var(--pf)}
 }
 .icons .grid{--cols:3;gap:clamp(8px,1cqw,14px)}
-.icons .tile{background:color-mix(in oklab,var(--g),#fff 62%)}
+.icons .tile{background:color-mix(in oklab,var(--g),#fff 62%)}.icons .tile.other{background:var(--g)}
 .icons .stage{flex:none;aspect-ratio:1/.92;overflow:visible}
 .icons .stage .host{--cap-scale:3;--room-w:50cqw;--room-h:50cqw}
-@container(min-width:640px){.icons .grid{--cols:5}}@container(min-width:940px){.icons .grid{--cols:6}}@container(min-width:1240px){.icons .grid{--cols:8}}
+@container(min-width:40rem){.icons .grid{--cols:5}}@container(min-width:58.75rem){.icons .grid{--cols:6}}@container(min-width:77.5rem){.icons .grid{--cols:8}}
 .icons .said{border-radius:inherit}
 /* The name shrinks with its tile, so the longest one still fits beside the button. */
 .icons .cap{container-type:inline-size;gap:0;padding:0 2px 0 0}
-.icons .cap h3{padding-left:10cqw;font-size:clamp(12px,(90cqw - 36px)/4.8,17px);letter-spacing:-.025em}
+.icons .cap h3{--cqw:1cqw;padding-left:10cqw;font-size:clamp(12px,(90*tan(atan2(var(--cqw),var(--one)))*1px - 36px)/4.8,17px);letter-spacing:-.025em}
 .icons .copy{width:34px;min-width:34px;padding:0;background:none}
 .icons .copy::before{content:'';position:absolute;inset:0 -2px 0 -8px}
-.icons .copy svg{display:block;width:20px;height:20px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.icons .tick{stroke-width:2.4;stroke-dasharray:18;stroke-dashoffset:18;transition:stroke-dashoffset .24s var(--out)}
-.icons .done .tick{stroke-dashoffset:0}.icons .done .sheets{opacity:0}
+.copy svg{display:block;width:20px;height:20px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.copy .tick{stroke-width:2.4;stroke-dasharray:18;stroke-dashoffset:18;transition:stroke-dashoffset .24s var(--out)}
+.copy.done .tick{stroke-dashoffset:0}.copy.done .sheets{opacity:0}
 /* The way into the other room: its own sentence, on its own color. */
 .next{display:grid;gap:22px;justify-items:start;margin-top:var(--gap);padding:clamp(40px,6vw,96px) var(--pad);background:var(--g);color:var(--i);text-decoration:none}
-.next .say{font-size:clamp(34px,5.6vw,96px);max-width:18em}
+.next .say{font-size:clamp(34px,5.6*var(--vwn),96px);max-width:18em}
 .next .w{cursor:pointer}
 .next b{display:inline-grid;place-items:center;min-height:60px;padding:0 28px;border-radius:18px;background:var(--i);color:var(--g);font-weight:600;font-size:19px;letter-spacing:-.015em;transition:transform .16s var(--out)}
 .next:active b{transform:scale(.97)}
@@ -192,9 +225,11 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .in-soft .kit{--gap:clamp(10px,1.1cqw,16px)}
 .in-soft .grid{isolation:isolate}
 .in-soft .kit .grid{padding-inline:clamp(10px,1.4cqw,24px);--col:calc((100cqw - 2*clamp(10px,1.4cqw,24px) - (var(--cols) - 1)*var(--gap))/var(--cols))}
-.in-soft .kit .tile{background:none;isolation:isolate}
+.in-soft .kit .tile{background:none}
+/* The light and the shadow of a card run on under the names around it, not over them. */
+.in-soft .kit .stage{z-index:0}.in-soft .kit .cap{z-index:2}
 .in-soft .kit .tile.solid{z-index:1;background:var(--g);border-radius:30px;overflow:clip}
-.in-soft .kit .tile:has(>.wipe){z-index:1;border-radius:30px;overflow:clip}
+.in-soft .kit .tile:has(>.wipe){z-index:1;isolation:isolate;border-radius:30px;overflow:clip}
 .in-soft .kit .stage .host{--cap-scale:1.15;--room-w:calc(100cqw - 72px);--room-h:calc(100cqh - 44px)}
 .wipe{position:absolute;inset:0;z-index:-1;pointer-events:none}
 .in-soft .slot,.in-soft .open-stage,.in-soft .bench-stage{isolation:isolate}
@@ -207,12 +242,14 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .in-soft .icons .tile.solid{background:var(--g);overflow:clip}
 .in-soft .icons .stage .host{--room-w:66cqw;--room-h:66cqw}
 /* Three places in a row, so that small print on a card can still be read. */
-@container shelf (min-width:1100px) and (max-width:1499.9px){.in-soft .kit .grid{--cols:3}.in-soft .kit .tile[data-id]{grid-column:auto;grid-row:auto}.in-soft .kit .tile[data-c3=w],.in-soft .kit .tile[data-c3=l]{grid-column:span 2}.in-soft .kit .tile[data-c3=t],.in-soft .kit .tile[data-c3=l]{grid-row:span 2}}
-@container shelf (max-width:699.9px){.in-soft .kit .grid{gap:34px;padding-inline:0}.in-soft .kit .tile.solid{border-radius:0;padding-block:26px 8px}.in-soft .kit .tile:has(>.wipe){border-radius:0}.in-soft .kit .stage .host{--fit:var(--pf)}}
+@container shelf (min-width:68.75rem) and (max-width:93.74375rem){.in-soft .kit .grid{--cols:3}.in-soft .kit .tile[data-id]{grid-column:auto;grid-row:auto}.in-soft .kit .tile[data-c3=w],.in-soft .kit .tile[data-c3=l]{grid-column:span 2}.in-soft .kit .tile[data-c3=t],.in-soft .kit .tile[data-c3=l]{grid-row:span 2}}
+/* The same room above and below for every piece: one that turns to its other side must not push the page. */
+@container shelf (max-width:43.74375rem){.in-soft .kit .grid{gap:0;padding-inline:0}.in-soft .kit .tile{padding-block:26px 8px}.in-soft .kit .tile.solid{border-radius:0}.in-soft .kit .tile:has(>.wipe){border-radius:0}.in-soft .kit .stage .host{--fit:var(--pf)}}
 
 /* ── Shelves and search ────────────────────────────────────────────────── */
-/* On the first screen the shelves lie at the bottom edge, where a wide pinned thing leaves its color for good (see the dock). So what is pinned
-   is narrower than 90% of the screen, and only what is painted in it is full width. The top edge gets the color from a thin strip of its own. */
+/* Safari paints the strip under its own bar in the color of whatever was pinned at the bottom edge, if that is at least 90% as wide as the screen, and
+   keeps the color for as long as the thing can be seen. On the first screen the shelves lie down there. So what is pinned is narrower than that,
+   and only what is painted in it is full width. The top edge gets the color from a thin strip of its own. */
 .bar{position:sticky;top:0;z-index:20;width:88%;height:var(--bar);margin-inline:6%}
 .bar-in{position:relative;display:flex;align-items:stretch;height:100%;margin-inline:calc(-100%*6/88);background:var(--bg,var(--white));color:var(--bi,var(--ink));transition:background-color .2s var(--out)}
 .bar-lid{position:fixed;z-index:21;left:0;right:0;top:0;height:12px;background:var(--bg,var(--white));pointer-events:none;visibility:hidden}
@@ -242,31 +279,36 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
   .find:focus-within svg,.find.has svg{left:22px}
   .find:focus-within input,.find.has input{color:inherit;background:color-mix(in oklab,currentColor 9%,transparent);padding:0 14px 0 42px;cursor:text}
   .bar-in:has(.find:focus-within),.bar-in:has(.find.has){background:var(--bg,var(--white))}
+  /* Safari scrolls to the letter you type, and the bar it stands in never moves: with room kept free for the bar, that would push the results down with every word. */
+  html:has(.find :focus){scroll-padding-top:0}html:has(.find :focus) .wall{scroll-margin-top:var(--bar)}
 }
 
 /* ── The wall ──────────────────────────────────────────────────────────── */
-.wall{display:block;outline:0}
+.wall{--pad:var(--side);display:block;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);outline:0}
 .shelf{container:shelf/inline-size;scroll-margin-top:0}
 .shelf+.shelf{margin-top:var(--gap)}
 .shelf-head{display:grid;gap:10px 40px;padding:clamp(28px,4.6vw,76px) var(--pad) clamp(18px,1.9vw,30px);margin-bottom:var(--gap);background:var(--g);color:var(--i)}
-.shelf-head h2{font-weight:600;font-size:clamp(36px,10.4vw,66px);line-height:.94;letter-spacing:-.05em;margin-left:-.04em}
-@media(min-width:700px){.shelf-head h2{font-size:clamp(56px,7.7vw,150px)}}
-.shelf-head p{max-width:34ch;font-weight:500;font-size:clamp(17px,1.4vw,21px);line-height:1.36;text-wrap:pretty}
+.shelf-head h2{font-weight:600;font-size:clamp(36px,10.4*var(--vwn),66px);line-height:.94;letter-spacing:-.05em;margin-left:-.04em}
+@media(min-width:700px){.shelf-head h2{font-size:clamp(56px,7.7*var(--vwn),150px)}}
+.shelf-head p{max-width:34ch;font-weight:500;font-size:clamp(17px,1.4*var(--vwn),21px);line-height:1.36;text-wrap:pretty}
 @media(min-width:900px){.shelf-head{grid-template-columns:minmax(0,1fr) minmax(0,25cqw);align-items:end}}
 .grid{--cols:2;--ratio:.92;--col:calc((100cqw - (var(--cols) - 1)*var(--gap))/var(--cols));display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-auto-rows:calc(var(--col)*var(--ratio) + var(--cap));grid-auto-flow:dense;gap:var(--gap)}
 .tile{position:relative;display:flex;flex-direction:column;min-width:0;cursor:pointer;background:var(--g);color:var(--i);transition:background-color .2s var(--out)}
-@container(max-width:699.9px){.tile[data-c2=w],.tile[data-c2=l]{grid-column:span 2}.tile[data-c2=t],.tile[data-c2=l]{grid-row:span 2}}
-@container(min-width:700px) and (max-width:1099.9px){.grid{--cols:3;--ratio:.78}.tile[data-c3=w],.tile[data-c3=l]{grid-column:span 2}.tile[data-c3=t],.tile[data-c3=l]{grid-row:span 2}}
-@container(min-width:1100px){.grid{--cols:4;--ratio:.76}.tile[data-c4=w],.tile[data-c4=l]{grid-column:span 2}.tile[data-c4=t],.tile[data-c4=l]{grid-row:span 2}}
+.kit .tile{cursor:auto}
+@container(max-width:43.74375rem){.tile[data-c2=w],.tile[data-c2=l]{grid-column:span 2}.tile[data-c2=t],.tile[data-c2=l]{grid-row:span 2}}
+@container(min-width:43.75rem) and (max-width:68.74375rem){.grid{--cols:3;--ratio:.78}.tile[data-c3=w],.tile[data-c3=l]{grid-column:span 2}.tile[data-c3=t],.tile[data-c3=l]{grid-row:span 2}}
+@container(min-width:68.75rem){.grid{--cols:4;--ratio:.76}.tile[data-c4=w],.tile[data-c4=l]{grid-column:span 2}.tile[data-c4=t],.tile[data-c4=l]{grid-row:span 2}}
 .stage,.bench-stage{position:relative;overflow:clip;container-type:size;display:grid;grid-template:100%/100%;place-items:center}
 .stage{flex:1;min-height:0;isolation:isolate}
-.host{--w:var(--w0);--h:var(--h0);--room-w:88cqw;--room-h:88cqh;--fit:min(var(--cap-scale,1.6),tan(atan2(var(--room-w),calc(var(--w)*1px))),tan(atan2(var(--room-h),calc(var(--h)*1px))));flex:none;width:calc(var(--w)*1px);height:calc(var(--h)*1px);transform:scale(var(--fit))}
+.host{--w:var(--w0);--h:var(--h0);--room-w:88cqw;--room-h:88cqh;--box-w:calc(var(--w)*1px);--box-h:calc(var(--h)*1px);--fit:min(var(--cap-scale,1.6),tan(atan2(var(--room-w),var(--box-w))),tan(atan2(var(--room-h),var(--box-h))));flex:none;width:calc(var(--w)*1px);height:calc(var(--h)*1px);transform:scale(var(--fit));
+  /* Browsers keep the page still by holding on to something on the screen. A part of a piece that slides must not be that something: it takes the page along. */
+  overflow-anchor:none}
 .host.fill{position:absolute;inset:0;width:100%;height:100%;transform:none}
 @media(max-width:699px){.host{--w:var(--w1,var(--w0));--h:var(--h1,var(--h0))}}
 /* Filters fill their frame to the edge, so low tiles keep a little more air above and below. */
-@container(min-width:700px){[id$=filters] .host{--room-h:min(88cqh,100cqh - 50px)}}
+@container(min-width:43.75rem){[id$=filters] .host{--room-h:min(88cqh,100cqh - 50px)}}
 .cap{flex:none;height:var(--cap);display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 8px 0 16px}
-.cap h3{min-width:0;font-weight:600;font-size:17px;line-height:1.08;letter-spacing:-.02em}
+.cap h3{min-width:0;margin-right:auto;font-weight:600;font-size:17px;line-height:1.08;letter-spacing:-.02em}
 .cap h3 a{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-decoration:none;text-wrap:balance}
 .cap h3 a::before{content:'';position:absolute;inset:0;z-index:1}
 .js .cap h3 a::before{pointer-events:none}
@@ -277,11 +319,28 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .copy.done{background:var(--i);color:var(--g)}
 @media(hover:hover) and (pointer:fine){.copy:hover{background:var(--i);color:var(--g)}.tile:hover h3 a{text-decoration:underline;text-decoration-thickness:1.5px}}
 .tile:not([data-live]) .copy{transition:none}
-@container(max-width:699.9px){.cap{padding:0 6px 0 12px}.cap h3{font-size:15px}.copy{padding:0 11px;font-size:15px}}
-@container(max-width:339.9px){.icons .grid{--cols:2}}
+/* The way into the editor. A piece on the wall is the real thing, so pressing it uses it. */
+.edit{position:relative;z-index:2;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 13px 0 10px;border-radius:13px;font-weight:600;font-size:16px;letter-spacing:-.015em;white-space:nowrap;color:var(--i);background:var(--p);transition:transform .16s var(--out),background-color .16s var(--out),color .16s var(--out)}
+.edit svg{width:19px;height:19px}
+.edit:active{transform:scale(.95)}
+@media(hover:hover) and (pointer:fine){.edit:hover{background:var(--i);color:var(--g)}}
+/* A narrow caption says it with signs: first the way into the editor, then the copy button too. An icon has its sign in the corner over it. */
+.tile>.edit{position:absolute;right:0;top:0;width:44px;height:44px;padding:0;background:none;color:var(--s)}.tile>.edit svg{width:17px;height:17px}.tile>.edit span,.quilt .copy svg{display:none}
+.quilt .cap{container-type:inline-size}@container shelf (max-width:43.74375rem){.quilt .cap{gap:4px}}
+@container(max-width:19.11875rem){.quilt .edit{width:44px;padding:0}.quilt .edit span{display:none}}
+@container(max-width:12.80625rem){.quilt :is(.edit,.copy){width:40px;min-width:0;padding:0}.quilt .copy .txt{display:none}.quilt .copy svg{display:block}}
+/* The narrowest phones: three short lines, and no plates behind the signs on the very smallest. */
+@container shelf (max-width:24.36875rem){.quilt .cap{gap:2px;padding:0 4px 0 10px}}
+@container(max-width:10.86875rem){.quilt .cap h3{font-size:14px}.quilt .cap h3 a{-webkit-line-clamp:3}.quilt :is(.edit,.copy){width:38px}}
+@container(max-width:9.74375rem){.quilt :is(.edit,.copy){width:32px}.quilt :is(.edit,.copy:not(.done)){background:none}}
+.kit .cap{position:relative;container-type:inline-size}
+.kit .cap h3 a{pointer-events:auto}.kit .cap h3 a:focus-visible{outline:3px solid var(--i);outline-offset:5px;border-radius:4px}.kit .cap h3 a:focus-visible::before{outline:0}
+@container(max-width:43.74375rem){.cap{padding:0 6px 0 12px}.cap h3{font-size:15px}.copy{padding:0 11px;font-size:15px}.edit{padding:0 12px 0 9px;font-size:15px}.kit .cap{padding:0 12px 0 20px}.kit .cap h3{font-size:17px}}
+@container(max-width:18.11875rem){.kit .edit{width:44px;padding:0}.kit .edit span{display:none}}
+@container(max-width:21.24375rem){.icons .grid{--cols:2}}
 /* What you just copied, said out loud where the piece was. */
 .said{position:absolute;inset:0 0 var(--cap);z-index:3;display:grid;align-items:end;padding:16px;background:var(--i);color:var(--g);--i2:var(--i);pointer-events:none;overflow:clip;transition:opacity .16s var(--out),transform .2s var(--out)}
-.said .say{--s:var(--g);--i:var(--g);font-size:clamp(17px,min(11cqw,9cqh),44px);line-height:1.08;letter-spacing:-.035em}
+.said .say{--s:var(--g);--i:var(--g);--cqw:1cqw;--cqh:1cqh;font-size:clamp(17px,min(11*tan(atan2(var(--cqw),var(--one))),9*tan(atan2(var(--cqh),var(--one))))*1px,44px);line-height:1.08;letter-spacing:-.035em}
 .said{container-type:size}
 .said .w{cursor:default}
 @starting-style{.said{opacity:0;transform:translateY(10px)}}
@@ -290,36 +349,37 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 /* Looking for something, the shelves step back and the pieces come up. */
 .narrowed{min-height:100svh;background:var(--wash)}.narrowed.none{min-height:0}.narrowed~.close{display:none}
 .narrowed .shelf-head{padding-block:22px 16px}
-.narrowed .shelf-head h2{font-size:clamp(28px,3vw,46px);letter-spacing:-.04em;line-height:1.05}
+.narrowed .shelf-head h2{font-size:clamp(28px,3*var(--vwn),46px);letter-spacing:-.04em;line-height:1.05}
 .narrowed .shelf-head p{display:none}
 .narrowed .grid{background:var(--wash)}
 .lone .tile{grid-column:1/-1;grid-row:span 2}
 .solo .tile{grid-column:1/-1}
 
 .empty{display:grid;justify-items:start;gap:18px;padding:clamp(40px,8vw,120px) var(--pad);background:var(--wash);min-height:60svh;align-content:center;--s:var(--quiet);--i:var(--ink);--g:var(--white)}
-.empty .say{font-size:clamp(40px,8vw,130px);overflow-wrap:anywhere}
+.empty .say{font-size:clamp(40px,8*var(--vwn),130px);overflow-wrap:anywhere}
 .empty .w{cursor:default}
 
 /* ── Close ─────────────────────────────────────────────────────────────── */
 /* For people whose AI tool does the building: connect once, then ask. */
 .ai{--g:#15131C;--i:#F6F4FA;--s:#ABA6BA;--p:#26232F;margin-top:var(--gap);background:var(--g);color:var(--i);padding:clamp(48px,7vw,112px) var(--pad);display:grid;gap:clamp(24px,3vw,44px);scroll-margin-top:64px}
-.ai .say{font-size:clamp(40px,7.4vw,136px);line-height:.96;letter-spacing:-.052em;color:var(--i);text-wrap:balance}
+.ai .say{font-size:clamp(40px,7.4*var(--vwn),136px);line-height:.96;letter-spacing:-.052em;color:var(--i);text-wrap:balance}
 .ai-do{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
-.ai-do>p{max-width:56ch;font-weight:500;font-size:clamp(17px,1.4vw,21px);line-height:1.4;color:var(--s);text-wrap:pretty}
+.ai-do>p{max-width:56ch;font-weight:500;font-size:clamp(17px,1.4*var(--vwn),21px);line-height:1.4;color:var(--s);text-wrap:pretty}
 .ai .seg{flex-wrap:wrap;margin:6px 0 0 -14px}.ai .seg label{flex:none}
-.ai-line{display:flex;gap:12px;align-items:start}
-.ai-line>div{display:none;flex:1;min-width:0}
+/* Every tool's line has the same place, so the button stays where it is. */
+.ai-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.ai-line>div{grid-area:1/1;visibility:hidden;min-width:0}
 .ai-line pre{overflow-x:auto;padding:0 22px;height:60px;border-radius:18px;background:var(--p);font:500 15px/60px var(--mono);white-space:pre;scrollbar-width:none}
 .ai-line pre::-webkit-scrollbar{display:none}
 .ai-line p{margin-top:12px;color:var(--s);font-size:15px}
-.ai:has([value=claude-code]:checked) [data-for=claude-code],.ai:has([value=claude]:checked) [data-for=claude],.ai:has([value=chatgpt]:checked) [data-for=chatgpt],.ai:has([value=cursor]:checked) [data-for=cursor],.ai:has([value=vscode]:checked) [data-for=vscode],.ai:has([value=codex]:checked) [data-for=codex],.ai:has([value=shadcn]:checked) [data-for=shadcn]{display:block}
+.ai:has([value=claude-code]:checked) [data-for=claude-code],.ai:has([value=claude]:checked) [data-for=claude],.ai:has([value=chatgpt]:checked) [data-for=chatgpt],.ai:has([value=cursor]:checked) [data-for=cursor],.ai:has([value=vscode]:checked) [data-for=vscode],.ai:has([value=codex]:checked) [data-for=codex],.ai:has([value=shadcn]:checked) [data-for=shadcn]{visibility:visible}
 .ai-line .go{background:var(--i);color:var(--g);min-width:112px}
-.ai-do>.ai-more{font-size:15px}.ai-more a{text-decoration-thickness:1.5px;text-underline-offset:.24em}
-@media(max-width:699px){.ai-line{flex-direction:column;align-items:stretch}.ai-line p{margin-top:8px}.ai-line .go{width:100%}}
+.ai-do>.ai-more{font-size:15px}.ai-more a{display:inline-block;padding-block:12px;margin-block:-12px;text-decoration-thickness:1.5px;text-underline-offset:.24em}
+@media(max-width:699px){.ai-line{grid-template-columns:minmax(0,1fr)}.ai-line p{margin-top:8px}.ai-line .go{width:100%}}
 .close{--g:#FF6F4D;--i:#260000;--s:#260000;margin-top:var(--gap);background:var(--g);color:var(--i);padding:clamp(48px,8vw,130px) var(--pad) clamp(24px,3vw,44px);display:grid;gap:32px}
-.close .say{font-size:clamp(56px,12.4vw,240px);line-height:.88;letter-spacing:-.055em;margin-left:-.04em;text-wrap:balance}
+.close .say{font-size:clamp(56px,12.4*var(--vwn),240px);line-height:.88;letter-spacing:-.055em;margin-left:-.04em;text-wrap:balance}
 .close-do{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:24px}
-.close-do p{max-width:38ch;font-weight:500;font-size:clamp(17px,1.4vw,21px);line-height:1.36;text-wrap:pretty}
+.close-do p{max-width:38ch;font-weight:500;font-size:clamp(17px,1.4*var(--vwn),21px);line-height:1.36;text-wrap:pretty}
 .foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 32px;padding:20px var(--pad) calc(28px + env(safe-area-inset-bottom));font-size:16px}
 .foot nav{display:flex;flex-wrap:wrap;gap:0 24px;font-weight:600;letter-spacing:-.012em}
 .foot p{margin-left:auto;color:var(--quiet)}
@@ -332,44 +392,9 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .lid.low{top:auto;bottom:0}
 /* When a page has just opened, an iPhone has not looked at its edges yet and shows the page's own color behind the Dynamic Island.
    So that is the color of the opening, and app.js keeps it the same as what is at the top. The white between the parts is painted over it, from under the opening on. */
-@media(max-width:999.98px){body{background:var(--edge,var(--white)) linear-gradient(var(--white),var(--white)) no-repeat 0 60px/100% 100%}}
-@media(min-width:1000px){.lid{display:none}}
+@media(max-width:999.98px){body{background:var(--page-edge,var(--white)) linear-gradient(var(--white),var(--white)) no-repeat 0 60px/100% 100%}}
+@media(min-width:1000px),(min-width:860px) and (hover:hover) and (pointer:fine){.lid{display:none}}
 
-/* ── The piece in front of you, docked ─────────────────────────────────── */
-/* Safari on an iPhone paints a solid strip under its own bar in the color of whatever pinned thing touches the bottom edge and
-   is at least 90% as wide as the screen, and keeps that first color for as long as the thing is there. So the dock is narrower
-   than that, and it comes and goes on the spot instead of through the edge. The page then shows all the way down. */
-.dock{position:fixed;z-index:30;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));translate:-50% 0;width:min(400px,88vw);height:64px;display:flex;align-items:center;padding:0 8px;border-radius:24px;background:var(--i);color:var(--g);box-shadow:0 0 0 1px color-mix(in oklab,var(--g) 22%,transparent);transition:transform .32s var(--out),opacity .16s var(--out),background-color .24s var(--out),color .24s var(--out),visibility 0s}
-.dock.away{transform:translateY(4px) scale(.94);opacity:0;visibility:hidden;transition:transform .22s var(--out),opacity .16s var(--out),background-color .24s var(--out),color .24s var(--out),visibility 0s .22s}
-.dock :focus-visible{outline-color:var(--g);outline-offset:-3px}
-.dock-paint{flex:none;display:grid;place-items:center;width:48px;height:52px}
-.dock-paint i{width:32px;height:32px;border-radius:11px;background:var(--c);box-shadow:0 0 0 2.5px var(--i),0 0 0 4.5px var(--g);transition:background-color .2s var(--out),transform .24s var(--pop),border-radius .24s var(--out)}
-.dock-paint:active i{transform:scale(.88)}
-.painting .dock-paint i{border-radius:50%;transform:scale(.86)}
-.dock-face{position:absolute;inset:0 8px 0 60px;display:flex;align-items:center;gap:2px;transition:transform .28s var(--out),opacity .16s var(--out)}
-.dock:has(.dock-paint[hidden]) .dock-piece{left:20px}
-.dock-face[inert]{opacity:0;pointer-events:none}
-.dock-piece[inert]{transform:translateX(28px)}.dock-colors[inert]{transform:translateX(-28px)}
-.dock-name{flex:1;min-width:0;height:100%;text-align:left}
-.roll{position:relative;display:block;height:42px;overflow:clip}
-.roll>span{position:absolute;inset:0;display:grid;align-content:center;gap:1px;transition:transform .26s var(--out),opacity .18s var(--out)}
-.roll b,.roll small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.roll b{font-weight:600;font-size:17px;line-height:22px;letter-spacing:-.022em}
-.roll small{font-size:13px;line-height:17px;letter-spacing:-.005em;opacity:.78}
-.roll .come{transform:translateY(calc(var(--d,1)*100%));opacity:0}
-.roll .bye{transform:translateY(calc(var(--d,1)*-100%));opacity:0}
-.dock .go{flex:none;min-height:48px;padding:0 19px;font-size:17px;border-radius:16px;background:var(--g);color:var(--i);transition:transform .16s var(--out),background-color .24s var(--out),color .24s var(--out),opacity .16s var(--out)}
-.dock .go[disabled]{opacity:.42}
-.dock-dots{flex:1;min-width:0;display:flex;overflow:clip}
-.dock-dots .dot{flex:1 1 0;max-width:46px;min-width:0}
-.dock-dots .dot i{box-shadow:0 0 0 1px color-mix(in oklab,var(--g) 34%,transparent)}
-.dock-dots .dot[aria-checked=true] i{box-shadow:0 0 0 3px var(--i),0 0 0 5.5px var(--g)}
-.dock-colors .go{padding:0 14px;font-size:16px}
-@media(max-width:379px){.dock-dots .dot:nth-child(n+6){display:none}}
-@media(max-width:359px){.dock{width:calc(100vw - 20px)}}
-@media(max-width:339px){.dock-dots .dot:nth-child(n+5){display:none}}
-/* The tile it speaks of shows it: its own button is filled. */
-@media(max-width:999.98px){.tile.now .copy{background:var(--i);color:var(--g)}}
 /* One color for the whole wall, at the side of a desktop. */
 .dock-wall{display:flex;align-items:center}
 .dock-wall [role=radiogroup]{display:flex}
@@ -386,7 +411,7 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 
 /* ── Changing a word ───────────────────────────────────────────────────── */
 .pop{position:fixed;inset:auto;margin:0;border:0;padding:14px;width:min(540px,100vw - 16px);border-radius:26px;background:var(--white);color:var(--ink);--g:var(--white);--i:var(--ink);--s:var(--quiet);--p:#EBEBEE;box-shadow:0 0 0 1px rgb(23 23 28/.06),0 2px 6px rgb(23 23 28/.08),0 28px 60px -12px rgb(23 23 28/.4);transition:opacity .16s var(--out),transform .2s var(--out)}
-.send{position:fixed;inset:auto;margin:0;border:0;padding:8px;width:min(272px,100vw - 16px);border-radius:24px;background:var(--white);color:var(--ink);--i:var(--ink);--g:var(--white);--p:#EBEBEE;box-shadow:0 0 0 1px rgb(23 23 28/.06),0 24px 60px -12px rgb(23 23 28/.34);opacity:1;transition:opacity .16s var(--out),transform .16s var(--out)}
+.send{position:fixed;inset:auto;margin:0;border:0;padding:8px;width:min(272px,100vw - 16px);max-height:calc(100dvh - 16px);overflow:hidden auto;overscroll-behavior:contain;border-radius:24px;background:var(--white);color:var(--ink);--i:var(--ink);--g:var(--white);--p:#EBEBEE;box-shadow:0 0 0 1px rgb(23 23 28/.06),0 24px 60px -12px rgb(23 23 28/.34);opacity:1;transition:opacity .16s var(--out),transform .16s var(--out)}
 @starting-style{.send:popover-open{opacity:0;transform:translateY(8px)}}
 .send a,.send button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0 14px;border-radius:16px;font-weight:600;font-size:17px;letter-spacing:-.018em;text-decoration:none;color:inherit;text-align:left}
 .send svg{width:20px;height:20px;color:var(--quiet)}
@@ -396,15 +421,25 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .pop.wide{width:min(560px,100vw - 16px)}
 @starting-style{.pop:popover-open{opacity:0;transform:translateY(8px)}}
 .pop .go{width:100%;margin-top:12px}
-@media(min-width:700px){.pop .go{display:none}}
+/* On a desktop the panel stands where it leaves the card with the prompt free (placePop in app.js). Everywhere else it lies along the bottom edge, and over
+   the button that comes next, so it has that button in it. */
+@media(min-width:1000px){.pop:not(.whole) .go{display:none}}
+@media(max-width:999.98px){.pop,.pop.wide{inset:auto 8px calc(8px + env(safe-area-inset-bottom));width:auto;max-width:560px;margin-inline:auto}}
+/* On a phone on its side it lies over the words, and the piece beside them shows the change. */
+@media(min-width:600px) and (max-width:999.98px) and (max-height:480px){.pop,.pop.wide{inset:auto auto 8px max(8px,env(safe-area-inset-left));width:calc(50vw - max(8px,env(safe-area-inset-left)) - 4px);max-width:none;max-height:calc(100dvh - 16px);margin:0;overflow:hidden auto;overscroll-behavior:contain}.pop .go{min-height:48px;margin-top:8px}}
 .ctl{display:grid;gap:10px}
 .ctl-head{display:flex;align-items:center;justify-content:space-between;min-height:32px;font-weight:600;letter-spacing:-.02em;font-size:17px}
+.ctl-head small{font:inherit;font-weight:500;color:var(--s)}
+/* The way back to the pieces' own colors, as soon as they have lost them. */
+.pop [data-own]{display:none;margin-block:-6px}.pop.tinted [data-own]{display:block}
 /* The whole row is the slider. */
 .slide{position:relative;height:56px;border-radius:16px;overflow:clip;container-type:inline-size;touch-action:pan-y;cursor:ew-resize;background:var(--p);user-select:none;-webkit-user-select:none}
 .slide input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 .slide::before{content:'';position:absolute;inset:0;background:color-mix(in oklab,var(--i) 20%,var(--g));transform-origin:0 50%;transform:scaleX(var(--p))}
 .slide::after{content:'';position:absolute;inset:12px auto 12px 0;width:5px;border-radius:9px;background:var(--i);transform:translateX(calc(6px + var(--p)*(100cqw - 17px)))}
-.slide>output{position:absolute;right:20px;top:50%;translate:0 -50%;font-weight:600;letter-spacing:-.02em;pointer-events:none;font-variant-numeric:tabular-nums}
+/* The number stands beside the slider, with room for the longest one, so nothing covers it and nothing moves. */
+.dial{display:flex;align-items:center;gap:14px}.dial>.slide{flex:1;min-width:0}
+.dial>output{flex:none;min-width:calc((var(--n,4) + .4)*1ch);font-weight:600;letter-spacing:-.02em;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .slide:has(:focus-visible){outline:3px solid var(--i);outline-offset:3px}
 .slide.hue{background:linear-gradient(90deg,#f077a1 18px,#f67877,#f2814a,#e38f12,#c89f01,#a7ad17,#78b94f,#31c17d,#00bfa8,#1abac5,#0bb5e4,#4aabfd,#829efe,#a890fc,#c984e7,#e17bc7,#f077a1 calc(100% - 18px))}
 .slide.hue::before{display:none}
@@ -415,7 +450,8 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .paint{flex:none;width:44px;height:48px;display:grid;place-items:center;border-radius:12px;outline-offset:-3px}
 .paint i{width:32px;height:32px;border-radius:11px;background:var(--c);box-shadow:inset 0 0 0 1px rgb(23 23 28/.14);transition:transform .2s var(--pop)}
 .paint[aria-checked=true] i{transform:scale(.74);box-shadow:0 0 0 3.5px var(--g),0 0 0 7px var(--i)}
-@media(pointer:fine){.paint{flex:1 1 30px;max-width:44px}.paint i{width:min(32px,100% - 6px);height:auto;aspect-ratio:1}}
+@media(pointer:fine){.paint{flex:1 1 30px;max-width:44px}.paint i{width:min(32px,100% - 6px);height:auto;aspect-ratio:1}
+  .paints.many{flex-wrap:wrap}.paints.many .paint{flex:0 0 10%;height:34px}.paints.many .paint i{width:min(26px,100% - 6px);border-radius:9px}}
 @media(pointer:coarse){.paints{padding-right:10px;mask-image:linear-gradient(90deg,#000 calc(100% - 9px),transparent)}}
 .mix{flex:none;position:relative;display:flex;align-items:center;gap:0}
 .chip{position:relative;flex:none;width:44px;height:48px;border-radius:14px 0 0 14px;background:var(--c);box-shadow:inset 0 0 0 1px rgb(23 23 28/.14)}
@@ -436,106 +472,200 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .kinds::-webkit-scrollbar{display:none}
 .kinds button{flex:none;min-height:44px;padding:0 9px;font-weight:600;font-size:16px;letter-spacing:-.02em;color:var(--s);white-space:nowrap}
 .kinds button[aria-pressed=true]{color:var(--i);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.36em}
+/* A mouse cannot push a row sideways, so with room for it every kind is in sight. */
+@media(min-width:700px) and (min-height:481px){.kinds{flex-wrap:wrap;overflow:visible;mask-image:none;margin:0 -9px 4px;padding:0}.kinds button{min-height:38px}}
 .names{max-height:min(270px,32svh);overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding-bottom:14px;mask-image:linear-gradient(#000 calc(100% - 26px),transparent);font-weight:600;font-size:22px;letter-spacing:-.035em;line-height:1.2;scrollbar-width:thin}
 .names button{display:inline-block;padding:8.5px 7px;border-radius:10px;font:inherit;letter-spacing:inherit;text-align:left;color:var(--s)}
 .names button[aria-checked=true]{background:var(--i);color:var(--g)}
 .names button:focus-visible{outline-offset:-3px}
 @media(hover:hover) and (pointer:fine){.names button:hover,.kinds button:hover{color:var(--i)}.names button[aria-checked=true]:hover{color:var(--g)}}
 
-/* ── The editor: the opening again, with every word ────────────────────── */
-.bench{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--g);color:var(--i);overflow:clip;overscroll-behavior:contain;transition:background-color .2s var(--out)}
-.bench[open]{display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr)}
+/* ── The editor ────────────────────────────────────────────────────────────
+   The piece and what you can change about it are always in sight together. A phone stacks them on one screen that never
+   scrolls: the name, the piece, one control, and the button that copies. The code is a page of its own behind "Code".
+   With room at the side (`beside` in app.js), a panel next to the piece holds every control at once. */
+/* Over the bars of the page, also in the moment before the scripts open it as a dialog. */
+.bench{position:fixed;inset:0;z-index:50;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--g);color:var(--i);overflow:clip;overscroll-behavior:none;transition:background-color .2s var(--out)}
+.bench[open]{display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr)}
 .bench::backdrop{background:none}
-html:has(.benched){overflow:hidden}
-.bench-stage{grid-column:2;grid-row:1;height:100svh}
-.bench-stage .host{--cap-scale:2.7;--room-w:82cqw;--room-h:74cqh}
-.bench-top{position:absolute;z-index:4;right:var(--pad);top:18px;display:flex;gap:8px}
-.round{display:grid;place-items:center;min-width:48px;height:48px;padding:0 14px;border-radius:16px;background:var(--p);color:var(--i);font-weight:600;letter-spacing:-.015em;transition:transform .16s var(--out),background-color .16s var(--out)}
+html:has(.benched){overflow:hidden;overscroll-behavior:none}
+/* One finger works the piece and the controls, never the page behind them. Two fingers still zoom. */
+.bench-top,.bench-stage,.tray,.act{touch-action:pinch-zoom}
+.bench-top{grid-area:1/1;position:relative;z-index:1;display:flex;align-items:center;padding:12px 10px 0}
+.bench-at{order:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:18px;line-height:1.3;letter-spacing:-.026em;outline:0}
+.round{flex:none;display:grid;place-items:center;min-width:44px;height:44px;border-radius:14px;color:var(--i);font-weight:600;font-size:16px;letter-spacing:-.018em;transition:transform .16s var(--out),background-color .16s var(--out),color .16s var(--out)}
 .round:active{transform:scale(.94)}
 .round svg{width:22px;height:22px}
-@media(hover:hover) and (pointer:fine){.round:hover{background:color-mix(in oklab,var(--i) 18%,var(--g))}}
-.bench-panel{grid-column:1;grid-row:1;position:relative;display:flex;flex-direction:column;min-height:0;height:100svh;padding-inline:var(--pad)}
-.bench-in{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-left:-16px;padding:20px 8px 36px 16px;scrollbar-width:none;mask-image:linear-gradient(#000 calc(100% - 34px),transparent)}
-.bench-in::-webkit-scrollbar{display:none}
-.bench-name{--say-w:calc(44vw - 2*var(--pad) - 8px);--say-h:50svh;font-size:clamp(28px,3.2vw,60px);font-size:clamp(28px,var(--say-w)*sqrt(tan(atan2(var(--say-h),var(--say-w)))/(var(--len,150)*.6)),72px);line-height:1.2;outline:0}
-.bench-about{margin-top:26px;max-width:52ch;font-weight:500;color:var(--s);text-wrap:pretty}
-.as{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:6px}
-.as .seg{margin-left:-10px;gap:0}
-.as .seg label{padding:0 10px}.as .seg label:has(:checked){background:none}
-.as .seg label:has(:checked) span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.36em}
+.round.done{background:var(--i)!important;color:var(--g)}
+.bench-top [data-do=next]{order:2}
+.bench-top .words{order:3;margin-left:auto;padding:0 14px}
+.bench-top [data-do=close]{order:4;margin-left:8px}
+.bench-top [data-do=share]{display:none}
+.bench-top .words,.bench-top [data-do=close]{background:var(--p)}
+/* Its light and shadow run on under the name and the controls. */
+/* Safari repaints only the box of a piece when a movement in it ends, and leaves old pixels of a shadow that reaches further. On a layer of its own the whole stage is painted. */
+.bench-stage{grid-area:2/1;overflow:visible;will-change:transform}
+.bench-stage.full{overflow:clip}
+.bench-stage .host{--cap-scale:2.4;--room-w:calc(100cqw - 28px);--room-h:calc(100cqh - 18px)}
+.bench-stage.real .host{--cap-scale:1.15}
+.bench-panel{display:contents}
+.bench-head,.bench .cue,.bench-name,.ctl-name,.tray>.ctl-head,.as .text-btn{display:none}
 .text-btn{white-space:nowrap;min-height:44px;font-weight:600;letter-spacing:-.015em;font-size:16px;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:.24em}
 .text-btn[disabled]{visibility:hidden}
-.code{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:0fr;scroll-margin:12px;transition:grid-template-rows .22s var(--out)}
-.code>div{min-height:0;min-width:0;overflow:clip;visibility:hidden;transition:visibility .22s}
-.code.open{grid-template-rows:1fr}.code.open>div{visibility:visible}
-.code pre,.plain{max-height:46svh;overflow:auto;padding:16px 18px;border-radius:16px;background:var(--p);color:var(--i);font:400 13px/1.55 var(--mono);tab-size:2;white-space:pre;overscroll-behavior:contain;scrollbar-width:thin}
-.plain{margin:24px 0;white-space:pre-wrap;max-height:none}
-.code pre:focus-visible{outline-offset:-3px;border-radius:16px}
-.code pre.wrapped{white-space:pre-wrap;overflow-wrap:anywhere}
-.code mark{background:var(--i);color:var(--g);border-radius:4px;padding:1px 3px}
-.fine{margin-top:16px;font-size:15px;line-height:1.45;color:var(--s);max-width:56ch}
-.tray{flex:none;padding:14px 0 4px}
-.tray .ctl{min-height:126px;align-content:start}
-.tray .names{max-height:min(196px,24svh)}
-.act{flex:none;display:flex;gap:8px;padding:6px 0 calc(24px + env(safe-area-inset-bottom))}
-.act .main{flex:1;min-width:0;padding:0 12px}
-.act .side{flex:none;width:60px;height:60px;border-radius:18px;display:grid;place-items:center;background:var(--p);transition:transform .16s var(--out),background-color .16s var(--out),color .16s var(--out)}
+
+/* What can be changed, by name, and the one you chose. Its height never changes, so the piece stands still. */
+.tray{grid-area:3/1;position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;width:100%;max-width:620px;margin-inline:auto}
+.tabs{display:flex;align-items:center;min-width:0;padding-right:10px}
+.tabs-in{flex:1;min-width:0;display:flex;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pinch-zoom;padding:0 26px 0 6px;mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.tabs-in::-webkit-scrollbar{display:none}
+.tabs-in button{position:relative;flex:none;min-height:44px;padding:0 10px;font-weight:600;font-size:17px;letter-spacing:-.022em;white-space:nowrap;color:var(--s);transition:color .16s var(--out)}
+.tabs-in button[aria-selected=true]{color:var(--i)}
+.tabs-in button[aria-selected=true]::after{content:'';position:absolute;inset:auto 10px 7px;height:2px;background:currentColor}
+.tabs-in button:focus-visible{outline-offset:-4px;border-radius:12px}
+.again{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:14px;transition:transform .16s var(--out)}
+.again svg{width:21px;height:21px}.again:active{transform:scale(.92) rotate(-24deg)}
+.again[disabled]{visibility:hidden}
+#trayBody{height:104px;padding-inline:16px}
+/* Until the scripts are here there is nothing to change it with. And a piece that will wear somebody's own colors (early.js) does not show the first ones before. */
+.tray:not(.full){visibility:hidden}
+html.given:not(.js) :is(.bench-stage,.bench-name,.bench-head){visibility:hidden;animation:shown 0s 3s forwards}
+@keyframes shown{to{visibility:visible}}
+.tray .ctl{gap:8px}
+.tray .slide{height:48px;border-radius:15px}
+.tray .slide.hue::after{width:18px}
+.tray .txt-in{height:56px;font-size:20px}
+.tray .hex{display:none}.tray .chip{border-radius:14px}
+.tray .steps{touch-action:pan-x pinch-zoom}.tray .paints{touch-action:pan-x pinch-zoom}
+/* A piece in other colors, one press each. */
+.looks{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-x pinch-zoom;margin-inline:-16px;padding:4px 12px 0}
+.looks::-webkit-scrollbar{display:none}
+.look{flex:none;display:grid;gap:7px;justify-items:center;width:74px;font-weight:600;font-size:13px;line-height:1.25;letter-spacing:-.012em;white-space:nowrap;color:var(--s)}
+.look i{position:relative;display:block;width:62px;height:62px;border-radius:20px;background:var(--b);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--i) 15%,transparent);transition:transform .16s var(--out),box-shadow .16s var(--out)}
+.look i::before,.look i::after{position:absolute;border-radius:50%;background:var(--a)}
+.look i::before{content:'';inset:18px}
+.two .look i::before{inset:15px 21px 21px 15px}.two .look i::after{content:'';inset:29px 12px 12px 29px;background:var(--a2);box-shadow:0 0 0 2px var(--b)}
+.look:active i{transform:scale(.94)}
+.look[aria-checked=true]{color:var(--i)}
+.look[aria-checked=true] i{transform:scale(.9);box-shadow:0 0 0 3px var(--g),0 0 0 5.6px var(--i)}
+.look:focus-visible{outline-offset:-2px;border-radius:16px}
+.act{grid-area:4/1;position:relative;z-index:1;display:flex;gap:8px;width:100%;max-width:620px;margin-inline:auto;padding:8px 16px calc(12px + env(safe-area-inset-bottom))}
+.act .main{flex:1;min-width:0;min-height:54px;padding:0 12px;border-radius:17px;font-size:18px}
+.act .side{flex:none;width:54px;height:54px;border-radius:17px;display:grid;place-items:center;background:var(--p);transition:transform .16s var(--out),background-color .16s var(--out),color .16s var(--out)}
 .act .side svg{width:23px;height:23px}
 .act .side[aria-pressed=true] .fillable{fill:currentColor}
 .act .side:active{transform:scale(.94)}
 .act .side.done{background:var(--i);color:var(--g)}
-@media(max-width:359px){.act .main{padding:0 6px;font-size:16px}.act .side{width:52px}}
+@media(max-width:359px){.act .main{padding:0 6px;font-size:16px}.act .side{width:48px}}
+@media(max-width:299px){.act{gap:6px;padding-inline:8px}.act .main{padding:0 4px;font-size:15px}}
 @media(hover:hover) and (pointer:fine){.act .side:hover{background:color-mix(in oklab,var(--i) 18%,var(--g))}.act .side.done:hover{background:var(--i)}}
-@media(max-width:859px){
-  .bench[open]{display:flex;flex-direction:column}
-  .bench-stage{flex:none;width:100%;height:32svh}
-  .bench-stage .host{--room-w:88cqw;--room-h:78cqh}.bench-stage .host:not(.fill){translate:0 7cqh}
-  .bench-panel{flex:1;height:auto;width:100%;padding:0 var(--pad)}
-  .bench-in{padding:10px 0 30px 16px}
-  .tray .names{max-height:min(152px,18svh)}
-  .bench-name{--say-w:calc(100vw - 2*var(--pad));--say-h:33svh}
-  .bench-top{inset:8px 10px auto;justify-content:space-between}
-  .bench-top .round:last-child{margin-left:auto}
-  .tray{padding:8px 0 0}.act{padding:8px 0 calc(12px + env(safe-area-inset-bottom))}
-}
-@media(min-width:600px) and (max-width:859px) and (min-height:900px){.bench-stage{height:42svh}}
-/* On a phone a kit piece stands at its real size, so it can be used. The editor scrolls under it and the copy button stays. */
-@media(max-width:699px){
-  .bench.real[open]{display:flex;overflow:hidden auto;scrollbar-width:none}
-  .bench.real .bench-stage{--phone-w:min(100vw - 24px,358px);height:calc(68px + var(--tall)*tan(atan2(var(--phone-w),358px))*1px + 14px);padding:68px 0 14px}
-  .bench.real .bench-stage .host{--cap-scale:1;--room-w:calc(100vw - 24px);--room-h:999px;translate:none}
-  .bench.real .bench-top{position:fixed}
-  .bench.real .bench-panel{flex:1 0 auto}.bench.real .bench-in{display:contents}
-  .bench.real .bench-name{flex:1 0 auto;padding:4px 0 6px}
-  .bench.real .as{order:1}.bench.real .code{order:2}.bench.real .bench-about{order:3;margin-top:22px}.bench.real .fine{order:4;margin-bottom:20px}
-  .bench.real .act{order:5;position:sticky;bottom:0;z-index:3;margin:0 calc(-1*var(--pad));padding-inline:var(--pad);background:var(--g);transition:background-color .2s var(--out)}
-}
-@media(max-height:560px){.bench[open]{overflow-y:auto}.bench-panel{height:auto;min-height:100svh}.bench-in{overflow:visible;flex:none}}
 
-.toast{position:fixed;z-index:200;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;align-items:center;gap:16px;width:max-content;max-width:calc(100vw - 28px);padding:14px 20px;border-radius:18px;background:var(--ink);color:var(--white);font-weight:500;font-size:16px;line-height:1.3;box-shadow:0 18px 40px -14px rgb(23 23 28/.6);transition:opacity .16s var(--out),transform .2s var(--out)}
+/* The code, all of it, in the whole space between the name and the copy button. */
+.bench-in{grid-area:2/1/4/2;position:relative;z-index:2;contain:size;display:flex;flex-direction:column;overflow:hidden auto;overscroll-behavior:contain;padding:14px 16px 28px;background:var(--g);visibility:hidden;opacity:0;transform:translateY(12px);transition:opacity .16s var(--out),transform .22s var(--out),background-color .2s var(--out),visibility 0s .16s}
+.bench-in>*{flex:none;width:100%;max-width:680px;margin-inline:auto}
+.reading .bench-in{visibility:visible;opacity:1;transform:none;transition-delay:0s}
+.reading .bench-stage,.reading .tray{visibility:hidden}
+.bench-about{order:1;font-weight:500;color:var(--s);text-wrap:pretty}
+.as{order:2;position:sticky;top:-14px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 10px;background:var(--g);transition:background-color .2s var(--out)}
+.as .seg{gap:0;margin-left:-12px}
+.as .seg label{min-height:44px;padding:0 12px;font-size:17px}.as .seg label:has(:checked){background:none}
+.as .seg label:has(:checked) span{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.36em}
+.code{order:3}
+.code pre{overflow:auto;padding:16px 18px;border-radius:16px;background:var(--p);color:var(--i);font:400 13px/1.55 var(--mono);tab-size:2;white-space:pre-wrap;overflow-wrap:anywhere;scrollbar-width:thin}
+.code pre:focus-visible{outline-offset:-3px;border-radius:16px}
+.code mark{background:var(--i);color:var(--g);border-radius:4px;padding:1px 3px}
+.fine{order:4;margin-top:16px;font-size:15px;line-height:1.45;color:var(--s)}
+
+/* A very small screen keeps the first row of a control. */
+@media(max-height:610px){
+  #trayBody{height:56px}
+  .tray .slide.hue,.tray .steps{display:none}
+  .looks{padding-block:4px}.look{width:58px}.look i{width:48px;height:48px;border-radius:16px}.look i::before{inset:14px}.look span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .two .look i::before{inset:11px 17px 17px 11px}.two .look i::after{inset:23px 9px 9px 23px}
+}
+/* With a phone's keyboard up there is the piece, and the words you are typing. */
+.typing .tabs,.typing .act{display:none}
+.typing #trayBody{height:auto;padding-bottom:10px}
+
+@media(min-width:860px),(min-width:600px) and (max-height:560px){
+  .bench[open]{--panel:min(432px,50vw);grid-template:auto minmax(0,1fr)/minmax(0,1fr) var(--panel)}
+  .bench-top{gap:8px;padding:20px 24px 0}
+  .bench-top .round{min-width:48px;height:48px;border-radius:16px;background:var(--p)}
+  .bench-top [data-do=close]{order:-1;margin:0}.bench-top [data-do=next]{order:0}.bench-top [data-do=share]{display:grid}
+  .bench-at,.bench-top .words{display:none}
+  .bench-stage.full{grid-row:1/3}
+  .bench-stage .host{--cap-scale:2.7;--room-w:80cqw;--room-h:86cqh}
+  .bench-stage.real .host{--cap-scale:1.35;--room-w:calc(100cqw - 72px);--room-h:calc(100cqh - 48px)}
+  .bench-panel{grid-area:1/2/3/3;position:relative;z-index:1;display:flex;flex-direction:column;min-height:0;--g:#fff;--i:var(--ink);--s:var(--quiet);--p:var(--wash);background:#fff;color:var(--ink);overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding:24px 0 172px;padding-right:max(0px,env(safe-area-inset-right) - 16px)}
+  .bench .lid{right:var(--panel)}
+  .bench-in{display:contents;visibility:visible}
+  .bench-panel>*,.bench-in>*{flex:none;width:auto;max-width:none;margin-inline:24px}
+  .bench-head{order:1;display:grid;gap:6px;padding:26px 0 18px}
+  .bench-title{font-weight:600;font-size:26px;line-height:1.1;letter-spacing:-.035em}
+  .bench-sub{font-size:16px;line-height:1.42;color:var(--quiet)}
+  .bench-about{display:none}
+  .bench .cue{order:2;display:block;padding:14px 16px 4px;border-radius:14px 14px 0 0;background:var(--wash);font-weight:600;font-size:13px;letter-spacing:-.005em}
+  .bench-name{order:3;display:block;padding:0 16px 16px;border-radius:0 0 14px 14px;background:var(--wash);font-size:18px;line-height:1.42;letter-spacing:-.022em;outline:0}
+  .bench-name .w.color::before{border-radius:.3em}
+  .tray{order:4;display:block;padding:20px 0 8px;touch-action:auto}
+  .tray>.ctl-head{display:flex;margin-bottom:8px}.tabs{display:none}
+  #trayBody{height:auto;padding:0;display:flex;flex-direction:column;gap:18px}
+  .tray .ctl{scroll-margin:90px 0 170px}
+  .ctl-name{display:block;font-weight:500;font-size:14px;color:var(--quiet)}
+  .tray .ctl.on .ctl-name{color:var(--ink);font-weight:600}
+  .tray .slide,.tray .slide.hue{display:block;height:44px;border-radius:12px}.tray .txt-in{height:48px;padding:0 14px;border-radius:12px;font-size:17px}
+  .tray .hex{display:block;width:98px;height:40px;padding-inline:10px 0;font-size:16px}.tray .chip{width:38px;height:40px;border-radius:14px 0 0 14px}.tray .paint{height:40px}
+  .tray .steps{display:flex}.tray .steps button,.tray .seg label{min-height:40px;padding:0 9px;font-size:15px}.tray .steps button{padding:0 5px}
+  /* The code of a color stands beside the slider, so the row of colors has the whole width. */
+  .tray .ctl:has(>.hue){grid-template-columns:minmax(0,1fr) auto}.tray .ctl:has(>.hue)>.row{display:contents}
+  .tray .ctl:has(>.hue)>.ctl-name,.tray .ctl:has(>.hue) .paints{grid-column:1/-1}.tray .mix{grid-area:2/2}.tray .mix :is(.chip,.hex){height:44px}
+  .looks{flex-wrap:wrap;gap:10px 0;margin-inline:-8px;padding:3px 0 0}.look{width:16.66%;gap:6px;font-size:12.5px}.look i{width:46px;height:46px;border-radius:15px}.look i::before{inset:13px}
+  .look span{position:static;width:auto;height:auto;overflow:visible;clip-path:none}
+  .two .look i::before{inset:11px 16px 16px 11px}.two .look i::after{inset:22px 9px 9px 22px}
+  .code{order:5;display:none;padding-top:8px}.reading .code{display:block}
+  .code pre{max-height:calc(100svh - 210px);min-height:180px}
+  .reading .bench-stage,.reading .tray{visibility:visible}
+  .fine{order:6;padding-bottom:20px}
+  .as{order:7;top:auto;bottom:92px;z-index:3;margin:auto 0 0!important;padding:10px 24px 2px;box-shadow:0 -1px 0 var(--line)}
+  .as .text-btn{display:block}.as .seg label{padding:0 10px;font-size:16px}
+  .act{order:8;position:sticky;bottom:0;z-index:3;height:92px;margin:0!important;padding:8px 24px 24px;background:#fff}
+  .act .main{min-height:60px;border-radius:14px;font-size:17px}.act .side{width:60px;height:60px;border-radius:14px}
+}
+@media(min-width:600px) and (max-height:560px){
+  .bench-top{padding:14px 16px 0 max(16px,env(safe-area-inset-left))}.bench-stage.real .host{--room-h:calc(100cqh - 20px)}
+  /* What can be changed comes right under the name. The sentence follows it. */
+  .bench-head{padding:16px 0 4px}.bench-sub,.bench .cue{display:none}.tray{order:2;padding-top:8px}.bench-name{padding-top:14px;border-radius:14px}
+  .bench-panel{scroll-padding:60px 0 92px}.code pre{max-height:none}
+  .bench-top .words{display:grid;margin-left:auto}.as .text-btn{display:none}
+  .as{order:5;position:sticky;inset:0 auto auto;margin-top:0!important;padding-top:10px;box-shadow:none}.code{order:6}.fine{order:7;padding-top:12px}.act{height:76px;padding-bottom:12px}.act .main,.act .side{min-height:52px;height:52px}
+}
+
+.toast{position:fixed;z-index:200;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));translate:-50% 0;display:flex;align-items:center;gap:16px;width:max-content;max-width:calc(100vw - 28px);padding:14px 20px;border-radius:18px;background:var(--ink);color:var(--white);font-weight:500;font-size:16px;line-height:1.3;box-shadow:0 0 0 1px rgb(255 255 255/.18),0 18px 40px -14px rgb(23 23 28/.6);transition:opacity .16s var(--out),transform .2s var(--out)}
 @starting-style{.toast{opacity:0;transform:translateY(8px)}}
-.bench .toast{left:72%;bottom:32px}
-@media(max-width:859px){.bench .toast{left:50%;bottom:auto;top:calc(32svh - 64px)}}
+.bench .toast{bottom:auto;top:66px}
+@media(max-width:999.98px){.pop .toast{bottom:auto;top:66px}}
+@media(min-width:860px),(min-width:600px) and (max-height:560px){.bench .toast{left:calc((100% - min(432px,50vw))/2);top:auto;bottom:32px}}
 .toast button{flex:none;font-weight:700;text-decoration:underline;text-underline-offset:.2em;min-height:44px;margin:-10px 0}
 .toast :focus-visible{outline-color:#fff}
 
 /* The tile you press grows into the editor. The rest of the wall is not photographed. */
 ::view-transition{pointer-events:none}
 ::view-transition-group(bench),::view-transition-group(piece){animation-duration:.28s;animation-timing-function:var(--out)}
-::view-transition-group(bench){background:var(--vt);overflow:clip}
+::view-transition-group(bench){overflow:clip}
 ::view-transition-image-pair(bench),::view-transition-image-pair(piece){overflow:clip}
 ::view-transition-old(bench),::view-transition-new(bench){height:100%;width:100%;object-fit:none;object-position:0 0;overflow:clip}
 ::view-transition-old(piece),::view-transition-new(piece){height:100%;width:100%;object-fit:cover;overflow:clip}
 ::view-transition-old(bench),::view-transition-old(piece){animation-duration:.08s}
 ::view-transition-new(bench),::view-transition-new(piece){animation-duration:.12s}
+/* On the way back the name and the buttons of the tile come when the tile is almost there. */
+.shutting::view-transition-new(bench){animation-duration:.1s;animation-delay:.18s;animation-fill-mode:both}
 
 /* ── Desktop ───────────────────────────────────────────────────────────────
    Drawn with Astryx: a top bar with the search, a side bar with every kind of piece, and the pieces
    in the space between. Color comes from the pieces, so the frame around them stays white. */
 @media(min-width:1000px){
-  :root{--pad:28px;--gap:12px;--edge:24px;--r:20px;--head:65px}
+  :root{--side:28px;--pad:28px;--gap:12px;--edge:24px;--r:20px;--head:65px}
   html{scroll-padding-top:calc(var(--head) + 14px)}
-  .top,.bar,.bar-lid,.dock,.open-intro,.open-still,.shelf-head .call{display:none!important}
+  .top,.bar,.bar-lid,.open-intro,.open-still,.shelf-head .call{display:none!important}
   .glyph{display:inline-grid;place-items:center;flex:none;width:20px;height:20px}
   .glyph svg{width:20px;height:20px;stroke-width:1.75}
 
@@ -543,7 +673,7 @@ html:has(.benched){overflow:hidden}
   .astryx-app-shell-header{z-index:40}
   :has(>.astryx-layout-panel){top:var(--head)!important;height:calc(100dvh - var(--head))!important}
   .astryx-layout-panel,.astryx-side-nav{height:100%!important}
-  .astryx-top-nav{min-height:64px;padding-block:0;padding-inline:8px 8px}
+  .astryx-top-nav{min-height:64px;padding-block:0;padding-inline:8px var(--edge)}
   .astryx-top-nav-heading{font-size:17px;letter-spacing:-.02em;font-weight:600;gap:10px}
   .astryx-top-nav-item{font-weight:500}
   .astryx-top-nav-item[data-selected]{font-weight:600}
@@ -565,25 +695,32 @@ html:has(.benched){overflow:hidden}
   #sideTools .dock-wall{display:grid;gap:2px}
   #sideTools [role=radiogroup]{justify-content:space-between;margin:0 -5px 6px}
   #sideTools .dot{width:34px;height:36px}#sideTools .dot i{width:24px;height:24px;border-radius:8px}
-  #sideTools .tool{display:flex;align-items:center;justify-content:start;gap:12px;width:calc(100% + 16px);height:36px;margin:0 -8px;padding:0 8px;border-radius:10px;font-weight:500;font-size:15px}
+  #sideTools .tool{display:flex;align-items:center;justify-content:start;gap:8px;width:calc(100% + 16px);height:36px;margin:0 -8px;padding:0 8px;border-radius:10px;font-weight:500;font-size:15px}
   #sideTools .tool svg{width:20px;height:20px;stroke-width:1.6}
   #sideTools .tool b{margin-left:auto;font-weight:400;font-size:13px;color:var(--quiet)}
   #sideTools .tool[aria-pressed=true]{background:var(--wash)}
+  /* In a low window the rows stand closer together, so all of them stay in sight. Lower still, a shade along the bottom edge says that there is more. */
+  .astryx-side-nav>div:first-child{background:linear-gradient(#fff,#fff) bottom/100% 14px no-repeat local,linear-gradient(to top,rgb(23 23 28/.14),transparent) bottom/100% 10px no-repeat scroll}
+  @media(max-height:760px){.astryx-side-nav-item{min-height:32px;padding-block:0}#sideTools .tool,#sideTools .dot{height:32px}}
+  @media(max-height:690px){.astryx-side-nav-item{min-height:30px}#sideTools .tool,#sideTools .dot{height:30px}}
+  @media(max-height:650px){.astryx-side-nav-item{min-height:27px}#sideTools .tool,#sideTools .dot{height:28px}#sideTools{padding-bottom:0}}
 
   /* The opening: what this is, a prompt you can change, and the piece it makes */
   .open{min-height:0;margin:var(--edge) var(--edge) 0;border-radius:var(--r);isolation:isolate}
   .open-in,.lined .open-in{display:grid;grid-template:auto auto auto 1fr/minmax(0,1fr) minmax(0,1fr);gap:0 20px;padding:32px;min-height:392px}
   .hello{grid-area:1/1;display:grid;gap:12px;padding-bottom:26px}
-  .hello h1{font-size:clamp(34px,3.1vw,52px);line-height:1.04;letter-spacing:-.045em}
+  .hello h1{font-size:clamp(34px,3.1*var(--vwn),52px);line-height:1.04;letter-spacing:-.045em}
   .hello p{max-width:42ch;font-size:17px;line-height:1.42}
   .open-in::before{content:'';grid-area:2/1/5/2;border-radius:16px;background:var(--p)}
   .cue{font-weight:600;font-size:13px;letter-spacing:-.005em}
   .open .cue{grid-area:2/1;padding:16px 18px 4px;position:relative}
-  .open .say,.lined .open .say{grid-area:3/1;min-height:0;padding:0 18px;font-size:clamp(19px,1.55vw,24px);line-height:1.36;letter-spacing:-.028em;position:relative}
-  .open-do,.lined .open-do{grid-area:4/1;display:flex;align-items:center;gap:16px;width:auto;padding:16px 18px 18px;position:relative;align-self:end}
+  .open .say,.lined .open .say{grid-area:3/1;min-height:2lh;padding:0 18px;font-size:clamp(19px,1.55*var(--vwn),24px);line-height:1.36;letter-spacing:-.028em;position:relative}
+  @media(max-width:1239.98px){.open .say,.lined .open .say{min-height:3lh}}
+  .open-do,.lined .open-do{grid-area:4/1;display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;width:auto;padding:16px 18px 18px;position:relative;align-self:end}
   .open-act,.lined .open-act{width:auto}
   .open .go{min-height:44px;padding:0 18px;border-radius:12px;font-size:16px}
-  .open-do p.open-hint{max-width:32ch;font-size:13.5px;line-height:1.36;font-weight:500}
+  .open .go.calm{background:var(--g)} /* the card it stands on has the other color */
+  .open-do p.open-hint{flex:1 1 180px;max-width:44ch;font-size:13.5px;line-height:1.36;font-weight:500}
   .open-stage,.lined .open-stage{grid-area:1/2/5/3;margin:-32px -32px -32px 0;overflow:clip}
   .open-stage .host{--cap-scale:1.9;--room-w:88cqw;--room-h:80cqh}
   .lined .open-stage .strip{--strip-h:min(88cqh,66cqw)}
@@ -597,7 +734,7 @@ html:has(.benched){overflow:hidden}
   /* The pieces */
   .wall{padding:0 var(--edge) var(--edge)}
   .narrowed{background:none;min-height:0}
-  .shelf+.shelf,.lined .shelf+.shelf{margin-top:var(--gap)}
+  .shelf+.shelf,.lined .shelf+.shelf{margin-top:12px}
   .shelf-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:36px 4px 16px;margin:0;background:none;color:var(--ink)}
   .shelf-head h2,.narrowed .shelf-head h2{font-size:28px;line-height:1.1;letter-spacing:-.035em;margin:0}
   .shelf-head small{margin-left:2px;font-weight:500;font-size:16px;letter-spacing:-.01em;color:var(--quiet)}
@@ -609,10 +746,10 @@ html:has(.benched){overflow:hidden}
   .quilt .grid{--cols:4;--ratio:.84;grid-auto-rows:calc(var(--col)*var(--ratio) + var(--cap))}
   .quilt .tile[data-id]{grid-column:auto;grid-row:auto;border-radius:16px;overflow:clip}
   .quilt[id$=filters] .grid{--cols:3;--ratio:.78}
-  @container shelf (max-width:859.9px){.quilt .grid{--cols:3}.quilt[id$=filters] .grid{--cols:2}.quilt:not([id$=filters]) [data-wide~="3"],.quilt[id$=filters] [data-wide~="2"]{grid-column:span 2!important}}
-  @container shelf (min-width:860px) and (max-width:1399.9px){.quilt:not([id$=filters]) [data-wide~="4"],.quilt[id$=filters] [data-wide~="3"]{grid-column:span 2!important}}
-  @container shelf (min-width:1400px) and (max-width:1899.9px){.quilt .grid{--cols:5}.quilt[id$=filters] .grid{--cols:4}.quilt:not([id$=filters]) [data-wide~="5"],.quilt[id$=filters] [data-wide~="4"]{grid-column:span 2!important}}
-  @container shelf (min-width:1900px){.quilt .grid{--cols:6}.quilt[id$=filters] .grid{--cols:5}.quilt:not([id$=filters]) [data-wide~="6"],.quilt[id$=filters] [data-wide~="5"]{grid-column:span 2!important}}
+  @container shelf (max-width:53.74375rem){.quilt .grid{--cols:3}.quilt[id$=filters] .grid{--cols:2}.quilt:not([id$=filters]) [data-wide~="3"],.quilt[id$=filters] [data-wide~="2"]{grid-column:span 2!important}}
+  @container shelf (min-width:53.75rem) and (max-width:87.49375rem){.quilt:not([id$=filters]) [data-wide~="4"],.quilt[id$=filters] [data-wide~="3"]{grid-column:span 2!important}}
+  @container shelf (min-width:87.5rem) and (max-width:118.74375rem){.quilt .grid{--cols:5}.quilt[id$=filters] .grid{--cols:4}.quilt:not([id$=filters]) [data-wide~="5"],.quilt[id$=filters] [data-wide~="4"]{grid-column:span 2!important}}
+  @container shelf (min-width:118.75rem){.quilt .grid{--cols:6}.quilt[id$=filters] .grid{--cols:5}.quilt:not([id$=filters]) [data-wide~="6"],.quilt[id$=filters] [data-wide~="5"]{grid-column:span 2!important}}
   /* What a search finds stands together in one grid, whichever shelf it came from */
   .narrowed:has(.quilt){--cols:4;--col:calc((100vw - 260px - 2*var(--edge) - (var(--cols) - 1)*var(--gap))/var(--cols));display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:calc(var(--col)*.84 + var(--cap));grid-auto-flow:dense;gap:var(--gap);align-content:start}
   .narrowed:has(.quilt)>:is(.found,.empty){grid-column:1/-1}
@@ -623,12 +760,17 @@ html:has(.benched){overflow:hidden}
   @media(min-width:1700px){.narrowed:has(.quilt){--cols:5}}
   @media(min-width:2200px){.narrowed:has(.quilt){--cols:6}}
   .quilt .stage .host{--room-w:86cqw;--room-h:84cqh}
-  /* What a press on a piece does, said while the pointer is on it */
-  .tile .stage::after{content:'Customize';position:absolute;z-index:2;right:10px;top:10px;padding:8px 12px;border-radius:10px;background:var(--i);color:var(--g);font-weight:600;font-size:14px;line-height:1;letter-spacing:-.01em;opacity:0;transform:translateY(-4px);transition:opacity .16s var(--out),transform .16s var(--out);pointer-events:none}
-  .icons .stage::after{display:none}
-  .tile:hover .stage::after,.tile:has(h3 a:focus-visible) .stage::after{opacity:1;transform:none}
+  /* Over an icon the sign shows while the pointer is there. A screen without a pointer always shows it. */
+  .tile>.edit{right:5px;top:5px;width:32px;height:32px;border-radius:10px;background:var(--i);color:var(--g);opacity:0;transform:translateY(-4px);transition:opacity .16s var(--out),transform .16s var(--out)}
+  .tile:hover>.edit,.tile:has(h3 a:focus-visible)>.edit{opacity:1;transform:none}
+  @media(hover:none){.tile>.edit{opacity:1;transform:none}}
+  .cap .edit{height:38px;padding:0 12px 0 9px;border-radius:11px;font-size:15px}.cap .edit svg{width:18px;height:18px}
   .cap{padding:0 8px 0 16px}.cap h3{font-size:16px}
   .copy{height:38px;padding:0 13px;border-radius:11px;font-size:15px}
+  /* No room for the sign and the word: the word. */
+  @container(min-width:15.25rem) and (max-width:19.11875rem){.quilt .edit{width:auto;padding:0 10px;font-size:14px}.quilt .edit span{display:inline}.quilt .edit svg{display:none}.quilt .copy{padding:0 11px;font-size:14px}}
+  @container(max-width:15.24375rem){.quilt .edit{width:38px;padding:0}}
+  @container(max-width:12.80625rem){.quilt .copy{width:38px;padding:0}}
   .cap h3 a:focus-visible::before{outline-offset:-5px}
   .found{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:28px 4px 16px}
   .lined .found{padding-top:0}
@@ -651,46 +793,14 @@ html:has(.benched){overflow:hidden}
   .next,.ai,.close{margin:var(--gap) var(--edge) 0;border-radius:var(--r);padding:44px}
   .narrowed~.over{margin-top:0;margin-bottom:var(--edge);min-height:0}
   .next{gap:18px}
-  .next .say{font-size:clamp(26px,2.5vw,38px)}
+  .next .say{font-size:clamp(26px,2.5*var(--vwn),38px)}
   .next b,.ai-line .go,.close .go{min-height:48px;padding:0 20px;border-radius:13px;font-size:16px}
   .ai{gap:18px;scroll-margin-top:0}
-  .ai .say,.close .say{font-size:clamp(34px,3.4vw,52px);line-height:1.04;letter-spacing:-.045em;margin:0}
+  .ai .say,.close .say{font-size:clamp(34px,3.4*var(--vwn),52px);line-height:1.04;letter-spacing:-.045em;margin:0}
   .ai-line pre{height:48px;line-height:48px;border-radius:13px;font-size:14px}
   .close{gap:16px}
   .foot{padding:24px calc(var(--edge) + 4px) 32px;font-size:15px}
 
-  /* The editor: the piece on its ground, and everything you can change in a panel beside it */
-  .bench[open]{grid-template-columns:minmax(0,1fr) 432px}
-  .bench-stage{grid-column:1}
-  .bench-stage .host{--room-w:80cqw;--room-h:78cqh}
-  .bench-top{left:24px;right:auto;top:20px}
-  .bench-top [data-do=close]{order:-1}
-  .bench-panel{grid-column:2;--g:#fff;--i:var(--ink);--s:var(--quiet);--p:var(--wash);background:#fff;color:var(--ink);padding:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-  .bench-in{display:contents}
-  .bench-panel>*,.bench-in>*{margin-inline:24px}
-  .bench-head{order:1;padding:26px 0 18px;display:grid;gap:6px}
-  .bench-title{font-weight:600;font-size:26px;line-height:1.1;letter-spacing:-.035em}
-  .bench-sub{font-size:16px;line-height:1.42;color:var(--quiet)}
-  .bench-about{display:none}
-  .bench .cue{order:2;padding:14px 16px 4px;border-radius:14px 14px 0 0;background:var(--wash)}
-  .bench-name{order:3;padding:0 16px 16px;border-radius:0 0 14px 14px;background:var(--wash);font-size:18px;line-height:1.42;letter-spacing:-.022em}
-  .bench-name .w.color::before{border-radius:.3em}
-  .tray{order:4;padding:20px 0 4px}
-  .tray>.ctl-head{margin-bottom:8px}
-  #trayName{font-size:0}#trayName::before{content:'Change it';font-size:17px}
-  #trayBody{display:flex;flex-direction:column;gap:18px}
-  .tray .ctl{min-height:0;gap:8px;scroll-margin:90px}
-  .tray .ctl[data-key="@piece"]{order:-1}
-  .ctl-name{font-weight:500;font-size:14px;color:var(--quiet)}
-  .tray .ctl.on .ctl-name{color:var(--ink);font-weight:600}
-  .tray .slide{height:44px;border-radius:12px}.tray .txt-in{height:48px;font-size:17px;border-radius:12px;padding:0 14px}
-  .tray .hex{width:86px;height:40px;font-size:14px}.tray .chip{height:40px;width:38px}.tray .paint{height:40px}
-  .tray .steps button,.tray .seg label{min-height:40px;font-size:15px;padding:0 9px}
-  .code{order:5}.fine{order:6;padding-bottom:20px}
-  .as{order:7;position:sticky;bottom:92px;z-index:3;margin:auto 0 0!important;padding:10px 24px 2px;background:#fff;box-shadow:0 -1px 0 var(--line)}
-  .act{order:8;position:sticky;bottom:0;z-index:3;margin:0!important;padding:8px 24px 24px;height:92px;background:#fff}
-  .act .side{border-radius:14px}.act .go{border-radius:14px;font-size:17px}
-  .bench .toast{left:calc((100% - 432px)/2)}
 }
 @media(min-width:1000px) and (max-width:1239.98px){.astryx-top-nav [href$="#work"],.astryx-top-nav [href$="#pricing"]{display:none}
   .open-do,.lined .open-do{flex-wrap:wrap;gap:12px}.open-in,.lined .open-in{padding:28px}.open-stage,.lined .open-stage{margin:-28px -28px -28px 0}
@@ -704,4 +814,4 @@ body.still .w.speed i::before{animation-play-state:paused}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
 }
 @media(forced-colors:active){.dot i,.paint i,.chip,.slide,.w.color::before{forced-color-adjust:none}}
-@media print{.dock,.bar,.bar-lid,.copy,.toast{display:none}}
+@media print{.bar,.bar-lid,.copy,.toast{display:none}}

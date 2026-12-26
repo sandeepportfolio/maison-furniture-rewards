@@ -49,6 +49,8 @@
   font-variation-settings: "ROND" 100;
   letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-price, .signal-price-tabs, .signal-price-chosen, .signal-price-pin, .signal-price-pool, .signal-price-go {
@@ -85,8 +87,11 @@
 /* The tabs are written twice. The second copy sits on the pill and is cut to its shape, so letters turn as it passes. */
 .signal-price-row { position: absolute; left: 20px; right: 20px; top: 446px; display: flex; gap: 8px; }
 .signal-price-tabs { --surface: var(--soft); position: relative; display: flex; flex: 1; height: 44px; border-radius: 22px; background: var(--surface); }
-.signal-price .signal-price-tab { flex: 1 1 auto; min-width: 44px; height: 44px; padding: 0 11px; border-radius: 22px; background: none; color: var(--quiet); font-size: 15px; font-weight: 560; line-height: 44px; text-align: center; white-space: nowrap; }
-.signal-price .signal-price-tab:hover { color: var(--ink); }
+.signal-price .signal-price-tab { flex: 1 1 auto; min-width: 44px; height: 44px; padding: 0 11px; border-radius: 22px; background: none; color: var(--quiet); font-size: 15px; font-weight: 560; line-height: 44px; text-align: center; white-space: nowrap; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); }
+@media (hover: hover) {
+  .signal-price .signal-price-tab:hover { color: var(--ink); }
+}
+.signal-price .signal-price-tab:active { color: var(--ink); transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
 .signal-price-chosen { --surface: var(--c2); position: absolute; inset: 0; display: flex; background: var(--surface); pointer-events: none; }
 .signal-price .signal-price-chosen .signal-price-tab { color: var(--ink); }
 .signal-price .signal-price-pool { --surface: var(--soft); height: 44px; padding: 0 15px; border-radius: 22px; background: var(--surface); font-size: 15px; font-weight: 560; line-height: 44px; white-space: nowrap; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.15s / var(--speed)); }
@@ -96,6 +101,7 @@
 .signal-price .signal-price-go.is-done { --surface: var(--c2); }
 .signal-price .signal-price-go:disabled { --surface: var(--soft); cursor: default; }
 .signal-price .signal-price-go:active, .signal-price .signal-price-pool:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-price-go:active::after { content: ""; position: absolute; inset: -3%; } /* it keeps its size for the mouse, or a press near its end is lost */
 .signal-price :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .signal-price-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @container (max-width: 319px) {
@@ -317,6 +323,7 @@ document.querySelectorAll('.signal-price').forEach(root => {
     if (n > ends[0] && n < ends[1]) return grab(e, field, 2); // between the pins, so it moves both
     const i = n < ends[0] ? 0 : 1; grab(e, field, i); if (held.sure) pull(i, Math.round(n));
   });
+  for (const el of [field, ...pins.map(p => p.el)]) el.addEventListener('mousedown', e => { e.preventDefault(); if (el !== field) el.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page meanwhile
   card.addEventListener('pointermove', e => {
     if (!held || held.id !== e.pointerId || !(held.sure ||= Math.abs(e.clientX - held.x) > Math.abs(e.clientY - held.y))) return;
     if (held.i < 2) return pull(held.i, Math.round(spot(e) + held.off));

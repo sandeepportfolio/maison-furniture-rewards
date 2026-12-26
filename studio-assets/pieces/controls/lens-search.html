@@ -33,6 +33,8 @@
   width: 226px;
   height: 162px;
   color: var(--c3);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .lens-search-field { position: absolute; inset: 0; cursor: text; }
 .lens-search-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -48,7 +50,7 @@
 .lens-search-input::placeholder { color: color-mix(in oklab, var(--c3) 74%, #fff); opacity: 1; font-weight: 500; }
 .lens-search-input::-webkit-search-cancel-button { display: none; }
 .lens-search-list { opacity: 0; visibility: hidden; position: absolute; left: 0; right: 0; top: 52px; margin: 0; padding: 0; list-style: none; }
-.lens-search:focus-within .lens-search-list, .lens-search:has(.lens-search-input:not(:placeholder-shown)) .lens-search-list { opacity: 1; visibility: visible; transition: opacity calc(.2s / var(--speed)) calc(.5s / var(--speed)); }
+.lens-search:focus-within .lens-search-list, .lens-search[data-full] .lens-search-list { opacity: 1; visibility: visible; transition: opacity calc(.2s / var(--speed)) calc(.5s / var(--speed)); }
 .lens-search-item { display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 32px; margin: 0 0 4px; padding: 0 12px 0 9px; border-radius: 11px; font-size: 17px; font-weight: 500; background: #fff; box-shadow: 1px 3px 5px rgb(24 32 60 / .16); animation: lens-search-in calc(.5s / var(--speed)) cubic-bezier(.22, 1, .36, 1) calc((var(--i) * .07s + .06s) / var(--speed)) both; }
 .lens-search-none { padding: 8px 4px; font-size: 17px; line-height: 24px; }
 .lens-search-item b { font-weight: 700; margin-right: auto; }
@@ -56,11 +58,11 @@
 .lens-search-item svg { flex: none; width: 20px; height: 20px; }
 .lens-search-leaf { fill: #1b7a55; }
 .lens-search-pot { fill: #c9633c; }
-.lens-search:focus-within .lens-search-ring, .lens-search:has(.lens-search-input:not(:placeholder-shown)) .lens-search-ring { transform: none; }
-.lens-search:focus-within .lens-search-arm, .lens-search:has(.lens-search-input:not(:placeholder-shown)) .lens-search-arm { transform: none; }
-.lens-search:focus-within .lens-search-arm::after, .lens-search:has(.lens-search-input:not(:placeholder-shown)) .lens-search-arm::after { transform: none; }
-.lens-search:focus-within .lens-search-input, .lens-search:has(.lens-search-input:not(:placeholder-shown)) .lens-search-input { opacity: 1; transition-delay: calc(.32s / var(--speed)); }
-.lens-search-field:has(:focus-visible) .lens-search-ring { background: var(--c2); }
+.lens-search:focus-within .lens-search-ring, .lens-search[data-full] .lens-search-ring { transform: none; }
+.lens-search:focus-within .lens-search-arm, .lens-search[data-full] .lens-search-arm { transform: none; }
+.lens-search:focus-within .lens-search-arm::after, .lens-search[data-full] .lens-search-arm::after { transform: none; }
+.lens-search:focus-within .lens-search-input, .lens-search[data-full] .lens-search-input { opacity: 1; transition-delay: calc(.32s / var(--speed)); }
+.lens-search-field:has(> :focus-visible) .lens-search-ring { background: var(--c2); }
 @keyframes lens-search-in { from { opacity: 0; transform: translateY(-14px) scale(.96); } }
 @media (prefers-reduced-motion: reduce) {
   .lens-search *, .lens-search *::after { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; }
@@ -82,6 +84,7 @@ document.querySelectorAll('.lens-search').forEach(root => {
   const field = root.querySelector('.lens-search-input'), list = root.querySelector('.lens-search-list');
   let shown = '';
   const find = () => {
+    root.toggleAttribute('data-full', !!field.value);
     const word = field.value.trim().toLowerCase();
     const at = name => word ? (' ' + name).toLowerCase().indexOf(' ' + word) : 0;
     const hits = plants.filter(([name]) => at(name) >= 0).slice(0, 3);

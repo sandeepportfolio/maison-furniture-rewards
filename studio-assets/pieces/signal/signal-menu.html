@@ -47,6 +47,8 @@
   font-variation-settings: "ROND" 100;
   letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-menu, .signal-menu-over, .signal-menu-needle, .signal-menu-back, .signal-menu-save {
@@ -68,6 +70,7 @@
 .signal-menu-field::placeholder { color: var(--quiet); opacity: 1; }
 .signal-menu-count { position: absolute; right: 26px; top: 42px; line-height: 24px; color: var(--quiet); }
 .signal-menu-row { position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 52px); height: 48px; padding: 0 14px 0 26px; font-size: 19px; font-weight: 520; letter-spacing: -.025em; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.signal-menu-row span { pointer-events: none; transform-origin: 0; }
 .signal-menu-row span + span { color: var(--quiet); }
 .signal-menu-row b { font-weight: 640; }
 .signal-menu-row.is-found span:first-child { color: var(--quiet); }
@@ -90,10 +93,12 @@
 .signal-menu-why { position: absolute; left: 24px; bottom: 98px; width: calc(100% - 124px); line-height: 23px; text-wrap: pretty; color: var(--quiet); }
 .signal-menu-dial { position: absolute; right: 0; top: 76px; width: 96px; height: 416px; outline: 0; cursor: ns-resize; touch-action: none; }
 .signal-menu-dial span { position: absolute; right: 40px; top: -10px; font-size: 15px; line-height: 20px; color: var(--quiet); }
-.signal-menu-save { --surface: var(--c1); position: absolute; left: 20px; right: 20px; bottom: 20px; height: 56px; border: 0; border-radius: 28px; background: var(--surface); font: inherit; font-size: 19px; font-weight: 600; letter-spacing: -.02em; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); -webkit-tap-highlight-color: transparent; }
+.signal-menu-save { --surface: var(--c1); position: absolute; left: 20px; right: 20px; bottom: 20px; height: 56px; border: 0; border-radius: 28px; background: var(--surface); font: inherit; font-size: 19px; font-weight: 600; letter-spacing: -.02em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .signal-menu-save.is-same { --surface: var(--soft); }
-.signal-menu-save:active, .signal-menu-back:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
-.signal-menu-save:focus-visible, .signal-menu-back:focus-visible, .signal-menu-card:has(.signal-menu-dial:focus-visible) .signal-menu-needle { outline: 3px solid var(--ring); outline-offset: 3px; }
+.signal-menu-row span, .signal-menu-save, .signal-menu-back { transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); }
+.signal-menu-row:active span, .signal-menu-save:active, .signal-menu-back:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-menu-save:active::after { content: ""; position: absolute; inset: -3%; }
+.signal-menu-save:focus-visible, .signal-menu-back:focus-visible, .signal-menu-card:has(.signal-menu-dial:focus-visible) > .signal-menu-needle { outline: 3px solid var(--ring); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .signal-menu * { transition: none !important; }
 }
@@ -348,10 +353,11 @@ document.querySelectorAll('.signal-menu').forEach(root => {
   });
   find('back').addEventListener('click', () => leave()); save.addEventListener('click', () => leave(true));
 
-  // The ruler. It may be shown scaled, so screen pixels become its own.
+  // The ruler. It may be shown scaled.
   let held = false;
   function pull(e) { const box = dial.getBoundingClientRect(), s = settings[sel]; move(s.from + (400 - (e.clientY - box.top) * dial.offsetHeight / box.height) / 388 * (s.to - s.from)); }
-  dial.addEventListener('pointerdown', e => { if (e.button > 0) return; held = true; try { dial.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } pull(e); });
+  dial.addEventListener('mousedown', e => { e.preventDefault(); dial.focus({ preventScroll: true, focusVisible: false }); }); // no marked words
+  dial.addEventListener('pointerdown', e => { if (e.button > 0) return; held = true; try { dial.setPointerCapture(e.pointerId); } catch { /* already gone */ } pull(e); });
   dial.addEventListener('pointermove', e => { if (held) pull(e); });
   for (const name of ['pointerup', 'pointercancel']) dial.addEventListener(name, () => { held = false; });
 

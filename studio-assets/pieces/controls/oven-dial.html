@@ -39,11 +39,15 @@
   color: var(--ink);
   --oven-dial-a: -80;
   transition: --oven-dial-a calc(.95s / var(--speed)) linear(0, .05, .2, .43, .68, .89, 1.03, 1.085, 1.075, 1.035, .995, .978, .985, .998, 1.004, 1);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.oven-dial:has([value="90"]:checked) { --oven-dial-a: -40; }
-.oven-dial:has([value="350"]:checked) { --oven-dial-a: 0; }
-.oven-dial:has([value="400"]:checked) { --oven-dial-a: 40; }
-.oven-dial:has([value="450"]:checked) { --oven-dial-a: 80; }
+.oven-dial-mark { -webkit-user-select: none; user-select: none; }
+.oven-dial:has([value="off"]:checked) { --lit: 0; }
+.oven-dial:has([value="90"]:checked) { --oven-dial-a: -40; --proof: inline; }
+.oven-dial:has([value="350"]:checked) { --oven-dial-a: 0; --cake: inline; }
+.oven-dial:has([value="400"]:checked) { --oven-dial-a: 40; --pastry: inline; }
+.oven-dial:has([value="450"]:checked) { --oven-dial-a: 80; --bread: inline; }
 .oven-dial-mark { position: absolute; width: 92px; padding: 5px 0; margin: -29px 0 0 -46px; border-radius: 14px; text-align: center; font-size: 22px; line-height: 25px; font-weight: 700; cursor: pointer; transition: transform calc(.4s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
 .oven-dial-mark small { display: block; font-size: 16px; line-height: 19px; font-weight: 500; }
 .oven-dial-mark:has(:checked) { transform: scale(1.16); }
@@ -80,10 +84,11 @@
 .oven-dial-glass { position: absolute; right: 2px; bottom: 0; width: 98px; height: 98px; overflow: visible; filter: drop-shadow(5px 9px 7px rgb(70 8 0 / .42)); pointer-events: none; }
 .oven-dial-rim { fill: color-mix(in oklab, var(--c1) 88%, #7a5a40); }
 .oven-dial-rim-hi { fill: none; stroke: color-mix(in oklab, var(--c1) 40%, #fff); stroke-width: 2.5; stroke-linecap: round; }
-.oven-dial-heat { fill: var(--c2); transition: opacity .4s calc(.3s / var(--speed)); }
-.oven-dial:has([value="off"]:checked) .oven-dial-heat { opacity: 0; }
-.oven-dial-food { opacity: 0; transform-origin: 50px 72px; }
-.oven-dial:has([value="90"]:checked) .oven-dial-food:nth-child(1), .oven-dial:has([value="350"]:checked) .oven-dial-food:nth-child(2), .oven-dial:has([value="400"]:checked) .oven-dial-food:nth-child(3), .oven-dial:has([value="450"]:checked) .oven-dial-food:nth-child(4) { opacity: 1; animation: oven-dial-rise calc(1.2s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
+.oven-dial-heat { fill: var(--c2); opacity: var(--lit, 1); transition: opacity .4s calc(.3s / var(--speed)); }
+.oven-dial-food { display: var(--proof, none); transform-origin: 50px 72px; animation: oven-dial-rise calc(1.2s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
+.oven-dial-food:nth-child(2) { display: var(--cake, none); }
+.oven-dial-food:nth-child(3) { display: var(--pastry, none); }
+.oven-dial-food:nth-child(4) { display: var(--bread, none); }
 @keyframes oven-dial-rise { 0% { opacity: 0; transform: scale(.8, .2); filter: saturate(.3) brightness(1.5); } 12% { opacity: 1; } 45% { transform: scale(.94, 1.12); filter: saturate(.6) brightness(1.25); } 72% { transform: scale(1.03, .96); } 100% { transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) {
   .oven-dial, .oven-dial * { transition: none; animation: none !important; }
@@ -140,5 +145,6 @@ document.querySelectorAll('.oven-dial').forEach(root => {
   knob.addEventListener('pointermove', event => { if (held) turn(event); });
   knob.addEventListener('pointerup', () => { held = false; });
   knob.addEventListener('pointercancel', () => { held = false; });
+  knob.addEventListener('mousedown', event => event.preventDefault()); // or a drag in Safari marks words and scrolls the page
 });
 </script>

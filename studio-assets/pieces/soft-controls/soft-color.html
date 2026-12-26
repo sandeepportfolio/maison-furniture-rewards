@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -37,12 +38,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -60,11 +62,13 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
+.soft-color-thumb, .soft-color-knob { -webkit-user-select: none; user-select: none; }
 .soft-color :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-color :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-color :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-color-card { --light: var(--pick, var(--c1)); position: relative; height: 522px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-color-card { --light: var(--pick, var(--c1)); position: relative; height: 522px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 
 /* The ring: a groove with a thin line of all hues in it */
 .soft-color-ring { position: absolute; left: 38px; top: 30px; width: 264px; height: 264px; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 6px var(--lite), inset 3px 3px 7px var(--dark), -3px -3px 9px var(--lite), 5px 6px 12px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); cursor: grab; touch-action: none; }
@@ -79,14 +83,14 @@
 .soft-color .is-held > .soft-color-knob::before, .soft-color .is-held > .soft-color-thumb::before { scale: 1.3; }
 
 /* The field: strength to the right, light upwards */
-.soft-color-field { position: absolute; left: 37px; top: 37px; width: 128px; height: 128px; border-radius: 28px; background: linear-gradient(to top, #000 8%, transparent 92%), linear-gradient(to right, #fff 8%, var(--hue, var(--c1)) 92%); box-shadow: -1px -1px 2px var(--dark), 1px 1px 2px var(--lite); cursor: crosshair; touch-action: none; }
+.soft-color-field { position: absolute; left: 37px; top: 37px; width: 128px; height: 128px; border-radius: calc(28px * var(--round)); background: linear-gradient(to top, #000 8%, transparent 92%), linear-gradient(to right, #fff 8%, var(--hue, var(--c1)) 92%); box-shadow: -1px -1px 2px var(--dark), 1px 1px 2px var(--lite); cursor: crosshair; touch-action: none; }
 .soft-color-field::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 3px 3px 6px color-mix(in srgb, color-mix(in oklab, var(--light), #000 60%) 55%, transparent), inset -1px -1px 2px color-mix(in srgb, #fff 45%, transparent); }
 .soft-color-thumb { left: -15px; top: -15px; width: 30px; height: 30px; box-shadow: -1px -1px 2px color-mix(in srgb, var(--lite) 70%, transparent), 3px 3px 6px color-mix(in srgb, color-mix(in oklab, var(--light), #000 55%) 60%, transparent); translate: var(--u, 0) var(--v, 0); }
 .soft-color-thumb::before { inset: 7px; background: var(--light); box-shadow: inset 0 0 0 .5px color-mix(in srgb, #000 14%, transparent); }
 
 /* The code */
-.soft-color-hex { position: absolute; left: 26px; right: 26px; top: 322px; height: 52px; border-radius: 26px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-color-hex::after { content: ""; position: absolute; inset: -1.3px; border: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); border-radius: 27.3px; opacity: 0; pointer-events: none; transition: opacity calc(.25s / var(--speed)); }
+.soft-color-hex { position: absolute; left: 26px; right: 26px; top: 322px; height: 52px; border-radius: calc(26px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-color-hex::after { content: ""; position: absolute; inset: -1.3px; border: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); border-radius: calc(27.3px * var(--round)); opacity: 0; pointer-events: none; transition: opacity calc(.25s / var(--speed)); }
 .soft-color-hex:has(input:focus)::after, .soft-color-hex.is-wrong::after { opacity: 1; }
 .soft-color-hex.is-wrong { animation: soft-color-shake calc(.45s / var(--speed)) ease-in-out; }
 .soft-color-hex.is-wrong::after { border-color: #e4574e; }
@@ -185,7 +189,7 @@ document.querySelectorAll('.soft-color').forEach(root => {
     return word + hue;
   };
 
-  let now = { h: 0, s: 0, v: 0 }, hex = '', run = 0, copied = 0;
+  let now = { h: 0, s: 0, v: 0 }, hex = '', aim = '', run = 0, copied = 0;
 
   function paint(typed) {
     const a = now.h * Math.PI / 180, x = Math.sin(a) * 116.5, y = -Math.cos(a) * 116.5;
@@ -206,7 +210,7 @@ document.querySelectorAll('.soft-color').forEach(root => {
   /** With a sweep, for a bead or a typed code. The end is exactly the color that was asked for. */
   function go(to, typed) {
     const from = { ...now }, end = toColor(to), turn = ((end.h - from.h) % 360 + 540) % 360 - 180, start = performance.now(), ms = calm.matches ? 0 : 620 / speed();
-    cancelAnimationFrame(run);
+    cancelAnimationFrame(run); aim = to;
     const step = time => {
       if (!root.isConnected) return;
       const t = ms ? clamp((time - start) / ms) : 1, e = 1 - (1 - t) ** 4;
@@ -217,9 +221,10 @@ document.querySelectorAll('.soft-color').forEach(root => {
   }
 
   /** Both grounds take the hand anywhere, not only on the knob. */
-  const drag = (ground, start, move) => {
+  const drag = (ground, grip, start, move) => {
     let held = false; const scale = () => ground.getBoundingClientRect().width / ground.offsetWidth || 1;
     const at = event => { const box = ground.getBoundingClientRect(), k = scale(); return [(event.clientX - box.left) / k, (event.clientY - box.top) / k]; };
+    ground.addEventListener('mousedown', event => { event.preventDefault(); if (held) grip.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
     ground.addEventListener('pointerdown', event => {
       if (event.button || !start(...at(event), event)) return; held = true; ground.classList.add('is-held');
       try { ground.setPointerCapture(event.pointerId); } catch {} move(...at(event));
@@ -227,8 +232,8 @@ document.querySelectorAll('.soft-color').forEach(root => {
     ground.addEventListener('pointermove', event => { if (held) move(...at(event)); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => ground.addEventListener(type, event => { if (held && type === 'pointerup') move(...at(event)); held = false; ground.classList.remove('is-held'); }));
   };
-  drag(ring, (x, y, event) => !$('inner').contains(event.target) && Math.hypot(x - 132, y - 132) > 92, (x, y) => set({ h: Math.atan2(x - 132, 132 - y) * 180 / Math.PI }));
-  drag(field, () => true, (x, y) => set({ s: clamp((x - 10) / 108), v: clamp((118 - y) / 108) }));
+  drag(ring, knob, (x, y, event) => !$('inner').contains(event.target) && Math.hypot(x - 132, y - 132) > 92, (x, y) => set({ h: Math.atan2(x - 132, 132 - y) * 180 / Math.PI }));
+  drag(field, thumb, () => true, (x, y) => set({ s: clamp((x - 10) / 108), v: clamp((118 - y) / 108) }));
   knob.addEventListener('keydown', event => {
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 30, PageDown: -30 }[event.key];
     if (by) { event.preventDefault(); set({ h: now.h + by * (event.shiftKey ? 10 : 1) }); }
@@ -254,9 +259,8 @@ document.querySelectorAll('.soft-color').forEach(root => {
   });
   const color = (bead, value) => { bead.hex = value; bead.style.setProperty('--bead', value); };
   $('keep').querySelector('button').addEventListener('click', () => {
-    if (run || beads[0].hex === hex) return;
-    const list = [hex, ...beads.map(b => b.hex).filter(h => h !== hex)].slice(0, 8); list.forEach((h, i) => color(beads[i], h));
-    beads[0].classList.remove('is-new'); void beads[0].offsetWidth; beads[0].classList.add('is-new'); settle(false); tell('keep', { hex, saved: list });
+    const mine = run ? aim : hex, kept = beads[0].hex === mine, list = [mine, ...beads.map(b => b.hex).filter(h => h !== mine)].slice(0, 8); list.forEach((h, i) => color(beads[i], h));
+    beads[0].classList.remove('is-new'); void beads[0].offsetWidth; beads[0].classList.add('is-new'); settle(false); if (!kept) tell('keep', { hex: mine, saved: list });
   });
   $('copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(hex); } catch { input.select(); try { root.ownerDocument.execCommand('copy'); } catch {} input.blur(); }

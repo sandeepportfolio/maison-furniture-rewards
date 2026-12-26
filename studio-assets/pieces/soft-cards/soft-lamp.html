@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "name", "label": "Name", "type": "text", "value": "Kitchen table", "max": 16 }
   ],
@@ -36,12 +37,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -57,19 +59,22 @@
   width: 100%;
   max-width: 340px;
   height: 220px;
-  border-radius: 40px;
+  border-radius: calc(40px * var(--round));
   background: var(--base);
   box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark);
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.soft-lamp-slide { -webkit-user-select: none; user-select: none; }
 .soft-lamp :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-lamp :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-lamp :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The room behind the lamp: it hangs from the top edge and sways around that point */
-.soft-lamp-room { position: absolute; inset: 0; overflow: hidden; border-radius: 40px; pointer-events: none; }
+.soft-lamp-room { position: absolute; inset: 0; overflow: hidden; border-radius: calc(40px * var(--round)); pointer-events: none; }
 .soft-lamp-sway { position: absolute; left: 0; top: 0; width: 340px; height: 260px; transform-origin: 92px -30px; }
 .soft-lamp.is-swaying .soft-lamp-sway { animation: soft-lamp-sway calc(2s / var(--speed)) ease-in-out; }
 .soft-lamp-cone { --beam: color-mix(in oklab, #ffb14e calc(var(--warm) * 100%), #cfe2ff); position: absolute; inset: 0; background: conic-gradient(from 134deg at 92px 44px, transparent, var(--beam) 13deg, var(--beam) 79deg, transparent 92deg); -webkit-mask: radial-gradient(circle at 92px 44px, #000 40px, rgba(0, 0, 0, .62) 100px, rgba(0, 0, 0, .16) 168px, transparent 212px); mask: radial-gradient(circle at 92px 44px, #000 40px, rgba(0, 0, 0, .62) 100px, rgba(0, 0, 0, .16) 168px, transparent 212px); opacity: 0; transition: opacity calc(.3s / var(--speed)); }
@@ -97,7 +102,7 @@
 .soft-lamp-pull:not(.is-held) i { transition: translate calc(.45s / var(--speed)) var(--pop); }
 
 /* Words and sliders */
-.soft-lamp h3 { position: absolute; left: 186px; right: 22px; top: 30px; margin: 0; font-weight: 600; font-size: 16px; line-height: 22px; letter-spacing: -.02em; }
+.soft-lamp h3 { position: absolute; left: 186px; right: 7px; top: 30px; margin: 0; font-weight: 600; font-size: 16px; line-height: 22px; letter-spacing: -.02em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .soft-lamp-state { position: absolute; left: 186px; right: 22px; top: 52px; margin: 0; color: var(--quiet); }
 .soft-lamp-state span { display: block; animation: soft-lamp-in calc(.4s / var(--speed)) var(--out); }
 .soft-lamp-slide { position: absolute; left: 186px; right: 26px; top: 88px; height: 44px; }
@@ -111,8 +116,8 @@
 .soft-lamp-bar b { position: absolute; left: calc(var(--v) * (100% - 24px)); top: -6px; width: 24px; height: 24px; border-radius: 50%; background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); }
 .soft-lamp-bar i, .soft-lamp-bar b { transition: left calc(.25s / var(--speed)) var(--out), width calc(.25s / var(--speed)) var(--out); }
 .soft-lamp-slide.is-held i, .soft-lamp-slide.is-held b { transition: none; }
-.soft-lamp-slide input { position: absolute; left: 0; bottom: -10px; width: 100%; height: 42px; margin: 0; opacity: 0; cursor: pointer; }
-.soft-lamp-slide:has(:focus-visible) b { outline: 2px solid var(--c1); outline-offset: 3px; }
+.soft-lamp-slide input { position: absolute; left: 0; bottom: -11px; width: 100%; height: 44px; margin: 0; opacity: 0; cursor: pointer; }
+.soft-lamp-slide:has(> :focus-visible) b { outline: 2px solid var(--c1); outline-offset: 3px; }
 @keyframes soft-lamp-in { from { opacity: 0; translate: 0 6px; } }
 @keyframes soft-lamp-sway { 18% { rotate: 2.6deg; } 40% { rotate: -1.8deg; } 62% { rotate: 1deg; } 82% { rotate: -.4deg; } }
 @media (prefers-reduced-motion: reduce) { .soft-lamp *, .soft-lamp *::before, .soft-lamp *::after { transition: none !important; animation: none !important; } }
@@ -157,7 +162,8 @@ document.querySelectorAll('.soft-lamp').forEach(root => {
   });
   ['pointerup', 'pointercancel'].forEach(name => pull.addEventListener(name, () => { hold = null; pull.classList.remove('is-held'); stretch(0); }));
   pull.addEventListener('click', () => { if (done) { done = false; return; } stretch(20); click(); setTimeout(() => stretch(0), 170 / speed()); });
-  pull.addEventListener('keydown', event => { if (event.key === 'ArrowDown') { event.preventDefault(); pull.click(); } });
+  pull.addEventListener('mousedown', event => { event.preventDefault(); pull.focus({ preventScroll: true, focusVisible: false }); }); // Safari would mark the words beside it
+  pull.addEventListener('keydown', event => { done = false; if (event.key === 'ArrowDown') { event.preventDefault(); pull.click(); } });
 
   slides.forEach((s, i) => {
     const input = [bright, warm][i];

@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "off", "label": "Words when off", "type": "text", "value": "No alarm yet", "max": 20 }
   ],
@@ -35,12 +36,13 @@
   --c1: #f96149;
   --surface: #151518;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -58,18 +60,19 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-time :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-time :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-time :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-time-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-time-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-time-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-time-key > * { position: relative; }
 .soft-time-key:active::before, .soft-time-key.is-down::before, .soft-time-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
-.soft-time-well { position: relative; display: flex; justify-content: center; height: 160px; border-radius: 30px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-time-band { position: absolute; left: 10px; right: 10px; top: 56px; height: 48px; border-radius: 17px; background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 5px 10px var(--dark), 1px 1px 3px var(--deep); }
+.soft-time-well { position: relative; display: flex; justify-content: center; height: 160px; border-radius: calc(30px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-time-band { position: absolute; left: 10px; right: 10px; top: 56px; height: 48px; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 5px 10px var(--dark), 1px 1px 3px var(--deep); }
 .soft-time-colon { position: absolute; left: 50%; top: 62px; width: 10px; margin-left: -53px; font-weight: 600; font-size: 25px; line-height: 32px; text-align: center; transition: color calc(.35s / var(--speed)); }
-.soft-time-wheel { position: relative; width: 96px; height: 160px; border-radius: 16px; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-time-wheel { position: relative; width: 96px; height: 160px; border-radius: calc(16px * var(--round)); overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-time-wheel:active { cursor: grabbing; }
 .soft-time .soft-time-wheel:focus-visible { outline-offset: -13px; }
 .soft-time-wheel b { position: absolute; left: 0; right: 0; top: 60px; height: 40px; font-weight: 600; font-size: 27px; line-height: 40px; letter-spacing: -.03em; text-align: center; font-variant-numeric: tabular-nums; transition: color calc(.35s / var(--speed)); }
@@ -173,15 +176,15 @@ document.querySelectorAll('.soft-time').forEach(root => {
 
   wheels.forEach((w, n) => {
     const scale = () => w.el.getBoundingClientRect().height / w.el.offsetHeight || 1;
-    let sure = false, rest = 0;
+    let sure = false, rest = 0, spot = ''; // spot: where the pointer was last, since an iPhone knows no movementX
+    w.el.addEventListener('mousedown', e => { e.preventDefault(); w.el.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
     w.el.addEventListener('pointerdown', e => {
       if (e.button) return;
       try { w.el.setPointerCapture(e.pointerId); } catch {}
       w.held = { y: e.clientY, at: w.at, moved: false, trail: [[performance.now(), w.at]], k: scale() }; w.v = 0; wake();
     });
     w.el.addEventListener('pointermove', e => {
-      if (e.movementX || e.movementY) sure = true;
-      const held = w.held; if (!held) return;
+      const held = w.held; if (!held) { const to = `${e.clientX} ${e.clientY}`; if (spot && spot !== to) sure = true; spot = to; return; }
       const by = (held.y - e.clientY) / held.k; if (!held.moved && Math.abs(by) < 4) return;
       if (!held.moved && set) turn(false);
       held.moved = true; let at = held.at + by / ROW;
@@ -199,7 +202,7 @@ document.querySelectorAll('.soft-time').forEach(root => {
     };
     ['pointerup', 'pointercancel'].forEach(type => w.el.addEventListener(type, drop));
     // The mouse wheel turns it once the pointer has really moved here, so a page that scrolls past is left alone.
-    w.el.addEventListener('pointerleave', () => { sure = false; });
+    w.el.addEventListener('pointerleave', () => { sure = false; spot = ''; });
     w.el.addEventListener('wheel', e => {
       if (!sure && root.getRootNode().activeElement !== w.el || !e.deltaY || e.ctrlKey) return;
       e.preventDefault(); rest += e.deltaMode ? e.deltaY * 18 : e.deltaY; const rows = Math.trunc(rest / 30); if (rows) { rest -= rows * 30; aim(w, w.goal + rows, 11); }

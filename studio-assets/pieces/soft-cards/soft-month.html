@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -38,12 +39,13 @@
   --c1: #7c6bff;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -60,11 +62,12 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-month :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-month :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-month :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-month-card { position: relative; box-sizing: border-box; height: 560px; padding: 24px 24px 0; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-month-card { position: relative; box-sizing: border-box; height: 560px; padding: 24px 24px 0; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 .soft-month-round { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--dome); box-shadow: -5px -5px 8px 2px var(--lite), 5px 6px 13px var(--dark), 2px 2px 6px var(--deep); color: var(--mark); transition: box-shadow calc(.16s / var(--speed)), color calc(.3s / var(--speed)); }
 .soft-month-round::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); opacity: 0; transition: opacity calc(.2s / var(--speed)); }
 .soft-month-round > * { position: relative; transition: scale calc(.2s / var(--speed)); }
@@ -77,19 +80,21 @@
 .soft-month-top h3 { flex: 1; margin: 0 0 0 5px; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
 .soft-month-top h3 span { margin-left: .28em; color: var(--quiet); font-weight: 500; }
 .soft-month-round > svg { width: 17px; height: 17px; stroke-width: 2.3; }
+.soft-month-round::after { content: ""; position: absolute; inset: -4px; }
 
 /* The month */
 .soft-month-week { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 16px; color: var(--quiet); font-size: 10.5px; line-height: 14px; text-align: center; }
 .soft-month-pane { position: relative; height: 218px; margin-top: 5px; }
 .soft-month-days { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: calc(100% / var(--rows)); }
-.soft-month-day { position: relative; text-align: center; border-radius: 19px; }
+.soft-month-day { position: relative; text-align: center; border-radius: calc(19px * var(--round)); }
 .soft-month-day::before, .soft-month-day::after { content: ""; position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px; border-radius: 50%; transition: opacity calc(.3s / var(--speed)), scale calc(.45s / var(--speed)) var(--out); }
 .soft-month-day::before { background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); opacity: 0; }
 .soft-month-day::after { background: radial-gradient(circle, color-mix(in srgb, var(--c1) 30%, transparent), color-mix(in srgb, var(--c1) 8%, transparent) 62%, transparent 76%), var(--base); box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 5px var(--dark); opacity: 0; scale: .8; }
 .soft-month-day.is-today::before { opacity: 1; }
 .soft-month-day[aria-pressed="true"]::before { opacity: 0; }
 .soft-month-day[aria-pressed="true"]::after { opacity: 1; scale: 1; }
-.soft-month-day b { position: relative; z-index: 1; display: block; font-weight: 500; font-size: 13.5px; line-height: 17px; font-variant-numeric: tabular-nums; transition: color calc(.3s / var(--speed)), translate calc(.3s / var(--speed)) var(--out); }
+.soft-month-day b { position: relative; z-index: 1; display: block; font-weight: 500; font-size: 13.5px; line-height: 17px; font-variant-numeric: tabular-nums; transition: color calc(.3s / var(--speed)), translate calc(.3s / var(--speed)) var(--out), scale calc(.2s / var(--speed)); }
+.soft-month-day:active b { scale: .86; transition-duration: calc(.05s / var(--speed)); }
 .soft-month-day.is-today b, .soft-month-day[aria-pressed="true"] b { font-weight: 600; }
 .soft-month-day[aria-pressed="true"] b { color: var(--c1); }
 .soft-month-day.has-dots b { translate: 0 -2px; }
@@ -100,8 +105,8 @@
 /* The day below, and the field that takes its place */
 .soft-month-add { position: relative; display: flex; align-items: center; gap: 12px; height: 40px; margin-top: 12px; }
 .soft-month-add h4 { flex: 1; margin: 0 0 0 5px; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; transition: opacity calc(.2s / var(--speed)), translate calc(.4s / var(--speed)) var(--out); }
-.soft-month-field { position: absolute; left: 0; right: 52px; top: 0; height: 40px; border-radius: 14px; box-shadow: var(--well); opacity: 0; translate: 16px 0; visibility: hidden; transition: opacity calc(.2s / var(--speed)), translate calc(.45s / var(--speed)) var(--out), visibility 0s calc(.2s / var(--speed)); }
-.soft-month-field::after { content: ""; position: absolute; inset: -1.3px; border: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); border-radius: 15.3px; pointer-events: none; }
+.soft-month-field { position: absolute; left: 0; right: 52px; top: 0; height: 40px; border-radius: calc(14px * var(--round)); box-shadow: var(--well); opacity: 0; translate: 16px 0; visibility: hidden; transition: opacity calc(.2s / var(--speed)), translate calc(.45s / var(--speed)) var(--out), visibility 0s calc(.2s / var(--speed)); }
+.soft-month-field::after { content: ""; position: absolute; inset: -1.3px; border: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); border-radius: calc(15.3px * var(--round)); pointer-events: none; }
 .soft-month-field.is-wrong { animation: soft-month-shake calc(.4s / var(--speed)) ease-in-out; }
 .soft-month-field.is-wrong::after { border-color: #e4574e; }
 /* 16px, so that a phone does not zoom in, drawn at 13. */
@@ -112,20 +117,23 @@
 .soft-month .is-adding .soft-month-field { opacity: 1; translate: 0 0; visibility: visible; transition-delay: 0s; }
 .soft-month-plus svg { transition: rotate calc(.45s / var(--speed)) var(--out), scale calc(.2s / var(--speed)); }
 .soft-month .is-adding .soft-month-plus svg { rotate: 45deg; }
+.soft-month .is-adding.is-ready .soft-month-plus svg { rotate: 90deg; }
 .soft-month-plus { color: var(--c1); }
 @keyframes soft-month-shake { 20% { translate: -5px 0; } 45% { translate: 4px 0; } 70% { translate: -3px 0; } }
 
 /* What is planned */
 .soft-month-list { box-sizing: border-box; height: 160px; margin: 8px -4px 0; padding: 4px 4px 0; overflow-y: auto; list-style: none; scrollbar-width: none; }
 .soft-month-list.is-long { -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
-.soft-month-event { position: relative; display: flex; align-items: center; height: 44px; margin-bottom: 8px; padding-left: 18px; border-radius: 16px; box-shadow: var(--well); overflow: hidden; }
+.soft-month-event { position: relative; display: flex; align-items: center; height: 44px; margin-bottom: 8px; padding-left: 18px; border-radius: calc(16px * var(--round)); box-shadow: var(--well); overflow: hidden; }
 .soft-month .is-long .soft-month-event { height: 40px; margin-bottom: 6px; }
 .soft-month-event.is-new { animation: soft-month-drop calc(.45s / var(--speed)) calc(var(--i) * .06s / var(--speed)) var(--out) backwards; }
 .soft-month-event::before { content: ""; flex: none; width: 7px; height: 7px; margin-right: 12px; border-radius: 50%; background: var(--c1); box-shadow: 0 0 6px color-mix(in srgb, var(--c1) 60%, transparent); }
 .soft-month-event b { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; white-space: nowrap; text-overflow: ellipsis; }
 .soft-month-event span { margin-left: 8px; color: var(--quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.soft-month-event .soft-month-gone { display: grid; place-items: center; width: 42px; height: 44px; border-radius: 16px; color: var(--mark); transition: color calc(.2s / var(--speed)); }
-.soft-month-event .soft-month-gone:hover { color: var(--ink); }
+.soft-month-event .soft-month-gone { display: grid; place-items: center; width: 42px; height: 44px; border-radius: calc(16px * var(--round)); color: var(--mark); transition: color calc(.2s / var(--speed)); }
+@media (hover: hover) {
+  .soft-month-event .soft-month-gone:hover { color: var(--ink); }
+}
 .soft-month-event .soft-month-gone:focus-visible { outline-offset: -4px; }
 .soft-month-gone svg { width: 13px; height: 13px; stroke-width: 2.6; }
 .soft-month-none { margin: 40px 0 0; color: var(--quiet); text-align: center; animation: soft-month-drop calc(.45s / var(--speed)) var(--out); }
@@ -252,10 +260,11 @@ document.querySelectorAll('.soft-month').forEach(root => {
     });
     return [at, text.trim()];
   };
-  const open = on => { form.classList.toggle('is-adding', on); plus.setAttribute('aria-expanded', on); plus.setAttribute('aria-label', on ? 'Close' : 'Add an event'); input.value = ''; field.classList.remove('is-wrong'); if (on) setTimeout(() => input.focus({ preventScroll: true }), 30); };
-  plus.addEventListener('click', () => { const on = !form.classList.contains('is-adding'); open(on); });
+  const ready = () => { const on = !!input.value.trim(); form.classList.toggle('is-ready', on); plus.setAttribute('aria-label', on ? 'Add' : form.classList.contains('is-adding') ? 'Close' : 'Add an event'); };
+  const open = on => { form.classList.toggle('is-adding', on); plus.setAttribute('aria-expanded', on); input.value = ''; ready(); field.classList.remove('is-wrong'); if (on) setTimeout(() => input.focus({ preventScroll: true }), 30); };
+  plus.addEventListener('click', () => { if (form.classList.contains('is-ready')) add(); else open(!form.classList.contains('is-adding')); });
   input.addEventListener('keydown', event => { if (event.key === 'Escape') { open(false); plus.focus(); } if (event.key === 'Enter') { event.preventDefault(); add(); } });
-  input.addEventListener('input', () => field.classList.remove('is-wrong'));
+  input.addEventListener('input', () => { field.classList.remove('is-wrong'); ready(); });
   form.addEventListener('submit', event => { event.preventDefault(); add(); });
   function add() {
     const item = read(input.value);

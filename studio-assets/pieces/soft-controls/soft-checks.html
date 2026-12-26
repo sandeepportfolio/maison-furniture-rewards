@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "title", "label": "Title", "type": "text", "value": "Weekend bag", "max": 20 }
   ],
@@ -36,12 +37,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -59,6 +61,7 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-checks :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-checks :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
@@ -89,8 +92,8 @@
 
 /* The lines */
 .soft-checks-line { position: relative; display: block; width: 100%; height: 40px; }
-.soft-checks-box { position: absolute; left: 0; top: 7px; width: 26px; height: 26px; border-radius: 9px; box-shadow: var(--well), inset 1px 1px 2px var(--dark); }
-.soft-checks-box::before { content: ""; position: absolute; inset: 0; border-radius: 9px; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 36%, transparent), color-mix(in srgb, var(--c1) 10%, transparent) 75%); opacity: 0; transition: opacity calc(.3s / var(--speed)); }
+.soft-checks-box { position: absolute; left: 0; top: 7px; width: 26px; height: 26px; border-radius: calc(9px * var(--round)); box-shadow: var(--well), inset 1px 1px 2px var(--dark); }
+.soft-checks-box::before { content: ""; position: absolute; inset: 0; border-radius: calc(9px * var(--round)); background: radial-gradient(circle, color-mix(in srgb, var(--c1) 36%, transparent), color-mix(in srgb, var(--c1) 10%, transparent) 75%); opacity: 0; transition: opacity calc(.3s / var(--speed)); }
 .soft-checks-box svg { position: absolute; left: 4px; top: 3px; width: 20px; height: 20px; color: var(--c1); stroke-width: 3; }
 .soft-checks-box path { stroke-dasharray: 100 100; stroke-dashoffset: 100; opacity: 0; transition: stroke-dashoffset calc(.2s / var(--speed)) ease-in, opacity 1ms calc(.2s / var(--speed)); }
 .soft-checks-line b { position: absolute; left: 41px; top: 11px; color: var(--ink); font-weight: 600; font-size: 13px; line-height: 18px; letter-spacing: -.005em; white-space: nowrap; transition: color calc(.35s / var(--speed)); }

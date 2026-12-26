@@ -50,6 +50,8 @@
   font-variation-settings: "ROND" 100;
   letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-forecast, .signal-forecast-back, .signal-forecast-pull {
@@ -77,6 +79,7 @@
 /* The sample shows how last year is drawn: a gap in the stroke. */
 .signal-forecast-back.is-last::before { content: ""; display: inline-block; width: 5px; height: 19px; margin-right: 10px; border-radius: 2.5px; background: var(--ink); vertical-align: -4px; -webkit-mask: linear-gradient(#000 7px, transparent 7px 10px, #000 10px); mask: linear-gradient(#000 7px, transparent 7px 10px, #000 10px); }
 .signal-forecast-back:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-forecast-back:active::after { content: ""; position: absolute; inset: -3%; } /* it keeps its size for the mouse, or a press near its end is lost */
 
 /* The strokes stand on the bottom edge of the panel. */
 .signal-forecast-plot { position: absolute; inset: 0; overflow: clip; border-radius: inherit; }
@@ -234,7 +237,9 @@ document.querySelectorAll('.signal-forecast').forEach(root => {
     else line.innerHTML = `<b>You would need ${k(need)} a month</b> from ${ahead[0].name} on. Last year it was ${k(before)}.`;
     names.forEach((el, i) => { const m = months[i]; el.innerHTML = el.classList.contains('is-now') ? 'Today' : m.name.slice(0, 3) + (m.from < today ? '' : `<b>${k(month(list, m))}</b>`); el.classList.toggle('is-on', m === picked); el.tall = el.offsetHeight; });
     for (const el of [...bars, ...tips]) el.classList.toggle('is-far', !!picked && (el.week < picked.from || el.week >= picked.from + picked.size));
-    back.textContent = goal === forecast ? 'Same as last year' : 'Back to the forecast'; back.classList.toggle('is-last', goal === forecast);
+    const word = goal === forecast ? 'Same as last year' : 'Back to the forecast';
+    if (back.textContent !== word) back.textContent = word; // Safari drops a press on a button whose text is written again meanwhile
+    back.classList.toggle('is-last', goal === forecast);
     pull.setAttribute('aria-valuemin', low); pull.setAttribute('aria-valuemax', high); pull.setAttribute('aria-valuenow', goal);
     pull.setAttribute('aria-valuetext', `${goal} thousand dollars. ${line.textContent}`);
     total.show(k(goal), jump);
@@ -285,6 +290,7 @@ document.querySelectorAll('.signal-forecast').forEach(root => {
 
   // ── Point at a month to read it, or tap it.
   const card = find('card');
+  card.addEventListener('mousedown', e => { if (e.target === back) return; e.preventDefault(); if (pull.contains(e.target)) pull.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page meanwhile
   for (const name of ['pointermove', 'click']) card.addEventListener(name, e => {
     if (held) return;
     const box = plot.getBoundingClientRect(), x = (e.clientX - box.left) * scale(), y = (e.clientY - box.top) * scale(), i = Math.round((x - first) / pitch);

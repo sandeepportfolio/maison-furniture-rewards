@@ -1,7 +1,7 @@
 <!--
 {
   "name": "Soft slide to confirm",
-  "about": "Slide the knob to the end to confirm. Let go early and it springs back. A small button on the left takes it back to the start.",
+  "about": "Slide to the end to confirm, from wherever you take hold of it. Let go early and it springs back. A small button on the left takes it back to the start.",
   "motion": "A trail of light follows the knob and the words fade as it passes. At the end it snaps in, sends out a ring and the arrow is a check.",
   "notes": [
     "It sends `confirm` when the knob reaches the end and `reset` when it starts over.",
@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "ask", "label": "Words", "type": "text", "value": "Slide to book", "max": 20 },
     { "key": "done", "label": "When done", "type": "text", "value": "Booked for Friday", "max": 20 }
@@ -34,12 +35,13 @@
   --c1: #7c6bff;
   --surface: #151518;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -58,6 +60,7 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-slide :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-slide :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
@@ -66,8 +69,8 @@
 .soft-slide-top b { color: var(--ink); font-weight: 600; font-size: 13px; letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
 
 /* The trough. --p goes from 0 to 1. The knob is 58 wide with 9 round it, so it travels the width less 76. */
-.soft-slide-trough { --p: 0; position: absolute; left: 0; right: 0; top: 30px; height: 76px; border-radius: 38px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 4px 4px 8px .5px var(--dark); touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-.soft-slide-trail { position: absolute; inset: 5px; border-radius: 33px; background: linear-gradient(90deg, color-mix(in oklab, var(--c1), #000 48%), color-mix(in oklab, var(--c1), #000 22%) 62%, var(--c1)); box-shadow: inset 2px 3px 6px color-mix(in oklab, var(--c1), #000 58%); opacity: min(1, var(--p) * 7); clip-path: inset(0 calc((1 - var(--p)) * (100% - 66px)) 0 0 round 33px); }
+.soft-slide-trough { --p: 0; position: absolute; left: 0; right: 0; top: 30px; height: 76px; border-radius: calc(38px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 4px 4px 8px .5px var(--dark); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.soft-slide-trail { position: absolute; inset: 5px; border-radius: calc(33px * var(--round)); background: linear-gradient(90deg, color-mix(in oklab, var(--c1), #000 48%), color-mix(in oklab, var(--c1), #000 22%) 62%, var(--c1)); box-shadow: inset 2px 3px 6px color-mix(in oklab, var(--c1), #000 58%); opacity: min(1, var(--p) * 7); clip-path: inset(0 calc((1 - var(--p)) * (100% - 66px)) 0 0 round calc(33px * var(--round))); }
 .soft-slide-ask, .soft-slide-done { position: absolute; inset: 0; font-weight: 600; font-size: 14px; line-height: 76px; letter-spacing: -.01em; text-align: center; white-space: nowrap; pointer-events: none; }
 .soft-slide-ask { padding-left: 58px; color: var(--quiet); mask-image: linear-gradient(90deg, transparent calc(70px + var(--p) * (100% - 76px)), #000 calc(112px + var(--p) * (100% - 76px))); }
 .soft-slide-done { padding: 0 34px 0 28px; color: #fff; }
@@ -76,11 +79,12 @@
 
 /* The knob */
 .soft-slide-way { position: absolute; left: 9px; right: 67px; top: 9px; translate: calc(var(--p) * 100%) 0; pointer-events: none; }
-.soft-slide-knob { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 5px var(--lite), 4px 5px 10px var(--dark), 1px 2px 4px var(--deep); color: var(--c1); pointer-events: auto; cursor: grab; transition: scale calc(.25s / var(--speed)) var(--out); }
+.soft-slide-knob { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 5px var(--lite), 4px 5px 10px var(--dark), 1px 2px 4px var(--deep); color: var(--c1); pointer-events: auto; transition: scale calc(.25s / var(--speed)) var(--out); }
 .soft-slide-knob::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 10%, transparent) 48%, transparent 72%); opacity: calc(.25 + .75 * var(--p)); }
 .soft-slide-knob::after { content: ""; position: absolute; inset: 0; border: 2px solid var(--c1); border-radius: 50%; opacity: 0; }
-.soft-slide .is-held .soft-slide-knob { scale: .95; cursor: grabbing; }
-.soft-slide .is-done .soft-slide-knob { cursor: default; }
+.soft-slide .is-held .soft-slide-knob { scale: .95; }
+.soft-slide .is-held { cursor: grabbing; }
+.soft-slide .is-done { cursor: default; }
 .soft-slide .soft-slide-knob svg { grid-area: 1 / 1; position: relative; width: 22px; height: 22px; stroke-width: 2.5; }
 .soft-slide-knob path { stroke-dasharray: 100 200; transition: stroke-dashoffset calc(.35s / var(--speed)) calc(.12s / var(--speed)) var(--out), opacity 1ms calc(.12s / var(--speed)); }
 .soft-slide-knob svg + svg path, .soft-slide .is-done .soft-slide-knob path { stroke-dashoffset: 100; opacity: 0; transition: stroke-dashoffset calc(.16s / var(--speed)), opacity 1ms calc(.16s / var(--speed)); }
@@ -137,18 +141,24 @@ document.querySelectorAll('.soft-slide').forEach(root => {
     done = false; trough.classList.remove('is-done'); knob.removeAttribute('aria-disabled'); $('heard').textContent = '';
     set(0, true);
   }
-  knob.addEventListener('pointerdown', event => {
+  // From the middle of the trough the knob goes faster, so that it arrives with the finger.
+  trough.addEventListener('mousedown', event => { event.preventDefault(); if (!done) knob.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
+  trough.addEventListener('pointerdown', event => {
     if (event.button || done) return;
-    try { knob.setPointerCapture(event.pointerId); } catch {}
-    const k = trough.getBoundingClientRect().width / trough.offsetWidth || 1;
-    clearTimeout(idle); held = { from: event.clientX, way: (trough.offsetWidth - 76) * k, part }; trough.classList.add('is-held');
+    try { trough.setPointerCapture(event.pointerId); } catch {}
+    const box = trough.getBoundingClientRect(), k = box.width / trough.offsetWidth || 1, at = (event.clientX - box.left) / k, way = trough.offsetWidth - 76;
+    clearTimeout(idle); held = { from: event.clientX, way: k * (at < 76 ? way : Math.max(100, way + 38 - at)), part }; trough.classList.add('is-held');
   });
-  knob.addEventListener('pointermove', event => {
+  trough.addEventListener('pointermove', event => {
     if (!held) return;
     set(held.part + (event.clientX - held.from) / held.way); if (part >= 1) confirm();
   });
-  const drop = () => { if (!held) return; held = null; trough.classList.remove('is-held'); if (part >= enough) confirm(); else set(0, true); };
-  knob.addEventListener('pointerup', drop); knob.addEventListener('pointercancel', drop);
+  const drop = event => {
+    if (!held) return; const tap = event.type === 'pointerup' && Math.abs(event.clientX - held.from) < 4; held = null; trough.classList.remove('is-held');
+    if (part >= enough) return confirm();
+    set(tap ? .16 : 0, true); if (tap) idle = setTimeout(() => set(0, true), 240); // a tap shows the way
+  };
+  trough.addEventListener('pointerup', drop); trough.addEventListener('pointercancel', drop);
   knob.addEventListener('keydown', event => {
     const by = { ArrowRight: .2, ArrowUp: .2, ArrowLeft: -.2, ArrowDown: -.2, End: 1, Enter: 1, Home: -1 }[event.key]; if (!by || done) return;
     event.preventDefault(); set(part + by, true); clearTimeout(idle);

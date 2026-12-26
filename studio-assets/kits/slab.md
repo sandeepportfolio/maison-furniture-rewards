@@ -71,16 +71,16 @@ A `<button class="slab">`, 64px high, no border, 17px words. The main one has `-
 The largest slab in the block: 25px or 34px text, padding 25px 30px, no border, placeholder at 62%. The button that sends it is the slab below. While the field is empty, that slab is missing.
 
 ## Build a tab row
-Equal slabs with 3px gaps. Draw the row twice, the second time as one slab in the chosen color, and clip both. For tab 2 of 3, `--l` is 1/3 and `--r` is 2/3:
+Equal slabs with 3px gaps. Draw the row twice, the second time as one slab in the chosen color, and clip both. For tab 2 of 3, `--tab-start` is 1/3 and `--tab-end` is 2/3:
 
 ```css
-@property --l { syntax: "<number>"; inherits: true; initial-value: 0; }
-@property --r { syntax: "<number>"; inherits: true; initial-value: .3333; }
+@property --tab-start { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --tab-end { syntax: "<number>"; inherits: true; initial-value: .3333; }
 .tabs {
-  --from: calc(var(--l) * (100% + 3px));
+  --from: calc(var(--tab-start) * (100% + 3px));
   --edge: calc(var(--from) - 3px);
-  --to: calc(var(--r) * (100% + 3px));
-  transition: --l .39s var(--spring), --r .28s var(--spring); /* swap the times when it moves left */
+  --to: calc(var(--tab-end) * (100% + 3px));
+  transition: --tab-start .39s var(--spring), --tab-end .28s var(--spring); /* swap the times when it moves left */
 }
 .chosen { clip-path: inset(0 calc(100% + 3px - var(--to)) 0 var(--from) round 32px); }
 .plain { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, var(--edge) 0, var(--edge) 100%, var(--to) 100%, var(--to) 0, var(--edge) 0); }

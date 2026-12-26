@@ -61,7 +61,10 @@
   max-width: 700px;
   font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
   letter-spacing: -.02em;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
+.bright-sales-range label { -webkit-user-select: none; user-select: none; }
 .bright-sales-card {
   position: relative;
   height: 580px;
@@ -89,7 +92,7 @@
 }
 .bright-sales-range:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
 .bright-sales-range label, .bright-sales-range span { flex: 1 0 auto; display: grid; place-items: center; padding: 0 18px; }
-.bright-sales-range label { position: relative; -webkit-tap-highlight-color: transparent; }
+.bright-sales-range label { position: relative; }
 .bright-sales-range input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .bright-sales-pill {
   position: absolute;
@@ -206,6 +209,7 @@ document.querySelectorAll('.bright-sales').forEach((root, copy) => {
   // Your numbers.
   const hour = i => `${(i + 8) % 12 + 1}`, day = i => new Date(2026, 11, 1 + i), month = i => new Date(2026, i, 1);
   const say = (date, how) => date.toLocaleDateString('en-US', how);
+  const wordy = (i, end) => i === end && (W > 480 || (pick ?? i) === i); // a phone has room in the wide bar only
   const onDay = i => 'on ' + say(day(i), { weekday: 'short', month: 'short', day: 'numeric' });
   const december = [5204, 6918, 7433, 11876, 12190, 6342, 5118, 5610, 8330, 7905, 13420, 11640, 7180, 5912, 6884, 8207, 9642, 13716, 13212, 6954, 5734];
   const november = [5310, 7480, 6120, 10760, 11230, 6050, 4905, 5406, 7215, 7015, 11940, 11480, 6390, 5080, 5522, 6240, 8310, 10105, 12620, 7015, 5260];
@@ -214,12 +218,12 @@ document.querySelectorAll('.bright-sales').forEach((root, copy) => {
       when: 'today', than: 'last Monday', key: 'Last Monday', one: 'the same hour last Monday',
       now: [214, 268, 431, 702, 655, 372, 341, 468, 690, 833, 547, 213],
       before: [246, 231, 388, 741, 702, 410, 318, 402, 645, 902, 640, 287],
-      short: i => i === 11 ? 'Now' : hour(i), long: i => `at ${hour(i)} ${i < 3 ? 'am' : 'pm'}`
+      short: i => wordy(i, 11) ? 'Now' : hour(i), long: i => `at ${hour(i)} ${i < 3 ? 'am' : 'pm'}`
     },
     Week: {
       when: 'this week', than: 'last week', key: 'Last week', one: 'the same day last week',
       now: december.slice(-7), before: december.slice(-14, -7),
-      short: i => i === 6 ? 'Today' : say(day(i + 14), { weekday: 'short' }), long: i => onDay(i + 14)
+      short: i => wordy(i, 6) ? 'Today' : say(day(i + 14), { weekday: 'short' }), long: i => onDay(i + 14)
     },
     Month: {
       when: 'this month', than: 'the three weeks before', key: 'Earlier', one: 'three weeks before',
@@ -341,7 +345,7 @@ document.querySelectorAll('.bright-sales').forEach((root, copy) => {
 
   const pen = document.createElement('canvas').getContext('2d');
   function wide(word) {
-    const type = getComputedStyle(plot);
+    const type = getComputedStyle(word[0] === '$' ? bars[0].amount : plot);
     pen.font = `700 ${type.fontSize} ${type.fontFamily}`;
     return pen.measureText(word).width * .96;
   }
@@ -454,6 +458,7 @@ document.querySelectorAll('.bright-sales').forEach((root, copy) => {
     return i < 0 ? bars.length - 1 : i;
   };
   let held = false;
+  plot.addEventListener('mousedown', event => { event.preventDefault(); plot.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls the page
   plot.addEventListener('pointerdown', event => {
     held = true; choose(under(event));
     try { plot.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }

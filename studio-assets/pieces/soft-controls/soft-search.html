@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -33,12 +34,13 @@
   --c1: #7c6bff;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -57,16 +59,18 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-search :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-search :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-search :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-search-field { position: relative; height: 54px; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-search-field::after { content: ""; position: absolute; inset: -1.4px; border: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); border-radius: 19.4px; opacity: 0; transition: opacity calc(.25s / var(--speed)); pointer-events: none; }
+.soft-search-field { position: relative; height: 54px; border-radius: calc(18px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-search-field::after { content: ""; position: absolute; inset: -1.4px; border: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); border-radius: calc(19.4px * var(--round)); opacity: 0; transition: opacity calc(.25s / var(--speed)); pointer-events: none; }
 .soft-search-field.is-live::after { opacity: 1; }
 .soft-search-glass { position: absolute; left: 18px; top: 17.5px; width: 19px; height: 19px; color: var(--mark); stroke-width: 2.4; transform-origin: 45% 45%; pointer-events: none; transition: rotate calc(.5s / var(--speed)) var(--pop), scale calc(.5s / var(--speed)) var(--pop), color calc(.3s / var(--speed)); }
 .soft-search-field.is-live .soft-search-glass { color: var(--c1); scale: 1.12; }
-.soft-search-input { box-sizing: border-box; width: 100%; height: 54px; margin: 0; border: 0; border-radius: 18px; padding: 0 54px 1px 49px; background: none; color: var(--ink); caret-color: var(--c1); font: inherit; font-size: 14.5px; font-weight: 600; font-feature-settings: inherit; letter-spacing: -.015em; }
+.soft-search-input { box-sizing: border-box; width: 100%; height: 54px; margin: 0; border: 0; border-radius: calc(18px * var(--round)); padding: 0 54px 1px 49px; background: none; color: var(--ink); caret-color: var(--c1); font: inherit; font-size: 14.5px; font-weight: 600; font-feature-settings: inherit; letter-spacing: -.015em; }
 .soft-search-input::placeholder { color: var(--quiet); font-weight: 500; letter-spacing: -.005em; opacity: 1; }
 .soft-search .soft-search-input:focus-visible { outline: none; }
 .soft-search-clear { position: absolute; right: 13px; top: 13px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 6px var(--dark), 1px 1px 2px var(--dark); color: var(--quiet); opacity: 0; scale: .3; rotate: -90deg; visibility: hidden; transition: opacity calc(.15s / var(--speed)), scale calc(.4s / var(--speed)) var(--pop), rotate calc(.4s / var(--speed)) var(--out), visibility 0s calc(.2s / var(--speed)), box-shadow calc(.16s / var(--speed)); }
@@ -79,8 +83,8 @@
 .soft-search-list { position: absolute; left: -10px; right: -10px; top: 56px; height: 184px; margin: 0; padding: 0; overflow: hidden; list-style: none; }
 .soft-search-list.is-long { overflow-y: auto; scrollbar-width: none; -webkit-mask: linear-gradient(#0000, #000 var(--up), #000 var(--down), #0000); mask: linear-gradient(#0000, #000 var(--up), #000 var(--down), #0000); }
 .soft-search-list i { position: absolute; left: 0; top: 0; width: 1px; height: 1px; }
-.soft-search-here { position: absolute; left: 10px; right: 10px; top: 9px; height: 42px; border-radius: 15px; background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: 0 calc(var(--on, 0) * 42px); opacity: 0; transition: translate calc(.4s / var(--speed)) var(--out), opacity calc(.25s / var(--speed)), box-shadow calc(.25s / var(--speed)); }
-.soft-search-here::before { content: ""; position: absolute; inset: 0; border-radius: 15px; background: var(--base); box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 5px var(--dark); opacity: 0; transition: opacity calc(.25s / var(--speed)); }
+.soft-search-here { position: absolute; left: 10px; right: 10px; top: 9px; height: 42px; border-radius: calc(15px * var(--round)); background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: 0 calc(var(--on, 0) * 42px); opacity: 0; transition: translate calc(.4s / var(--speed)) var(--out), opacity calc(.25s / var(--speed)), box-shadow calc(.25s / var(--speed)); }
+.soft-search-here::before { content: ""; position: absolute; inset: 0; border-radius: calc(15px * var(--round)); background: var(--base); box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 5px var(--dark); opacity: 0; transition: opacity calc(.25s / var(--speed)); }
 .soft-search-here.is-on { opacity: 1; }
 .soft-search.is-chosen .soft-search-here { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
 .soft-search.is-chosen .soft-search-here::before { opacity: 1; }
@@ -181,8 +185,10 @@ document.querySelectorAll('.soft-search').forEach((root, copy) => {
   input.addEventListener('change', e => e.stopPropagation());
   input.addEventListener('focus', live); input.addEventListener('blur', live);
   clear.addEventListener('click', e => { empty(); if (e.detail) input.focus({ preventScroll: true }); });
+  let spot = ''; // where the mouse was last: a row that slides under a still mouse is left alone
+  const moved = e => { const was = spot; spot = `${e.clientX} ${e.clientY}`; return was && was !== spot; };
   rows.forEach((row, i) => {
-    row.addEventListener('pointermove', e => { const at = found.indexOf(i); if (chosen < 0 && e.pointerType === 'mouse' && at !== on && (e.movementX || e.movementY)) { on = at; here.classList.add('is-on'); here.style.setProperty('--on', at); input.setAttribute('aria-activedescendant', row.id); } });
+    row.addEventListener('pointermove', e => { const at = found.indexOf(i); if (e.pointerType === 'mouse' && moved(e) && chosen < 0 && at !== on) { on = at; here.classList.add('is-on'); here.style.setProperty('--on', at); input.setAttribute('aria-activedescendant', row.id); } });
     row.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') e.preventDefault(); });
     row.addEventListener('click', () => choose(found.indexOf(i)));
   });

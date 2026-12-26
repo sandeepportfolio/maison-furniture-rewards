@@ -61,7 +61,9 @@
   font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
   letter-spacing: -.02em;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
+.bright-chat-send, .bright-chat-drop { -webkit-user-select: none; user-select: none; }
 .bright-chat-card {
   --at: 0; /* 0 is a message from somebody else, 1 is yours */
   --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
@@ -77,9 +79,9 @@
 .bright-chat-head h2 { flex: none; max-width: 100%; margin: 0 -4px -8px 0; padding: 0 4px 8px 0; overflow: hidden; text-overflow: ellipsis; font-size: 44px; font-weight: 700; line-height: 44px; letter-spacing: -.045em; }
 .bright-chat-head p { overflow: hidden; color: var(--mute); text-overflow: ellipsis; }
 
-/* The thread scrolls, and the box stays on its lower edge. */
+/* The thread scrolls behind the box, and leaves room for it at its end. */
 .bright-chat-thread { position: absolute; inset: 80px 0 0; overflow: hidden auto; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 22px); }
-.bright-chat-flow { position: relative; overflow-x: clip; }
+.bright-chat-flow { --ring: 0px; position: relative; overflow-x: clip; }
 
 /* A message is as wide as the card and is cut to its own shape. Its words are drawn again on the hot color. */
 .bright-chat-one, .bright-chat-hot { position: absolute; left: 0; bottom: 0; width: 100%; }
@@ -104,7 +106,8 @@
 .bright-chat-box .bright-chat-strip { left: 16px; right: 16px; top: -36px; width: auto; border-radius: 22px; overflow: hidden; visibility: hidden; }
 .bright-chat-peel { left: 0; top: 0; width: 100%; height: 320px; pointer-events: none; }
 
-.bright-chat-box { position: sticky; bottom: 0; height: 84px; background: var(--surface); }
+.bright-chat-thread::after { content: ""; display: block; height: 84px; }
+.bright-chat-box { position: absolute; inset: auto 0 0; height: 84px; background: var(--surface); }
 .bright-chat-field { position: absolute; left: 16px; top: 12px; box-sizing: border-box; width: calc(100% - 96px); height: 56px; margin: 0; border: 0; border-radius: 28px; padding: 0 22px; background: var(--bar); color: color(from var(--bar) var(--words)); font: inherit; font-size: 19px; font-weight: 700; letter-spacing: -.04em; outline: 0; appearance: none; }
 .bright-chat-field::placeholder { color: color-mix(in oklab, currentColor 72%, var(--bar)); opacity: 1; }
 .bright-chat .bright-chat-send { position: absolute; right: 16px; top: 12px; width: 56px; height: 56px; border-radius: 28px; background: var(--ink); color: var(--surface); transition: scale calc(.18s / var(--speed)); }
@@ -114,7 +117,8 @@
 .bright-chat-drop svg { margin: 12px; }
 .bright-chat button:focus-visible, .bright-chat-field:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .bright-chat .bright-chat-one button:focus-visible, .bright-chat-field:focus-visible { outline-offset: -3px; }
-.bright-chat-list:has(> :last-child button:focus-visible) + .bright-chat-hot > :last-child svg { border-radius: 50%; outline: 3px solid; outline-offset: 5px; }
+.bright-chat-flow:has(> .bright-chat-list > :last-child > button:focus-visible) { --ring: 3px; }
+.bright-chat-hot > :last-child svg { border-radius: 50%; outline: var(--ring) solid; outline-offset: 5px; }
 .bright-chat .bright-chat-drop:focus-visible { outline-color: var(--surface); outline-offset: -6px; }
 @media (prefers-reduced-motion: reduce) { .bright-chat .bright-chat-send { transition: none; } }
 </style>
@@ -127,13 +131,13 @@
         <div class="bright-chat-list" role="log"></div>
         <div class="bright-chat-hot" aria-hidden="true"></div>
       </div>
-      <form class="bright-chat-box">
-        <input class="bright-chat-field" type="text" maxlength="90" placeholder="Write to them" aria-label="Your message" autocomplete="off" enterkeyhint="send">
-        <button class="bright-chat-send" type="button" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4.5M5 11.5l7-7 7 7"/></svg></button>
-        <div class="bright-chat-strip"></div>
-        <button class="bright-chat-drop" type="button" aria-label="Do not reply to this message"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg></button>
-      </form>
     </div>
+    <form class="bright-chat-box">
+      <input class="bright-chat-field" type="text" maxlength="90" placeholder="Write to them" aria-label="Your message" autocomplete="off" enterkeyhint="send">
+      <button class="bright-chat-send" type="button" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4.5M5 11.5l7-7 7 7"/></svg></button>
+      <div class="bright-chat-strip"></div>
+      <button class="bright-chat-drop" type="button" aria-label="Do not reply to this message"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg></button>
+    </form>
     <div class="bright-chat-peel" aria-hidden="true"></div>
   </div>
 </section>
@@ -267,7 +271,7 @@ document.querySelectorAll('.bright-chat').forEach(root => {
     if (reply && peeled) settle();
     if (!all.at(-1).text) { const one = all.pop(); one.els.forEach(el => el.remove()); lay.newest = null; } // whoever was writing starts again
     const quote = reply && { html: strip.innerHTML, wide: strip.firstChild.offsetWidth }, one = add({ text, quote });
-    low(); fresh = one; flow.style.zIndex = 1;
+    low(); fresh = one; thread.style.zIndex = 1;
     send(one, { x: W - 72, w: 56, up: -68, h: 56, s: 19 / 30, tx: 38, ty: 17, open: 0 }, put);
     one.els.forEach(el => el.querySelector('p').classList.add('bright-chat-line')); // one line, as in the box
     if (quote) { send(one, { qx: 16, qw: W - 32 }, put); strip.style.visibility = 'hidden'; }
@@ -298,14 +302,16 @@ document.querySelectorAll('.bright-chat').forEach(root => {
   }
   function pull(button, one) {
     let start = null, far = 0;
+    button.addEventListener('selectstart', event => event.preventDefault()); // or Safari marks the words it passes
     button.addEventListener('pointerdown', event => { start = { x: event.clientX, k: card.getBoundingClientRect().width / W }; far = 0; });
     button.addEventListener('pointermove', event => {
       if (!far && !event.buttons) start = null; // let go somewhere else
       if (!start) return;
-      const to = (event.clientX - start.x) / start.k;
-      if (!far && to < 6) return;
-      if (!far) { cover(one); try { button.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } }
-      far = Math.max(1, Math.min(one.w.x, to * 1.8)); put(sheet.w, far); wake();
+      if (!far) {
+        if (event.clientX - start.x < (event.pointerType === 'mouse' ? 4 : 10)) return; // a finger that presses is never quite still
+        start.x = event.clientX; cover(one); try { button.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+      }
+      far = Math.max(1, Math.min(one.w.x, (event.clientX - start.x) / start.k * 1.8)); put(sheet.w, far); wake();
     });
     for (const type of ['pointerup', 'pointercancel']) button.addEventListener(type, () => {
       if (far > one.w.x * .4) answer(one); else if (far) { go(sheet.w, 0, .24, 0); peeled = ''; }
@@ -331,7 +337,7 @@ document.querySelectorAll('.bright-chat').forEach(root => {
       if (tab) { tab.style.transform = `translateY(${px(-up.x - h.x - 4)})`; tab.style.clipPath = `inset(0 ${px(W - qx.x - qw.x)} 0 ${px(qx.x)} round 22px)`; tab.firstChild.style.marginLeft = px(qx.x); }
     }
     hot.style.clipPath = `inset(${px(high - edge.top.x - .5)} ${px(W - edge.right.x - .5)} ${px(edge.bottom.x - .5)} ${px(edge.left.x - .5)} round 28px)`;
-    if (!fresh && flow.style.zIndex && all.at(-1).up.x > -3) flow.style.zIndex = '';
+    if (!fresh && thread.style.zIndex && all.at(-1).up.x > -3) thread.style.zIndex = '';
     // The sheet.
     if (peeled && reply === peeled && sheet.w.x > peeled.w.x - 2 && sheet.y.to !== 580 - 128) {
       send(sheet, { x: 16, y: 580 - 128, w: W - 32, h: LINE, tx: 34, ty: 12, s: .567 }, go, .4, .06); go(lift, LINE + 4, .4, .06); lay(); low(); drop.inert = false;

@@ -2,7 +2,7 @@
 {
   "name": "Wind blades",
   "about": "A wall of small folded paper blades, each on its own pin, showing which way the wind blows.",
-  "motion": "Gusts cross the wall and the blades swing, overshoot and settle, flashing pale as they catch the light. They also turn from a pointer.",
+  "motion": "Gusts cross the wall and the blades swing, overshoot and settle, flashing pale as they catch the light. They also turn from a mouse or a finger.",
   "notes": [
     "Every blade is a damped spring chasing the wind, so gusts leave a flutter behind them.",
     "Pixel sizes suit a small panel and grow gently with the box."
@@ -35,6 +35,7 @@
   min-height: 140px;
   overflow: hidden;
   background: var(--c3);
+  -webkit-tap-highlight-color: transparent;
 }
 .wind-blades canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .4s; }
 @media (prefers-reduced-motion: reduce) {
@@ -60,9 +61,11 @@ document.querySelectorAll('.wind-blades').forEach(root => {
   // Colors are plain numbers: mix() blends two, ink() turns one into a CSS color.
   const mix = (a, b, k) => [16, 8, 0].reduce((n, s) => n | Math.round((a >> s & 255) * (1 - k) + (b >> s & 255) * k) << s, 0);
   const ink = (n, alpha = '') => '#' + n.toString(16).padStart(6, '0') + alpha;
-  let blades = [], key = '', hand = null;
-  root.addEventListener('pointermove', e => { const box = root.getBoundingClientRect(); hand = { x: (e.clientX - box.left) * w / box.width, y: (e.clientY - box.top) * h / box.height }; });
-  root.addEventListener('pointerleave', () => { hand = null; });
+  let blades = [], key = '', hand = null, off;
+  const feel = e => { clearTimeout(off); const box = root.getBoundingClientRect(); hand = { x: (e.clientX - box.left) * w / box.width, y: (e.clientY - box.top) * h / box.height }; };
+  root.addEventListener('pointerdown', feel);
+  root.addEventListener('pointermove', feel);
+  root.addEventListener('pointerleave', e => { off = setTimeout(() => { hand = null; }, e.pointerType === 'mouse' ? 0 : 1200); }); // a finger is gone at once, so the blades wait a moment
   // Which way the air moves at a point, in radians. A gust is a wide crest rolling to the right.
   const wind = (x, y) => {
     x /= 260; y /= 260;

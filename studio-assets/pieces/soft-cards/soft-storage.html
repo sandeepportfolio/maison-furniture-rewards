@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
   "demo": {
@@ -36,12 +37,13 @@
   --c1: #7c6bff;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -58,15 +60,16 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-storage :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-storage :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-storage :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-storage-card { position: relative; height: 226px; border-radius: 40px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-storage-card { position: relative; height: 226px; border-radius: calc(40px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 .soft-storage-sum { position: absolute; left: 28px; top: 20px; display: flex; align-items: baseline; font-weight: 600; font-size: 38px; line-height: 44px; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
 .soft-storage-sum span { margin-left: 5px; color: var(--quiet); font-size: 17px; letter-spacing: -.02em; }
 .soft-storage-of { position: absolute; left: 29px; top: 64px; margin: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
-.soft-storage-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-storage-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-storage-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-storage-key > * { position: relative; }
 .soft-storage-key:active::before, .soft-storage-key.is-down::before, .soft-storage-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
@@ -77,24 +80,24 @@
 .soft-storage .is-clean .soft-storage-undo { opacity: 1; translate: 0 0; }
 
 /* The groove. Each part is as wide as its share of the whole. */
-.soft-storage-groove { position: absolute; left: 24px; right: 24px; top: 98px; box-sizing: border-box; display: flex; height: 44px; padding: 6px; border-radius: 17px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-storage-groove { position: absolute; left: 24px; right: 24px; top: 98px; box-sizing: border-box; display: flex; height: 44px; padding: 6px; border-radius: calc(17px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
 .soft-storage-part { position: relative; flex: none; display: flex; box-sizing: border-box; width: calc(var(--w) * 100%); height: 32px; padding-right: 3px; cursor: pointer; transition: width calc(.7s / var(--speed)) var(--out), translate calc(.45s / var(--speed)) var(--out); }
 .soft-storage-part::before { content: ""; position: absolute; inset: -8px 0; }
-.soft-storage-part b, .soft-storage-part i { position: relative; height: 32px; border-radius: 10px; background: linear-gradient(160deg, color-mix(in oklab, var(--tint), #fff 20%), var(--tint) 62%); box-shadow: inset 1px 1px 1.5px color-mix(in srgb, #fff 45%, transparent), 2px 2px 4px var(--dark); transition: box-shadow calc(.35s / var(--speed)), opacity calc(.3s / var(--speed)), translate calc(.45s / var(--speed)) cubic-bezier(.5, 0, .8, .5), flex-grow calc(.7s / var(--speed)) var(--out); }
-.soft-storage-part b { flex: var(--keep) 1 0; border-radius: 10px 3px 3px 10px; }
-.soft-storage-part i { flex: var(--loose) 1 0; margin-left: 1.5px; border-radius: 3px 10px 10px 3px; opacity: .72; }
+.soft-storage-part b, .soft-storage-part i { position: relative; height: 32px; border-radius: calc(10px * var(--round)); background: linear-gradient(160deg, color-mix(in oklab, var(--tint), #fff 20%), var(--tint) 62%); box-shadow: inset 1px 1px 1.5px color-mix(in srgb, #fff 45%, transparent), 2px 2px 4px var(--dark); transition: box-shadow calc(.35s / var(--speed)), opacity calc(.3s / var(--speed)), translate calc(.45s / var(--speed)) cubic-bezier(.5, 0, .8, .5), flex-grow calc(.7s / var(--speed)) var(--out); }
+.soft-storage-part b { flex: var(--keep) 1 0; border-radius: calc(10px * var(--round)) calc(3px * var(--round)) calc(3px * var(--round)) calc(10px * var(--round)); }
+.soft-storage-part i { flex: var(--loose) 1 0; margin-left: 1.5px; border-radius: calc(3px * var(--round)) calc(10px * var(--round)) calc(10px * var(--round)) calc(3px * var(--round)); opacity: .72; }
 .soft-storage-part.is-up { translate: 0 -9px; }
 .soft-storage-part.is-up b, .soft-storage-part.is-up i { box-shadow: inset 1px 1px 1.5px color-mix(in srgb, #fff 45%, transparent), 5px 9px 12px color-mix(in oklab, var(--dark), var(--c1) 26%); }
 .soft-storage .is-loose .soft-storage-part i { opacity: 0; translate: 0 16px; transition-delay: calc(var(--n) * .07s / var(--speed)); }
 .soft-storage .is-clean .soft-storage-part i { flex-grow: 0; margin: 0; }
-.soft-storage .is-clean .soft-storage-part b { border-radius: 10px; }
+.soft-storage .is-clean .soft-storage-part b { border-radius: calc(10px * var(--round)); }
 
 /* The words */
 .soft-storage-list { position: absolute; left: 24px; right: 24px; bottom: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.soft-storage-list .soft-storage-pick { position: relative; height: 48px; padding-left: 27px; border-radius: 16px; }
-.soft-storage-pick::before { content: ""; position: absolute; inset: 0; border-radius: 16px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); opacity: 0; scale: .94; transition: opacity calc(.3s / var(--speed)), scale calc(.45s / var(--speed)) var(--out); }
+.soft-storage-list .soft-storage-pick { position: relative; height: 48px; padding-left: 27px; border-radius: calc(16px * var(--round)); }
+.soft-storage-pick::before { content: ""; position: absolute; inset: 0; border-radius: calc(16px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); opacity: 0; scale: .94; transition: opacity calc(.3s / var(--speed)), scale calc(.45s / var(--speed)) var(--out); }
 .soft-storage-pick[aria-pressed="true"]::before { opacity: 1; scale: 1; }
-.soft-storage-pick::after { content: ""; position: absolute; left: 11px; top: 12px; width: 9px; height: 9px; border-radius: 3px; background: var(--tint); }
+.soft-storage-pick::after { content: ""; position: absolute; left: 11px; top: 12px; width: 9px; height: 9px; border-radius: calc(3px * var(--round)); background: var(--tint); }
 .soft-storage-pick b { position: relative; display: block; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
 .soft-storage-pick span { position: relative; display: block; color: var(--quiet); font-size: 10.5px; line-height: 14px; font-variant-numeric: tabular-nums; }
 .soft-storage-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

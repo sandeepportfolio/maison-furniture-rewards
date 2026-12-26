@@ -26,6 +26,7 @@
   position: relative;
   width: 250px;
   height: 158px;
+  -webkit-tap-highlight-color: transparent;
 }
 .hold-ring-marks { position: absolute; inset: 0; width: 250px; height: 158px; fill: none; transition: transform .5s cubic-bezier(.34, 1.9, .5, 1); }
 .hold-ring-marks path { stroke-width: 9; }
@@ -64,8 +65,11 @@
 .hold-ring-word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 22px; font-weight: 700; letter-spacing: -.015em; white-space: nowrap; transition: transform .4s cubic-bezier(.22, 1, .36, 1), opacity .2s ease-out; }
 .hold-ring-word svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
 .hold-ring-word + .hold-ring-word { transform: translateY(40px); opacity: 0; }
-.hold-ring-btn:hover .hold-ring-pad { transform: translateY(-11px); }
+@media (hover: hover) {
+  .hold-ring-btn:hover .hold-ring-pad { transform: translateY(-11px); }
+}
 .hold-ring-btn:focus-visible { outline: 3px solid #fff; outline-offset: 22px; }
+.hold-ring-btn:active .hold-ring-pad { transform: translateY(-3px); transition-duration: .08s; }
 .hold-ring.is-held .hold-ring-pad { transform: translateY(-1px) scale(1.02, .95); transition: transform .16s ease-out; }
 .hold-ring.is-held .hold-ring-sweep { stroke-dashoffset: 0; transition: stroke-dashoffset var(--hold) linear; }
 .hold-ring.is-done .hold-ring-sweep { stroke-dashoffset: 0; }
@@ -93,10 +97,11 @@
 <script>
 document.querySelectorAll('.hold-ring').forEach(root => {
   const button = root.querySelector('.hold-ring-btn');
-  let timer = 0, reset = 0, byKey = false;
+  let timer = 0, reset = 0, ease = 0, since = 0, byKey = false;
   const seconds = () => parseFloat(getComputedStyle(root).getPropertyValue('--hold')) || 1.6;
   const start = () => {
     if (timer || root.classList.contains('is-done')) return;
+    clearTimeout(ease); since = performance.now();
     root.classList.add('is-held');
     timer = setTimeout(() => {
       timer = 0;
@@ -107,7 +112,11 @@ document.querySelectorAll('.hold-ring').forEach(root => {
       reset = setTimeout(() => root.classList.remove('is-done'), 1500);
     }, seconds() * 1000);
   };
-  const stop = () => { if (byKey) return; clearTimeout(timer); timer = 0; root.classList.remove('is-held'); };
+  const stop = () => {
+    if (byKey) return;
+    clearTimeout(timer); clearTimeout(ease); timer = 0;
+    ease = setTimeout(() => root.classList.remove('is-held'), Math.max(0, 320 - (performance.now() - since))); // a short press still shows what holding does
+  };
   button.addEventListener('pointerdown', () => { byKey = false; start(); });
   for (const name of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(name, stop);
   button.addEventListener('contextmenu', event => event.preventDefault());

@@ -50,6 +50,8 @@
   font-variation-settings: "ROND" 100;
   letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-limit, .signal-limit-row button {
@@ -62,13 +64,13 @@
 }
 .signal-limit *, .signal-limit *::before { box-sizing: border-box; margin: 0; }
 .signal-limit-card { position: relative; height: 240px; border-radius: 32px; overflow: clip; background: var(--surface); -webkit-user-select: none; user-select: none; }
-.signal-limit-total { position: absolute; left: 28px; top: 5px; height: 1em; margin-left: -.035em; font-size: 124px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
+.signal-limit-total { position: absolute; left: 28px; top: 8px; height: 1em; margin-left: -.035em; font-size: 124px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; }
 .signal-limit-part, .signal-limit-probe { position: absolute; left: 0; top: 0; font: inherit; }
 .signal-limit-probe { visibility: hidden; }
 .signal-limit-digit { height: 1em; margin-left: -.12em; padding: 0 .12em; overflow: clip; -webkit-mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); mask: linear-gradient(transparent, #000 .085em, #000 .915em, transparent); }
 .signal-limit-digit span { display: block; }
 .signal-limit-digit span span { height: 1em; }
-.signal-limit-side { position: absolute; left: 0; top: 73px; line-height: 22px; white-space: nowrap; color: var(--quiet); }
+.signal-limit-side { position: absolute; left: 0; top: 76px; line-height: 22px; white-space: nowrap; color: var(--quiet); }
 .signal-limit-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .signal-limit-side b { display: block; font-weight: 600; color: var(--ink); }
 
@@ -79,6 +81,7 @@
 .signal-limit-row .signal-limit-raise { --surface: var(--c1); width: 152px; }
 .signal-limit-row .is-raised { --surface: var(--c2); }
 .signal-limit-row button:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-limit-row button:active::after { content: ""; position: absolute; inset: -3%; } /* it keeps its size for the mouse, or a press near its end is lost */
 .signal-limit-row button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 
 /* The strokes stand on the bottom edge and turn about their feet. */
@@ -95,8 +98,8 @@
 
 @container (max-width: 560px) {
   .signal-limit-card { height: 368px; }
-  .signal-limit-total { left: 22px; top: 2px; }
-  .signal-limit-side { left: 22px; top: 120px; }
+  .signal-limit-total { left: 22px; top: 7px; }
+  .signal-limit-side { left: 22px; top: 123px; }
   .signal-limit-row { left: 20px; top: 178px; }
   .signal-limit-row button { width: 56px; height: 56px; border-radius: 28px; }
   .signal-limit-row .signal-limit-raise { flex: 1; }
@@ -271,6 +274,7 @@ document.querySelectorAll('.signal-limit').forEach(root => {
   let held = null, before = 0;
   const px = e => { const box = field.getBoundingClientRect(); return (e.clientX - box.left) * field.clientWidth / box.width - foot; };
   const place = () => over() ? wide + over() / step * 6 : used / limit() * wide;
+  field.addEventListener('mousedown', e => { e.preventDefault(); field.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page meanwhile
   field.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
     before = used;

@@ -2,7 +2,7 @@
 {
   "name": "Poolside card",
   "about": "A clear payment card floating over a pool, with a swim ring drifting under it.",
-  "motion": "The card tips slowly on two axes while a band of light crosses it, and it leans toward your pointer. The ring drifts and turns below.",
+  "motion": "The card tips slowly on two axes while a band of light crosses it, and it leans toward a mouse or a tap. The ring drifts and turns below.",
   "notes": [
     "The light band moves the opposite way to the tilt. That is what sells the glass.",
     "Keep the perspective in the card's own transform so the frost keeps working while it tips."
@@ -34,6 +34,7 @@
   width: 284px;
   height: 206px;
   color: #121211;
+  -webkit-tap-highlight-color: transparent;
 }
 .pay-card-pool { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .pay-card-drift { animation: pay-card-drift calc(9s / var(--speed)) var(--go) infinite alternate; }
@@ -81,15 +82,18 @@
 <script>
 document.querySelectorAll('.pay-card').forEach(root => {
   const card = root.querySelector('.pay-card-glass');
-  root.addEventListener('pointermove', e => {
-    if (e.pointerType === 'touch') return;
+  let off;
+  const lean = e => {
+    clearTimeout(off);
     const b = root.getBoundingClientRect(), x = (e.clientX - b.left) / b.width - .5, y = (e.clientY - b.top) / b.height - .5;
     const tilt = parseFloat(getComputedStyle(root).getPropertyValue('--tilt')) * 1.7;
     root.classList.add('is-held');
     card.style.setProperty('--ry', x * tilt + 'deg');
     card.style.setProperty('--rx', -y * tilt + 'deg');
     card.style.setProperty('--lx', -x * 320 + 'px');
-  });
-  root.addEventListener('pointerleave', () => root.classList.remove('is-held'));
+  };
+  root.addEventListener('pointerdown', lean);
+  root.addEventListener('pointermove', lean);
+  root.addEventListener('pointerleave', e => { off = setTimeout(() => root.classList.remove('is-held'), e.pointerType === 'mouse' ? 0 : 900); }); // a finger is gone at once, so the card stays a moment
 });
 </script>

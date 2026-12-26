@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "rider", "label": "Rider", "type": "text", "value": "Sol", "max": 10 }
   ],
@@ -37,6 +38,7 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
 
   container-type: inline-size;
@@ -46,13 +48,14 @@
   max-width: 340px;
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-delivery-face {
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -68,7 +71,7 @@
 .soft-delivery :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-delivery :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-delivery :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-delivery-face { position: relative; padding-top: 42px; color: var(--ink); }
+.soft-delivery-face { position: relative; padding-top: 42px; color: var(--ink); box-shadow: 0 0 0 80px transparent; /* Safari paints only this box again, so it holds the shadows */ }
 .soft-delivery-face.is-turned { --base: oklab(from var(--surface) calc(.96 - .764 * var(--day)) calc(a * .4 + .0014 * var(--day)) calc(b * .4 + .007 - .0143 * var(--day))); }
 .soft-delivery-old { position: absolute; z-index: -1; inset: 0; }
 .soft-delivery-old * { transition: none !important; animation-delay: -30s !important; }
@@ -81,11 +84,11 @@
 .soft-delivery-theme[aria-checked="true"] i { translate: 37px 0; }
 .soft-delivery-theme[aria-checked="true"] svg { rotate: 90deg; scale: .4; opacity: 0; }
 .soft-delivery-theme[aria-checked="true"] svg + svg { rotate: 0deg; scale: 1; opacity: 1; }
-.soft-delivery-card { position: relative; height: 578px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-delivery-card { position: relative; height: 578px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 
 /* The map is pressed into the card, the streets into the map */
-.soft-delivery-map { position: absolute; left: 24px; top: 24px; width: 292px; height: 226px; border-radius: 26px; overflow: hidden; }
-.soft-delivery-map::after { content: ""; position: absolute; inset: 0; border-radius: 26px; box-shadow: inset -3px -3px 5px var(--lite), inset 4px 4px 9px var(--dark), inset 1px 1px 2px var(--dark); pointer-events: none; }
+.soft-delivery-map { position: absolute; left: 24px; top: 24px; width: 292px; height: 226px; border-radius: calc(26px * var(--round)); overflow: hidden; }
+.soft-delivery-map::after { content: ""; position: absolute; inset: 0; border-radius: calc(26px * var(--round)); box-shadow: inset -3px -3px 5px var(--lite), inset 4px 4px 9px var(--dark), inset 1px 1px 2px var(--dark); pointer-events: none; }
 .soft-delivery-streets { stroke-width: 13; }
 .soft-delivery-streets use { stroke: var(--dark); translate: -1px -1.2px; }
 .soft-delivery-streets use + use { stroke: var(--lite); translate: 1.2px 1.4px; }
@@ -124,13 +127,13 @@
 
 .soft-delivery-say { position: absolute; left: 150px; right: 24px; top: 325px; height: 17px; margin: 0; color: var(--quiet); white-space: nowrap; }
 .soft-delivery h3 { top: 296px; height: 28px; color: var(--ink); font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
-.soft-delivery-say span { position: absolute; left: 0; top: 0; animation: soft-delivery-say calc(.45s / var(--speed)) var(--out); }
-.soft-delivery-say .is-gone { opacity: 0; translate: 0 -6px; transition: opacity calc(.15s / var(--speed)), translate calc(.2s / var(--speed)); }
+.soft-delivery-say span { position: absolute; left: 0; top: 0; animation: soft-delivery-say calc(.45s / var(--speed)) calc(.1s / var(--speed)) var(--out) backwards; }
+.soft-delivery-say .is-gone { opacity: 0; translate: 0 -6px; transition: opacity calc(.12s / var(--speed)), translate calc(.2s / var(--speed)); }
 
 /* The stages: the raised part slides there */
-.soft-delivery-stages { position: absolute; left: 27px; top: 392px; display: flex; box-sizing: border-box; width: 286px; height: 62px; padding: 5px; border-radius: 19px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-delivery-stages > i { position: absolute; left: 5px; top: 5px; width: 69px; height: 52px; border-radius: 15px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: calc(var(--at, 0) * 69px) 0; transition: translate calc(.5s / var(--speed)) var(--out); }
-.soft-delivery-stages button { position: relative; flex: 1; border-radius: 15px; color: var(--quiet); text-align: center; font-size: 10.5px; line-height: 15px; transition: color calc(.3s / var(--speed)); }
+.soft-delivery-stages { position: absolute; left: 27px; top: 392px; display: flex; box-sizing: border-box; width: 286px; height: 62px; padding: 5px; border-radius: calc(19px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-delivery-stages > i { position: absolute; left: calc(5px + var(--at, 0) * 69px); top: 5px; width: 69px; height: 52px; border-radius: calc(15px * var(--round)); background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 4px 8px var(--dark), 1px 1px 3px var(--dark); transition: left calc(.5s / var(--speed)) var(--out); /* no translate: Safari would hide the words under it */ }
+.soft-delivery-stages button { position: relative; flex: 1; border-radius: calc(15px * var(--round)); color: var(--quiet); text-align: center; font-size: 10.5px; line-height: 15px; transition: color calc(.3s / var(--speed)); }
 .soft-delivery-stages svg { width: 18px; height: 18px; margin: 2px auto 4px; stroke-width: 2.1; color: var(--mark); transition: color calc(.3s / var(--speed)); }
 .soft-delivery-stages .is-past svg { color: var(--c1); }
 .soft-delivery-stages [aria-current] { color: var(--ink); font-weight: 600; }
@@ -154,15 +157,17 @@
 .soft-delivery-turn .soft-delivery-round:first-of-type { right: 56px; }
 .soft-delivery-round[aria-pressed="true"] svg { animation: soft-delivery-buzz calc(.6s / var(--speed)) ease-in-out; }
 .soft-delivery-stars { display: flex; justify-content: center; }
-.soft-delivery-stars button { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; color: var(--mark); }
+.soft-delivery-stars button { display: grid; place-items: center; width: 52px; height: 52px; border-radius: calc(16px * var(--round)); color: var(--mark); }
 .soft-delivery-stars svg { width: 29px; height: 29px; stroke-width: 1.9; transition: color calc(.2s / var(--speed)), scale calc(.2s / var(--speed)), fill calc(.2s / var(--speed)); }
-.soft-delivery-stars button:hover svg { scale: 1.1; }
+@media (hover: hover) {
+  .soft-delivery-stars button:hover svg { scale: 1.1; }
+}
 .soft-delivery-stars .is-lit svg { fill: var(--c1); color: var(--c1); filter: drop-shadow(0 2px 5px var(--glow)); animation: soft-delivery-star calc(.5s / var(--speed)) calc(var(--i) * .07s / var(--speed)) var(--out) backwards; }
-.soft-delivery-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-delivery-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-delivery-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-delivery-key > * { position: relative; }
 .soft-delivery-key:active::before, .soft-delivery-key.is-down::before, .soft-delivery-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
-.soft-delivery-key.soft-delivery-again { width: 100%; height: 52px; border-radius: 18px; background: linear-gradient(176deg, var(--top) 5%, var(--base) 55%, var(--low) 130%); font-weight: 600; font-size: 13.5px; }
+.soft-delivery-key.soft-delivery-again { width: 100%; height: 52px; border-radius: calc(18px * var(--round)); background: linear-gradient(176deg, var(--top) 5%, var(--base) 55%, var(--low) 130%); font-weight: 600; font-size: 13.5px; }
 
 @keyframes soft-delivery-say { from { opacity: 0; translate: 0 6px; } }
 @keyframes soft-delivery-roll { from { opacity: 0; translate: 0 -45%; } }

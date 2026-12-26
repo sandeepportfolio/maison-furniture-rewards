@@ -30,14 +30,18 @@
   width: 300px;
   height: 218px;
   color: #1d1b19;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.ready-stamp-slip { -webkit-user-select: none; user-select: none; }
 .ready-stamp-slip { position: absolute; left: 8px; top: 8px; width: 284px; height: 194px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ready-stamp-slip:active .ready-stamp-paper { translate: 0 3px; scale: .97; transition-duration: .06s; }
 .ready-stamp-slip:focus-visible { outline: 3px solid #121211; outline-offset: 4px; }
-.ready-stamp-paper { position: absolute; inset: 0; padding: 17px 20px; border-radius: 6px; background: linear-gradient(120deg, #fffefa, #f6f0e2); box-shadow: 0 1px 1px rgb(20 40 70 / .25), 6px 13px 16px -5px rgb(20 40 70 / .42); animation: ready-stamp-hit 4.6s infinite; }
+.ready-stamp-paper { position: absolute; inset: 0; padding: 17px 20px; border-radius: 6px; background: linear-gradient(120deg, #fffefa, #f6f0e2); box-shadow: 0 1px 1px rgb(20 40 70 / .25), 6px 13px 16px -5px rgb(20 40 70 / .42); transition: translate .35s cubic-bezier(.22, 1, .36, 1), scale .35s cubic-bezier(.22, 1, .36, 1); animation: ready-stamp-hit 4.6s infinite; }
 .ready-stamp-paper b { display: block; font-size: 24px; line-height: 30px; letter-spacing: -.03em; }
 .ready-stamp-paper > span { font-size: 16px; line-height: 22px; color: #57524a; }
 .ready-stamp-paper svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 22px; }
-.ready-stamp-print { position: absolute; left: 50%; top: 122px; transform: translate(-50%, -50%) rotate(var(--tilt)); }
+.ready-stamp-print { position: absolute; left: 50%; top: 122px; transform: translate(-50%, -50%) rotate(var(--tilt)) scale(var(--shrink, 1)); }
 .ready-stamp-print > .ready-stamp-word { position: relative; display: block; padding: 5px 17px 7px; border: 5px solid var(--c1); border-radius: 11px; font-size: 58px; line-height: 58px; font-weight: 800; letter-spacing: -.02em; color: var(--c1); white-space: nowrap; filter: url(#ready-stamp-worn); animation: ready-stamp-ink 4.6s steps(1) infinite; }
 .ready-stamp-print > .ready-stamp-word::after { content: ""; position: absolute; inset: 3px; border: 1.5px solid var(--c1); border-radius: 5px; }
 .ready-stamp-tool, .ready-stamp-shade { position: absolute; inset: -17px -13px; }
@@ -45,7 +49,6 @@
 .ready-stamp-tool { opacity: 0; animation: ready-stamp-drop 4.6s infinite; }
 .ready-stamp-tool i { position: absolute; inset: 0; border-radius: 13px; background: repeating-linear-gradient(1deg, rgb(70 30 0 / .1) 0 1.500px, transparent 1.500px 7px, rgb(70 30 0 / .06) 7px 10px, transparent 10px 15px), linear-gradient(140deg, color-mix(in oklab, var(--c2) 72%, #fff), var(--c2) 60%, color-mix(in oklab, var(--c2) 82%, #3a1c00)); box-shadow: 0 2px 0 rgb(255 255 255 / .5) inset, 0 -3px 0 rgb(60 25 0 / .22) inset, 3px 5px 0 color-mix(in oklab, var(--c2) 58%, #2a1200); }
 .ready-stamp-tool b { position: absolute; left: 50%; top: 50%; width: 86px; height: 86px; margin: -43px; border-radius: 50%; background: radial-gradient(circle at 33% 27%, #fff8 0 5%, transparent 24%), radial-gradient(circle at 38% 34%, color-mix(in oklab, var(--c1) 74%, #fff), var(--c1) 46%, color-mix(in oklab, var(--c1) 58%, #000)); box-shadow: 9px 13px 12px rgb(50 20 0 / .5), 0 0 0 7px color-mix(in oklab, var(--c2) 80%, #3a1c00); }
-.ready-stamp-slip.is-again .ready-stamp-paper, .ready-stamp-slip.is-again .ready-stamp-print > .ready-stamp-word, .ready-stamp-slip.is-again .ready-stamp-shade, .ready-stamp-slip.is-again .ready-stamp-tool { animation: none; }
 @keyframes ready-stamp-drop {
   0%, 5% { transform: translate(110px, -190px) rotate(14deg) scale(1.5); opacity: 0; }
   9% { transform: translate(110px, -190px) rotate(14deg) scale(1.5); opacity: 1; animation-timing-function: cubic-bezier(.3, 0, .3, 1); }
@@ -81,11 +84,11 @@
 </div>
 <script>
 document.querySelectorAll('.ready-stamp').forEach(root => {
-  const slip = root.querySelector('.ready-stamp-slip');
-  slip.addEventListener('click', () => { // start the loop again from the drop
-    slip.classList.add('is-again');
-    slip.getBoundingClientRect();
-    slip.classList.remove('is-again');
+  const slip = root.querySelector('.ready-stamp-slip'), print = root.querySelector('.ready-stamp-print');
+  new ResizeObserver(() => print.style.setProperty('--shrink', Math.min(1, 262 / print.offsetWidth))).observe(print); // a longer word makes a smaller stamp, so it stays on the slip
+  slip.addEventListener('click', () => { // the stamp comes down again at once, unless it is just coming down
+    const runs = slip.getAnimations({ subtree: true }).filter(run => run.animationName), at = runs.length ? runs[0].currentTime % 4600 : 0;
+    if (at < 400 || at > 1200) runs.forEach(run => { run.currentTime = 400; });
   });
 });
 </script>

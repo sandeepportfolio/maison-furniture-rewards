@@ -5,7 +5,7 @@
   "motion": "Nights fill from the pin outward as you drag it and the total turns like a counter. On reserve, every other night sinks.",
   "notes": [
     "The prices are in months at the top of the script, one number a night from the 1st. 0 means the night is taken.",
-    "Press a night to arrive, then another to stay through it, or drag across nights, or drag a pin. A stay stops at a taken night and may run into the next month.",
+    "Press a night to arrive, then another to stay through it, or drag across nights, or drag a pin. A stay stops at a taken night and may run into the next month. Once reserved, a press on a night opens it again.",
     "It sends change and reserve events with detail { from, to, nights, total }, dates as YYYY-MM-DD.",
     "Arrow keys move by day and week, Enter picks. The pins are sliders and take arrow keys too."
   ],
@@ -50,6 +50,8 @@
   font-variation-settings: "ROND" 100;
   letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-stay, .signal-stay-night, .signal-stay-go {
@@ -103,6 +105,7 @@
 .signal-stay-go { --surface: var(--c1); height: 56px; border-radius: 28px; background: var(--surface); color: var(--ink); font-size: 18px; font-weight: 600; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), background-color calc(.2s / var(--speed)); }
 .signal-stay-go.is-done { --surface: var(--c2); }
 .signal-stay-go:active { transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
+.signal-stay-go:active::after { content: ""; position: absolute; inset: -3%; }
 
 .signal-stay :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .signal-stay-day:focus-visible { z-index: 1; border-radius: 12px; box-shadow: 0 0 0 2px var(--surface); }
@@ -263,7 +266,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
   }
   const pull = (pin, day) => pin ? set(a, reach(a, Math.max(day - 1, a))) : set(reach(b - 1, Math.min(day, b - 1)), b - 1);
   function tap(n) {
-    if (done) return;
+    if (done) return reserve(); // it opens again
     if (!nights[n].price) { note = `${brief(n)} is taken`; write(); }
     else if (open && n > a) { open = false; set(a, reach(a, n)); }
     else { open = true; note = ''; set(n, n); }
@@ -346,11 +349,12 @@ document.querySelectorAll('.signal-stay').forEach(root => {
     const cell = Math.max(0, Math.floor(((e.clientY - box.top) * k + 6) / step)) * cols + col - lead;
     return { night: first() + keep(cell, 0, size() - 1), day: first() + keep(cell + (x > left(col) + wide / 2), 0, size()) };
   }
+  grid.addEventListener('mousedown', e => { e.preventDefault(); e.target.closest('[tabindex]')?.focus({ preventScroll: true, focusVisible: false }); }); // no marked words
   grid.addEventListener('pointerdown', e => {
     if (done || e.button > 0 || hold && hold.id !== e.pointerId) return;
     const pin = pins.findIndex(p => p.el === e.target);
     hold = { id: e.pointerId, x: e.clientX, y: e.clientY, pin, from: spot(e).night, moved: false }; swept = false;
-    if (pin >= 0) try { e.target.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
+    if (pin >= 0) try { e.target.setPointerCapture(e.pointerId); } catch { /* already gone */ }
   });
   grid.addEventListener('pointermove', e => {
     if (!hold || hold.id !== e.pointerId) return;
@@ -361,7 +365,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
       hold.moved = swept = true; open = false; set(Math.min(hold.from, to), Math.max(hold.from, to));
     }
   });
-  grid.addEventListener('pointerup', e => { const was = hold; if (!was || was.id !== e.pointerId) return; hold = null; if (was.moved) write(); else if (was.pin >= 0) tap(spot(e).night); }); // a tap on a pin is meant for the night under it
+  grid.addEventListener('pointerup', e => { const was = hold; if (!was || was.id !== e.pointerId) return; hold = null; if (was.moved) write(); else if (was.pin >= 0 && Math.hypot(e.clientX - was.x, e.clientY - was.y) < 8) tap(spot(e).night); }); // a tap on a pin is meant for the night under it
   for (const name of ['pointercancel', 'pointerleave']) grid.addEventListener(name, e => { if (hold && hold.id === e.pointerId && (hold.pin < 0 || name === 'pointercancel')) hold = null; });
   grid.addEventListener('keydown', e => {
     const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[e.key], pin = pins.findIndex(p => p.el === e.target); if (!by) return;
@@ -377,7 +381,8 @@ document.querySelectorAll('.signal-stay').forEach(root => {
   });
   function turn(by) { month += by; cursor = 0; note = ''; lay(); write(); }
   turns.forEach((el, i) => el.addEventListener('click', () => { if (!done && months[month + i * 2 - 1]) turn(i * 2 - 1); }));
-  go.addEventListener('click', () => { done = !done; open = false; note = ''; if (done) { month = nights[a].m; tell('reserve'); } lay(); write(); });
+  function reserve() { done = !done; open = false; note = ''; if (done) { month = nights[a].m; tell('reserve'); } lay(); write(); }
+  go.addEventListener('click', reserve);
 
   function fit() { if (grid.clientWidth) { lay(true); write(true); draw(); } }
   new ResizeObserver(fit).observe(grid);

@@ -2,7 +2,7 @@
 {
   "name": "Room key",
   "about": "A guest house key card in clear glass that opens a brass door lock.",
-  "motion": "The card leans in and touches the reader, the ring turns green, and the handle dips and springs back. Then it all rests.",
+  "motion": "The card leans in and touches the reader, the ring turns green, and the handle dips and springs back. Then it all rests. Tap the card and it goes to the reader at once.",
   "notes": [
     "One loop drives everything: card, ring, words and handle are the same length, so the handle always waits for the light.",
     "Tie the open state to your own check-in by swapping the loop for a class."
@@ -32,12 +32,16 @@
   width: 284px;
   height: 208px;
   color: #fff;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .room-key-lock { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .room-key-ring { opacity: 0; animation: room-key-ring var(--beat) linear infinite; }
 .room-key-ping { opacity: 0; transform-origin: 50px 52px; animation: room-key-ping var(--beat) cubic-bezier(.22, 1, .36, 1) infinite; }
 .room-key-lever { transform-origin: 50px 142px; animation: room-key-lever var(--beat) linear infinite; }
-.room-key-card { position: absolute; left: 74px; top: 12px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; width: 202px; height: 128px; padding: 15px 18px 13px; border-radius: 20px; background: linear-gradient(152deg, #ffffff57, #ffffff0f 46%, #ffffff26), color-mix(in srgb, color-mix(in oklab, var(--c1) 20%, #1c0712) 64%, transparent); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.7); backdrop-filter: blur(var(--frost)) saturate(1.7); box-shadow: inset 0 1.5px 0 #ffffffd9, inset 1px 0 0 #ffffff80, inset 0 -1px 0 #ffffff4d, 0 1px 2px #0006, 0 22px 24px -12px #12020ae0; animation: room-key-card var(--beat) infinite; }
+.room-key-card { position: absolute; left: 74px; top: 12px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; width: 202px; height: 128px; padding: 15px 18px 13px; border: 0; border-radius: 20px; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-user-select: none; user-select: none; background: linear-gradient(152deg, #ffffff57, #ffffff0f 46%, #ffffff26), color-mix(in srgb, color-mix(in oklab, var(--c1) 20%, #1c0712) 64%, transparent); -webkit-backdrop-filter: blur(var(--frost)) saturate(1.7); backdrop-filter: blur(var(--frost)) saturate(1.7); box-shadow: inset 0 1.5px 0 #ffffffd9, inset 1px 0 0 #ffffff80, inset 0 -1px 0 #ffffff4d, 0 1px 2px #0006, 0 22px 24px -12px #12020ae0; transition: scale .35s cubic-bezier(.22, 1, .36, 1); animation: room-key-card var(--beat) infinite; }
+.room-key-card:active { scale: .95; transition-duration: .06s; }
+.room-key-card:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .room-key-card b { display: block; font-size: 24px; font-weight: 600; line-height: 1.05; letter-spacing: -.025em; white-space: nowrap; }
 .room-key-card small { display: block; margin-top: 4px; font-size: 16px; line-height: 1.2; }
 .room-key-low { display: flex; align-items: flex-end; justify-content: space-between; }
@@ -73,8 +77,19 @@
     <circle cx="54" cy="147" r="27" fill="#1a0800" opacity=".35"/><circle cx="50" cy="142" r="26" fill="color-mix(in oklab, var(--c1) 78%, #1a0800)"/>
     <g class="room-key-lever"><path d="M56 138H226a14 14 0 0 1 0 28H56z" fill="#000" opacity=".34"/><path d="M50 122H222a19 19 0 0 1 0 38H50a19 19 0 0 1 0-38z" fill="url(#room-key-l)"/><path d="M52 127.5H220" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/><circle cx="50" cy="141" r="9" fill="color-mix(in oklab, var(--c1) 60%, #1a0800)"/></g>
   </svg>
-  <div class="room-key-card">
-    <div><b data-edit="room">Garden room</b><small data-edit="house">Wren House</small></div>
-    <div class="room-key-low"><span class="room-key-say"><span>Tap to unlock</span><span>Come on in</span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path class="room-key-hook" d="M8 11V8a4 4 0 0 1 8 0v3"/><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M12 14.8v2"/></svg></div>
-  </div>
+  <button class="room-key-card" type="button">
+    <span><b data-edit="room">Garden room</b><small data-edit="house">Wren House</small></span>
+    <span class="room-key-low"><span class="room-key-say"><span>Tap to unlock</span><span>Come on in</span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path class="room-key-hook" d="M8 11V8a4 4 0 0 1 8 0v3"/><rect x="5" y="11" width="14" height="9.5" rx="2.5"/><path d="M12 14.8v2"/></svg></span>
+  </button>
 </div>
+
+<script>
+document.querySelectorAll('.room-key').forEach(root => {
+  root.querySelector('.room-key-card').addEventListener('click', () => { // off to the reader from where the card is, or once more against it
+    for (const run of root.getAnimations({ subtree: true }).filter(each => each.animationName)) {
+      const { duration, progress: at } = run.effect.getComputedTiming();
+      run.currentTime = duration * (at < .2 ? Math.max(at, .08) : at < .58 ? .21 : .2 - Math.min(.12, (at - .58) * .75));
+    }
+  });
+});
+</script>

@@ -37,6 +37,9 @@
   font: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .paper-plane-pill {
   position: absolute;
@@ -49,15 +52,17 @@
   color: oklch(from var(--c1) clamp(.2, (.58 - l) * 99, .98) .05 h);
   background: linear-gradient(170deg, color-mix(in oklab, var(--c1) 82%, #fff), var(--c1) 45%);
   box-shadow: inset 0 2px 0 color-mix(in oklab, var(--c1) 55%, #fff), 0 6px 0 color-mix(in oklab, var(--c1) 72%, #2a0a12), 9px 18px 18px color-mix(in srgb, color-mix(in oklab, var(--c1) 40%, #20304a) 34%, transparent);
-  transition: transform calc(.3s / var(--speed)) cubic-bezier(.34, 1.7, .5, 1);
+  transition: transform calc(.3s / var(--speed)) cubic-bezier(.34, 1.7, .5, 1), translate calc(.35s / var(--speed)) cubic-bezier(.34, 1.7, .5, 1);
 }
 .paper-plane-word { position: absolute; left: 84px; right: 18px; top: 0; line-height: 70px; text-align: left; white-space: nowrap; font-size: 25px; font-weight: 700; letter-spacing: -.015em; }
 .paper-plane-word + .paper-plane-word { opacity: 0; }
 .paper-plane-craft { position: absolute; left: 0; top: 0; width: 46px; height: 36px; margin: 0; overflow: visible; offset-path: path("M63 133C96 122 168 128 200 88C226 54 206 14 172 20C140 26 146 66 184 62C222 58 252 34 300 2L300 -60L-70 -60L-70 160C-40 160 20 147 63 133"); offset-distance: 0%; offset-rotate: auto; }
 .paper-plane-bob { transform-box: fill-box; transform-origin: 50% 50%; animation: paper-plane-bob calc(1.6s / var(--speed)) cubic-bezier(.65, 0, .35, 1) infinite alternate; }
 .paper-plane-trail { position: absolute; inset: 0; width: 258px; height: 184px; overflow: visible; fill: none; opacity: .5; }
-.paper-plane:hover .paper-plane-pill { transform: translateY(-2px); }
-.paper-plane:active .paper-plane-pill { transform: translateY(5px); transition-duration: .06s; }
+@media (hover: hover) {
+  .paper-plane:hover .paper-plane-pill { transform: translateY(-2px); }
+}
+.paper-plane:active .paper-plane-pill { translate: 0 6px; transition-duration: .06s; }
 .paper-plane:focus-visible { outline: none; }
 .paper-plane:focus-visible .paper-plane-pill { outline: 3px solid color-mix(in oklab, var(--c1) 60%, #20202c); outline-offset: 4px; }
 .paper-plane.is-away .paper-plane-pill { animation: paper-plane-kick var(--t) cubic-bezier(.22, 1, .36, 1); }
@@ -92,11 +97,17 @@
 </button>
 <script>
 document.querySelectorAll('.paper-plane').forEach(root => {
-  root.addEventListener('click', () => {
-    if (root.classList.contains('is-away')) return;
+  let home = 0;
+  root.addEventListener('click', event => {
+    if (root.classList.contains('is-away')) {
+      if (!event.isTrusted) return; // a click from code waits, a press sends the next one
+      clearTimeout(home);
+      root.classList.remove('is-away');
+      void root.offsetWidth;
+    }
     root.classList.add('is-away');
     const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
-    setTimeout(() => root.classList.remove('is-away'), 3000 / speed);
+    home = setTimeout(() => root.classList.remove('is-away'), 3000 / speed);
   });
 });
 </script>

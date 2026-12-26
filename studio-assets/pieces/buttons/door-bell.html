@@ -28,10 +28,15 @@
   --low: color-mix(in oklab, var(--c1) 74%, #1a0d00);
   --deep: color-mix(in oklab, var(--c1) 46%, #160b00);
   --cut: color-mix(in oklab, var(--c1) 24%, #160b00);
+  --word: oklch(from var(--c1) clamp(.29, (.58 - l) * 99, .92) .05 h);
+  --rim: oklch(from var(--c1) clamp(.14, (l - .58) * 99, .9) .05 h);
   position: relative;
   width: 212px;
   height: 346px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.door-bell-push { -webkit-user-select: none; user-select: none; }
 .door-bell-plate {
   position: absolute;
   inset: 44px 26px 14px;
@@ -48,13 +53,15 @@
 .door-bell-hammer { position: absolute; left: 50%; top: 126px; width: 18px; height: 34px; margin-left: -9px; transform-origin: 50% 100%; transform: translateY(5px); }
 .door-bell-hammer::before { content: ""; position: absolute; left: 7px; top: 12px; width: 4px; height: 22px; background: var(--deep); }
 .door-bell-hammer::after { content: ""; position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff, var(--c1) 38%, var(--deep)); box-shadow: 2px 3px 3px rgb(0 0 0 / .4); }
-.door-bell-name { position: absolute; left: 0; right: 0; top: 166px; text-align: center; font-size: 18px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; color: var(--cut); text-shadow: 0 1px 0 var(--lit); }
-.door-bell-label { position: absolute; left: 0; right: 0; bottom: 38px; text-align: center; font-size: 13px; line-height: 1.2; font-weight: 600; color: var(--cut); text-shadow: 0 1px 0 var(--lit); }
+.door-bell-name { position: absolute; left: 0; right: 0; top: 166px; text-align: center; font-size: 18px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; color: var(--word); text-shadow: 0 1px 0 var(--rim); }
+.door-bell-label { position: absolute; left: 0; right: 0; bottom: 38px; text-align: center; font-size: 13px; line-height: 1.2; font-weight: 600; color: var(--word); text-shadow: 0 1px 0 var(--rim); }
 .door-bell-push { position: absolute; left: 50%; top: 197px; width: 74px; height: 74px; margin-left: -37px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: conic-gradient(from -45deg, var(--lit), var(--low) 25%, var(--mid) 46%, var(--deep) 60%, var(--c1) 82%, var(--lit)); box-shadow: 0 0 0 1px var(--deep), 5px 7px 8px rgb(0 0 0 / .36); -webkit-tap-highlight-color: transparent; }
 .door-bell-push::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--cut); }
 .door-bell-cap { position: absolute; inset: 11px; display: grid; place-items: center; border-radius: 50%; color: oklch(from var(--c2) clamp(.34, (.58 - l) * 99, .98) .03 h); background: radial-gradient(circle at 33% 26%, #fff 6%, var(--c2) 38%, color-mix(in oklab, var(--c2) 78%, #4a3a20)); box-shadow: 3px 4px 4px rgb(0 0 0 / .5), inset -2px -3px 4px rgb(60 40 10 / .28); transition: transform calc(.3s / var(--speed)) cubic-bezier(.34, 1.7, .5, 1), box-shadow calc(.2s / var(--speed)) ease-out; }
 .door-bell-cap svg { width: 24px; height: 24px; }
-.door-bell-push:hover .door-bell-cap { transform: scale(1.04); }
+@media (hover: hover) {
+  .door-bell-push:hover .door-bell-cap { transform: scale(1.04); }
+}
 .door-bell-push:active .door-bell-cap, .door-bell.is-ringing .door-bell-push .door-bell-cap { transform: scale(.88); box-shadow: 0 1px 1px rgb(0 0 0 / .5), inset 3px 4px 6px rgb(60 40 10 / .34); transition-duration: .06s; }
 .door-bell-push:focus-visible { outline: 3px solid var(--c2); outline-offset: 4px; }
 .door-bell-arcs { position: absolute; left: 0; top: 0; width: 212px; height: 150px; fill: none; stroke: var(--mid); stroke-width: 4.5; stroke-linecap: round; overflow: visible; }
@@ -84,14 +91,18 @@
 </div>
 <script>
 document.querySelectorAll('.door-bell').forEach(root => {
-  let busy = false;
-  root.querySelector('.door-bell-push').addEventListener('click', () => {
-    if (busy) return;
-    busy = true;
+  let up = 0, still = 0;
+  root.querySelector('.door-bell-push').addEventListener('click', event => {
+    if (root.classList.contains('is-loud')) {
+      if (!event.isTrusted) return; // a click from code waits, a press rings again
+      clearTimeout(up); clearTimeout(still);
+      root.classList.remove('is-ringing', 'is-loud');
+      void root.offsetWidth;
+    }
     const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
     root.classList.add('is-ringing', 'is-loud');
-    setTimeout(() => root.classList.remove('is-ringing'), 420 / speed);
-    setTimeout(() => { root.classList.remove('is-loud'); busy = false; }, 1500 / speed);
+    up = setTimeout(() => root.classList.remove('is-ringing'), 420 / speed);
+    still = setTimeout(() => root.classList.remove('is-loud'), 1500 / speed);
   });
 });
 </script>

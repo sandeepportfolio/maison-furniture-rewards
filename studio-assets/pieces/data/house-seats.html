@@ -32,13 +32,17 @@
   width: 294px;
   height: 494px;
   color: #fff;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.house-seats-seat { pointer-events: auto; -webkit-user-select: none; user-select: none; }
 .house-seats-stage { position: absolute; left: 7px; top: 4px; width: 280px; height: 84px; overflow: visible; }
 .house-seats-stage p { position: absolute; left: 0; right: 0; top: 41px; margin: 0; font-size: 19px; line-height: 24px; font-weight: 700; letter-spacing: -.02em; text-align: center; color: #2b0f1c; }
 .house-seats-stage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .house-seats-rows { position: absolute; left: 0; right: 0; top: 100px; }
-.house-seats-row { position: absolute; left: 0; width: 100%; height: 34px; }
+.house-seats-row { position: absolute; left: 0; width: 100%; height: 34px; pointer-events: none; }
 .house-seats-seat { position: absolute; top: 0; width: 33px; height: 34px; padding: 0; border: 0; background: none; color: var(--c2); cursor: pointer; transform: translateY(var(--y)); -webkit-tap-highlight-color: transparent; }
+.house-seats-seat::before { content: ""; position: absolute; inset: -3px 0; }
 .house-seats-seat i { position: absolute; left: 3px; top: 2px; width: 27px; height: 28px; transform-origin: 50% 90%; }
 .house-seats-seat i::before { content: ""; position: absolute; left: 3px; right: 3px; top: 0; height: 21px; border-radius: 9px 9px 4px 4px; background: linear-gradient(color-mix(in oklab, currentColor 82%, #fff), currentColor 60%); transition: background-color .3s; }
 .house-seats-seat i::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 15px; border-radius: 5px 5px 7px 7px; background: linear-gradient(90deg, color-mix(in oklab, currentColor 84%, #30051a) 0 4px, transparent 4px 23px, color-mix(in oklab, currentColor 74%, #30051a) 23px), linear-gradient(transparent 5px, color-mix(in oklab, currentColor 74%, #30051a) 5px 6.500px, color-mix(in oklab, currentColor 94%, #fff) 6.500px); box-shadow: 1px 4px 4px rgb(16 0 8 / .5); }
@@ -82,11 +86,12 @@ document.querySelectorAll('.house-seats').forEach(root => {
       seat.style.left = 8 + s * 33 + (s >= SEATS / 2 ? 14 : 0) + 'px';
       seat.style.setProperty('--y', `calc(${(off * off * -.62 + 6).toFixed(2)}px * var(--curve))`);
       seat.setAttribute('aria-label', `Row ${name}, seat ${s + 1}`);
-      seat.addEventListener('click', e => { if (e.isTrusted) touched = Date.now(); const pair = seats[r][s + 1] && open(r, s + 1) ? s : s - 1; if (open(r, s)) pick(r, pair >= 0 && open(r, pair) ? pair : s); });
+      seat.addEventListener('click', e => { if (e.isTrusted) touched = Date.now(); const pair = seats[r][s + 1] && open(r, s + 1) ? s : s - 1; if (!open(r, s)) shake(seat); else pick(r, pair >= 0 && open(r, pair) ? pair : s); });
       row.append(seat); (seats[r] ||= []).push(seat);
     }
     rows.append(row);
   });
+  const shake = seat => calm.matches || seat.firstChild.animate({ translate: ['0', '-3px', '3px', '-2px', '0'] }, 300); // sold
   const open = (r, s) => !seats[r][s].classList.contains('house-seats-sold');
   const pick = (r, s) => {
     const pair = [seats[r][s], seats[r][s + 1]].filter(seat => seat && !seat.classList.contains('house-seats-sold'));
@@ -94,10 +99,10 @@ document.querySelectorAll('.house-seats').forEach(root => {
     foot.children[0].textContent = `Row ${ROWS[r]}, ` + (pair.length > 1 ? `seats ${s + 1} and ${s + 2}` : `seat ${s + 1}`);
     foot.children[1].textContent = '$' + PRICE * pair.length;
   };
-  const sell = () => seats.flat().forEach(seat => { if (seat.classList.contains('house-seats-picked')) { seat.classList.remove('house-seats-picked'); seat.classList.add('house-seats-sold'); seat.disabled = true; } });
+  const sell = () => seats.flat().forEach(seat => { if (seat.classList.contains('house-seats-picked')) { seat.classList.remove('house-seats-picked'); seat.classList.add('house-seats-sold'); seat.ariaDisabled = 'true'; } });
   const free = () => seats.forEach((row, r) => row.forEach((seat, s) => setTimeout(() => {
     if (!seat.classList.contains('house-seats-sold')) return;
-    seat.classList.remove('house-seats-sold'); seat.classList.add('house-seats-freed'); seat.disabled = false;
+    seat.classList.remove('house-seats-sold'); seat.classList.add('house-seats-freed'); seat.ariaDisabled = null;
   }, r * 60 + Math.abs(s - 3.5) * 40)));
   const next = () => {
     if (!root.isConnected) return;

@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "name", "label": "Name", "type": "text", "value": "Juno", "max": 16 }
   ],
@@ -35,12 +36,13 @@
   --c1: #7c6bff;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -56,17 +58,18 @@
   width: 100%;
   max-width: 340px;
   height: 540px;
-  border-radius: 46px;
+  border-radius: calc(46px * var(--round));
   background: var(--base);
   box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark);
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-chat :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-chat :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-chat :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-chat-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-chat-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-chat-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-chat-key > * { position: relative; }
 .soft-chat-key:active::before, .soft-chat-key.is-down::before, .soft-chat-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
@@ -90,16 +93,17 @@
 .soft-chat-again.soft-chat-round { position: absolute; right: 24px; top: 26px; box-shadow: -3px -3px 6px var(--lite), 4px 4px 9px var(--dark), 1px 1px 3px var(--dark); }
 .soft-chat-again.soft-chat-round:active { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
 .soft-chat-again > svg { width: 17px; height: 17px; }
+.soft-chat-again::after { content: ""; position: absolute; inset: -4px; }
 .soft-chat-again.is-round > svg { animation: soft-chat-round calc(.7s / var(--speed)) var(--out); }
 
 /* The talk */
-.soft-chat-view { position: absolute; left: 0; right: 0; top: 80px; height: 304px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; -webkit-mask: linear-gradient(transparent 4px, rgba(0, 0, 0, .3) 26px, #000 52px); mask: linear-gradient(transparent 4px, rgba(0, 0, 0, .3) 26px, #000 52px); }
+.soft-chat-view { position: absolute; left: 0; right: 0; top: 80px; height: 304px; overflow: hidden auto; overflow-anchor: none; scrollbar-width: none; -webkit-mask: linear-gradient(transparent 4px, rgba(0, 0, 0, .3) 26px, #000 52px); mask: linear-gradient(transparent 4px, rgba(0, 0, 0, .3) 26px, #000 52px); }
 .soft-chat-view::-webkit-scrollbar { display: none; }
 .soft-chat-list { display: flex; flex-direction: column; justify-content: flex-end; box-sizing: border-box; min-height: 100%; margin: 0; padding: 40px 26px 18px; list-style: none; transition: translate calc(.55s / var(--speed)) var(--out); }
 .soft-chat-list li { max-width: 208px; margin-top: 10px; padding: 10px 14px; font-size: 12px; line-height: 17px; animation: soft-chat-say calc(.5s / var(--speed)) var(--out) backwards; }
 .soft-chat-list li.is-first { animation: none; }
-.soft-chat-list .soft-chat-them { align-self: flex-start; border-radius: 19px 19px 19px 6px; background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 4px 4px 9px var(--dark), 1px 1px 3px var(--dark); transform-origin: 0 100%; }
-.soft-chat-list .soft-chat-you { align-self: flex-end; border-radius: 19px 19px 6px 19px; background: color-mix(in srgb, var(--c1) 15%, transparent); box-shadow: var(--well); transform-origin: 100% 100%; animation-name: soft-chat-sink; }
+.soft-chat-list .soft-chat-them { align-self: flex-start; border-radius: calc(19px * var(--round)) calc(19px * var(--round)) calc(19px * var(--round)) calc(6px * var(--round)); background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 4px 4px 9px var(--dark), 1px 1px 3px var(--dark); transform-origin: 0 100%; }
+.soft-chat-list .soft-chat-you { align-self: flex-end; border-radius: calc(19px * var(--round)) calc(19px * var(--round)) calc(6px * var(--round)) calc(19px * var(--round)); background: color-mix(in srgb, var(--c1) 15%, transparent); box-shadow: var(--well); transform-origin: 100% 100%; animation-name: soft-chat-sink; }
 .soft-chat-list .is-last { margin-top: 18px; }
 .soft-chat-list .soft-chat-day { align-self: center; padding: 0 0 2px; color: var(--quiet); font-size: 10.5px; }
 .soft-chat-list .soft-chat-dots { display: flex; align-items: center; gap: 5px; height: 17px; }
@@ -107,10 +111,11 @@
 
 /* Ready questions, and your own */
 .soft-chat-ready { position: absolute; left: 26px; right: 26px; top: 398px; display: flex; gap: 9px; height: 38px; }
-.soft-chat-ready .soft-chat-key { flex: 1 1 auto; height: 38px; padding: 0 4px; border-radius: 15px; font-weight: 600; font-size: 11.5px; letter-spacing: -.005em; white-space: nowrap; }
+.soft-chat-ready .soft-chat-key { flex: 1 1 auto; height: 38px; padding: 0 4px; border-radius: calc(15px * var(--round)); font-weight: 600; font-size: 11.5px; letter-spacing: -.005em; white-space: nowrap; }
 .soft-chat-ready .soft-chat-key::after { content: ""; position: absolute; inset: -5px -4px; }
 .soft-chat-write { position: absolute; left: 26px; right: 26px; top: 460px; display: flex; gap: 10px; margin: 0; }
-.soft-chat-field { flex: 1; min-width: 0; height: 50px; box-sizing: border-box; margin: 0; border: 0; padding: 0 18px; border-radius: 18px; background: none; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); color: var(--ink); caret-color: var(--c1); font: 500 13px/17px "Inter", system-ui, sans-serif; font-feature-settings: "cv11"; }
+.soft-chat-field { flex: 1; min-width: 0; height: 50px; box-sizing: border-box; margin: 0; border: 0; padding: 0 18px; border-radius: calc(18px * var(--round)); background: none; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); color: var(--ink); caret-color: var(--c1); font: 500 13px/17px "Inter", system-ui, sans-serif; font-feature-settings: "cv11"; }
+@media (pointer: coarse) { .soft-chat-field { font-size: 16px; } } /* a phone zooms in on smaller type */
 .soft-chat-field::placeholder { color: var(--quiet); opacity: 1; }
 .soft-chat .soft-chat-field:focus-visible { outline: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); outline-offset: 0; }
 .soft-chat-send.soft-chat-key { display: grid; place-items: center; flex: none; width: 50px; height: 50px; border-radius: 50%; color: var(--mark); transition: color calc(.3s / var(--speed)); }
@@ -168,7 +173,7 @@ document.querySelectorAll('.soft-chat').forEach(root => {
   const wait = ms => new Promise(done => setTimeout(done, ms / speed()));
   const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
   const say = text => { if (state.textContent === text) return; const s = document.createElement('span'); s.textContent = text; state.replaceChildren(s); };
-  let turn = 0, dots = null;
+  let turn = 0, asked = 0, dots = null, queue = Promise.resolve();
 
   // Change the list, then let everything glide from where it was.
   function glide(change) {
@@ -183,14 +188,17 @@ document.querySelectorAll('.soft-chat').forEach(root => {
     if (text) li.textContent = text; else { li.innerHTML = '<span class="soft-chat-dots" aria-label="Writing"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i></span>'; }
     return li;
   };
-  async function ask(text) {
-    const mine = ++turn;
-    glide(() => { if (dots) { dots.remove(); dots = null; } list.append(bubble('you', text)); });
-    tell('ask', { text });
+  // Every question gets its answer, one after the other.
+  function ask(text) {
+    const mine = turn, you = bubble('you', text); asked++;
+    glide(() => { if (dots) dots.before(you); else list.append(you); });
+    tell('ask', { text }); queue = queue.catch(() => {}).then(() => write(text, mine));
+  }
+  async function write(text, mine) {
     await wait(480); if (mine !== turn) return;
     root.classList.add('is-typing'); say('Writing'); dots = bubble('them'); glide(() => list.append(dots));
     const [reply] = await Promise.all([answer(text), wait(1250)]); if (mine !== turn) return;
-    root.classList.remove('is-typing'); say('Here to help');
+    if (!--asked) { root.classList.remove('is-typing'); say('Here to help'); }
     glide(() => { dots.remove(); dots = null; list.append(bubble('them', reply)); });
     tell('answer', { text: reply });
   }
@@ -204,7 +212,7 @@ document.querySelectorAll('.soft-chat').forEach(root => {
   });
   $('ready').addEventListener('click', event => { const b = event.target.closest('[data-text]'); if (b) ask(b.dataset.text); });
   again.addEventListener('click', () => {
-    turn++; dots = null; root.classList.remove('is-typing'); say('Here to help');
+    turn++; asked = 0; dots = null; queue = Promise.resolve(); root.classList.remove('is-typing'); say('Here to help');
     again.classList.remove('is-round'); void again.offsetWidth; again.classList.add('is-round');
     glide(() => list.replaceChildren(...first)); field.value = ''; ready();
   });

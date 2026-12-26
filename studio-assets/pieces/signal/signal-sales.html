@@ -49,6 +49,8 @@
   font-variation-settings: "ROND" 100;
   letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-sales, .signal-sales-tabs, .signal-sales-chosen, .signal-sales-tag {
@@ -75,14 +77,17 @@
 .signal-sales-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .signal-sales-title { font: inherit; font-size: 19px; letter-spacing: -.02em; color: var(--quiet); }
 
-/* The tabs are written twice. The second copy is cut to the shape of the pill, so letters turn as it passes. */
+/* The tabs twice: the second copy is cut to the pill, so letters turn as it passes. */
 .signal-sales-tabs { --surface: var(--soft); position: relative; display: flex; height: 44px; border-radius: 22px; background: var(--surface); }
-.signal-sales-tab { height: 44px; padding: 0 17px; border: 0; border-radius: 22px; background: none; color: var(--quiet); font: inherit; font-size: 15px; font-weight: 560; line-height: 44px; letter-spacing: inherit; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.signal-sales-tab:hover { color: var(--ink); }
+.signal-sales-tab { height: 44px; padding: 0 17px; border: 0; border-radius: 22px; background: none; color: var(--quiet); font: inherit; font-size: 15px; font-weight: 560; line-height: 44px; letter-spacing: inherit; white-space: nowrap; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) {
+  .signal-sales-tab:hover { color: var(--ink); }
+}
+.signal-sales-tab:active { color: var(--ink); transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
 .signal-sales-chosen { --surface: var(--c2); position: absolute; inset: 0; display: flex; background: var(--surface); pointer-events: none; }
 .signal-sales-chosen .signal-sales-tab { color: var(--ink); }
 
-/* The total: each digit is a column of 0 to 9 behind a soft-edged window. */
+/* Each digit is a column of 0 to 9 behind a soft window. */
 .signal-sales-total { position: relative; height: 1em; margin: 14px 0 0 -.078em; font-size: 172px; font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; letter-spacing: -.055em; white-space: pre; transform-origin: 0 86%; transition: color calc(.15s / var(--speed)); }
 .signal-sales-total.is-past { color: var(--quiet); }
 .signal-sales-part, .signal-sales-probe { position: absolute; left: 0; top: 0; font: inherit; }
@@ -149,8 +154,8 @@
 
 <script>
 document.querySelectorAll('.signal-sales').forEach(root => {
-  const date = (day, options) => new Date(2026, 8, 28 + day + Math.floor(day / 6)).toLocaleDateString('en-US', options); // the nth open day since 28 September. Closed on Sundays
-  const clock = minutes => new Date(2026, 0, 1, 8, minutes).toLocaleTimeString('en-US', { hour: 'numeric', minute: minutes % 60 ? '2-digit' : undefined }).toLowerCase(); // counted from opening, 8 am
+  const date = (day, options) => new Date(2026, 8, 28 + day + Math.floor(day / 6)).toLocaleDateString('en-US', options); // the nth open day since 28 September, no Sundays
+  const clock = minutes => new Date(2026, 0, 1, 8, minutes).toLocaleTimeString('en-US', { hour: 'numeric', minute: minutes % 60 ? '2-digit' : undefined }).toLowerCase(); // from opening, 8 am
   const short = { month: 'short', day: 'numeric' }, time = '4:20 pm';
 
   // now stops at the present, then is the whole period before. size is how many strokes stand together.
@@ -220,7 +225,7 @@ document.querySelectorAll('.signal-sales').forEach(root => {
     const parts = new Map(), probe = make('b', 'probe', box), fit = spring(1, .4, .06);
     let text = '', wide = {};
     probe.textContent = '0';
-    function width(c, size) { // in em, tracking included
+    function width(c, size) { // in em, with tracking
       if (!wide[c]) { probe.textContent = c.repeat(20); wide[c] = probe.offsetWidth / 20 / size; probe.textContent = '0'; }
       return wide[c];
     }
@@ -258,7 +263,7 @@ document.querySelectorAll('.signal-sales').forEach(root => {
     };
   }
 
-  // ── Tabs. The two sides of the pill are springs, and the side in front leaves first.
+  // ── Tabs. Both sides of the pill are springs, the one in front leaves first.
   const tabs = find('tabs'), sides = [spring(0, .3, .14), spring(0, .3, .14)];
   const buttons = ranges.map(r => { const b = make('button', 'tab', tabs); b.type = 'button'; b.textContent = r.name; b.setAttribute('role', 'radio'); return b; });
   const chosen = make('div', 'chosen', tabs);
@@ -281,7 +286,7 @@ document.querySelectorAll('.signal-sales').forEach(root => {
   const layer = name => Array.from({ length: count }, () => make('i', name, bars));
   const then = layer('then'), now = layer('now'), cut = layer('cut'), stem = make('i', 'stem', bars), needle = make('i', 'needle', bars);
   const strokes = now.map(() => ({ x: spring(0, .42, .12), now: spring(0, .46, .16), then: spring(0, .5, .12) }));
-  const place = spring(0, .18, .04), rise = spring(0, .2, .1), spread = spring(0, .3, .1); // the needle: which stroke, how tall, how far it pushes the others
+  const place = spring(0, .18, .04), rise = spring(0, .2, .1), spread = spring(0, .3, .1); // the needle: where, how tall, how far it pushes the others
   const total = counter(find('total'), () => plot.clientWidth * 1.02);
   let at = 1, picked = -1, range = ranges[at], height = 0, room = 0, wide = 5, spots = [], tagWide = 0;
 
@@ -314,7 +319,7 @@ document.querySelectorAll('.signal-sales').forEach(root => {
     const size = range.size, i = picked < 0 ? live() : picked, group = Math.floor(i / size), all = picked < 0;
     const from = all ? 0 : group * size, to = all ? count : from + size, ahead = from > live(), done = Math.min(to, live() + 1);
     const sum = add(ahead ? range.then.slice(from, to) : range.now.slice(from, to));
-    const same = add(range.then.slice(from, done)) - (done > live() ? range.then[live()] * (1 - range.part) : 0); // stopped at the same moment
+    const same = add(range.then.slice(from, done)) - (done > live() ? range.then[live()] * (1 - range.part) : 0); // up to the same moment
     const change = Math.round((sum / same - 1) * 100), word = !same ? 'Nothing' : change ? `${change > 0 ? 'Up' : 'Down'} ${Math.abs(change)}%` : 'Level', on = change || !same ? 'on' : 'with';
     const name = range.group(group), value = i > live() ? range.then[i] : range.now[i], ago = range.ago(group);
     line.setAttribute('aria-live', all ? 'polite' : 'off'); // the slider speaks while you scan
@@ -358,16 +363,18 @@ document.querySelectorAll('.signal-sales').forEach(root => {
     total.draw();
   }
 
-  // ── Scanning. The picture may be shown scaled.
-  let back = 0;
+  // ── Scanning. The plot may be scaled.
+  let back = 0, was = 0;
   function scan(e) {
-    if (e.pointerType === 'touch' && Math.abs(e.movementX) < Math.abs(e.movementY)) return; // scrolling the page
+    const along = Math.abs(e.clientX - was.clientX) >= Math.abs(e.clientY - was.clientY); was = e;
+    if (e.pointerType === 'touch' && !along) return; // scrolling the page
     const box = plot.getBoundingClientRect(), x = (e.clientX - box.left) * plot.clientWidth / box.width - wide / 2;
     clearTimeout(back);
     pick(spots.reduce((best, spot, i) => Math.abs(spot - x) < Math.abs(spots[best] - x) ? i : best, 0));
   }
-  for (const name of ['pointermove', 'pointerup']) plot.addEventListener(name, scan);
-  plot.addEventListener('pointerleave', e => { clearTimeout(back); back = setTimeout(() => pick(-1), e.pointerType === 'mouse' ? 120 : 2600); });
+  plot.addEventListener('mousedown', e => { e.preventDefault(); plot.focus({ preventScroll: true, focusVisible: false }); }); // no marked words
+  for (const name of ['pointerdown', 'pointermove', 'pointerup']) plot.addEventListener(name, scan);
+  plot.addEventListener('pointerleave', e => { was = 0; clearTimeout(back); back = setTimeout(() => pick(-1), e.pointerType === 'mouse' ? 120 : 2600); });
   plot.addEventListener('blur', () => pick(-1));
   plot.addEventListener('keydown', e => {
     const i = picked < 0 ? live() : picked, by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: range.size, PageDown: -range.size }[e.key];

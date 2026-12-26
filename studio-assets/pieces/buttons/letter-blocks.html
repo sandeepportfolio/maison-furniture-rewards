@@ -2,7 +2,7 @@
 {
   "name": "Letter blocks",
   "about": "A wide button built from a row of enamel blocks, one letter on each, with a second line waiting on their top faces.",
-  "motion": "On hover the blocks roll forward one after another, overshoot a touch, and spell the second line.",
+  "motion": "Point at it or press it and the blocks roll forward one after another, overshoot a touch, and spell the second line.",
   "notes": ["The label is split into blocks by the script, which rebuilds them whenever the text changes.", "Keep both lines about the same length so few blocks end up blank."],
   "tags": ["button", "blocks", "3d", "letters", "rolling", "hero", "booking"],
   "size": "w",
@@ -16,7 +16,7 @@
     { "var": "--stagger", "label": "Stagger", "type": "range", "min": 0, "max": 110, "step": 5, "unit": "ms" },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 }
   ],
-  "demo": { "hover": ".letter-blocks", "every": 1900 }
+  "demo": { "click": ".letter-blocks", "every": 1900 }
 }
 -->
 <style>
@@ -39,6 +39,9 @@
   cursor: pointer;
   perspective: 1100px;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .letter-blocks-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .letter-blocks-row {
@@ -49,7 +52,7 @@
   gap: 2px;
   transform-style: preserve-3d;
   transform: rotateX(-24deg) rotateY(-13deg);
-  transition: transform calc(.16s / var(--speed)) cubic-bezier(.22, 1, .36, 1);
+  transition: transform calc(.35s / var(--speed)) cubic-bezier(.22, 1, .36, 1);
 }
 .letter-blocks-row::before {
   content: "";
@@ -100,8 +103,8 @@
   transform: rotateY(90deg) translateZ(var(--half, 17px));
 }
 .letter-blocks-cube i:nth-child(5) { background: color-mix(in oklab, var(--c1) 84%, #000); transform: rotateY(-90deg) translateZ(var(--half, 17px)); }
-.letter-blocks:hover .letter-blocks-cube { transform: rotateX(-90deg); }
-.letter-blocks:active .letter-blocks-row { transform: translateY(5px) rotateX(-20deg) rotateY(-13deg); }
+.letter-blocks.is-rolled .letter-blocks-cube { transform: rotateX(-90deg); }
+.letter-blocks:active .letter-blocks-row { transform: translateY(7px) rotateX(-18deg) rotateY(-13deg); transition-duration: .06s; }
 .letter-blocks:focus-visible:not(:active) { outline: 3px solid var(--c1); outline-offset: 4px; border-radius: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .letter-blocks-row, .letter-blocks-cube { transition: none; }
@@ -135,5 +138,11 @@ document.querySelectorAll('.letter-blocks').forEach(root => {
   build();
   new MutationObserver(build).observe(one, { childList: true, characterData: true, subtree: true });
   new MutationObserver(build).observe(two, { childList: true, characterData: true, subtree: true });
+
+  // A mouse rolls them by pointing. A finger or a key rolls them with one press and back with the next.
+  let mouse = false;
+  root.addEventListener('pointerenter', event => { mouse = event.pointerType === 'mouse'; if (mouse) root.classList.add('is-rolled'); });
+  root.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') root.classList.remove('is-rolled'); });
+  root.addEventListener('click', event => { if (!mouse || !event.detail) root.classList.toggle('is-rolled'); });
 });
 </script>

@@ -62,7 +62,7 @@
       "key": "noun",
       "label": "Item name",
       "type": "text",
-      "max": 10
+      "max": 8
     }
   ],
   "demo": {
@@ -85,7 +85,10 @@
   height: 476px;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.map-pins-pin, .map-pins-sum, .map-pins-chip, .map-pins-clear { -webkit-user-select: none; user-select: none; }
 .map-pins-layer { position: absolute; }
 .map-pins-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .map-pins-layer i { position: absolute; inset: 0; -webkit-backdrop-filter: blur(var(--frost)) saturate(1.6); backdrop-filter: blur(var(--frost)) saturate(1.6); -webkit-mask: var(--m) 0 0 / 100% 100% no-repeat; mask: var(--m) 0 0 / 100% 100% no-repeat; }
@@ -106,7 +109,9 @@
 .map-pins-lit[data-on] { opacity: 1; }
 .map-pins-chips { position: absolute; left: 0; right: 0; top: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .map-pins-chip { display: grid; grid-template-columns: 20px 1fr 18px; align-items: center; gap: 6px; height: 48px; margin: 0; padding: 0 12px; border: 0; border-radius: 16px; background: color-mix(in oklab, #fff 62%, transparent); color: inherit; font: inherit; font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer; transition: background-color .15s, color .15s, transform .15s; }
-.map-pins-chip:hover { background: color-mix(in oklab, #fff 84%, transparent); }
+@media (hover: hover) {
+  .map-pins-chip:hover { background: color-mix(in oklab, #fff 84%, transparent); }
+}
 .map-pins-chip:active, .map-pins-clear:active { transform: scale(.97); }
 .map-pins-chip:focus-visible, .map-pins-clear:focus-visible, .map-pins-pin:focus-visible, .map-pins-sum:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .map-pins-chip[aria-pressed="true"] { background: var(--ink); color: #fff; }
@@ -118,9 +123,11 @@
 .map-pins-chip[aria-pressed="true"] .map-pins-tick { opacity: 1; transform: none; }
 .map-pins-foot { position: absolute; left: 0; bottom: 0; }
 .map-pins-count { font-size: 28px; line-height: 32px; font-weight: 700; letter-spacing: -.02em; }
-.map-pins-note { margin: 0; width: 190px; font-size: 16px; line-height: 20px; }
+.map-pins-note { margin: 0; white-space: nowrap; font-size: 16px; line-height: 20px; }
 .map-pins-clear { position: absolute; right: 0; bottom: 0; width: 88px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 16px; background: color-mix(in oklab, #fff 62%, transparent); color: inherit; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; transition: background-color .15s, transform .15s; }
-.map-pins-clear:hover { background: color-mix(in oklab, #fff 84%, transparent); }
+@media (hover: hover) {
+  .map-pins-clear:hover { background: color-mix(in oklab, #fff 84%, transparent); }
+}
 .map-pins-clear[aria-disabled="true"] { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 26%, transparent); font-weight: 400; cursor: default; transform: none; }
 .map-pins-pins { position: absolute; left: 0; top: 0; margin: 0; padding: 0; list-style: none; }
 .map-pins-pin, .map-pins-sum { position: absolute; left: -24px; margin: 0; padding: 0; border: 0; background: none; color: #fff; color: oklch(from var(--c2) calc((.74 - l) * 100) 0 0); font: inherit; cursor: pointer; }
@@ -202,6 +209,7 @@ document.querySelectorAll('.map-pins').forEach(root => {
       mine.forEach(pin => pin.style.setProperty('--g' + axis, middle + 'px'));
     }
   });
+  const where = () => on.includes('late') ? 'open past ' + LATE : 'in town';
   const show = () => {
     sums.forEach((sum, corner) => {
       const n = pins.filter(pin => pin.dataset.corner == corner && fits(pin, on)).length, gather = n >= GATHER && open !== corner;
@@ -223,8 +231,8 @@ document.querySelectorAll('.map-pins').forEach(root => {
       chip.setAttribute('aria-disabled', !pressed && !n);
       chip.querySelector('b').textContent = n;
     });
-    $('number').textContent = count(on);
-    note.textContent = on.includes('late') ? 'open past ' + LATE : 'in town';
+    $('number').textContent = count(on) + (on.length ? ' of ' + pins.length : '');
+    note.textContent = where();
     clear.textContent = !on.length && before ? 'Undo' : 'Clear';
     clear.setAttribute('aria-disabled', !on.length && !before);
   };
@@ -247,7 +255,7 @@ document.querySelectorAll('.map-pins').forEach(root => {
   pins.forEach(pin => pin.addEventListener('click', () => {
     const was = pin.getAttribute('aria-pressed') === 'true';
     pins.forEach(other => other.setAttribute('aria-pressed', other === pin && !was));
-    note.textContent = was ? 'in town' : pin.getAttribute('aria-label') + ', open until ' + pin.dataset.shuts;
+    note.textContent = was ? where() : pin.getAttribute('aria-label') + ', open until ' + pin.dataset.shuts;
   }));
   // Arrow keys walk through the choices.
   root.addEventListener('keydown', event => {

@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const words = require('./site/prompt');
-const { mountAi, fromQuery } = require('./ai');
+const { mountAi, fromQuery, groundFrom } = require('./ai');
 
 const ORIGIN = 'https://www.bookwithregent.com';
 const BASE = '/studio/assets';
@@ -57,7 +57,7 @@ const ROOMS = {
     path: BASE + '/soft', name: 'Soft', files: 'soft-', strip: 2, fonts: ['inter'],
     // A soft piece is pressed out of the page it stands on, so the page behind it always has the color of the card.
     melt: true,
-    hero: ['soft-onboarding', 'soft-code'],
+    hero: ['soft-onboarding', 'soft-player', 'soft-code'],
     title: 'Soft UI components, whole flows and icons | Regent Studio',
     describe: n => `A soft UI kit: ${n} working components, whole flows and icons, by day and by night, that you can recolor and copy as a prompt or as code. Free, from Regent Studio.`,
     intro: n => `One soft UI kit, ${n} pieces in all: whole flows, controls, cards and icons, by day and by night. Swipe to one you like, change the words, copy, and paste into the AI tool you build with. Free, no account.`,
@@ -81,9 +81,6 @@ const inlineJson = value => JSON.stringify(value).replace(/</g, '\\u003c').repla
 const sha = value => crypto.createHash('sha256').update(value).digest('hex').slice(0, 12);
 
 /** Split one piece file into its settings and the three kinds of code. */
-// iPhones color the strips above and below the page after whatever is pinned to those edges, never after a full-screen layer.
-const LIDS = '<i class="lid" aria-hidden="true"></i><i class="lid low" aria-hidden="true"></i>';
-
 function parsePiece(source, id, shelf, plan = {}) {
   const head = source.match(/^\s*<!--\s*(\{[\s\S]*?\})\s*-->/);
   if (!head) throw new Error('missing the JSON comment at the top');
@@ -167,11 +164,13 @@ const fill = (text, slots) => text.replace(/\{\{([\w:@-]+)\}\}/g, (all, key) => 
 const MARK = fs.readFileSync(path.join(__dirname, '../public/images/studio/regent-icon.svg'), 'utf8').trim().replace('<svg ', '<svg class="brand-mark" width="30" height="30" aria-hidden="true" focusable="false" ').replace(/(id="|url\(#)r/g, '$1rm-');
 
 function shadowTemplate(piece, shadowCss) {
-  return `<template shadowrootmode="open"><style>${shadowCss}</style><style>${piece.css}</style>${piece.html}</template>`;
+  return `<template shadowrootmode="open"><style>${shadowCss}</style><style>${words.shownCss(piece)}</style>${piece.html}</template>`;
 }
 const host = (piece, inner) => `<div class="host${piece.fill ? ' fill' : ''}"${piece.frame ? ` style="${words.frameCss(piece)}"` : ''} aria-hidden="true">${inner}</div>`;
 /** A ground and the text colors that belong on it. */
 const tone = ground => { const { ink, soft, pill } = words.inkOf(ground.toLowerCase()); return `--g:${ground};--i:${ink};--s:${soft};--p:${pill}`; };
+/** The bar with the shelves wears the color of the first one until somebody scrolls (markShelf in app.js). */
+const barTone = ground => { const { ink, soft } = words.inkOf(ground.toLowerCase()); return `--bg:${ground};--bi:${ink};--bs:${soft}`; };
 const COPY = '<svg viewBox="0 0 20 20" aria-hidden="true"><path class="sheets" d="M7.5 7.5h8v8h-8zM12.5 7.5v-3h-8v8h3"/><path class="tick" d="M4.5 10.5l3.8 3.8 7.2-8"/></svg>';
 /** On a desktop every row is one height and a wide piece takes two places. For each number of columns, this picks
  *  the pieces that go wide: the widest ones, and as many as it takes for the shelf to end on a full row. */
@@ -187,13 +186,14 @@ function widePlaces(pieces) {
   return out.map(cols => cols.join(' '));
 }
 
+/** Icon tiles are narrow, and people look for the noun: icon-coffee reads "Coffee". Under a kit's own heading its name need not be said again. */
+const shortName = (piece, small, kit) => small ? piece.id.replace(ICON_ID, '').replace(/^./, c => c.toUpperCase()).replace(/-/g, ' ') : kit ? piece.name.replace(`${kit} `, '').replace(/^./, c => c.toUpperCase()) : piece.name;
 function tile(piece, layout, eager, shadowCss, small, kit, solid) {
-  // Icon tiles are narrow, and people look for the noun: icon-coffee reads "Coffee". Under a kit's own heading its name need not be said again.
-  const name = small ? piece.id.replace(ICON_ID, '').replace(/^./, c => c.toUpperCase()).replace(/-/g, ' ') : kit ? piece.name.replace(`${kit} `, '').replace(/^./, c => c.toUpperCase()) : piece.name;
+  const name = shortName(piece, small, kit), edit = `<button class="edit" type="button"${kit ? '' : ' tabindex="-1"'} aria-label="Customize ${esc(piece.name)}">${words.icon('tune')}<span>Customize</span></button>`;
   return `<article class="tile${solid ? ' solid' : ''}" data-id="${piece.id}" data-c4="${layout.c4}" data-c3="${layout.c3}" data-c2="${layout.c2}"${layout.wide ? ` data-wide="${layout.wide}"` : ''} style="${tone(piece.ground)}${piece.phone ? `;--ph:${piece.phone[1]}` : ''}">` +
-    `<div class="stage">${host(piece, eager ? shadowTemplate(piece, shadowCss) : '')}</div>` +
-    `<div class="cap"><h3><a href="${BASE}/${piece.id}">${esc(name)}</a></h3>` +
-    `<button class="copy" type="button" aria-label="Copy the prompt for ${esc(piece.name)}">${small ? COPY : '<span class="txt">Copy</span>'}</button></div></article>`;
+    `<div class="stage">${host(piece, eager ? shadowTemplate(piece, shadowCss) : '')}</div>${small ? edit : ''}` +
+    `<div class="cap"><h3><a href="${BASE}/${piece.id}">${esc(name)}</a></h3>${small ? '' : edit}` +
+    `<button class="copy" type="button" aria-label="Copy the prompt for ${esc(piece.name)}">${kit ? '' : COPY}${small ? '' : '<span class="txt">Copy</span>'}</button></div></article>`;
 }
 /** The sentence as HTML. The words that can change are real links and buttons. */
 const sayHtml = (parts, piece, live) => words.say(parts, live, `${BASE}/${piece.id}`);
@@ -205,10 +205,16 @@ function build({ only, quick } = {}) {
   const byId = new Map(all.map(p => [p.id, p]));
 
   const read = name => fs.readFileSync(path.join(SITE, name), 'utf8');
-  const shadowCss = read('shadow.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '');
+  // A name the page gives to one of its variables would reach into every piece. So a name that both use begins empty there, as on anybody else's page.
+  // The class is needed: in Chrome a bare :host is also true inside every copy that <use> draws, and would empty the names a piece hands to it.
+  // :where() is needed too: it keeps the rule as weak as the piece's own first rule, which comes later and so wins.
+  const named = text => new Set(text.match(/--[a-zA-Z][\w-]*/g)), theirs = named(all.map(p => p.css + p.html + p.js).join('\n'));
+  const shared = [...named(read('app.css') + read('shell.css'))].filter(name => theirs.has(name)).sort();
+  const shadowCss = read('shadow.css').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s*\n\s*/g, '') + `:host(:where(.host))>*{${shared.map(name => name + ':initial').join(';')}}`;
   const files = {
     'app.css': { type: 'text/css; charset=utf-8', body: read('app.css') },
     'shell.css': { type: 'text/css; charset=utf-8', body: read('shell.css') },
+    'early.js': { type: 'text/javascript; charset=utf-8', body: read('early.js') },
     'app.js': { type: 'text/javascript; charset=utf-8', body: read('prompt.js') + '\n' + read('app.js') }
   };
   for (const font of ['schibsted', 'funnelsans', 'monasans', 'gsflex', 'inter']) files[font + '.woff2'] = { type: 'font/woff2', body: fs.readFileSync(path.join(SITE, font + '.woff2')), raw: true };
@@ -218,8 +224,8 @@ function build({ only, quick } = {}) {
     files[room.files + 'pieces.js'] = { type: 'text/javascript; charset=utf-8', body: '// Runs each piece’s own script against its preview instead of the page.\nself.RSA_PIECES={\n' +
       own.filter(p => p.js).map(p => `${JSON.stringify(p.id)}:function(document,requestAnimationFrame,cancelAnimationFrame,setTimeout,clearTimeout,setInterval,clearInterval){\n${p.js}\n}`).join(',\n') + '\n};\n' };
   }
-  // What a search looks through, for every room, so each one can point at matches in the others.
-  files['words.json'] = { type: 'application/json; charset=utf-8', body: JSON.stringify(Object.fromEntries(Object.keys(ROOMS).map(key => [key, shelves.filter(s => s.room === key).flatMap(s => s.pieces.map(p => [p.id, [p.name, words.callOf(p), p.about, ...p.tags, s.find].join(' ').toLowerCase()]))]))) };
+  // What a search looks through, for every room, so each one can point at matches in the others: a piece's own words, then the ones for its whole shelf.
+  files['words.json'] = { type: 'application/json; charset=utf-8', body: JSON.stringify(Object.fromEntries(Object.keys(ROOMS).map(key => [key, shelves.filter(s => s.room === key).flatMap(s => s.pieces.map(p => [p.id, [p.name, words.callOf(p), p.about, ...p.tags, s.title].join(' ').toLowerCase(), s.find.toLowerCase()]))]))) };
   // Every file is addressed by its own contents, so a change to one piece never makes anyone fetch the rest again.
   const url = name => `${BASE}/_/${files[name].v}/${name}`;
   for (const file of Object.values(files).sort((x, y) => !!y.raw - !!x.raw)) {
@@ -241,19 +247,20 @@ function build({ only, quick } = {}) {
     const wall = own.map(shelf => {
       const base = shelf.pieces.map(p => p.size), fit = cols => shelf.layout === 'quilt' ? words.fitSizes(base, cols) : base;
       const c4 = fit(4), c3 = fit(3), c2 = fit(2), wide = shelf.layout === 'quilt' ? widePlaces(shelf.pieces) : [];
-      return `<section class="shelf ${shelf.layout}"${shelf.layout === 'quilt' ? '' : ` style="${tone(shelf.ground)}"`} id="${shelf.id}" aria-labelledby="h-${shelf.id}" data-find="${esc(shelf.find)}"><header class="shelf-head" style="${tone(shelf.ground)}"><h2 id="h-${shelf.id}"><span class="call">${esc(shelf.add)}</span><span class="name">${esc(shelf.title)} <small>${shelf.pieces.length}</small></span></h2><div><p>${esc(shelf.blurb)}</p>${shelf.kit ? `<button class="copy" type="button" data-style="${shelf.kit.id}"><span class="txt">Copy the style</span></button>` : ''}</div></header><div class="grid">` +
+      return `<section class="shelf ${shelf.layout}"${shelf.layout === 'quilt' ? '' : ` style="${tone(shelf.ground)}"`} id="${shelf.id}" aria-labelledby="h-${shelf.id}" data-title="${esc(shelf.title)}" data-find="${esc(shelf.find)}"><header class="shelf-head" style="${tone(shelf.ground)}"><h2 id="h-${shelf.id}"><span class="call">${esc(shelf.add)}</span><span class="name">${esc(shelf.title)} <small>${shelf.pieces.length}</small></span></h2><div><p>${esc(shelf.blurb)}</p>${shelf.kit ? `<button class="copy" type="button" data-style="${shelf.kit.id}"><span class="txt">Copy the style</span></button>` : ''}</div></header><div class="grid">` +
         shelf.pieces.map((p, i) => tile(p, { c4: c4[i], c3: c3[i], c2: c2[i], wide: wide[i] }, seen++ < (plan.strip ? 0 : EAGER), shadowCss, shelf.layout === 'icons', shelf.kit && shelf.kit.name, plan.melt && p.ground.toLowerCase() !== shelf.ground.toLowerCase())).join('') + '</div></section>';
     }).join('\n');
     rooms[key] = { ...plan, key, wall, pieces, shelves: own, count: pieces.length, props: pieces.map(p => p.props).filter(Boolean).join('\n'), hero: plan.hero.map(id => byId.get(id)).find(Boolean) || pieces[0] };
     if (plan.strip) { const first = plan.hero.map(id => byId.get(id)).filter(Boolean); const ends = first.slice(-plan.strip); // the line has no ends, so these stand to the left of the first
-      rooms[key].line = [...first.slice(0, -plan.strip), ...pieces.filter(p => !first.includes(p)), ...ends]; }
+      rooms[key].line = [...first.slice(0, -plan.strip), ...pieces.filter(p => !first.includes(p)), ...ends];
+      rooms[key].hero = rooms[key].line[0]; } // the one in the middle, so the sentence is about it from the first paint on
   }
   const page = read('page.html').replace('{{shellopen}}', () => fill(SHELL.open, { mark: MARK.replace(/rm-/g, 'rw-') })).replace('{{shellclose}}', () => SHELL.close).replace('{{hello}}', () => SHELL.intro).replace('{{steps}}', () => SHELL.steps);
   const count = all.length;
   /** The flat and the soft room open on a line of pieces. The nearest few are drawn before any script runs. */
   function strip(room) {
     const line = room.line, n = line.length, at = words.along(line, false), small = words.along(line, true);
-    return `<div class="strip" id="strip" aria-hidden="true">` + Array.from({ length: Math.min(n, 2 * room.strip + 1) }, (_, i) => i - Math.min(room.strip, (n - 1) >> 1)).map(k => {
+    return `<div class="strip" id="strip">` + Array.from({ length: Math.min(n, 2 * room.strip + 1) }, (_, i) => i - Math.min(room.strip, (n - 1) >> 1)).map(k => {
       const p = line[(k % n + n) % n];
       return `<div class="slot${ICON_ID.test(p.id) ? ' icon' : ''}${p.melt && p.ground.toLowerCase() !== room.hero.ground.toLowerCase() ? ' solid' : ''}" data-id="${p.id}" data-at="${k}" style="--x:${at(k)};--px:${small(k)};${p.melt ? `--sg:${p.ground};` : ''}${words.slotCss(p)}">${host(p, shadowTemplate(p, shadowCss))}</div>`;
     }).join('') + '</div>';
@@ -268,13 +275,17 @@ function build({ only, quick } = {}) {
     const ld = piece
       ? { '@context': 'https://schema.org', '@type': 'SoftwareSourceCode', name: piece.name, description: piece.about, url: canonical, programmingLanguage: ['HTML', 'CSS'].concat(piece.js ? ['JavaScript'] : []), isPartOf: { '@type': 'CollectionPage', name: 'Regent Studio Assets', url: ORIGIN + room.path } }
       : { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Regent Studio Assets', description, url: canonical, publisher: { '@type': 'Organization', name: 'Regent Studio', url: ORIGIN + '/studio', logo: ORIGIN + '/images/studio/regent-studio-mark.png' } };
-    const bench = piece ? `${LIDS}<div class="bench-stage${piece.fill ? ' full' : ''}">${host(piece, shadowTemplate(piece, shadowCss))}</div>` +
-      `<div class="bench-panel"><div class="bench-in"><div class="bench-head"><p class="bench-title">${esc(piece.name)}</p><p class="bench-sub">${esc(piece.about)}</p></div><p class="cue">Your prompt</p><h1 class="bench-name" style="--len:${words.plain(words.sentence(piece, {}, piece.ground)).length}">${sayHtml(words.sentence(piece, {}, piece.ground), piece, false)}</h1><p class="bench-about">${esc(piece.about)} ${esc(piece.motion)}</p><pre class="plain">${esc(words.prompt(piece))}</pre><p><a href="${room.path}">See the whole library</a></p></div></div>` : '';
+    const shelf = piece && shelves.find(s => s.id === piece.shelf);
+    const bench = piece ? words.frame({
+      host: host(piece, shadowTemplate(piece, shadowCss)), kind: words.kindOf(piece), name: esc(shortName(piece, shelf.layout === 'icons', shelf.kit && shelf.kit.name)), title: esc(piece.name), about: esc(piece.about), motion: esc(piece.motion),
+      say: sayHtml(words.sentence(piece, {}, piece.ground), piece, false), text: esc(words.prompt(piece)), more: `<noscript><p><a href="${room.path}">See the whole library</a></p></noscript>`
+    }) : '';
     const opening = words.lead(hero, {}, hero.ground);
     const slots = {
       title: esc(title), description: esc(summary), canonical, robots: missing ? '<meta name="robots" content="noindex">' : '',
       css: url('app.css'), shellcss: url('shell.css'), js: url('app.js'), pieces: url(room.files + 'pieces.js'), catalog: url(room.files + 'catalog.json'),
       fonts: ['schibsted', ...(room.fonts || [])].map(f => `<link rel="preload" href="${url(f + '.woff2')}" as="font" type="font/woff2" crossorigin>`).join('\n'), ld: inlineJson(ld), props: room.props, share: `${ORIGIN}/images/studio/${room.share}`, sharealt: esc(room.shareAlt),
+      early: piece ? `<script src="${url('early.js')}"></script>` : '', still: words.icon('pause'), bartone: barTone(room.shelves[0].ground),
       mark: MARK, wall: room.wall, home: room.path, intro: esc(room.intro(room.count)),
       rooms: Object.values(rooms).map(r => `<a href="${r.path}"${r === room ? ' aria-current="page"' : ''}>${r.name}</a>`).join(''),
       headline: esc(room.headline), lead: esc(room.lead(room.count)), searchhint: `Search ${room.count} pieces`,
@@ -378,7 +389,7 @@ function mountStudioAssets(app, { dev = false } = {}) {
   // The prompt as plain text, with any settings in the address applied.
   app.get(`${BASE}/:id([a-z0-9-]+).txt`, (req, res) => {
     const piece = fresh(req).byId.get(req.params.id);
-    const body = Buffer.from(piece ? words.prompt(piece, fromQuery(piece, req.query)) + '\n' : 'No piece by that name. The library is at ' + ORIGIN + BASE + '\n');
+    const body = Buffer.from(piece ? words.prompt(piece, fromQuery(piece, req.query), groundFrom(piece, req.query)) + '\n' : 'No piece by that name. The library is at ' + ORIGIN + BASE + '\n');
     return send(req, res, { body }, 'text/plain; charset=utf-8', 'public, max-age=300, stale-while-revalidate=86400', `"${sha(body)}"`, piece ? 200 : 404);
   });
   app.get(`${BASE}/:id([a-z0-9-]+)`, (req, res) => {

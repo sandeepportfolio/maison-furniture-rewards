@@ -23,8 +23,8 @@
 }
 -->
 <style>
-@property --salon-choice-l { syntax: "<length>"; inherits: true; initial-value: 0px; }
-@property --salon-choice-r { syntax: "<length>"; inherits: true; initial-value: 144px; }
+@property --salon-choice-l { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --salon-choice-r { syntax: "<number>"; inherits: true; initial-value: 144; }
 .salon-choice {
   --c1: #a9e3c6;
   --c2: #1b7a55;
@@ -43,18 +43,21 @@
   background: color-mix(in oklab, var(--c2) 80%, #04130c);
   box-shadow: 2px 5px 8px rgb(0 0 0 / .4) inset, 0 1.5px 0 rgb(255 255 255 / .2);
   transition: --salon-choice-l var(--lead), --salon-choice-r var(--trail);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.salon-choice-tab { -webkit-user-select: none; user-select: none; }
 .salon-choice[data-to="right"] { transition: --salon-choice-l var(--trail), --salon-choice-r var(--lead); }
-.salon-choice:has(.salon-choice-tab:nth-child(1) .salon-choice-input:checked) { --salon-choice-l: 0px; --salon-choice-r: 148px; }
-.salon-choice:has(.salon-choice-tab:nth-child(2) .salon-choice-input:checked) { --salon-choice-l: 74px; --salon-choice-r: 74px; }
-.salon-choice:has(.salon-choice-tab:nth-child(3) .salon-choice-input:checked) { --salon-choice-l: 148px; --salon-choice-r: 0px; }
+.salon-choice:has(.salon-choice-tab:nth-child(1) .salon-choice-input:checked) { --salon-choice-l: 0; --salon-choice-r: 148; --cut: salon-choice-snip; }
+.salon-choice:has(.salon-choice-tab:nth-child(2) .salon-choice-input:checked) { --salon-choice-l: 74; --salon-choice-r: 74; --drip: salon-choice-fall; --ring: salon-choice-ring; }
+.salon-choice:has(.salon-choice-tab:nth-child(3) .salon-choice-input:checked) { --salon-choice-l: 148; --salon-choice-r: 0; --air: 1; --blow: salon-choice-blow; --buzz: salon-choice-buzz; }
 .salon-choice-row { position: absolute; inset: 5px; display: flex; }
 .salon-choice-tab { position: relative; display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 18px; line-height: 20px; font-weight: 600; border-radius: 25px; cursor: pointer; }
 .salon-choice-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .salon-choice-tab:has(.salon-choice-input:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; }
 .salon-choice-shade { position: absolute; inset: 5px; border-radius: 25px; pointer-events: none; }
-.salon-choice-shade::before { content: ""; position: absolute; top: 0; bottom: 0; left: max(0px, var(--salon-choice-l)); right: max(0px, var(--salon-choice-r)); border-radius: 25px; box-shadow: 5px 9px 12px rgb(0 0 0 / .42); }
-.salon-choice-top { color: #04180f; color: oklch(from var(--c1) clamp(.17, (.62 - l) * 999, .98) .03 h); background: linear-gradient(160deg, color-mix(in oklab, var(--c1) 50%, #fff), var(--c1) 44%, color-mix(in oklab, var(--c1) 90%, #000)); clip-path: inset(0 max(0px, var(--salon-choice-r)) 0 max(0px, var(--salon-choice-l)) round 25px); pointer-events: none; }
+.salon-choice-shade::before { content: ""; position: absolute; top: 0; bottom: 0; left: max(0px, var(--salon-choice-l) * 1px); right: max(0px, var(--salon-choice-r) * 1px); border-radius: 25px; box-shadow: 5px 9px 12px rgb(0 0 0 / .42); }
+.salon-choice-top { color: #04180f; color: oklch(from var(--c1) clamp(.17, (.62 - l) * 999, .98) .03 h); background: linear-gradient(160deg, color-mix(in oklab, var(--c1) 50%, #fff), var(--c1) 44%, color-mix(in oklab, var(--c1) 90%, #000)); clip-path: inset(0 max(0px, var(--salon-choice-r) * 1px) 0 max(0px, var(--salon-choice-l) * 1px) round 25px); pointer-events: none; }
 .salon-choice-icon { width: 48px; height: 48px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .salon-choice-top .salon-choice-icon { stroke: #0c1a14; stroke-width: 1.5; }
 .salon-choice-steel { fill: #f4f7f5; }
@@ -62,16 +65,12 @@
 .salon-choice-deep { fill: #c93415; stroke: none; }
 .salon-choice-ink { fill: #2a2f2c; }
 .salon-choice-light { fill: none; stroke: #fff; stroke-opacity: .8; }
-.salon-choice-half { transform-origin: 16px 14px; }
-.salon-choice:has(.salon-choice-tab:nth-child(1) .salon-choice-input:checked) .salon-choice-half { animation: salon-choice-snip calc(.42s / var(--speed)) calc(.28s / var(--speed)) ease-in-out 3; }
+.salon-choice-half { transform-origin: 16px 14px; animation: var(--cut, none) calc(.42s / var(--speed)) calc(.28s / var(--speed)) ease-in-out 3; }
 .salon-choice-half + .salon-choice-half { --k: -1; }
-.salon-choice-drop { transform-origin: 16px 26px; }
-.salon-choice:has(.salon-choice-tab:nth-child(2) .salon-choice-input:checked) .salon-choice-drop { animation: salon-choice-fall calc(1s / var(--speed)) calc(.2s / var(--speed)) both; }
-.salon-choice-ring { stroke: #ff5a36; transform-origin: 16px 28px; opacity: 0; }
-.salon-choice:has(.salon-choice-tab:nth-child(2) .salon-choice-input:checked) .salon-choice-ring { animation: salon-choice-ring calc(.6s / var(--speed)) calc(.52s / var(--speed)) ease-out; }
-.salon-choice-air { stroke-width: 2; stroke-dasharray: 5 20; stroke-dashoffset: 5.5; opacity: 0; }
-.salon-choice:has(.salon-choice-tab:nth-child(3) .salon-choice-input:checked) .salon-choice-air { opacity: 1; animation: salon-choice-blow calc(.62s / var(--speed)) calc(.25s / var(--speed)) linear 2 both; }
-.salon-choice:has(.salon-choice-tab:nth-child(3) .salon-choice-input:checked) .salon-choice-dryer { animation: salon-choice-buzz calc(.12s / var(--speed)) calc(.25s / var(--speed)) linear 10; }
+.salon-choice-drop { transform-origin: 16px 26px; animation: var(--drip, none) calc(1s / var(--speed)) calc(.2s / var(--speed)) both; }
+.salon-choice-ring { stroke: #ff5a36; transform-origin: 16px 28px; opacity: 0; animation: var(--ring, none) calc(.6s / var(--speed)) calc(.52s / var(--speed)) ease-out; }
+.salon-choice-air { stroke-width: 2; stroke-dasharray: 5 20; stroke-dashoffset: 5.5; opacity: var(--air, 0); animation: var(--blow, none) calc(.62s / var(--speed)) calc(.25s / var(--speed)) linear 2 both; }
+.salon-choice-dryer { animation: var(--buzz, none) calc(.12s / var(--speed)) calc(.25s / var(--speed)) linear 10; }
 @keyframes salon-choice-snip { 50% { transform: rotate(calc(15deg * var(--k, 1))); } }
 @keyframes salon-choice-fall { 0% { transform: translateY(-15px) scale(.8, 1.15); opacity: 0; animation-timing-function: cubic-bezier(.6, 0, 1, .7); } 35% { transform: scale(.94, 1.06); opacity: 1; } 46% { transform: scale(1.22, .76); } 66% { transform: scale(.92, 1.1); } 84% { transform: scale(1.04, .97); } 100% { transform: none; } }
 @keyframes salon-choice-ring { 0% { opacity: .9; transform: scale(.4); } 100% { opacity: 0; transform: scale(1.5); } }

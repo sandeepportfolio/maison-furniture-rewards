@@ -1,7 +1,7 @@
 <!--
 {
   "name": "Soft volume knob",
-  "about": "A round knob for the volume. Turn it with a finger or the arrow keys, and press its middle to mute and to hear again.",
+  "about": "A round knob for the volume. Turn it with a finger, press a tick or use the arrow keys, and press its middle to mute and to hear again.",
   "motion": "Ticks light up as the pointer passes them and the nearest ones reach out for a moment. Muted, the ring goes dark tick by tick.",
   "notes": [
     "It sends `input` with every tick, `change` when you let go and `mute` with { muted }. The value in the detail goes from 0 to 100.",
@@ -39,8 +39,8 @@
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -59,6 +59,7 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-knob :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-knob :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
@@ -80,6 +81,7 @@
 .soft-knob .is-on .soft-knob-disc::before { opacity: 1; }
 .soft-knob .soft-knob-dial { position: absolute; left: 35px; top: 35px; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-knob .soft-knob-dial.is-held { cursor: grabbing; }
+.soft-knob-dial::before { content: ""; position: absolute; inset: -33px; border-radius: 50%; }
 .soft-knob .soft-knob-disc::before { opacity: 0; }
 .soft-knob-arm { position: absolute; inset: 0; rotate: var(--a); pointer-events: none; }
 .soft-knob-arm.is-eased { transition: rotate calc(.4s / var(--speed)) var(--out); }
@@ -143,20 +145,21 @@ document.querySelectorAll('.soft-knob').forEach(root => {
   }
   const rest = () => { if (said !== at) { said = at; tell('change'); } };
 
-  // Turning adds up small angles, so it does not matter where on the knob the finger is.
+  // Turning adds up small angles, so it does not matter where on the knob the finger is. A tap brings the dot there.
   const angle = event => { const box = turn.getBoundingClientRect(); return Math.atan2(event.clientX - box.left - box.width / 2, box.top + box.height / 2 - event.clientY) * 180 / Math.PI; };
+  turn.addEventListener('mousedown', event => { event.preventDefault(); turn.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
   turn.addEventListener('pointerdown', event => {
     if (event.button) return;
     try { turn.setPointerCapture(event.pointerId); } catch {}
-    held = { last: angle(event), a: at / steps * sweep }; arm.classList.remove('is-eased'); turn.classList.add('is-held');
+    held = { last: angle(event), a: at / steps * sweep, x: event.clientX, y: event.clientY, tap: true }; arm.classList.remove('is-eased'); turn.classList.add('is-held');
   });
   turn.addEventListener('pointermove', event => {
-    if (!held) return;
+    if (!held) return; if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > 5) held.tap = false;
     const now = angle(event), by = ((now - held.last + 540) % 360) - 180; held.last = now;
     held.a += by; const a = Math.min(sweep, Math.max(0, held.a)); if (Math.abs(held.a - a) > 30) held.a = a + Math.sign(held.a - a) * 30;
     root.style.setProperty('--a', a - sweep / 2 + 'deg'); set(a / sweep * steps);
   });
-  const drop = () => { if (!held) return; held = null; arm.classList.add('is-eased'); turn.classList.remove('is-held'); show(false); rest(); };
+  const drop = event => { if (!held) return; const tap = held.tap && event.type === 'pointerup' && held.last; held = null; arm.classList.add('is-eased'); turn.classList.remove('is-held'); show(false); if (tap !== false) set((tap + sweep / 2) / sweep * steps); rest(); };
   turn.addEventListener('pointerup', drop); turn.addEventListener('pointercancel', drop);
   root.addEventListener('keydown', event => {
     const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5, Home: -steps, End: steps }[event.key];

@@ -63,7 +63,10 @@
   max-width: 358px;
   font: 600 17px/20px "Schibsted Grotesk", system-ui, sans-serif;
   letter-spacing: -.02em;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
+.bright-roles-out, .bright-roles-add { -webkit-user-select: none; user-select: none; }
 .bright-roles-card {
   --at: 0; /* 0 is a bar that only looks, 1 is one that runs everything */
   --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
@@ -177,7 +180,7 @@ document.querySelectorAll('.bright-roles').forEach(root => {
   const card = $('card'), list = $('list'), room = $('room'), hot = $('hot'), grip = $('grip'), out = $('out'), form = $('form'), field = $('field');
   // The hot bar: which row its two edges are on, and how far it reaches to the right.
   const upper = spring(1), lower = spring(1), reach = spring(0);
-  const who = spring(1), verb = spring(3), late = spring(0), undo = spring(0), ready = spring(0), small = spring(64);
+  const who = spring(1), verb = spring(3), late = spring(0), undo = spring(0), ready = spring(0), shake = spring(0), small = spring(64);
   const rows = []; // rows keep their place, so somebody who left can come back to it
   let chosen = null, gone = null, held = null, past = {}, W = 308; // held is a press under way, past is the one before a click
 
@@ -196,6 +199,7 @@ document.querySelectorAll('.bright-roles').forEach(root => {
     el.dataset.name = person.name; el.tabIndex = 0; el.firstChild.setAttribute('aria-hidden', true);
     for (const [key, value] of Object.entries({ role: 'slider', 'aria-label': person.name, 'aria-valuemin': 1, 'aria-valuemax': 4 })) el.setAttribute(key, value);
 
+    el.addEventListener('mousedown', event => { event.preventDefault(); el.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls the page
     el.addEventListener('pointerdown', event => {
       if (event.button) return;
       held = past = { row, x: event.clientX, from: person.role * W / 4, was: chosen === row, moved: false };
@@ -203,10 +207,11 @@ document.querySelectorAll('.bright-roles').forEach(root => {
     });
     el.addEventListener('pointermove', event => {
       if (held?.row !== row || !row.room.to) return;
-      const by = event.clientX - held.x;
-      if (!held.moved && Math.abs(by) < 5) return;
-      if (!held.moved) { held.moved = true; choose(row); }
-      const to = Math.min(W, Math.max(0, held.from + by));
+      if (!held.moved) {
+        if (Math.abs(event.clientX - held.x) < (event.pointerType === 'mouse' ? 4 : 10)) return; // a finger that presses is never quite still
+        held.moved = true; held.x = event.clientX; choose(row);
+      }
+      const to = Math.min(W, Math.max(0, held.from + event.clientX - held.x));
       if (held.was) put(reach, to); else go(reach, to, .12, 0); // the hot color may still be on its way here
       put(row.reach, to); held.role = Math.round(to / W * 4); say(held.role); wake();
     });
@@ -293,7 +298,11 @@ document.querySelectorAll('.bright-roles').forEach(root => {
   form.addEventListener('submit', event => {
     event.preventDefault();
     const email = field.value.trim().toLowerCase();
-    if (!valid()) { $('heard').textContent = 'That is not an email address yet'; field.focus({ preventScroll: true }); return; }
+    if (!valid()) {
+      $('heard').textContent = 'That is not an email address yet'; field.focus({ preventScroll: true });
+      if (field.value && !calm.matches) { go(shake, 0, .16, .75); shake.v = 500; } // the words shake their head
+      return;
+    }
     const first = email.split(/[@.+_-]/).find(Boolean), known = rows.find(row => row.person.email === email);
     field.value = ''; go(ready, 0, .26, 0);
     if (known?.room.to) { choose(known); return; }
@@ -337,6 +346,7 @@ document.querySelectorAll('.bright-roles').forEach(root => {
     for (const line of out.children) line.style.transform = `translateY(${px(-44 * undo.x)})`;
     out.style.width = px(44 + 36 * undo.x);
     $('add').lastChild.style.scale = Math.max(0, ready.x).toFixed(3);
+    form.style.transform = shake.x ? `translateX(${px(shake.x)})` : '';
   }
 
   $('may').innerHTML = may.map(words => `<p>${words}</p>`).join('');

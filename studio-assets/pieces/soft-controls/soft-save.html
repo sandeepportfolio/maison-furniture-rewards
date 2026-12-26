@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "label", "label": "Label", "type": "text", "value": "Save changes", "max": 20 }
   ],
@@ -36,12 +37,13 @@
   --c1: #7c6bff;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -62,18 +64,19 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-save :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-save :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-save :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The groove, as wide as the words need it */
-.soft-save-button { --hot: var(--c1); position: relative; display: block; width: calc(var(--w, 95px) + 104px); height: 72px; border-radius: 36px; background: var(--base); box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 6px var(--dark), -3px -3px 7px var(--lite), 4px 5px 10px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); transition: width calc(.5s / var(--speed)) var(--out); }
+.soft-save-button { --hot: var(--c1); position: relative; display: block; width: calc(var(--w, 95px) + 104px); height: 72px; border-radius: calc(36px * var(--round)); background: var(--base); box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 6px var(--dark), -3px -3px 7px var(--lite), 4px 5px 10px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); transition: width calc(.5s / var(--speed)) var(--out); }
 .soft-save-button[data-state="fail"] { --hot: #e4574e; animation: soft-save-shake calc(.45s / var(--speed)) ease-in-out; }
 .soft-save-button[aria-busy="true"] { cursor: default; }
 
 /* The light that runs in it */
-.soft-save-ring { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--hot) 60%, transparent)); }
+.soft-save-ring { position: absolute; inset: 0; width: 100%; height: 100%; box-shadow: 0 0 0 14px transparent; /* Safari paints only this box again, so it holds the glow */ filter: drop-shadow(0 0 4px color-mix(in srgb, var(--hot) 60%, transparent)); }
 .soft-save-ring rect { x: 4.5px; y: 4.5px; width: calc(100% - 9px); height: calc(100% - 9px); rx: 31.5px; stroke: var(--hot); stroke-width: 4; opacity: 0; transition: opacity calc(.3s / var(--speed)), stroke-dashoffset calc(.6s / var(--speed)) var(--out); }
 .soft-save-full { stroke-dasharray: 100 100; stroke-dashoffset: 100; }
 .soft-save-light { stroke-dasharray: 17 83; }
@@ -82,7 +85,7 @@
 .soft-save [data-state="rest"] .soft-save-full, .soft-save [data-state="busy"] .soft-save-full { transition: opacity calc(.35s / var(--speed)), stroke-dashoffset 0s calc(.35s / var(--speed)); }
 
 /* The raised part. It stays down for as long as it is busy. */
-.soft-save-face { position: absolute; inset: 9px; border-radius: 27px; background: var(--dome); box-shadow: -3px -3px 5px 1px var(--lite), 5px 6px 9px 1px var(--dark), 1px 2px 4px var(--deep); transition: box-shadow calc(.2s / var(--speed)); }
+.soft-save-face { position: absolute; inset: 9px; border-radius: calc(27px * var(--round)); background: var(--dome); box-shadow: -3px -3px 5px 1px var(--lite), 5px 6px 9px 1px var(--dark), 1px 2px 4px var(--deep); transition: box-shadow calc(.2s / var(--speed)); }
 .soft-save-face::before, .soft-save-face::after { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-save-face::before { background: var(--base); box-shadow: inset -3px -3px 5px var(--lite), inset 3px 3px 6px var(--dark); }
 .soft-save-face::after { background: radial-gradient(110px 60px at 32px 50%, color-mix(in srgb, var(--hot) 26%, transparent), transparent 72%); transition-duration: calc(.45s / var(--speed)); }

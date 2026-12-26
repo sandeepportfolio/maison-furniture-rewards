@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "name", "label": "Name", "type": "text", "value": "Nora Keller", "max": 18 }
   ],
@@ -39,12 +40,13 @@
   --c1: #7c6bff;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -62,11 +64,12 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-menu :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-menu :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-menu :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-menu-panel { --go: calc(.55s / var(--speed)) var(--out); position: relative; width: 296px; height: 560px; margin: 0 auto; translate: -11px 0; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); transition: width var(--go); }
+.soft-menu-panel { --go: calc(.55s / var(--speed)) var(--out); position: relative; width: 296px; height: 560px; margin: 0 auto; translate: -11px 0; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); transition: width var(--go); }
 .soft-menu-panel.is-folded { width: 92px; }
 /* Words step back at once and come again when there is room */
 .soft-menu-word { transition: opacity calc(.3s / var(--speed)) calc(.2s / var(--speed)), translate calc(.45s / var(--speed)) calc(.16s / var(--speed)) var(--out); white-space: nowrap; }
@@ -95,9 +98,11 @@
 
 /* The places. The pill lies under them. */
 .soft-menu-list { position: absolute; left: 16px; right: 16px; top: 92px; }
-.soft-menu-pill { position: absolute; left: var(--from, 0px); right: 0; top: 0; height: var(--tall, 46px); translate: 0 var(--at, 0px); border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 4px 5px 10px var(--dark), 1px 1px 3px var(--dark); transition: translate var(--go), left var(--go), height var(--go); }
-.soft-menu-list button { position: relative; display: block; width: 100%; height: 46px; margin-bottom: 4px; border-radius: 17px; color: var(--quiet); text-align: left; transition: color calc(.3s / var(--speed)); }
-.soft-menu-list button:hover { color: var(--ink); }
+.soft-menu-pill { position: absolute; left: var(--from, 0px); right: 0; top: var(--at, 0px); height: var(--tall, 46px); border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 4px 5px 10px var(--dark), 1px 1px 3px var(--dark); transition: top var(--go), left var(--go), height var(--go); /* no translate: Safari would hide the words under it */ }
+.soft-menu-list button { position: relative; display: block; width: 100%; height: 46px; margin-bottom: 4px; border-radius: calc(17px * var(--round)); color: var(--quiet); text-align: left; transition: color calc(.3s / var(--speed)); }
+@media (hover: hover) {
+  .soft-menu-list button:hover { color: var(--ink); }
+}
 .soft-menu-list button b { position: absolute; left: 54px; top: 14.5px; font-weight: 600; font-size: 13px; line-height: 17px; letter-spacing: -.005em; }
 .soft-menu-list button > svg { position: absolute; left: 20px; top: 13px; width: 20px; height: 20px; stroke-width: 2.1; color: var(--mark); transition: color calc(.3s / var(--speed)), scale calc(.25s / var(--speed)) var(--out); }
 .soft-menu-list button:active > svg { scale: .88; }
@@ -105,8 +110,11 @@
 .soft-menu-list button.is-on > svg, .soft-menu-list button.is-near > svg { color: var(--c1); }
 .soft-menu.is-live button.is-on > svg { animation: soft-menu-hop calc(.5s / var(--speed)) var(--out); }
 /* Folded, the name comes out beside the icon */
-.soft-menu-list button::after { content: attr(data-tip); position: absolute; z-index: 4; left: calc(100% + 26px); top: 8px; height: 30px; padding: 0 13px; border-radius: 12px; background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 9px var(--dark), 1px 1px 3px var(--dark); color: var(--ink); font-weight: 600; font-size: 12px; line-height: 30px; white-space: nowrap; opacity: 0; translate: -10px 0; pointer-events: none; transition: opacity calc(.2s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
-.soft-menu .is-folded button:hover::after, .soft-menu .is-folded button:focus-visible::after { opacity: 1; translate: 0 0; }
+.soft-menu-list button::after { content: attr(data-tip); position: absolute; z-index: 4; left: calc(100% + 26px); top: 8px; height: 30px; padding: 0 13px; border-radius: calc(12px * var(--round)); background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 9px var(--dark), 1px 1px 3px var(--dark); color: var(--ink); font-weight: 600; font-size: 12px; line-height: 30px; white-space: nowrap; opacity: 0; translate: -10px 0; pointer-events: none; transition: opacity calc(.2s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
+.soft-menu .is-folded button:focus-visible::after { opacity: 1; translate: 0 0; }
+@media (hover: hover) {
+  .soft-menu .is-folded button:hover::after { opacity: 1; translate: 0 0; }
+}
 
 .soft-menu-more { position: absolute; right: 17px; top: 16px; width: 14px; height: 14px; }
 .soft-menu-more svg { width: 14px; height: 14px; stroke-width: 2.8; color: var(--mark); transition: rotate var(--go); }
@@ -116,7 +124,7 @@
 .soft-menu-group > div { position: relative; min-height: 0; overflow: hidden; clip-path: inset(0 -40px); visibility: hidden; opacity: 0; transition: opacity calc(.2s / var(--speed)), visibility 0s calc(.4s / var(--speed)); }
 .soft-menu-group.is-open > div { visibility: visible; opacity: 1; transition: opacity calc(.4s / var(--speed)) calc(.1s / var(--speed)), visibility 0s; }
 .soft-menu-group > div::before { content: ""; position: absolute; left: 28px; top: 7px; bottom: 11px; width: 4px; border-radius: 2px; box-shadow: inset -1px -1px 1px var(--lite), inset 1px 1px 2px var(--dark); }
-.soft-menu-list .soft-menu-group button { left: 42px; width: calc(100% - 42px); height: 40px; margin-bottom: 0; border-radius: 15px; }
+.soft-menu-list .soft-menu-group button { left: 42px; width: calc(100% - 42px); height: 40px; margin-bottom: 0; border-radius: calc(15px * var(--round)); }
 .soft-menu-list .soft-menu-group button:last-child { margin-bottom: 4px; }
 .soft-menu-list .soft-menu-group button b { left: 12px; top: 11.5px; font-size: 12.5px; }
 

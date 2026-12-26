@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "title", "label": "Title", "type": "text", "value": "Equalizer", "max": 12 }
   ],
@@ -36,12 +37,13 @@
   --c1: #7c6bff;
   --surface: #151518;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -59,14 +61,15 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-equalizer :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-equalizer :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-equalizer :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-equalizer-card { position: relative; height: 236px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-equalizer-card { position: relative; height: 236px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 .soft-equalizer-card h3 { position: absolute; left: 32px; top: 28px; margin: 0; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
 .soft-equalizer-sub { position: absolute; left: 32px; top: 58px; width: 180px; height: 17px; margin: 0; color: var(--quiet); }
-.soft-equalizer-sub span { position: absolute; left: 0; top: 0; white-space: nowrap; animation: soft-equalizer-in calc(.45s / var(--speed)) var(--out) backwards; }
+.soft-equalizer-sub span { position: absolute; left: 0; top: 0; white-space: nowrap; animation: soft-equalizer-in calc(.45s / var(--speed)) calc(.12s / var(--speed)) var(--out) backwards; }
 .soft-equalizer-sub span.is-gone { opacity: 0; translate: 0 -8px; transition: opacity calc(.18s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
 
 .soft-equalizer-switch { position: relative; flex: none; display: block; width: 53px; height: 29px; border-radius: 15px; box-shadow: var(--well); }
@@ -78,24 +81,28 @@
 .soft-equalizer-switch > i { position: absolute; inset: -8px -4px; }
 
 /* The four mixes: a raised pill in a trough */
-.soft-equalizer-mixes { --wide: 97px; position: absolute; left: 28px; bottom: 26px; display: grid; grid-template-columns: repeat(2, var(--wide)); grid-auto-rows: 44px; padding: 6px; border-radius: 25px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
-.soft-equalizer-pill { position: absolute; left: 6px; top: 6px; width: var(--wide); height: 44px; border-radius: 19px; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: calc(var(--col) * var(--wide)) calc(var(--row) * 44px); transition: translate calc(.5s / var(--speed)) var(--out), opacity calc(.25s / var(--speed)), scale calc(.35s / var(--speed)) var(--out); }
+.soft-equalizer-mixes { --wide: 97px; position: absolute; left: 28px; bottom: 26px; display: grid; grid-template-columns: repeat(2, var(--wide)); grid-auto-rows: 44px; padding: 6px; border-radius: calc(25px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-equalizer-pill { position: absolute; left: calc(6px + var(--col) * var(--wide)); top: calc(6px + var(--row) * 44px); width: var(--wide); height: 44px; border-radius: calc(19px * var(--round)); background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); transition: left calc(.5s / var(--speed)) var(--out), top calc(.5s / var(--speed)) var(--out), opacity calc(.25s / var(--speed)), scale calc(.35s / var(--speed)) var(--out); }
 .soft-equalizer .is-own .soft-equalizer-pill { opacity: 0; scale: .9; }
-.soft-equalizer-mixes button { position: relative; border-radius: 19px; color: var(--quiet); font-weight: 600; font-size: 13px; text-align: center; transition: color calc(.3s / var(--speed)); }
-.soft-equalizer-mixes button:hover { color: var(--ink); }
+.soft-equalizer-mixes button { position: relative; border-radius: calc(19px * var(--round)); color: var(--quiet); font-weight: 600; font-size: 13px; text-align: center; transition: color calc(.3s / var(--speed)); }
+@media (hover: hover) {
+  .soft-equalizer-mixes button:hover { color: var(--ink); }
+}
 .soft-equalizer-mixes button[aria-checked="true"] { color: var(--c1); }
 .soft-equalizer .is-off .soft-equalizer-mixes button[aria-checked="true"] { color: var(--ink); }
 
 /* The field: grooves, then the curve, then the knobs */
 .soft-equalizer-field { position: absolute; left: 258px; right: 26px; top: 22px; height: 190px; display: flex; isolation: isolate; }
-.soft-equalizer-band { position: relative; flex: 1; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; text-align: center; }
+.soft-equalizer-band { position: relative; flex: 1; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; text-align: center; }
 .soft-equalizer-band.is-held { cursor: grabbing; }
 .soft-equalizer-band i { position: absolute; left: 50%; top: 24px; width: 11px; height: 140px; margin-left: -5.5px; border-radius: 6px; box-shadow: var(--well), inset 1px 1px 2px var(--dark); }
 .soft-equalizer-band b, .soft-equalizer-band small { position: absolute; left: 0; right: 0; height: 15px; font-weight: 500; font-size: 10.5px; line-height: 15px; font-variant-numeric: tabular-nums; color: var(--quiet); transition: color calc(.25s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
 .soft-equalizer-band b { top: 0; font-weight: 600; }
 .soft-equalizer-band small { bottom: 0; }
 .soft-equalizer-band.is-held b { color: var(--ink); translate: 0 -2px; }
-.soft-equalizer-knob { position: absolute; z-index: 2; left: 50%; top: 78px; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 4px 5px 9px 1px var(--dark), 1px 2px 4px var(--deep); }
+/* Only the knob holds a finger. Beside it the finger scrolls the page, and a tap sets the band. */
+.soft-equalizer-knob { touch-action: none; position: absolute; z-index: 2; left: 50%; top: 78px; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 4px 5px 9px 1px var(--dark), 1px 2px 4px var(--deep); }
+.soft-equalizer-knob::before { content: ""; position: absolute; inset: -9px; }
 .soft-equalizer-knob::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--c1); box-shadow: 0 0 7px color-mix(in srgb, var(--c1) 80%, transparent); transition: background-color calc(.35s / var(--speed)), box-shadow calc(.35s / var(--speed)), scale calc(.35s / var(--speed)) var(--pop); }
 .soft-equalizer-band.is-held .soft-equalizer-knob::after { scale: 1.5; }
 .soft-equalizer .is-off .soft-equalizer-knob::after { background: var(--mark); box-shadow: 0 0 0 transparent; }
@@ -116,7 +123,7 @@
   .soft-equalizer-card .soft-equalizer-switch { left: auto; right: 26px; top: 34px; }
   .soft-equalizer-field { left: 18px; right: 18px; top: 100px; }
   .soft-equalizer-mixes { --wide: calc((100cqw - 56px) / 4); left: 22px; right: 22px; bottom: 24px; grid-template-columns: repeat(4, var(--wide)); }
-  .soft-equalizer-pill { translate: calc((var(--col) + var(--row) * 2) * var(--wide)) 0; }
+  .soft-equalizer-pill { left: calc(6px + (var(--col) + var(--row) * 2) * var(--wide)); top: 6px; }
 }
 @keyframes soft-equalizer-in { from { opacity: 0; translate: 0 8px; } }
 @media (prefers-reduced-motion: reduce) { .soft-equalizer *, .soft-equalizer *::before, .soft-equalizer *::after { transition: none !important; animation: none !important; } }
@@ -219,13 +226,17 @@ document.querySelectorAll('.soft-equalizer').forEach(root => {
 
   bands.forEach((band, i) => {
     const value = event => { const box = band.getBoundingClientRect(), k = box.height / band.offsetHeight || 1; return (MID - (event.clientY - box.top) / k) / STEP; };
+    band.addEventListener('mousedown', event => { event.preventDefault(); band.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
+    let tap = false;
     band.addEventListener('pointerdown', event => {
-      if (event.button) return; try { band.setPointerCapture(event.pointerId); } catch {}
+      tap = event.pointerType === 'touch' && !event.target.closest('.soft-equalizer-knob');
+      if (event.button || tap) return; try { band.setPointerCapture(event.pointerId); } catch {}
       held = i; band.classList.add('is-held'); set(i, value(event));
     });
     band.addEventListener('pointermove', event => { if (held === i) set(i, value(event)); });
     const drop = () => { if (held !== i) return; held = -1; band.classList.remove('is-held'); springs[i].to = gains[i]; move(); };
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(name => band.addEventListener(name, drop));
+    band.addEventListener('click', event => { if (tap) { tap = false; set(i, value(event)); } });
     band.addEventListener('dblclick', () => set(i, 0));
     band.addEventListener('keydown', event => {
       const n = { ArrowUp: gains[i] + 1, ArrowRight: gains[i] + 1, ArrowDown: gains[i] - 1, ArrowLeft: gains[i] - 1, PageUp: gains[i] + 3, PageDown: gains[i] - 3, Home: -MOST, End: MOST }[event.key];

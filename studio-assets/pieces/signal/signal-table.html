@@ -48,7 +48,10 @@
   font-variation-settings: "ROND" 100;
   letter-spacing: -.012em;
   -webkit-font-smoothing: antialiased;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.signal-table-tab, .signal-table-head, .signal-table-row, .signal-table-go { -webkit-user-select: none; user-select: none; }
 /* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
 .signal-table, .signal-table-tabs, .signal-table-chosen, .signal-table-over, .signal-table-go {
   --flip: (.18 - y) * 99999; /* huge on a dark color, below zero on a light one */
@@ -63,8 +66,11 @@
 
 /* The tabs are written twice. The second copy is cut to the pill, so letters turn as it passes. */
 .signal-table-tabs { --surface: var(--soft); position: absolute; left: 32px; top: 24px; display: flex; height: 44px; border-radius: 22px; background: var(--surface); }
-.signal-table-tab { height: 44px; padding: 0 17px; border: 0; border-radius: 22px; background: none; color: var(--quiet); font: inherit; font-size: 15px; font-weight: 560; line-height: 44px; letter-spacing: inherit; text-align: center; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.signal-table-tab:hover { color: var(--ink); }
+.signal-table-tab, .signal-table-head { height: 44px; padding: 0 17px; border: 0; border-radius: 22px; background: none; color: var(--quiet); font: inherit; font-size: 15px; font-weight: 560; line-height: 44px; letter-spacing: inherit; text-align: center; white-space: nowrap; cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) {
+  .signal-table-tab:hover, .signal-table-head:hover { color: var(--ink); }
+}
+.signal-table-tab:active, .signal-table-head:active { color: var(--ink); transform: scale(.955); transition-duration: calc(.08s / var(--speed)); }
 .signal-table-tab:disabled { color: var(--quiet); cursor: default; }
 .signal-table-chosen { --surface: var(--c2); position: absolute; inset: 0; display: flex; background: var(--surface); pointer-events: none; }
 .signal-table-chosen .signal-table-tab { color: var(--ink); }
@@ -73,8 +79,8 @@
 
 .signal-table-heads { position: absolute; inset: 74px 0 auto; height: 44px; font-size: 15px; }
 .signal-table-heads > span { position: absolute; left: 0; top: 0; transition: transform calc(.3s / var(--speed)) ease-out; }
-.signal-table-head { height: 44px; padding: 0 10px; border: 0; border-radius: 14px; background: none; color: var(--quiet); font: inherit; font-weight: 560; line-height: 44px; letter-spacing: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.signal-table-head:hover, .signal-table-head.is-on { color: var(--ink); }
+.signal-table-head { padding: 0 10px; border-radius: 14px; }
+.signal-table-head.is-on { color: var(--ink); }
 /* What sorts the table now: four strokes that climb or fall. */
 .signal-table-mark { position: absolute; left: 0; top: 0; }
 .signal-table-mark i { position: absolute; left: 0; top: 14px; width: 3px; height: 16px; border-radius: 1.5px; background: var(--c1); }
@@ -89,15 +95,18 @@
 .signal-table-row > * { position: absolute; left: 20px; top: 0; }
 .signal-table-name { font-weight: 600; letter-spacing: -.02em; }
 .signal-table-date, .signal-table-state { color: var(--quiet); }
-.signal-table-row:hover .signal-table-date, .signal-table-row:hover .signal-table-state { color: var(--ink); }
+@media (hover: hover) {
+  .signal-table-row:hover :is(.signal-table-date, .signal-table-state) { color: var(--ink); }
+}
+.signal-table-row:active :is(.signal-table-date, .signal-table-state) { color: var(--ink); }
 .signal-table-card.by-date .signal-table-date, .signal-table-card.by-state .signal-table-state { font-weight: 600; color: var(--ink); }
 .signal-table-total { font-size: 116px; font-weight: 540; font-stretch: 112%; line-height: 1; letter-spacing: -.055em; transform-origin: 0 0; }
 .signal-table-row i { width: 3px; height: 48px; border-radius: 1.5px; background: var(--ink); }
 .signal-table-item { font-size: 15px; line-height: 19px; color: var(--quiet); }
 .signal-table-item b { display: block; font-weight: 600; color: var(--ink); }
 .signal-table-rest { position: absolute; z-index: 2; left: 32px; bottom: 26px; line-height: 22px; color: var(--quiet); }
-.signal-table-ring { position: absolute; left: 0; top: 0; border-radius: 24px; opacity: 0; pointer-events: none; }
-.signal-table-list:has(:focus-visible) ~ .signal-table-ring { opacity: 1; box-shadow: 0 0 0 3px var(--ring); }
+.signal-table-ring { position: absolute; left: 0; top: 0; border-radius: 24px; box-shadow: 0 0 0 3px var(--ring); opacity: var(--held, 0); pointer-events: none; }
+.signal-table-card:has(.signal-table-row:focus-visible) { --held: 1; }
 
 .signal-table-go { --surface: var(--c1); position: absolute; z-index: 100; right: 22px; top: 0; width: 140px; height: 44px; padding: 0; border: 0; border-radius: 22px; background: var(--surface); font: inherit; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; }
 .signal-table-go.is-last { --surface: var(--soft); }

@@ -2,7 +2,7 @@
 {
   "name": "Add to cart",
   "about": "A shop button with a wire cart parked beside the label, a shelf of loaves above and a count on the corner.",
-  "motion": "The cart rolls to the middle, a loaf hops off the shelf, drops in and makes it bounce, then it drives off and comes back round to its spot.",
+  "motion": "The cart rolls to the middle, a loaf hops off the shelf, drops in and makes it bounce, then it drives off and comes back round to its spot. Every press counts, even while it drives.",
   "notes": ["Swap the loaf for your own product: it is one small group, reused on the shelf and in the cart."],
   "tags": ["button", "cart", "shop", "store", "bakery", "add to cart", "checkout"],
   "size": "s",
@@ -37,6 +37,9 @@
   font: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .cart-roll-face { position: absolute; left: 8px; top: 64px; width: 232px; height: 78px; border-radius: var(--round); background: linear-gradient(168deg, color-mix(in oklab, var(--c1) 82%, #fff), var(--c1) 48%); box-shadow: inset 0 1.5px 0 color-mix(in oklab, var(--c1) 55%, #fff), 0 7px 0 color-mix(in oklab, var(--c1) 62%, #000), 10px 19px 18px color-mix(in srgb, color-mix(in oklab, var(--c1) 40%, #000) 32%, transparent); transition: transform calc(.3s / var(--speed)) cubic-bezier(.34, 1.7, .5, 1); }
 .cart-roll-track { position: absolute; left: 8px; top: 64px; width: 232px; height: 78px; clip-path: inset(-80px 0 0 0 round 0 0 var(--round) var(--round)); color: oklch(from var(--c1) clamp(.2, (.58 - l) * 99, .98) .03 h); }
@@ -48,7 +51,9 @@
 .cart-roll-shelf { position: absolute; left: 0; top: 0; width: 252px; height: 56px; overflow: visible; }
 .cart-roll-next { transform-box: fill-box; transform-origin: 50% 100%; }
 .cart-roll-count { position: absolute; right: 2px; top: 50px; min-width: 36px; height: 36px; padding: 0 8px; box-sizing: border-box; border-radius: 18px; line-height: 36px; text-align: center; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: oklch(from var(--c2) clamp(.2, (.58 - l) * 99, .98) .05 h); background: var(--c2); box-shadow: inset 0 1.5px 0 color-mix(in oklab, var(--c2) 60%, #fff), 3px 5px 0 color-mix(in srgb, var(--c1) 34%, transparent); }
-.cart-roll:hover .cart-roll-face { transform: translateY(-2px); }
+@media (hover: hover) {
+  .cart-roll:hover .cart-roll-face { transform: translateY(-2px); }
+}
 .cart-roll:active .cart-roll-face { transform: translateY(5px); transition-duration: .06s; }
 .cart-roll:focus-visible { outline: none; }
 .cart-roll:focus-visible .cart-roll-face { outline: 3px solid var(--c1); outline-offset: 4px; }
@@ -105,12 +110,27 @@
 <script>
 document.querySelectorAll('.cart-roll').forEach(root => {
   const count = root.querySelector('.cart-roll-count');
-  root.addEventListener('click', () => {
-    if (root.classList.contains('is-adding')) return;
+  let land = 0, end = 0, due = false;
+  const add = () => {
+    due = false;
+    count.firstChild.data = Number(count.textContent) % 9 + 1;
+    root.classList.remove('is-counted');
+    void root.offsetWidth;
+    root.classList.add('is-counted');
+  };
+  root.addEventListener('click', event => {
+    if (root.classList.contains('is-adding')) {
+      if (!event.isTrusted) return; // a click from code waits, a press adds the next one
+      clearTimeout(land); clearTimeout(end);
+      root.classList.remove('is-adding');
+      if (due) add();
+      void root.offsetWidth;
+    }
     const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
+    due = true;
     root.classList.add('is-adding');
-    setTimeout(() => { count.textContent = Number(count.textContent) % 9 + 1; root.classList.add('is-counted'); }, 980 / speed);
-    setTimeout(() => root.classList.remove('is-adding', 'is-counted'), 2900 / speed);
+    land = setTimeout(add, 980 / speed);
+    end = setTimeout(() => root.classList.remove('is-adding', 'is-counted'), 2900 / speed);
   });
 });
 </script>

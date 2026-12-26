@@ -40,8 +40,11 @@
   color: var(--on);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
-.download-tick-all { position: absolute; left: 8px; top: 32px; width: 228px; height: 80px; transition: transform calc(.3s / var(--speed)) cubic-bezier(.34, 1.7, .5, 1); }
+.download-tick-all { position: absolute; left: 8px; top: 32px; width: 228px; height: 80px; transition: transform calc(.35s / var(--speed)) cubic-bezier(.34, 1.7, .5, 1); }
 .download-tick-shape { position: absolute; inset: 0; clip-path: var(--pill); background: linear-gradient(170deg, color-mix(in oklab, var(--c1) 80%, #fff), var(--c1) 45%); }
 .download-tick-under { background: color-mix(in oklab, var(--c1) 64%, #000); transform: translateY(8px); }
 .download-tick-cast { background: color-mix(in oklab, var(--c1) 50%, #1c1a4a); opacity: .2; transform: translate(9px, 19px); }
@@ -54,9 +57,11 @@
 .download-tick-flag { position: absolute; left: -3px; top: 17px; width: 58px; height: 46px; opacity: 0; }
 .download-tick-pole { position: absolute; inset: 0; transform-origin: 50% 100%; color: oklch(from var(--c2) clamp(.2, (.58 - l) * 99, .98) .04 h); font-size: 17px; line-height: 36px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: center; }
 .download-tick-pole::before { content: ""; position: absolute; inset: 0; background: color-mix(in oklab, var(--c2) 94%, #fff); clip-path: path("M10 0H48A10 10 0 0 1 58 10V26A10 10 0 0 1 48 36H37L30.5 44A2 2 0 0 1 27.5 44L21 36H10A10 10 0 0 1 0 26V10A10 10 0 0 1 10 0Z"); }
-.download-tick-pole::after { content: counter(download-tick-n) "%"; counter-reset: download-tick-n var(--download-tick-p); position: relative; }
-.download-tick:hover .download-tick-all { transform: translateY(-2px); }
-.download-tick:hover .download-tick-shaft { transform: translateY(3px); }
+.download-tick-pole b { position: relative; font: inherit; }
+@media (hover: hover) {
+  .download-tick:hover .download-tick-all { transform: translateY(-2px); }
+  .download-tick:hover .download-tick-shaft { transform: translateY(3px); }
+}
 .download-tick-shaft { transition: transform calc(.3s / var(--speed)) cubic-bezier(.34, 1.8, .5, 1); }
 .download-tick:active .download-tick-all { transform: translateY(6px); transition-duration: .06s; }
 .download-tick:focus-visible { outline: none; }
@@ -94,7 +99,7 @@
 
 <button class="download-tick" type="button">
   <span class="download-tick-note" data-edit="note" aria-hidden="true">Saving autumn-menu.pdf</span>
-  <span class="download-tick-flag" aria-hidden="true"><span class="download-tick-pole"></span></span>
+  <span class="download-tick-flag" aria-hidden="true"><span class="download-tick-pole"><b>0%</b></span></span>
   <span class="download-tick-all">
     <span class="download-tick-shape download-tick-cast"></span>
     <span class="download-tick-shape download-tick-under"></span>
@@ -108,11 +113,25 @@
 </button>
 <script>
 document.querySelectorAll('.download-tick').forEach(root => {
-  root.addEventListener('click', () => {
-    if (root.classList.contains('is-going')) return;
+  const number = root.querySelector('.download-tick-pole b').firstChild;
+  let ready = 0, turn = 0;
+  const count = () => { // written by hand, because Safari never repaints a counter() that runs along
+    if (!root.isConnected || !root.classList.contains('is-going')) return;
+    number.data = Math.round(parseFloat(getComputedStyle(root).getPropertyValue('--download-tick-p')) || 0) + '%';
+    turn = requestAnimationFrame(count);
+  };
+  root.addEventListener('click', event => {
+    if (root.classList.contains('is-going')) {
+      if (!event.isTrusted) return; // a click from code waits, a press starts it again
+      clearTimeout(ready);
+      root.classList.remove('is-going');
+      void root.offsetWidth;
+    }
     root.classList.add('is-going');
+    cancelAnimationFrame(turn);
+    count();
     const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
-    setTimeout(() => root.classList.remove('is-going'), 3800 / speed);
+    ready = setTimeout(() => root.classList.remove('is-going'), 3800 / speed);
   });
 });
 </script>

@@ -2,7 +2,7 @@
 {
   "name": "Lawn care plans",
   "about": "Three price plans for a lawn service. The one you pick opens up to show what is included.",
-  "motion": "Choose a plan and the rows slide apart while a robot mower crosses the picture, cutting the long grass as it goes.",
+  "motion": "Choose a plan and the rows slide apart while a robot mower crosses the picture, cutting the long grass as it goes. Booking sends it out again.",
   "notes": ["Rows move with transforms driven by one number, so nothing is measured and the layout never jumps.", "The plans are radio buttons, so arrow keys and form posts work."],
   "tags": ["pricing", "plans", "subscription", "lawn", "garden", "price table", "accordion"],
   "size": "t",
@@ -25,13 +25,17 @@
   --c3: #3f9a55;
   --speed: 1;
   --sel: 0;
+  --bloom: 0;
   position: relative;
   width: 284px;
   height: 472px;
   color: #121211;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
+.lawn-plans-row, .lawn-plans-go { -webkit-user-select: none; user-select: none; }
 .lawn-plans:has([value="weekly"]:checked) { --sel: 1; }
-.lawn-plans:has([value="garden"]:checked) { --sel: 2; }
+.lawn-plans:has([value="garden"]:checked) { --sel: 2; --bloom: 1; }
 .lawn-plans-card { position: absolute; inset: 5px 11px 21px; border-radius: 24px; background: #fdfcf6; overflow: hidden; box-shadow: 0 22px 26px -14px rgb(34 66 12 / .55), 0 3px 7px rgb(34 66 12 / .18); }
 .lawn-plans-view { display: block; width: 262px; height: 130px; }
 .lawn-plans-long { transform-origin: 50% 130px; clip-path: inset(-20px 0 0 100%); }
@@ -39,14 +43,15 @@
 .lawn-plans-view.is-mowing .lawn-plans-long { animation: lawn-plans-grow calc(.55s / var(--speed)) cubic-bezier(.2, 1.3, .4, 1) both, lawn-plans-cut calc(1.9s / var(--speed)) calc(.4s / var(--speed)) cubic-bezier(.4, 0, .6, 1) both; }
 .lawn-plans-view.is-mowing .lawn-plans-bot { animation: lawn-plans-drive calc(1.9s / var(--speed)) calc(.4s / var(--speed)) cubic-bezier(.4, 0, .6, 1) both; }
 .lawn-plans-view.is-mowing .lawn-plans-wheel { transform-box: fill-box; transform-origin: center; animation: lawn-plans-wheel calc(1.9s / var(--speed)) calc(.4s / var(--speed)) cubic-bezier(.4, 0, .6, 1) both; }
-.lawn-plans-bloom { transform-box: fill-box; transform-origin: 50% 100%; transform: scale(0); transition: transform calc(.5s / var(--speed)) cubic-bezier(.3, 1.8, .5, 1); }
-.lawn-plans:has([value="garden"]:checked) .lawn-plans-bloom { transform: none; transition-delay: calc(var(--d) / var(--speed)); }
+.lawn-plans-bloom { transform-box: fill-box; transform-origin: 50% 100%; transform: scale(var(--bloom)); transition: transform calc(.5s / var(--speed)) calc(var(--bloom) * var(--d) / var(--speed)) cubic-bezier(.3, 1.8, .5, 1); }
 .lawn-plans-rows { position: absolute; left: 11px; right: 11px; top: 140px; height: 240px; margin: 0; padding: 0; border: 0; }
 .lawn-plans-pick { position: absolute; inset: 0 0 auto; height: 122px; border-radius: 16px; background: var(--c2); transform: translateY(calc(var(--sel) * 59px)); transition: transform calc(.6s / var(--speed)) cubic-bezier(.5, 0, .1, 1); }
 .lawn-plans-row { position: absolute; inset: 0 0 auto; height: 53px; padding: 0 15px; cursor: pointer; transform: translateY(calc(var(--i) * 59px + clamp(0, var(--i) - var(--sel), 1) * 69px)); transition: transform calc(.6s / var(--speed)) cubic-bezier(.5, 0, .1, 1); }
 .lawn-plans-row::before { content: ""; position: absolute; inset: 0; border-radius: 16px; background: color-mix(in oklab, var(--c3) 13%, #fdfcf6); transition: opacity .25s; }
 .lawn-plans-row:has(:checked)::before { opacity: 0; }
-.lawn-plans-row:hover::before { background: color-mix(in oklab, var(--c3) 22%, #fdfcf6); }
+@media (hover: hover) {
+  .lawn-plans-row:hover::before { background: color-mix(in oklab, var(--c3) 22%, #fdfcf6); }
+}
 .lawn-plans-row:has(:focus-visible) { outline: 3px solid #121211; outline-offset: -2px; border-radius: 16px; }
 .lawn-plans-row input { position: absolute; opacity: 0; }
 .lawn-plans-row:has(:checked) { color: oklch(from var(--c2) clamp(.17, (.62 - l) * 999, 1) 0 0); }
@@ -54,17 +59,22 @@
 .lawn-plans-top b { font-size: 21px; font-variant-numeric: tabular-nums; }
 .lawn-plans-list { position: relative; display: block; margin-top: -4px; font-size: 14.5px; line-height: 26px; pointer-events: none; }
 .lawn-plans-list span { display: flex; align-items: center; gap: 8px; opacity: 0; transform: translateY(-8px); transition: opacity .12s, transform .12s; }
-.lawn-plans-list svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.lawn-plans-row:has(:checked) .lawn-plans-list span { opacity: 1; transform: none; transition: opacity .3s calc(.26s / var(--speed)), transform calc(.5s / var(--speed)) calc(.26s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
-.lawn-plans-row:has(:checked) .lawn-plans-list span + span { transition-delay: calc(.34s / var(--speed)); }
-.lawn-plans-go { position: absolute; left: 11px; right: 11px; bottom: 11px; height: 46px; border: 0; border-radius: 16px; background: var(--c1); color: #121211; color: oklch(from var(--c1) clamp(.17, (.62 - l) * 999, 1) 0 0); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; transition: transform .16s cubic-bezier(.22, 1, .36, 1), background-color .16s; }
-.lawn-plans-go:hover { background: color-mix(in oklab, var(--c1) 88%, #fff); }
-.lawn-plans-go:active { transform: scale(.98); }
+.lawn-plans-list svg, .lawn-plans-done svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.lawn-plans-row input:checked ~ .lawn-plans-list span { opacity: 1; transform: none; transition: opacity .3s calc(.26s / var(--speed)), transform calc(.5s / var(--speed)) calc(.26s / var(--speed)) cubic-bezier(.22, 1, .36, 1); }
+.lawn-plans-row input:checked ~ .lawn-plans-list span + span { transition-delay: calc(.34s / var(--speed)); }
+.lawn-plans-go { position: absolute; left: 11px; right: 11px; bottom: 11px; height: 46px; border: 0; border-radius: 16px; background: var(--c1); color: #121211; color: oklch(from var(--c1) clamp(.17, (.62 - l) * 999, 1) 0 0); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; transition: transform .35s cubic-bezier(.22, 1, .36, 1), background-color .16s; }
+.lawn-plans-go span { display: block; transition: opacity .2s, transform .2s; }
+.lawn-plans-go .lawn-plans-done { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.lawn-plans-go:not(.is-booked) .lawn-plans-done, .lawn-plans-go.is-booked .lawn-plans-ask { opacity: 0; transform: translateY(9px); }
+@media (hover: hover) {
+  .lawn-plans-go:hover { background: color-mix(in oklab, var(--c1) 88%, #fff); }
+}
+.lawn-plans-go:active { transform: scale(.965); transition-duration: .06s; }
 .lawn-plans-go:focus-visible { outline: 3px solid #121211; outline-offset: -5px; }
 @keyframes lawn-plans-grow { from { transform: scaleY(0); } }
-@keyframes lawn-plans-cut { from { clip-path: inset(-20px 0 0 -12%); } to { clip-path: inset(-20px 0 0 118%); } }
-@keyframes lawn-plans-drive { from { transform: translateX(-88px); } to { transform: translateX(252px); } }
-@keyframes lawn-plans-wheel { from { transform: rotate(-1500deg); } }
+@keyframes lawn-plans-cut { from { clip-path: inset(-20px 0 0 -12%); } to { clip-path: inset(-20px 0 0 132%); } }
+@keyframes lawn-plans-drive { from { transform: translateX(-88px); } to { transform: translateX(290px); } }
+@keyframes lawn-plans-wheel { from { transform: rotate(-1666deg); } }
 @media (prefers-reduced-motion: reduce) {
   .lawn-plans *, .lawn-plans .lawn-plans-view * { animation: none !important; transition: none !important; }
 }
@@ -88,16 +98,24 @@
       <label class="lawn-plans-row" style="--i: 1"><input type="radio" name="lawn-plans" value="weekly"><span class="lawn-plans-top">Weekly<b>$64</b></span><span class="lawn-plans-list"><span><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Mow, trim and sweep</span><span><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Weeds pulled by hand</span></span></label>
       <label class="lawn-plans-row" style="--i: 2"><input type="radio" name="lawn-plans" value="garden"><span class="lawn-plans-top">Whole garden<b>$120</b></span><span class="lawn-plans-list"><span><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Everything in Weekly</span><span><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Flower beds and hedges</span></span></label>
     </fieldset>
-    <button class="lawn-plans-go" type="button" data-edit="go">Book the first cut</button>
+    <button class="lawn-plans-go" type="button"><span class="lawn-plans-ask" data-edit="go">Book the first cut</span><span class="lawn-plans-done" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>First cut booked</span></button>
   </div>
 </form>
 <script>
 document.querySelectorAll('.lawn-plans').forEach(root => {
-  const view = root.querySelector('.lawn-plans-view');
-  root.addEventListener('change', () => {
+  const view = root.querySelector('.lawn-plans-view'), go = root.querySelector('.lawn-plans-go');
+  let back = 0;
+  const say = on => {
+    go.classList.toggle('is-booked', on);
+    [...go.children].forEach((words, i) => { words.ariaHidden = on === !i; });
+  };
+  const mow = () => {
+    clearTimeout(back);
     view.classList.remove('is-mowing');
     view.getBoundingClientRect();
     view.classList.add('is-mowing');
-  });
+  };
+  root.addEventListener('change', () => { mow(); say(false); });
+  go.addEventListener('click', () => { mow(); say(true); back = setTimeout(() => say(false), 2600); });
 });
 </script>

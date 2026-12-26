@@ -4,7 +4,7 @@
   "about": "A bar for an app or a site with four places and a plus in the middle. The plus opens three small buttons, and the inbox shows how many messages wait.",
   "motion": "A raised disc dips into the bar, slides over and lifts the chosen icon out. The door opens, the glass looks round, the letter drops, the head nods. The plus turns into a cross.",
   "notes": [
-    "It sends `change` with { name } for a place and `add` with { name } for one of the three small buttons.",
+    "It sends `change` with { name } for a place and `add` with { name } for one of the three small buttons. The page then says “Photo added” for a moment.",
     "Set data-new on the first element to the number of new messages, at any time. Opening the inbox sets it to 0. For the show, two new ones come in a little after you leave: take the line marked “show” out."
   ],
   "tags": ["tab bar", "navigation", "dock", "bottom bar", "badge", "mobile", "neumorphic"],
@@ -16,6 +16,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "title", "label": "First title", "type": "text", "value": "The sea, on Friday", "max": 24 }
   ],
@@ -36,12 +37,13 @@
   --c1: #f96149;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -61,6 +63,7 @@
   color: var(--ink);
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-dock :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-dock :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
@@ -72,7 +75,7 @@
 .soft-dock-page h3 { margin: 0; font-weight: 600; font-size: 21.5px; line-height: 28px; letter-spacing: -.03em; }
 .soft-dock-page p { margin: 3px 0 0; color: var(--quiet); }
 
-.soft-dock-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border-radius: 42px; background: var(--dome); box-shadow: -10px -10px 18px var(--lite), 12px 14px 28px var(--dark), 2px 2px 6px var(--deep); }
+.soft-dock-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; border-radius: calc(42px * var(--round)); background: var(--dome); box-shadow: -10px -10px 18px var(--lite), 12px 14px 28px var(--dark), 2px 2px 6px var(--deep); }
 
 /* The disc in its groove slides on, and the script lets it dip on the way */
 .soft-dock-dial { position: relative; width: 74px; height: 74px; border-radius: 50%; background: var(--base); box-shadow: inset -2px -2px 4px var(--lite), inset 2px 2px 6px var(--dark), -3px -3px 7px var(--lite), 4px 5px 10px oklab(from var(--base) calc(l - .045 * var(--depth)) a b); }
@@ -83,8 +86,10 @@
 .soft-dock-bar .soft-dock-dial { position: absolute; left: calc(14px + var(--slot) / 2 - 37px); top: -18px; translate: calc(var(--at, 0) * var(--slot)) 0; transition: translate calc(.6s / var(--speed)) var(--out); }
 
 .soft-dock-tabs { position: absolute; inset: 0 14px; display: flex; }
-.soft-dock-tab { position: relative; width: calc((100cqw - 28px) / 5); height: 84px; border-radius: 30px; color: var(--mark); transition: color calc(.3s / var(--speed)); }
-.soft-dock-tab:hover { color: var(--quiet); }
+.soft-dock-tab { position: relative; width: calc((100cqw - 28px) / 5); height: 84px; border-radius: calc(30px * var(--round)); color: var(--mark); transition: color calc(.3s / var(--speed)); }
+@media (hover: hover) {
+  .soft-dock-tab:hover { color: var(--quiet); }
+}
 .soft-dock-tab.is-on { color: var(--c1); }
 .soft-dock-art { position: absolute; left: 50%; top: 31px; width: 22px; height: 22px; margin-left: -11px; transition: translate calc(.55s / var(--speed)) var(--pop), scale calc(.2s / var(--speed)); }
 .soft-dock-art svg { width: 22px; height: 22px; stroke-width: 2.1; }
@@ -117,7 +122,7 @@
 .soft-dock-round:active::before, .soft-dock-round.is-down::before, .soft-dock-round[aria-pressed="true"]::before { opacity: 1; }
 .soft-dock-round:active > *, .soft-dock-round.is-down > * { scale: .92; }
 .soft-dock-round[aria-pressed="true"] { color: var(--c1); }
-.soft-dock-more > span { width: 60px; display: grid; justify-items: center; opacity: 0; transition: opacity calc(.15s / var(--speed)), transform calc(.28s / var(--speed)) ease-in; }
+.soft-dock-more > span { width: 60px; display: grid; justify-items: center; box-shadow: 0 0 0 20px transparent; /* Safari paints only this box again, so it holds the shadows */ opacity: 0; transition: opacity calc(.15s / var(--speed)), transform calc(.28s / var(--speed)) ease-in; }
 .soft-dock-more > span:nth-child(1) { margin-top: 7px; transform: translate(84px, 74px) scale(.3); }
 .soft-dock-more > span:nth-child(2) { transform: translate(0, 82px) scale(.3); }
 .soft-dock-more > span:nth-child(3) { margin-top: 7px; transform: translate(-84px, 74px) scale(.3); }
@@ -138,6 +143,7 @@
   <div class="soft-dock-page" data-page="search"><h3>Where to next?</h3><p>Try “a cabin with a stove”</p></div>
   <div class="soft-dock-page" data-page="inbox"><h3>All read</h3><p>Your host left the key under the blue pot</p></div>
   <div class="soft-dock-page" data-page="you"><h3>Six trips so far</h3><p>The longest one was eleven days</p></div>
+  <div class="soft-dock-page" data-page="added"><h3></h3><p>Saved under You</p></div>
   <div class="soft-dock-more" role="group" aria-label="Add">
     <span style="--i:0"><button class="soft-dock-round" type="button" data-add="trip" aria-label="New trip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-5.5 10.2-8 12-2.5-1.8-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="2.8"/></svg></button><small aria-hidden="true">Trip</small></span>
     <span style="--i:1"><button class="soft-dock-round" type="button" data-add="photo" aria-label="New photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.2"/></svg></button><small aria-hidden="true">Photo</small></span>
@@ -163,7 +169,8 @@ document.querySelectorAll('.soft-dock').forEach(root => {
   const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
   const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
   const say = text => { heard.textContent = text; setTimeout(() => { heard.textContent = ''; }, 1200); };
-  let place = tabs.find(t => t.hasAttribute('aria-current')) || tabs[0], later = 0;
+  const read = name => pages.forEach(p => p.classList.toggle('is-said', p.dataset.page === name));
+  let place = tabs.find(t => t.hasAttribute('aria-current')) || tabs[0], later = 0, back = 0;
 
   /** The disc goes under a tab: down into the bar, across, and up again. */
   function lift(tab) {
@@ -174,7 +181,7 @@ document.querySelectorAll('.soft-dock').forEach(root => {
   }
   function open(on) {
     root.classList.toggle('is-open', on); plus.setAttribute('aria-expanded', on); lift(on ? plus : place);
-    pages.forEach(p => p.classList.toggle('is-said', !on && p.dataset.page === place.dataset.name));
+    clearTimeout(back); read(on ? '' : place.dataset.name);
   }
   function go(tab) {
     const old = place, name = tab.dataset.name; place = tab;
@@ -196,7 +203,11 @@ document.querySelectorAll('.soft-dock').forEach(root => {
       event.preventDefault(); tabs[(i + step + tabs.length) % tabs.length].focus();
     });
   });
-  root.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => { tell('add', { name: b.dataset.add }); say(b.getAttribute('aria-label')); open(false); plus.focus({ preventScroll: true }); }));
+  root.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => {
+    const done = b.nextElementSibling.textContent + ' added'; tell('add', { name: b.dataset.add }); say(done); open(false); plus.focus({ preventScroll: true });
+    // For a moment the page says what was done
+    pages.find(p => p.dataset.page === 'added').firstElementChild.textContent = done; read('added'); back = setTimeout(() => read(place.dataset.name), 1900 / speed());
+  }));
   root.addEventListener('keydown', event => { if (event.key === 'Escape' && root.classList.contains('is-open')) { open(false); plus.focus(); } });
   new MutationObserver(count).observe(root, { attributes: true, attributeFilter: ['data-new'] });
   count();

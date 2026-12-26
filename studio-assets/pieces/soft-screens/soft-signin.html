@@ -17,6 +17,7 @@
     { "var": "--c1", "label": "Accent", "type": "color", "role": "main" },
     { "var": "--surface", "label": "Surface", "type": "color", "role": "surface" },
     { "var": "--depth", "label": "Depth", "type": "range", "min": 0.4, "max": 1.6, "step": 0.1 },
+    { "var": "--round", "label": "Corners", "type": "range", "min": 0, "max": 1.4, "step": 0.1 },
     { "var": "--speed", "label": "Speed", "type": "range", "min": 0.25, "max": 2.5, "step": 0.05 },
     { "key": "title", "label": "Title", "type": "text", "value": "Sign in", "max": 22 }
   ],
@@ -40,6 +41,7 @@
   --c1: #7c6bff;
   --surface: #f3f2ee;
   --depth: 1;
+  --round: 1;
   --speed: 1;
 
   container-type: inline-size;
@@ -49,13 +51,14 @@
   max-width: 340px;
   font: 500 11.5px/17px "Inter", system-ui, sans-serif;
   font-feature-settings: "cv11";
+  -webkit-tap-highlight-color: transparent;
 }
 .soft-signin-face {
   --base: var(--surface);
   --day: clamp(0, (l - .6) * 99, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
-  --quiet: oklab(from var(--base) calc(.66 - .13 * var(--day)) a b);
-  --mark: oklab(from var(--base) calc(.56 + .11 * var(--day)) a calc(b + .004 * var(--day)));
+  --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
+  --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -70,7 +73,7 @@
 .soft-signin :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-signin :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-signin :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-signin-face { position: relative; padding-top: 42px; color: var(--ink); }
+.soft-signin-face { position: relative; padding-top: 42px; color: var(--ink); box-shadow: 0 0 0 80px transparent; /* Safari paints only this box again, so it holds the shadows */ }
 .soft-signin-face.is-turned { --base: oklab(from var(--surface) calc(.96 - .764 * var(--day)) calc(a * .4 + .0014 * var(--day)) calc(b * .4 + .007 - .0143 * var(--day))); }
 .soft-signin-old { position: absolute; z-index: -1; inset: 0; }
 .soft-signin-old * { transition: none !important; animation-delay: -30s !important; }
@@ -83,7 +86,7 @@
 .soft-signin-theme[aria-checked="true"] i { translate: 37px 0; }
 .soft-signin-theme[aria-checked="true"] svg { rotate: 90deg; scale: .4; opacity: 0; }
 .soft-signin-theme[aria-checked="true"] svg + svg { rotate: 0deg; scale: 1; opacity: 1; }
-.soft-signin-card { position: relative; height: 578px; border-radius: 46px; background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
+.soft-signin-card { position: relative; height: 578px; border-radius: calc(46px * var(--round)); background: var(--base); box-shadow: -28px -28px 30px var(--lite), 28px 28px 48px var(--dark); }
 .soft-signin-card.is-wrong { --hot: #e4574e; }
 
 /* Parts that take turns in the same place */
@@ -131,10 +134,11 @@
 .soft-signin h3 span, .soft-signin-sub span { position: absolute; left: 24px; right: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* The wells */
-.soft-signin-field { position: absolute; left: 27px; right: 27px; top: 248px; height: 56px; border-radius: 18px; box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
+.soft-signin-field { position: absolute; left: 27px; right: 27px; top: 248px; height: 56px; border-radius: calc(18px * var(--round)); box-shadow: inset -3px -3px 4px .5px var(--lite), inset 3px 3px 6px .5px var(--dark); }
 .soft-signin-field + .soft-signin-field { top: 314px; }
-.soft-signin-field::after { content: ""; position: absolute; inset: -1.4px; border: 1.4px solid color-mix(in srgb, var(--hot) 46%, transparent); border-radius: 19.4px; opacity: 0; pointer-events: none; transition: opacity calc(.25s / var(--speed)); }
+.soft-signin-field::after { content: ""; position: absolute; inset: -1.4px; border: 1.4px solid color-mix(in srgb, var(--hot) 46%, transparent); border-radius: calc(19.4px * var(--round)); opacity: 0; pointer-events: none; transition: opacity calc(.25s / var(--speed)); }
 .soft-signin-field:focus-within::after, .soft-signin-field.is-bad::after { opacity: 1; }
+.soft-signin-field:not(.is-bad) { --hot: var(--c1); }
 .soft-signin-field.is-bad { animation: soft-signin-shake calc(.45s / var(--speed)) ease-in-out; }
 .soft-signin-line { position: absolute; inset: 0; display: block; }
 .soft-signin-line > svg { position: absolute; left: 18px; top: 20px; width: 16px; height: 16px; stroke-width: 2.4; color: var(--mark); transition: color calc(.3s / var(--speed)); }
@@ -143,12 +147,12 @@
 .soft-signin-line > span { position: absolute; left: 47.5px; top: 19.5px; color: var(--quiet); font-size: 13px; pointer-events: none; transform-origin: 0 0; transition: translate calc(.35s / var(--speed)) var(--out), scale calc(.35s / var(--speed)) var(--out); }
 .soft-signin-line:focus-within > span, .soft-signin-line.is-full > span { translate: 0 -9px; scale: .81; }
 .soft-signin-line > b { position: absolute; left: 47.5px; top: 28px; font-weight: 600; font-size: 13px; letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
-.soft-signin-line input { box-sizing: border-box; width: 100%; height: 56px; margin: 0; border: 0; border-radius: 18px; padding: 18px 18px 0 47.5px; background: none; color: var(--ink); font: 600 13px/18px "Inter", system-ui, sans-serif; font-feature-settings: "cv11"; letter-spacing: -.005em; caret-color: var(--c1); -webkit-tap-highlight-color: transparent; }
+.soft-signin-line input { box-sizing: border-box; width: 100%; height: 56px; margin: 0; border: 0; border-radius: calc(18px * var(--round)); padding: 18px 18px 0 47.5px; background: none; color: var(--ink); font: 600 13px/18px "Inter", system-ui, sans-serif; font-feature-settings: "cv11"; letter-spacing: -.005em; caret-color: var(--c1); -webkit-tap-highlight-color: transparent; }
 .soft-signin-line input.soft-signin-pass { padding-right: 56px; }
 .soft-signin-line input:focus-visible { outline: none; }
 .soft-signin-line input:-webkit-autofill { -webkit-text-fill-color: var(--ink); transition: background-color 99999s; }
-@supports (-webkit-touch-callout: none) { .soft-signin-line input { font-size: 16px; } }
-.soft-signin-line .soft-signin-show { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--mark); transition: color calc(.3s / var(--speed)); }
+@media (pointer: coarse) { .soft-signin-line input { font-size: 16px; } }
+.soft-signin-line .soft-signin-show { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: calc(14px * var(--round)); color: var(--mark); transition: color calc(.3s / var(--speed)); }
 .soft-signin-show svg { width: 18px; height: 18px; }
 .soft-signin-show path + circle + path { stroke-dasharray: 100 200; transition: stroke-dashoffset calc(.3s / var(--speed)) ease-out; }
 .soft-signin-show[aria-pressed="true"] { color: var(--c1); }
@@ -160,14 +164,14 @@
 .soft-signin-hint span { position: absolute; left: 0; top: 0; white-space: nowrap; }
 .soft-signin-hint .soft-signin-bad { color: color-mix(in oklab, #e4574e 82%, var(--ink)); font-weight: 600; }
 .soft-signin-card .soft-signin-link { position: absolute; right: 42px; top: 379px; height: 17px; color: var(--c1); font-weight: 600; }
-.soft-signin-link::before { content: ""; position: absolute; inset: -12px -10px; }
+.soft-signin-link::before { content: ""; position: absolute; inset: -9px -10px -18px; }
 .soft-signin-link:active { opacity: .6; }
 
-.soft-signin-key { position: relative; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
+.soft-signin-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-signin-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-signin-key > * { position: relative; }
 .soft-signin-key:active::before, .soft-signin-key.is-down::before, .soft-signin-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
-.soft-signin-card .soft-signin-go { position: absolute; left: 27px; right: 27px; top: 415px; height: 52px; border-radius: 18px; background: linear-gradient(176deg, var(--top) 5%, var(--base) 55%, var(--low) 130%); font-weight: 600; font-size: 13.5px; letter-spacing: -.005em; }
+.soft-signin-card .soft-signin-go { position: absolute; left: 27px; right: 27px; top: 415px; height: 52px; border-radius: calc(18px * var(--round)); background: linear-gradient(176deg, var(--top) 5%, var(--base) 55%, var(--low) 130%); font-weight: 600; font-size: 13.5px; letter-spacing: -.005em; }
 .soft-signin-go > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .soft-signin-go svg { width: 16px; height: 16px; stroke-width: 2.3; color: var(--c1); }
 .soft-signin [data-at="busy"] .soft-signin-go { color: var(--quiet); cursor: default; }
@@ -176,7 +180,7 @@
 .soft-signin-switch::after { content: ""; position: absolute; left: 1.5px; top: 1.5px; width: 25px; height: 25px; border-radius: 13px; background: var(--dome); box-shadow: -1px -1px 3px var(--lite), 3px 3px 6px 1px var(--dark); transition: translate calc(.45s / var(--speed)) cubic-bezier(.3, 1.35, .5, 1), box-shadow calc(.3s / var(--speed)), width calc(.2s / var(--speed)); }
 .soft-signin [aria-checked="true"] .soft-signin-switch::before, .soft-signin-switch[aria-checked="true"]::before { opacity: 1; }
 .soft-signin [aria-checked="true"] .soft-signin-switch::after, .soft-signin-switch[aria-checked="true"]::after { translate: 25px 0; box-shadow: -2px 1px 6px color-mix(in oklab, var(--c1), #000 25%); }
-.soft-signin-card .soft-signin-stay { position: absolute; left: 27px; right: 27px; top: 487px; display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 15px 0 18px; border-radius: 14px; }
+.soft-signin-card .soft-signin-stay { position: absolute; left: 27px; right: 27px; top: 487px; display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 15px 0 18px; border-radius: calc(14px * var(--round)); }
 .soft-signin-stay b { font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
 .soft-signin-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -252,19 +256,21 @@ document.querySelectorAll('.soft-signin').forEach(root => {
   function wrong(field, words) {
     turn('in'); $('bad').textContent = words;
     card.querySelectorAll('.soft-signin-hint span').forEach(line => { line.classList.toggle('is-in', line === $('bad')); line.inert = line !== $('bad'); });
-    card.classList.add('is-wrong'); field.closest('.soft-signin-field').classList.add('is-bad');
+    void card.offsetWidth; card.classList.add('is-wrong'); field.closest('.soft-signin-field').classList.add('is-bad');
     if (card.contains(root.getRootNode().activeElement)) field.focus({ preventScroll: true });
   }
   const look = (way, shy) => { card.style.setProperty('--look', way); card.style.setProperty('--down', at === 'in' && (way || shy) ? 1 : 0); card.classList.toggle('is-shy', shy); };
   const fill = () => [email, pass].forEach(field => field.closest('.soft-signin-line').classList.toggle('is-full', !!field.value));
   const watch = field => { if (at === 'in') field === email ? look(Math.min(1, email.value.length / 13 - 1) || .01, false) : look(0, true); };
 
+  /** The email, if it is one. Otherwise says what is missing. */
+  const address = () => { const who = email.value.trim(); if (/^\S+@\S+\.\S+$/.test(who)) return who; wrong(email, who ? 'That email looks unfinished' : 'Type your email first'); };
+
   async function enter() {
     if (at === 'busy') return;
     if (at === 'sent') return turn('in');
     if (at === 'hello') { tell('signout'); email.value = pass.value = ''; fill(); see(false); turn('in'); look(0, false); return; }
-    const who = email.value.trim(), word = pass.value;
-    if (!/^\S+@\S+\.\S+$/.test(who)) return wrong(email, who ? 'That email looks unfinished' : 'Type your email first');
+    const who = address(), word = pass.value; if (!who) return;
     if (!word) return wrong(pass, 'Type your password');
     turn('busy');
     const [good] = await Promise.all([check(who, word, stays()), wait(1500)]);
@@ -274,8 +280,7 @@ document.querySelectorAll('.soft-signin').forEach(root => {
     turn('hello'); tell('signin', { email: who, stay: stays() });
   }
   async function forgot() {
-    const who = email.value.trim();
-    if (!/^\S+@\S+\.\S+$/.test(who)) return wrong(email, 'Type your email first');
+    const who = address(); if (!who) return;
     pass.value = ''; fill(); left = 900; count(); turn('sent'); link(who);
     clearInterval(clock); clock = setInterval(() => { if (at !== 'sent' || !root.isConnected) return clearInterval(clock); if (left) left--; count(); }, 1000);
   }
@@ -289,7 +294,7 @@ document.querySelectorAll('.soft-signin').forEach(root => {
     field.addEventListener('input', () => { fill(); if (card.classList.contains('is-wrong')) turn('in'); watch(field); });
     field.addEventListener('keydown', event => { if (event.key !== 'Enter') return; event.preventDefault(); if (field === email && !pass.value && at === 'in') pass.focus(); else enter(); });
   });
-  show.addEventListener('pointerdown', event => event.preventDefault()); // the field keeps its caret
+  show.addEventListener('mousedown', event => event.preventDefault()); // the field keeps its caret
   show.addEventListener('click', () => { see(show.getAttribute('aria-pressed') !== 'true'); if (at === 'in') look(0, true); });
   stay.addEventListener('click', () => { stay.setAttribute('aria-checked', !stays()); long(); });
   go.addEventListener('click', enter);

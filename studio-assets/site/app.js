@@ -8,23 +8,24 @@ const BOOT = JSON.parse(document.getElementById('boot').textContent);
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { icon } = P;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const small = matchMedia('(max-width: 699px)');
+const lying = matchMedia('(max-width: 999.98px) and (max-height: 480px)'); // a phone on its side
+const wide = matchMedia('(min-width: 1000px)'); // the desktop frame: a side bar and a search on top
+const beside = matchMedia('(min-width: 860px), (min-width: 600px) and (max-height: 560px)'); // room for the editor's panel beside the piece
 /** A piece pressing its own button to show what it does. The tile around it must not take that for a visitor: Safari even calls the click
-    that a label passes on to its field a trusted one. */
+    that a label passes on to its field a trusted one. And Chrome moves the focus to a field whose label is pressed, which scrolls the
+    whole page to it, so there the field is pressed and not its label. */
 let showing = false;
-const showPress = el => { showing = true; try { el.click(); } finally { showing = false; } };
-const wide = matchMedia('(min-width: 1000px)'); // the desktop frame: a side bar, a search on top and a panel in the editor
+const showPress = el => { const label = el.closest('button,a,input') ? null : el.closest('label'); showing = true; try { (label && label.control || el).click(); } finally { showing = false; } };
 const HEX = /^#[0-9a-f]{6}$/i;
+const REM = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+/** Was the last thing a press, and not a key? Then the focus moves along without a ring: Safari draws one round whatever a script chooses. */
+let byHand = false;
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, e => { byHand = e.type === 'pointerdown'; }, true);
+const handOver = el => { el.classList.toggle('unringed', byHand); if (byHand) el.addEventListener('blur', () => el.classList.remove('unringed'), { once: true }); el.focus({ preventScroll: true }); };
 document.documentElement.classList.add('js');
-
-const ICON = {
-  close: '<path d="M5 5l10 10M15 5L5 15"/>', prev: '<path d="M12.2 4.5L6.7 10l5.5 5.5"/>', next: '<path d="M7.8 4.5l5.5 5.5-5.5 5.5"/>',
-  pause: '<path d="M7 4.5v11M13 4.5v11"/>', play: '<path class="fillable" d="M6.5 4.2v11.6L15.6 10z"/>',
-  save: '<path class="fillable" d="M5.5 3.5h9v13L10 13l-4.5 3.5z"/>', link: '<path d="M8.4 11.6a3 3 0 0 0 4.3 0l2.4-2.4a3 3 0 0 0-4.3-4.3l-.9.9M11.6 8.4a3 3 0 0 0-4.3 0l-2.4 2.4a3 3 0 0 0 4.3 4.3l.9-.9"/>',
-  send: '<path d="M16.5 3.5L3.6 8.2l5.3 2.9 2.9 5.3z"/><path d="M16.5 3.5L8.9 11.1"/>', out: '<path d="M6.5 13.5l7-7M7.6 6.5h5.9v5.9"/>'
-};
-const icon = name => `<svg viewBox="0 0 20 20" aria-hidden="true">${ICON[name]}</svg>`;
 
 // ── State ──────────────────────────────────────────────────────────────────
 const KEY = 'regent-studio-assets';
@@ -47,16 +48,28 @@ function load() {
   return out;
 }
 let state = load();
+/** Somebody's link shows their version of a piece this visitor has changed as well. Theirs is what you see, and the visitor's own { id, edits, ground } waits here
+    until the editor closes. It is what gets written down all along. */
+let guest = null;
+const versionOf = id => ({ edits: state.edits[id], ground: state.grounds[id] });
+function setVersion(all, id, { edits, ground }) { if (edits) all.edits[id] = edits; else delete all.edits[id]; if (ground) all.grounds[id] = ground; else delete all.grounds[id]; }
+function kept() { if (!guest) return state; const all = { ...state, edits: { ...state.edits }, grounds: { ...state.grounds } }; setVersion(all, guest.id, guest); return all; }
+/** Another tab changed something, or Safari brought the page back. */
+function reload() { const seen = guest && versionOf(guest.id); state = load(); if (guest) { guest = { id: guest.id, ...versionOf(guest.id) }; setVersion(state, guest.id, seen); } }
 let saveTimer = 0, warned = false;
 function persist() {
   clearTimeout(saveTimer); saveTimer = 0;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  try { localStorage.setItem(KEY, JSON.stringify(kept())); }
   catch { if (!warned) { warned = true; toast('Your browser is not saving changes. They will last until you close this tab.'); } }
 }
 const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(persist, 180); };
 addEventListener('pagehide', () => { if (saveTimer) persist(); });
-addEventListener('storage', e => { if (e.key === KEY) { state = load(); applyAll(); renderDock(); syncSays(); if (bench.piece) renderPanel(); } });
-addEventListener('pageshow', e => { if (e.persisted) { state = load(); applyAll(); renderDock(); syncSays(); } });
+addEventListener('storage', e => { if (e.key === KEY) { reload(); applyAll(); renderDock(); syncSays(); if (bench.piece) renderPanel(); } });
+addEventListener('pageshow', e => {
+  if (!e.persisted) return; reload(); applyAll(); renderDock(); syncSays();
+  // Safari brings the page back as it was, with its results, but empties the field that asked for them.
+  if (asked) for (const ms of [0, 60]) setTimeout(() => { if (!find.value && asked) { find.value = asked; $('.find').classList.add('has'); } }, ms);
+});
 
 // ── Library data ───────────────────────────────────────────────────────────
 const byId = new Map();
@@ -66,7 +79,8 @@ const tiles = new Map($$('.tile').map(t => [t.dataset.id, t]));
 let styles = {}, ready = fetchCatalog();
 async function fetchCatalog(tries = 0) {
   try {
-    const res = await fetch(BOOT.catalog, { credentials: 'same-origin' });
+    // A browser uses the preloaded file only for a request exactly like its own: no crossorigin on the <link>, these two words here. Safari loads it twice for any other pair.
+    const res = await fetch(BOOT.catalog, { mode: 'no-cors', credentials: 'include' });
     if (!res.ok) throw new Error(res.status);
     const all = await res.json(); styles = all.styles || {};
     for (const piece of all.pieces) byId.set(piece.id, piece);
@@ -111,10 +125,10 @@ function groundOf(piece) {
 /** Any color a browser can name, as a hex. */
 const toHex = (() => { let c; return color => { if (HEX.test(color)) return color.toLowerCase(); c ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }); c.clearRect(0, 0, 1, 1); c.fillStyle = color; c.fillRect(0, 0, 1, 1); return '#' + [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(v => v.toString(16).padStart(2, '0')).join(''); }; })();
 /** The page's own color shows behind the Dynamic Island until Safari has looked at the edges, and wherever somebody pulls past an end. So it follows what is at the top, and at the very end it is white like the footer. */
-let atEnd = false;
+let atEnd = false, edge = '';
 function wearEdge() {
   const lid = $('#barLid'), color = atEnd ? '#ffffff' : lid && lid.classList.contains('on') ? lid.style.getPropertyValue('--bg') : open.el.ground;
-  if (color) document.documentElement.style.setProperty('--edge', color);
+  if (color && color !== edge) document.body.style.setProperty('--page-edge', edge = color);
 }
 function tone(el, ground) {
   if (el.ground === ground) return; el.ground = ground;
@@ -124,27 +138,176 @@ function tone(el, ground) {
 
 // ── Live previews ──────────────────────────────────────────────────────────
 // Each one lives in a shadow root, so 100+ sets of styles never meet. A preview
-// starts just before it scrolls into view and stops when it leaves.
+// starts just before it scrolls into view and stops when it leaves. It is the real
+// thing wherever it stands: on the wall, in the opening and in the editor its parts work.
 const paused = () => state.paused === true;
 const quiet = () => paused() || (calm.matches && state.paused !== false);
+const finger = matchMedia('(pointer: coarse)');
+
+/** When a panel was closed last. A press beside it closes it before the press itself arrives, and that press shall do nothing else. */
+const shutAt = new WeakMap(), justShut = (box, ms = 400) => performance.now() - (shutAt.get(box) ?? -1e9) < ms;
+for (const box of $$('[popover]')) box.addEventListener('beforetoggle', e => { if (e.newState === 'closed') shutAt.set(box, performance.now()); });
+
+/** The parts of a piece that answer to a press. */
+const PARTS = 'a,button,input,select,textarea,summary,label,[contenteditable],[tabindex]:not([tabindex="-1"]),[role=button],[role=switch],[role=slider],[role=radio],[role=option],[role=tab],[role=checkbox],[role=menuitem],[role=spinbutton]';
+/** Everything from the place that was pressed out to the edge of its piece. Nothing, if it was not in a piece. */
+const inside = e => { const path = e.composedPath(), end = path.findIndex(n => n instanceof ShadowRoot); return path.slice(0, Math.max(0, end)); };
+/** A part that is dragged or typed in, so the gesture belongs to the piece and not to what is around it. */
+const dragOf = e => inside(e).find(n => n.matches('input,textarea,select') || /^(none|pan-x|pan-y)$/.test(getComputedStyle(n).touchAction));
+const partOf = e => inside(e).find(n => n.matches(PARTS)) || dragOf(e);
+/** A part that is switched off sends no click of its own, so a press on it seems to land on the ground. It is still a press on that part, not a wish to open the editor. */
+const offAt = (e, box) => { const { shadowRoot: root } = $('.host', box) || {}, at = root && root.elementFromPoint(e.clientX, e.clientY); return !!at && !!at.closest(':disabled'); };
+
+// A piece may move the focus among its own parts. That must never scroll the page, and a piece that only plays by itself must not take the focus from anybody.
+for (const { prototype } of [HTMLElement, SVGElement]) {
+  const { focus } = prototype;
+  prototype.focus = function (options) {
+    const { host } = this.getRootNode(), view = host && host.view;
+    if (!view) focus.call(this, options); else if (view.mayFocus()) focus.call(this, { ...options, preventScroll: true });
+  };
+}
+
+/** Safari lets a selection begin even on a part with user-select: none, and then marks every word the mouse passes, all over the page. So a press that
+    began on a piece, on the ground around it or on a control never marks anything. Words to read, the code and every field keep their selection. */
+let gripped = false;
+const unmarked = e => { if (gripped) e.preventDefault(); };
+addEventListener('pointerdown', e => {
+  const at = e.composedPath()[0];
+  gripped = at.nodeType === 1 && !at.closest('input,textarea,[contenteditable]') && (at.getRootNode() !== document || !!at.closest('.stage,.open-stage,.bench-stage,.bench-top,.tray,.act,.w'));
+}, true);
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { gripped = false; }, true);
+document.addEventListener('selectstart', unmarked, true);
+// Held near the edge of the window, such a press also makes Safari scroll the whole page. Only a refused mousedown stops that, so one on bare ground is refused, and lets go of the focus as it always did.
+addEventListener('mousedown', e => {
+  if (!gripped || e.button || e.composedPath().some(n => n.nodeType === 1 && n.matches(PARTS))) return;
+  e.preventDefault(); let el = document.activeElement; while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (el && el !== document.body) el.blur();
+}, true);
+
+// ── Can a color be seen? ──
+const FACE = ['color', 'backgroundColor', 'backgroundImage', 'boxShadow', 'borderColor', 'filter', 'textShadow'], DRAWN = ['fill', 'stroke', 'color', 'filter', 'stopColor'];
+const SHAPES = 'path,circle,rect,ellipse,line,polyline,polygon,text,tspan,use';
+const COLORS = /(rgba?|color|(?:ok)?lab|(?:ok)?lch)\(([^()]*)\)/g;
+/** How far apart two looks are in their colors. 255 is as far as red and blue, and a mix with a tenth of them is a tenth of that. */
+function apart(a, b) {
+  const read = text => [...text.matchAll(COLORS)].map(([, kind, body]) => {
+    const n = (body.replace(/none/g, '0').match(/-?[\d.]+(?:e-?\d+)?/g) || []).map(Number), k = kind.startsWith('ok') ? 475 : /^l/.test(kind) ? 2.6 : kind === 'color' ? 255 : 1;
+    if (kind.endsWith('lch')) { const turn = n[2] * Math.PI / 180; n[2] = n[1] * Math.sin(turn); n[1] *= Math.cos(turn); }
+    return [n[0] * k, n[1] * k, n[2] * k, n[3] ?? 1];
+  });
+  const x = read(a), y = read(b); return Math.max(0, ...x.map((c, i) => y[i] ? Math.hypot(c[0] - y[i][0], c[1] - y[i][1], c[2] - y[i][2]) * Math.min(c[3], y[i][3]) : 255));
+}
+/** What its own clip-path leaves of a box of this size: left, top, right and bottom, as parts of it. A drawn shape counts as the whole box. */
+function cut(css, w, h) {
+  const inset = /^inset\(([^()]*?)(?: round [^()]*)?\)$/.exec(css.clipPath), poly = /^polygon\((?:\w+, )?([^()]*)\)$/.exec(css.clipPath), part = (v, of) => /%$/.test(v) ? parseFloat(v) / 100 : parseFloat(v) / (of || 1);
+  if (inset) { const [t, r = t, b = t, l = r] = inset[1].trim().split(/\s+/); return [part(l, w), part(t, h), 1 - part(r, w), 1 - part(b, h)]; }
+  if (poly) { const at = poly[1].split(',').map(p => p.trim().split(/\s+/)), x = at.map(p => part(p[0], w)), y = at.map(p => part(p[1], h)); return [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]; }
+  return /^circle\(0(px|%)?[ )]/.test(css.clipPath) ? [0, 0, 0, 0] : [0, 0, 1, 1];
+}
+/** One look at a piece asks the same things about the same parts many times, so it writes the answers down. */
+const solid = new Map(), frames = new Map(); let points = 0;
+/** What the things it stands in leave of a part: how see-through they are, and the window they cut out for it. */
+function frameOf(n) {
+  if (!n || n.nodeType !== 1) return { see: 1, left: 0, top: 0, right: innerWidth, bottom: innerHeight, drawn: false };
+  if (!frames.has(n)) {
+    const s = getComputedStyle(n), up = frameOf(n.parentElement), own = { ...up, see: up.see * s.opacity, drawn: up.drawn || /url\(|path\(/.test(s.clipPath) || s.backfaceVisibility === 'hidden' };
+    const within = (r, [a, b, c, d]) => { own.left = Math.max(own.left, r.left + r.width * a); own.top = Math.max(own.top, r.top + r.height * b); own.right = Math.min(own.right, r.left + r.width * c); own.bottom = Math.min(own.bottom, r.top + r.height * d); };
+    if (!n.ownerSVGElement && (s.overflowX !== 'visible' || s.clipPath !== 'none')) { const r = n.getBoundingClientRect(); if (s.overflowX !== 'visible') within(r, [0, 0, 1, 1]); if (s.clipPath !== 'none') within(r, cut(s, n.offsetWidth, n.offsetHeight)); }
+    frames.set(n, own);
+  }
+  return frames.get(n);
+}
+/** Does this part hide what lies under it? */
+function hides(n) {
+  if (!solid.has(n)) {
+    const s = getComputedStyle(n); let yes = /^(rgb|(ok)?l(ab|ch)|color)\([^/]*\)$/.test(!n.ownerSVGElement ? s.backgroundColor : n.matches(SHAPES) && s.fillOpacity > .8 ? s.fill : '');
+    for (let k = n; yes && k && k.nodeType === 1; k = k.parentElement) { const t = getComputedStyle(k); yes = t.opacity > .8 && /^(none)?$/.test(t.maskImage || t.webkitMaskImage || ''); }
+    solid.set(n, yes);
+  }
+  return solid.get(n);
+}
+/** Could a finger touch it, with nothing solid in between? Only the browser itself knows that about a drawn clip, a card that shows its back, or one sheet over another.
+    Each answer takes Safari a third of a millisecond, so there is only a number of them: a few for every part first, then more for the large ones. */
+const NINE = [4, 0, 8, 2, 6, 1, 7, 3, 5].map(n => [(n % 3 + .5) / 3, ((n / 3 | 0) + .5) / 3]), MORE = Array.from({ length: 36 }, (_, i) => i * 7 % 36).map(n => [(n % 6 + .3) / 6, ((n / 6 | 0) + .7) / 6]);
+function touched(boxes) {
+  for (const places of [NINE, MORE]) for (const box of boxes) {
+    const { el, left, top, w, h } = box, root = el.getRootNode(), big = w * h > 3600; if (places === MORE && !big) continue;
+    if (!root.elementsFromPoint || w < 3 || h < 3 || el.matches('line,polyline')) return true;
+    for (const [x, y] of places) {
+      if (--points < 0) return false;
+      const pile = root.elementsFromPoint(left + w * x, top + h * y), at = pile.indexOf(el);
+      if (at >= 0 && !pile.slice(0, at).some(hides) && (box.hits = (box.hits || 0) + 1) >= (big ? 2 : 3)) return true;
+    }
+  }
+  return false;
+}
+/** Painted over by a layer of its own, like a card that takes its second color by fading it in. */
+const covered = el => ['::before', '::after'].some(part => { const s = getComputedStyle(el, part); return !/^(none|normal)$/.test(s.content) && s.position === 'absolute' && !(s.zIndex < 0) && s.opacity > .95 && s.visibility === 'visible' && s.transform === 'none' && (!/^rgba|\/|^transparent/.test(s.backgroundColor) || /gradient\(/.test(s.backgroundImage) && !/rgba|transparent|\//.test(s.backgroundImage)) && parseFloat(s.width) >= el.clientWidth - 1 && parseFloat(s.height) >= el.clientHeight - 1; });
+/** What there is to see of this part: the window it shows itself in. Nothing, if it is see-through, folded to nothing or cut off by what it stands in. */
+function onShow(el, pseudo, css) {
+  if (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true, opacityProperty: true, visibilityProperty: true })) return null;
+  if (pseudo) {
+    const m = /^matrix\(([^)]*)/.exec(css.transform), n = m && m[1].split(',').map(Number), size = [parseFloat(css.width), parseFloat(css.height)], away = css.translate && css.translate !== 'none' ? css.translate.split(' ').map((v, i) => /%$/.test(v) ? parseFloat(v) / 100 : parseFloat(v) / size[i]) : [0];
+    if (css.display === 'none' || css.visibility !== 'visible' || css.opacity < .12 || n && Math.abs(n[0] * n[3] - n[1] * n[2]) < .01 || /(^| )0( |$)/.test(css.scale || '') || size[0] < 1 || size[1] < 1) return null;
+    const [a, b, c, d] = cut(css, ...size); if (c - a < .03 || d - b < .03) return null;
+    if (getComputedStyle(el).overflowX !== 'visible' && (away.some(v => Math.abs(v) > .95) || n && (Math.abs(n[4]) > size[0] * .95 || Math.abs(n[5]) > size[1] * .95))) return null;
+  }
+  const f = frameOf(el); if (f.see < .12) return null;
+  const r = el.getBoundingClientRect(), left = Math.max(f.left, r.left), top = Math.max(f.top, r.top), w = Math.min(f.right, r.right) - left, h = Math.min(f.bottom, r.bottom) - top;
+  if (w < 0 || h < 0 || Math.max(w, 1) * Math.max(h, 1) < 30) return null;
+  // A bare line is hard to hit, so its drawing is asked instead.
+  return { el: !f.drawn && el.ownerSVGElement && getComputedStyle(el).fill === 'none' ? el.ownerSVGElement : el, left, top, w, h };
+}
+/** Does a part of the piece wear this property for all to see? Every element has a text color and a fill, whether it has text or a shape or not. */
+function wears(el, pseudo, name, css) {
+  if (name === 'color') return pseudo ? !/^(none|normal|"\s*")$/.test(css.content) : [...el.childNodes].some(n => n.nodeType === 3 && n.nodeValue.trim()) || el.matches('input,textarea,use');
+  if (name === 'fill') return !pseudo && el.matches(SHAPES) && css.fillOpacity > .1;
+  if (name === 'stroke') { const [dash, gap = dash] = css.strokeDasharray.split(/[\s,]+/).map(parseFloat), off = Math.abs(parseFloat(css.strokeDashoffset)); return !pseudo && el.matches(SHAPES) && parseFloat(css.strokeWidth) > 0 && css.strokeOpacity > .1 && !(dash >= 0 && (dash < .02 * gap || off >= dash * .97 && off < dash + gap * .97)); }
+  if (name === 'filter') return [el, ...el.querySelectorAll('*')].some(n => { const s = getComputedStyle(n); return (n.ownerSVGElement ? /^(?!none|rgba\(0, 0, 0, 0\))/.test(s.fill) && wears(n, '', 'fill', s) || s.stroke !== 'none' && wears(n, '', 'stroke', s) : wears(n, '', 'color', s) || !/^rgba\(0, 0, 0, 0\)$/.test(s.backgroundColor) || s.backgroundImage !== 'none') && onShow(n, '', s); });
+  if (!pseudo && /^background/.test(name)) return !covered(el);
+  return name !== 'borderColor' || ['Top', 'Right', 'Bottom', 'Left'].some(side => parseFloat(css[`border${side}Width`]) > 0);
+}
+/** A step of a gradient is seen where the gradient is used. */
+function painted(stop, root) {
+  const { id } = stop.parentNode;
+  for (const n of root.querySelectorAll(SHAPES)) { const s = getComputedStyle(n), box = ['fill', 'stroke'].some(name => s[name].includes(`#${id}"`) && wears(n, '', name, s)) && onShow(n, '', s); if (box) return box; }
+  return null;
+}
+
+/** Moves a running piece to another place without starting it again. Safari has no moveBefore(), so there every motion is set
+    back to where it was, and every list to where it was scrolled. */
+function carry(host, into, before = null) {
+  if (into.moveBefore && host.isConnected && into.isConnected) { try { return void into.moveBefore(host, before); } catch { /* then by hand */ } }
+  const root = host.shadowRoot, clocks = new Map(), rolls = [], name = a => (a.effect.pseudoElement || '') + a.animationName;
+  const all = () => root && root.getAnimations ? root.getAnimations().filter(a => a.animationName && a.effect && a.effect.target) : [];
+  for (const a of all()) { const { target } = a.effect; if (!clocks.has(target)) clocks.set(target, {}); clocks.get(target)[name(a)] = a.currentTime; }
+  if (root) for (const el of root.querySelectorAll('*')) if (el.scrollTop || el.scrollLeft) rolls.push([el, el.scrollLeft, el.scrollTop]);
+  into.insertBefore(host, before);
+  for (const a of all()) { const was = (clocks.get(a.effect.target) || {})[name(a)]; try { if (was == null) a.finish(); else a.currentTime = was; } catch { /* one without an end */ } }
+  for (const [el, left, top] of rolls) el.scrollTo({ left, top, behavior: 'instant' });
+}
 
 class Preview {
-  constructor(piece, host, editable, values) {
-    this.piece = piece; this.host = host; this.editable = editable; this.values = values || (() => valuesOf(piece)); this.on = true;
-    this.tasks = new Map(); this.seq = 0; this.frames = 0;
+  constructor(piece, host, { values, held = false } = {}) {
+    this.piece = piece; this.host = host; this.values = values || (() => valuesOf(piece)); this.on = true; this.held = held;
+    this.tasks = new Map(); this.seq = 0; this.frames = 0; this.turns = 0; this.last = -1e9; host.view = this;
+    this.gone = new AbortController();
     const old = host.querySelector(':scope > template'); if (old) old.remove();
     // A piece that presses its own button must not press the page, and its links lead nowhere.
-    host.addEventListener('click', e => { if (e.composedPath().some(n => n.tagName === 'A' && host.shadowRoot.contains(n))) e.preventDefault(); if (!e.isTrusted) e.stopPropagation(); });
+    this.hear('click', e => { if (inside(e).some(n => n.tagName === 'A')) e.preventDefault(); if (!e.isTrusted) e.stopPropagation(); });
     this.root = host.shadowRoot || host.attachShadow({ mode: 'open' });
-    if (!this.root.firstChild) this.root.innerHTML = `<style>${BOOT.shadow}</style><style>${piece.css}</style>${piece.html}`;
+    if (!this.root.firstChild) this.root.innerHTML = `<style>${BOOT.shadow}</style><style>${P.shownCss(piece, REM)}</style>${piece.html}`;
     this.el = this.root.querySelector('.' + piece.id);
-    if (piece.melt) host.addEventListener('ground', e => { e.stopPropagation(); this.melt(e.detail); });
-    if (!editable) this.root.querySelectorAll('a,button,input,select,textarea,summary,[tabindex]').forEach(n => { n.tabIndex = -1; });
+    this.root.addEventListener('selectstart', unmarked, { signal: this.gone.signal });
+    if (piece.melt) this.hear('ground', e => { e.stopPropagation(); this.melt(e.detail); });
+    this.reach(held);
     this.apply();
+    this.hands();
     this.script();
     this.demo();
     this.sync();
   }
+  hear(type, fn, capture = false) { this.host.addEventListener(type, fn, { capture, signal: this.gone.signal }); }
   apply() {
     if (!this.el) return;
     const values = this.values();
@@ -161,11 +324,13 @@ class Preview {
     if (turned) { const probe = turned.appendChild(document.createElement('i')); probe.style.background = 'var(--base)'; this.own = toHex(getComputedStyle(probe).backgroundColor); probe.remove(); }
     if (this.frames) { this.frames = 0; this.wake(); } // a still page redraws for a moment, so a change shows
   }
+  /** Back to the side its surface is on: whoever picks a color wants to see that color, not its opposite. */
+  straight() { if (!this.own) return; this.own = null; this.root.querySelectorAll('.is-turned').forEach(el => el.classList.remove('is-turned')); }
   /** A soft piece went from day to night by its own switch: the same circle runs over the ground it stands on. */
   melt({ color, x, y, ms = 0 }) {
-    const skin = this.host.closest('.tile,.slot,.open-stage,.bench-stage'), hex = toHex(color), was = this.own; if (!skin) return;
+    const skin = this.held ? bench.el : this.host.closest('.tile,.slot,.open-stage'), hex = toHex(color), was = this.own; if (!skin) return;
     this.own = hex === groundOf(this.piece) ? null : hex; if (this.own === was) return;
-    const done = () => { if (skin.matches('.bench-stage')) { if (bench.piece) syncBench(); } else if (skin.matches('.slot')) { if (strip) strip.dress(); syncSays(); } else if (skin.matches('.tile')) dressTile(this.piece.id); else syncSays(); };
+    const done = () => { if (this.held) syncBench(); else if (this.host.closest('.slot')) { if (strip) strip.dress(); syncSays(); } else if (this.host.closest('.tile')) dressTile(this.piece.id); else syncSays(); };
     const old = skin.querySelector(':scope > .wipe'); if (old) old.remove();
     if (!ms || calm.matches || !skin.animate) return done();
     const r = skin.getBoundingClientRect(), k = r.width / skin.offsetWidth || 1, wipe = document.createElement('i'), far = Math.hypot(Math.max(x - r.left, r.right - x), Math.max(y - r.top, r.bottom - y)) / k + 90;
@@ -173,7 +338,7 @@ class Preview {
     const b = wipe.getBoundingClientRect(), at = `${(x - b.left) / k}px ${(y - b.top) / k}px`;
     const run = wipe.animate({ clipPath: [`circle(0px at ${at})`, `circle(${far}px at ${at})`] }, { duration: ms, easing: 'cubic-bezier(.45,.05,.3,1)', fill: 'forwards' });
     // The words on the ground change half way, when the circle is under them.
-    setTimeout(() => { if (!this.dead && wipe.isConnected) done(); }, ms * .5); run.finished.then(() => wipe.remove(), () => wipe.remove());
+    setTimeout(() => { if (!this.dead) done(); }, ms * .5); run.finished.then(() => wipe.remove(), () => wipe.remove());
   }
   // Timers handed to a piece's script. They stop with the preview.
   later(kind, fn, ms) {
@@ -183,7 +348,7 @@ class Preview {
   arm(id, task) {
     const go = value => {
       if (this.dead || this.tasks.get(id) !== task) return;
-      if (!this.live()) { task.due = true; task.native = 0; return; }
+      if (!this.live() || this.posing && task.kind === 'once' && task.ms > 300) { task.due = true; task.native = 0; return; }
       if (task.kind !== 'every') this.tasks.delete(id);
       if (task.kind === 'frame') this.frames++;
       task.fn(value);
@@ -197,7 +362,8 @@ class Preview {
     this.tasks.delete(id);
     if (task.kind === 'frame') cancelAnimationFrame(task.native); else if (task.kind === 'every') clearInterval(task.native); else clearTimeout(task.native);
   }
-  live() { return this.on && !this.dead && (!quiet() || this.frames < 90 && !this.demoing); }
+  /** With the motion paused a piece still answers whoever uses it, until the motion is paused again. */
+  live() { return this.on && !this.dead && (!quiet() || this.awake || this.frames < 90); }
   script() {
     const run = self.RSA_PIECES && self.RSA_PIECES[this.piece.id];
     if (!run) return;
@@ -205,12 +371,99 @@ class Preview {
     const doc = {
       querySelector: s => root.querySelector(s), querySelectorAll: s => root.querySelectorAll(s), getElementById: id => root.getElementById(id), elementFromPoint: (x, y) => root.elementFromPoint(x, y), get activeElement() { return root.activeElement; },
       createElement: (...a) => document.createElement(...a), createElementNS: (...a) => document.createElementNS(...a), createTextNode: t => document.createTextNode(t), createDocumentFragment: () => document.createDocumentFragment(),
-      addEventListener() {}, removeEventListener() {}, documentElement: document.documentElement, body: document.body, get hidden() { return document.hidden; }
+      addEventListener() {}, removeEventListener() {}, documentElement: document.documentElement, body: document.body, fonts: document.fonts, get hidden() { return document.hidden; }
     };
+    const timer = kind => (f, ms = 0, ...more) => this.later(kind, more.length ? () => f(...more) : f, ms);
     const drop = id => this.drop(id);
-    try { run(doc, f => this.later('frame', f), drop, (f, ms = 0) => this.later('once', f, ms), drop, (f, ms = 0) => this.later('every', f, ms), drop); }
+    try { run(doc, f => this.later('frame', f), drop, timer('once'), drop, timer('every'), drop); }
     catch (error) { console.warn('[assets]', this.piece.id, error); }
   }
+
+  // ── Whose turn it is ──
+  /** One of a hundred, its parts are not on the way of the Tab key or a screen reader. In the editor, and while somebody uses it, they are. */
+  reach(yes) { if (yes) { this.host.removeAttribute('aria-hidden'); this.host.removeAttribute('tabindex'); } else { this.host.setAttribute('aria-hidden', 'true'); this.host.tabIndex = -1; } }
+  /** Real hands always win. A mouse over it or a finger on it stops the show at once, and whoever uses a part keeps the piece. */
+  hands() {
+    const use = () => { this.used = this.awake = true; this.turns = 0; this.last = performance.now(); this.sync(); };
+    this.hear('pointerenter', e => { if (e.pointerType === 'mouse') { this.over = true; this.rest(); } });
+    this.hear('pointerleave', e => { if (e.pointerType === 'mouse') this.over = false; });
+    this.hear('pointerdown', e => {
+      if (!e.isTrusted) return;
+      const own = partOf(e) || this.piece.phone && inside(e).length; this.down = true; this.turns = 0; this.last = performance.now(); this.reach(true); this.rest();
+      const end = ev => {
+        if (ev.pointerId !== e.pointerId) return;
+        removeEventListener('pointerup', end, true); removeEventListener('pointercancel', end, true); this.down = false; this.last = performance.now();
+        // Taken away by the browser, the finger was only scrolling the page.
+        if (own && ev.type === 'pointerup') use(); else if (!this.used && !this.held) this.reach(false);
+      };
+      addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);
+    }, true);
+    for (const type of ['keydown', 'input', 'change']) this.hear(type, e => { if (e.isTrusted && !showing) { this.rest(); use(); } }, true);
+  }
+  mayFocus() { const now = document.activeElement; return !this.turns && !this.want && (this.down || performance.now() - this.last < 1500 || !!this.used && (!now || now === document.body || now === this.host)); }
+  /** On the wall a piece plays until somebody uses it. In the editor it waits for you, and plays only when it is asked to. */
+  plays() { return this.on && !this.dead && !quiet() && !document.hidden && !this.over && !this.down && !this.aside && !this.want && (this.turns > 0 || !this.used && !this.held && !this.settled); }
+  /** A few turns by itself, so that a new speed can be seen. */
+  tour(turns = 3) { if (this.piece.demo) this.turns = turns; }
+  /** Something was changed, and that is what they want to see now. A show that is still on would cover it up again. */
+  stay() { if (this.turns) { this.turns = 0; this.rest(); } }
+  /** Somebody chose something about this one: from now on it stays the way it looks, and does not turn to its night side a moment later. */
+  settle() { if (!this.settled) { this.settled = true; this.rest(); } }
+  /** Can this color be seen in the piece the way it stands now? For a moment it is red and then blue, and every part on show is asked what it looks like. */
+  tells(key) {
+    const { root, el } = this; if (!el || root.querySelector('canvas')) return true;
+    const still = root.appendChild(document.createElement('style')); still.textContent = '*,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important;pointer-events:all!important}'; // without `none`, a motion that is under way goes on
+    const asleep = [...root.querySelectorAll('[inert]')]; asleep.forEach(n => { n.inert = false; }); // a layer that is only there for the eye is not found at any place
+    solid.clear(); frames.clear(); points = 150;
+    const was = el.style.getPropertyValue(key), parts = []; el.style.setProperty(key, '#ff0000');
+    for (const n of [el, ...el.querySelectorAll('*')]) for (const pseudo of ['', '::before', '::after']) { const css = getComputedStyle(n, pseudo || null); if (!pseudo || !/^(none|normal)$/.test(css.content)) { const names = n.ownerSVGElement ? DRAWN : FACE; parts.push([n, pseudo, css, names, names.map(name => css[name])]); } }
+    el.style.setProperty(key, '#0000ff');
+    const other = parts.map(([n, pseudo, css, names, red]) => [n, pseudo, css, names.filter((name, i) => css[name] !== red[i] && apart(red[i], css[name]) * (name === 'stroke' ? Math.min(1, parseFloat(css.strokeWidth) / 2.5) * css.strokeOpacity : name === 'fill' ? css.fillOpacity : 1) >= (name === 'stroke' ? 120 : 60))]).filter(p => p[3].length); // a line with a breath of the color is not the color
+    if (was) el.style.setProperty(key, was); else el.style.removeProperty(key);
+    void getComputedStyle(el).color;
+    const seen = touched(other.map(([n, pseudo, css, names]) => n.tagName === 'stop' ? names.includes('stopColor') && painted(n, root) : names.some(name => name !== 'stopColor' && wears(n, pseudo, name, css)) && onShow(n, pseudo, css))
+      .filter(Boolean).sort((a, b) => b.w * b.h - a.w * a.h));
+    asleep.forEach(n => { n.inert = true; }); void getComputedStyle(el).color; still.remove(); return seen;
+  }
+  /** A color nobody can see would look like a button that does nothing. So the piece is used, one step of its own show after the other, until the color is in sight. There it stays. */
+  async reveal(key) {
+    if (this.want) { this.want = key; return; }
+    const start = performance.now(), told = () => { this.told = key; this.toldAt = performance.now(); };
+    if (!this.turn || !this.on || this.told === key && start - this.toldAt < 700) return;
+    if (this.tells(key)) { if (this.posing) this.pose(2600); return told(); }
+    const wait = ms => new Promise(r => setTimeout(r, ms)), on = () => this.want && this.on && !this.dead && !this.over && !this.down;
+    this.want = key; this.awake = true; this.rest(); this.sync();
+    try {
+      for (let n = 0; n < this.round && on() && performance.now() - start < 14000; n++) {
+        const long = await this.turn(n) || 2400, from = performance.now();
+        for (let ms = 20, past = 0; past < long; ms = ms < 160 ? 160 : ms < 320 ? 320 : 480) {
+          await wait(ms); if (!on()) return;
+          if (this.tells(this.want)) {
+            // Only passing by, like the last message before the answer comes? Then the piece waits a moment. The light of a busy button goes all the same, and the search goes on.
+            this.pose(2800); await wait(600); if (!on() || this.tells(this.want)) return; this.pose(0);
+          }
+          past = performance.now() - from; if (past > 170 && !this.busy(past)) break;
+        }
+      }
+    } finally { key = this.want || key; this.want = null; told(); }
+  }
+  /** Is something still going on in it: a clock that has not rung yet, or a motion with an end? */
+  busy(past) {
+    const tasks = [...this.tasks.values()]; if (tasks.some(t => t.kind === 'once' && t.ms < 8000) || past < 1500 && tasks.length) return true;
+    return !!this.root.getAnimations && this.root.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.getComputedTiming().endTime < 8000);
+  }
+  /** Hold still, so that what has just come into sight can be looked at: what would come next waits, a motion that has begun goes on. */
+  pose(ms) { clearTimeout(this.posing); this.posing = ms ? setTimeout(() => this.pose(0), ms) : 0; if (!ms) this.wake(); }
+  /** Whatever it was doing by itself stops and leaves no trace. */
+  rest() {
+    if (this.posing) this.pose(0);
+    const d = this.piece.demo; if (!d) return;
+    if (this.finger) this.finger.lift();
+    if (d.type && this.typed) { const field = this.root.querySelector(d.type); this.typed = false; if (field) { field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); } }
+    this.root.querySelectorAll('.is-demo').forEach(e => e.classList.remove('is-demo'));
+  }
+  hold(yes) { this.held = yes; this.over = this.down = false; this.turns = 0; this.rest(); this.reach(yes || !!this.used); if (yes) this.show(true); }
+
   // Pieces that answer to a pointer play themselves on the wall, so nobody has
   // to hover 100 tiles to see what they do.
   demo() {
@@ -218,90 +471,90 @@ class Preview {
     const all = s => Array.from(this.root.querySelectorAll(s));
     const every = d.every || 2400;
     let step = 0;
-    if (d.play) return this.stopOnUse(this.play(d.play, d.every || 1100));
-    const tick = fn => this.ticker = setInterval(() => { if (this.on && !quiet() && !this.touched && !document.hidden) fn(step++); }, every);
+    if (d.play) return this.play(d.play, d.every || 1100);
+    const spent = () => { if (this.turns) this.turns--; };
+    const tick = (fn, round = 2) => { this.turn = fn; this.round = round; this.ticker = setInterval(() => { if (!this.plays()) return; if (this.turns === 1) this.rest(); else fn(step++); spent(); }, every); };
     if (d.hover || d.cycle || d.type) this.ghost();
-    if (d.hover) tick(n => all(d.hover).forEach(e => e.classList.toggle('is-demo', n % 2 === 0)));
-    else if (d.cycle) tick(n => { const set = all(d.cycle); set.forEach((e, i) => e.classList.toggle('is-demo', i === n % set.length)); });
-    else if (d.click) tick(n => { const set = all(d.click); const e = set[n % set.length]; if (e) showPress(e); });
+    if (d.hover) tick(n => all(d.hover).forEach(e => e.classList.toggle('is-demo', n % 2 === 0)), 1);
+    else if (d.cycle) tick(n => { const set = all(d.cycle); set.forEach((e, i) => e.classList.toggle('is-demo', i === n % set.length)); }, all(d.cycle).length);
+    else if (d.click) tick(n => { const set = all(d.click); const e = set[n % set.length]; if (e) showPress(e); }, Math.max(2, all(d.click).length));
     else if (d.toggle) tick(n => {
       const set = all(d.toggle); if (!set.length) return;
       const e = set[(n + (set[0].type === 'radio' ? 1 : 0)) % set.length];
       e.checked = e.type === 'radio' ? true : !e.checked;
       e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    }, Math.max(2, all(d.toggle).length));
     else if (d.type) {
       const words = [].concat(d.text || 'hello');
       let at = 0, word = 0, hold = 0;
+      // Every word, and then half of it: a finished one can hide what an unfinished one shows.
+      this.round = 2 * words.length; this.turn = n => { const field = this.root.querySelector(d.type), text = words[n >> 1]; if (!field) return; [field, ...(d.within ? all(d.within) : [])].forEach(m => m.classList.add('is-demo')); this.typed = true; field.value = n % 2 ? text.slice(0, Math.ceil(text.length / 2)) : text; field.dispatchEvent(new Event('input', { bubbles: true })); };
       this.ticker = setInterval(() => {
-        const field = this.root.querySelector(d.type); if (!field || !this.on || quiet() || this.touched || document.hidden) return;
+        const field = this.root.querySelector(d.type); if (!field || !this.plays()) { at = hold = 0; return; }
         const marks = [field, ...(d.within ? all(d.within) : [])];
-        if (hold > 0) { if (--hold === 8) { field.value = ''; marks.forEach(m => m.classList.remove('is-demo')); field.dispatchEvent(new Event('input', { bubbles: true })); } return; }
+        if (hold > 0) { if (--hold === 8) { field.value = ''; this.typed = false; marks.forEach(m => m.classList.remove('is-demo')); field.dispatchEvent(new Event('input', { bubbles: true })); spent(); } return; }
         marks.forEach(m => m.classList.add('is-demo'));
         this.typed = true; field.value = words[word].slice(0, ++at); field.dispatchEvent(new Event('input', { bubbles: true }));
         if (at >= words[word].length) { at = 0; word = (word + 1) % words.length; hold = 24; }
       }, 110);
     }
-    this.stopOnUse();
-  }
-  /** The first real touch hands the piece over. */
-  stopOnUse() {
-    const d = this.piece.demo;
-    const stop = () => { if (this.touched) return; this.touched = true; if (this.finger) this.finger.lift();
-      if (d.type && this.typed) { const field = this.root.querySelector(d.type); this.typed = false; if (field) { field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); } } this.root.querySelectorAll('.is-demo').forEach(e => e.classList.remove('is-demo')); };
-    this.host.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') stop(); });
-    this.host.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.used) this.touched = false; });
-    // In the editor the piece keeps playing until someone really uses it. The dialog's own first focus does not count.
-    const use = () => { this.used = true; stop(); };
-    if (this.editable) { this.host.addEventListener('pointerdown', e => { if (e.isTrusted) use(); }); this.host.addEventListener('focusin', () => { if (!bench.opening) use(); }); }
   }
   /** The kits are shown being used: a pointer presses, types, drags, slides or holds the piece's own
       controls, one step at a time. Everything it does is a real event on a real control. */
   play(steps, every) {
     this.ghost();
-    const hand = document.createElement('i'), wait = ms => new Promise(r => setTimeout(r, ms)), go = () => this.on && !this.dead && !quiet() && !this.touched && !document.hidden;
+    const hand = document.createElement('i'), wait = ms => new Promise(r => setTimeout(r, ms)), go = () => this.plays(), set = () => this.want && this.on && !this.dead && !this.over && !this.down;
     hand.style.cssText = 'position:absolute;left:0;top:0;width:26px;height:28px;margin:-2px 0 0 -4px;pointer-events:none;opacity:0;z-index:9;transition:opacity .2s,transform .46s cubic-bezier(.3,.9,.3,1)';
-    hand.innerHTML = '<svg viewBox="0 0 26 28" width="26" height="28" style="display:block;overflow:visible;transform-origin:4px 2px;transition:transform .14s"><path d="M4 2v19.4l5-4.6 3.5 7.9 4-1.8-3.4-7.7h7z" fill="#121016" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
+    // Where people use a finger, a mark of a touch shows the way. Elsewhere an arrow does.
+    hand.innerHTML = finger.matches ? '<b style="display:block;width:38px;height:38px;margin:-17px 0 0 -15px;border-radius:50%;background:rgba(28,26,34,.13);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8),0 0 0 1px rgba(28,26,34,.18);transition:transform .14s"></b>'
+      : '<svg viewBox="0 0 26 28" width="26" height="28" style="display:block;overflow:visible;transform-origin:4px 2px;transition:transform .14s"><path d="M4 2v19.4l5-4.6 3.5 7.9 4-1.8-3.4-7.7h7z" fill="#121016" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
     this.root.append(hand);
     const tip = hand.firstChild;
     /** Screen place to the host's own pixels, which may be scaled. */
-    const put = (x, y, quick) => { const h = this.host.getBoundingClientRect(), k = h.width / this.host.offsetWidth || 1; hand.style.transitionDuration = quick ? '.2s,0s' : ''; hand.style.transform = `translate(${(x - h.left) / k}px,${(y - h.top) / k}px)`; hand.style.opacity = 1; };
+    const move = (x, y, quick) => { const h = this.host.getBoundingClientRect(), k = h.width / this.host.offsetWidth || 1; hand.style.transitionDuration = quick ? '.2s,0s' : ''; hand.style.transform = `translate(${(x - h.left) / k}px,${(y - h.top) / k}px)`; hand.style.opacity = 1; };
     const spot = (el, share) => { const r = el.getBoundingClientRect(); return share == null ? [r.left + r.width * (r.width > 90 ? .62 : .54), r.top + r.height * .58] : [r.left + r.height / 2 + share * (r.width - r.height), r.top + r.height * .55]; };
     const down = on => { tip.style.transform = on ? 'scale(.86)' : ''; };
     let held = null, n = 0;
     const lift = () => { down(false); this.root.querySelectorAll('.is-press').forEach(e => e.classList.remove('is-press')); if (held) { held(); held = null; } };
     this.finger = { lift: () => { lift(); hand.style.opacity = 0; } };
     const ease = p => p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2;
-    const over = async (ms, fn) => { const t0 = performance.now(); for (let p = 0; p < 1;) { await new Promise(r => requestAnimationFrame(r)); if (!go()) return false; p = Math.min(1, (performance.now() - t0) / ms); fn(ease(p)); } return true; };
-    const poke = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: false, isPrimary: true, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y }));
-    const perform = async s => {
+    const over = async (ms, fn, go) => { const t0 = performance.now(); for (let p = 0; p < 1;) { await new Promise(r => requestAnimationFrame(r)); if (!go()) return false; p = Math.min(1, (performance.now() - t0) / ms); fn(ease(p)); } return true; };
+    // Its number is one no real pointer has. With 1, the number of every mouse, a piece that takes hold of the pointer took it out of the visitor's hand.
+    const poke = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: false, isPrimary: true, pointerId: 2e9, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y }));
+    /** One step. Done `quick`, to get to a state and not to show the way there, it has no pointer and takes no time. */
+    const perform = async (s, quick, go = quick ? set : this.plays.bind(this)) => {
       const name = s.press || s.slide || s.hold || s.type || s.drag || s.on, el = name && this.root.querySelector(name); if (!el || el.disabled) return;
-      if (s.key) { for (let i = 0; i < (s.times || 1); i++) { if (!go()) return; el.dispatchEvent(new KeyboardEvent('keydown', { key: s.key, bubbles: true, cancelable: true })); await wait(s.ms || 260); } return; }
-      const range = s.slide ? v => (v - el.min) / (el.max - el.min || 1) : null;
-      put(...spot(el, range && range(el.value))); await wait(500); if (!go()) return;
-      down(true); el.classList.add('is-press');
-      if (s.press) { await wait(120); if (!go()) return; showPress(el); }
+      if (s.key) { for (let i = 0; i < (s.times || 1); i++) { if (!go()) return; el.dispatchEvent(new KeyboardEvent('keydown', { key: s.key, bubbles: true, cancelable: true })); await wait(quick ? 60 : s.ms || 260); } return; }
+      const range = s.slide ? v => (v - el.min) / (el.max - el.min || 1) : null, put = quick ? () => {} : move;
+      if (!quick) { put(...spot(el, range && range(el.value))); await wait(500); if (!go()) return; down(true); el.classList.add('is-press'); }
+      if (s.press) { if (!quick) await wait(120); if (!go()) return; showPress(el); }
       else if (s.type) {
-        await wait(110); lift();
-        for (let i = 1; i <= s.text.length; i++) { if (!go()) return; el.value = s.text.slice(0, i); el.dispatchEvent(new Event('input', { bubbles: true })); await wait((s.ms || 1100) / s.text.length); }
+        if (!quick) await wait(110); lift(); const was = el.value; let now = was;
+        for (let i = quick ? s.text.length : 1; i <= s.text.length; i++) {
+          // Whoever takes over finds the field as it was, and not half a word in it.
+          if (!go()) { if (now !== was && el.value.startsWith(now)) { el.value = was + el.value.slice(now.length); el.dispatchEvent(new Event('input', { bubbles: true })); } return; }
+          el.value = now = s.text.slice(0, i); el.dispatchEvent(new Event('input', { bubbles: true })); await wait(quick ? 0 : (s.ms || 1100) / s.text.length);
+        }
       } else if (s.hold) { const [x, y] = spot(el); held = () => poke(el, 'pointerup', x, y); poke(el, 'pointerdown', x, y); await wait(s.ms || 1300); }
       else if (s.drag) {
         const [x, y] = spot(el), to = s.onto && this.root.querySelector(s.onto), k = this.host.getBoundingClientRect().width / this.host.offsetWidth || 1;
         const [tx, ty] = to ? spot(to) : [x + (s.by || [0, 0])[0] * k, y + (s.by || [0, 0])[1] * k]; let cx = x, cy = y;
         held = () => poke(el, 'pointerup', cx, cy); poke(el, 'pointerdown', x, y); await wait(90);
-        await over(s.ms || 800, p => { cx = x + (tx - x) * p; cy = y + (ty - y) * p; put(cx, cy, true); poke(el, 'pointermove', cx, cy); }); await wait(80);
+        await over(quick ? 260 : s.ms || 800, p => { cx = x + (tx - x) * p; cy = y + (ty - y) * p; put(cx, cy, true); poke(el, 'pointermove', cx, cy); }, go); await wait(80);
       } else {
         const from = Number(el.value);
-        if (await over(s.ms || 1000, p => { el.value = from + (s.to - from) * p; el.dispatchEvent(new Event('input', { bubbles: true })); put(...spot(el, range(el.value)), true); })) { await wait(120); el.dispatchEvent(new Event('change', { bubbles: true })); }
+        if (await over(quick ? 260 : s.ms || 1000, p => { el.value = from + (s.to - from) * p; el.dispatchEvent(new Event('input', { bubbles: true })); put(...spot(el, range(el.value)), true); }, go)) { await wait(120); el.dispatchEvent(new Event('change', { bubbles: true })); }
       }
     };
+    this.round = steps.length; this.turn = async n => { const s = steps[n]; if (!s.wait) try { await perform(s, true); } finally { lift(); } return Math.max(1000, s.wait || s.then || every); };
     (async () => {
       await wait(500 + Math.random() * 900);
       while (!this.dead) {
-        if (!go()) { if (hand.style.opacity !== '0') this.finger.lift(); await wait(350); continue; }
+        if (!go()) { if (hand.style.opacity !== '0') this.finger.lift(); await wait(this.on ? 300 : 900); continue; }
         const s = steps[n++ % steps.length];
         if (!s.wait) try { await perform(s); } finally { lift(); }
         const rest = performance.now() + (s.wait || s.then || every); while (performance.now() < rest && go()) await wait(80);
+        if (this.turns) this.turns--;
       }
     })();
   }
@@ -324,8 +577,10 @@ class Preview {
     const extra = document.createElement('style'); extra.textContent = out.join('\n'); styles[1].after(extra);
   }
   sync() {
+    // Safari keeps the first width it measures for a text, and in a hidden piece that is nothing. So a piece is laid out once before it is hidden.
+    if (!this.on && !this.laid && this.el) { this.laid = true; void this.el.offsetHeight; }
     this.host.toggleAttribute('data-off', !this.on);
-    const still = paused();
+    const still = paused() && !this.awake;
     if (still && !this.host.hasAttribute('data-still') && this.root.getAnimations) {
       // Paused before it ever ran: show a frame from the middle, not an empty first one.
       if (!this.ran) this.root.getAnimations().forEach(a => { try { a.currentTime = 2600; } catch { /* not seekable */ } });
@@ -335,9 +590,9 @@ class Preview {
     this.wake();
   }
   wake() { if (this.live()) for (const [id, task] of this.tasks) if (task.due) { task.due = false; this.arm(id, task); } }
-  show(on) { if (this.on !== on) { this.on = on; this.sync(); } }
+  show(on) { if (this.held) on = true; if (this.on !== on) { this.on = on; this.sync(); } }
   end() {
-    this.dead = true; clearInterval(this.ticker);
+    this.dead = true; clearInterval(this.ticker); this.gone.abort();
     for (const id of [...this.tasks.keys()]) this.drop(id);
     // Browsers keep only about 16 WebGL contexts per page, so hand this one back.
     this.root.querySelectorAll('canvas').forEach(c => { try { const gl = c.getContext('webgl2') || c.getContext('webgl'); const x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch { /* 2D canvas */ } });
@@ -360,7 +615,7 @@ function drain() {
   while (queue.length && performance.now() < until) {
     const id = queue.shift(), piece = byId.get(id);
     if (!piece || !near.has(id) || previews.has(id)) continue;
-    const tile = tiles.get(id), view = new Preview(piece, $('.host', tile), false);
+    const tile = tiles.get(id), view = new Preview(piece, $('.host', tile));
     view.show(!!tile.seen && !bench.open); previews.set(id, view); dressTile(id);
   }
   if (queue.length) draining = requestAnimationFrame(drain);
@@ -368,15 +623,15 @@ function drain() {
 const mountWatch = new IntersectionObserver(entries => { for (const e of entries) {
   const id = e.target.dataset.id;
   if (e.isIntersecting) { near.add(id); if (byId.has(id)) mountTile(id); }
-  else { near.delete(id); const view = previews.get(id); if (view && view.piece.webgl) { view.end(); previews.delete(id); } }
+  else { near.delete(id); const view = previews.get(id); if (view && view.piece.webgl && !view.held) { view.end(); previews.delete(id); } }
 } }, { rootMargin: '700px 0px' });
 const runWatch = new IntersectionObserver(entries => { for (const e of entries) {
   e.target.seen = e.isIntersecting; const view = previews.get(e.target.dataset.id); if (view) view.show(e.isIntersecting && !bench.open);
 } }, { rootMargin: '80px 0px' });
-tiles.forEach(t => { t.sheet = (t.closest('.shelf').style.getPropertyValue('--g') || '').toLowerCase(); mountWatch.observe(t); runWatch.observe(t); });
+tiles.forEach(t => { const shelf = t.closest('.shelf'); t.sheet = (shelf.style.getPropertyValue('--g') || '').toLowerCase(); t.kit = shelf.classList.contains('kit'); mountWatch.observe(t); runWatch.observe(t); });
 whenReady(() => near.forEach(mountTile));
 
-function dressTile(id) { const piece = byId.get(id), tile = tiles.get(id), view = previews.get(id); if (!piece || !tile) return; const ground = view && view.own || groundOf(piece); tone(tile, ground); if (piece.melt) tile.classList.toggle('solid', ground !== tile.sheet); }
+function dressTile(id) { const piece = byId.get(id), tile = tiles.get(id), view = previews.get(id); if (!piece || !tile) return; const ground = view && view.own || groundOf(piece); tone(tile, ground); if (piece.melt) tile.classList.toggle('solid', ground !== tile.sheet); else tile.classList.toggle('other', ground !== piece.ground.toLowerCase()); }
 function applyPiece(id) {
   const view = previews.get(id); if (view) view.apply(); dressTile(id);
   if (open.view && open.piece.id === id) open.view.apply();
@@ -412,12 +667,21 @@ function sayInto(box, parts, piece, values, ground) {
   });
 }
 
+/** How tall a sentence would be with other words in it, tried on a copy nobody sees. */
+function heights(box, tries) {
+  const copy = box.cloneNode(true); copy.removeAttribute('id'); copy.setAttribute('aria-hidden', 'true');
+  copy.style.cssText = `position:absolute;visibility:hidden;min-height:0;width:${box.getBoundingClientRect().width}px`;
+  box.after(copy); const out = tries.map(change => { change(copy); return copy.offsetHeight; }); copy.remove(); return out;
+}
+/** While a word runs through its choices, the sentence keeps the most lines it had. */
+const stretch = box => { if (box.offsetHeight > (parseFloat(box.style.minHeight) || 0)) box.style.minHeight = box.offsetHeight + 'px'; };
+
 // ── The strip ──────────────────────────────────────────────────────────────
 /** The flat and the soft room open on a line of pieces, each at its own size. Swiping it changes the piece in
     the sentence, and changing the piece in the sentence moves the line. It has no ends. */
 const strip = $('#strip') && (() => {
   const box = $('#strip'), line = [...new Set([...(BOOT.line || []), ...order])], n = line.length, slots = new Map(), most = (n - 1) >> 1;
-  let at = 0, goal = 0, speed = 0, frame = 0, last = 0, X = null, size = 1, on = true, used = false, timer = 0;
+  let at = 0, goal = 0, speed = 0, frame = 0, last = 0, X = null, size = 1, on = true, used = false, timer = 0, chosen = '';
   const id = k => line[((k % n) + n) % n];
   $$('.slot', box).forEach(el => slots.set(Number(el.dataset.at), { el, view: null }));
   /** Places are counted in each piece's own pixels, so one number moves the whole line. */
@@ -440,10 +704,13 @@ const strip = $('#strip') && (() => {
     for (const [k, slot] of slots) if (k !== mid && !shows(k) || Math.abs(k - mid) > most) { if (slot.view) slot.view.end(); slot.el.remove(); slots.delete(k); }
     for (const way of [1, -1]) for (let k = way > 0 ? mid : mid - 1; Math.abs(k - mid) <= most && (k === mid || shows(k)); k += way) {
       const slot = slots.get(k) || make(k);
-      if (!slot.view && self.RSA_PIECES) { slot.view = new Preview(byId.get(id(k)), $('.host', slot.el), false); slot.view.show(on); }
+      if (!slot.view && self.RSA_PIECES) { slot.view = new Preview(byId.get(id(k)), $('.host', slot.el)); slot.view.show(on); }
+      // Only the one in the middle can be used and plays. The others wait at the side.
+      slot.el.classList.toggle('mid', k === mid); if (slot.view) slot.view.aside = k !== mid;
     }
     box.style.setProperty('--shift', X(at).toFixed(2));
-    const now = id(mid); if (now !== open.piece.id) { open.piece = byId.get(now); state.pick = now; syncSays(); save(); }
+    const now = id(mid); if (now === chosen) chosen = '';
+    if (!chosen && now !== open.piece.id) { open.piece = byId.get(now); state.pick = now; syncSays(); save(); }
     dress();
   }
   /** A soft piece melts into the page. One of another color than the page now has brings its own piece of ground along. */
@@ -459,9 +726,11 @@ const strip = $('#strip') && (() => {
   const halt = () => { cancelAnimationFrame(frame); frame = 0; };
   const by = (from, px) => X.back(X(from) + px / size), step = () => (X(Math.floor(at) + 1) - X(Math.floor(at))) * size;
   function rest() { used = true; clearInterval(timer); }
+  let swiped = 0;
   box.parentElement.addEventListener('pointerdown', e => {
-    if (e.button || !X) return; rest(); hidePop();
-    const x0 = e.clientX, y0 = e.clientY, from = at; let moved = false, px = x0, pt = e.timeStamp, v = 0; halt();
+    if (e.button || !X) return; const closing = !!pop.word || justShut(pop); rest(); hidePop();
+    if (dragOf(e)) return; // a dial turns under the finger and a field is typed in: the line stays where it is
+    const x0 = e.clientX, y0 = e.clientY, from = at; let moved = false, px = x0, pt = e.timeStamp, v = 0; halt(); chosen = '';
     const move = ev => {
       if (ev.pointerId !== e.pointerId) return; const dx = ev.clientX - x0;
       if (!moved) { if (Math.abs(dx) < 6) return; if (Math.abs(ev.clientY - y0) > Math.abs(dx)) return void end({ pointerId: e.pointerId, type: 'pointercancel' }); moved = true; try { box.setPointerCapture(e.pointerId); } catch { /* lifted */ } }
@@ -471,32 +740,35 @@ const strip = $('#strip') && (() => {
     const end = ev => {
       if (ev.pointerId !== e.pointerId) return;
       removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
-      if (moved) { speed = -v * 1000 / step(); return go(Math.round(by(at, -v * 190))); }
-      if (ev.type !== 'pointerup') return go(Math.round(at));
-      const hit = document.elementsFromPoint(ev.clientX, ev.clientY).find(el => el.classList.contains('slot')), k = hit && [...slots].find(([, s]) => s.el === hit);
-      if (!k) return go(Math.round(at));
-      if (k[0] !== Math.round(at)) return go(k[0]);
-      go(k[0]); whenReady(() => openBench(open.piece.id, { push: true, from: hit }));
+      if (moved) { swiped = performance.now(); speed = -v * 1000 / step(); return go(Math.round(by(at, -v * 190))); }
+      if (ev.type !== 'pointerup' || closing) return go(Math.round(at));
+      // One at the side comes to the middle. The one in the middle answers for itself, or opens under a finger: here its buttons are too small for that.
+      const hit = document.elementsFromPoint(ev.clientX, ev.clientY).find(el => el.classList.contains('slot')), off = ([, s]) => { const r = s.el.getBoundingClientRect(); return Math.max(r.left - ev.clientX, ev.clientX - r.right); };
+      const k = hit ? [...slots].find(([, s]) => s.el === hit) : [...slots].sort((a, b) => off(a) - off(b))[0]; // between two of them, the nearer one
+      if (hit && k[0] === Math.round(at) && finger.matches) openFront(ev, hit); else go(k ? k[0] : Math.round(at));
     };
     addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
   });
+  // A swipe that began on a button moved the line. It did not press the button.
+  box.parentElement.addEventListener('click', e => { if (performance.now() - swiped < 80) { e.preventDefault(); e.stopPropagation(); } }, true);
   let wheel = 0;
-  box.parentElement.addEventListener('wheel', e => { if (!X || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); rest(); halt(); speed = 0; at = by(at, e.deltaX); draw(); clearTimeout(wheel); wheel = setTimeout(() => go(Math.round(at)), 90); }, { passive: false });
+  box.parentElement.addEventListener('wheel', e => { if (!X || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); rest(); halt(); chosen = ''; speed = 0; at = by(at, e.deltaX); draw(); clearTimeout(wheel); wheel = setTimeout(() => go(Math.round(at)), 90); }, { passive: false });
   // It moves on by itself until someone takes over.
-  timer = setInterval(() => { if (used || !on || !X || quiet() || document.hidden || pop.word || bench.open || open.say.contains(document.activeElement)) return; go(Math.round(goal) + 1); }, 4800);
+  timer = setInterval(() => { if (used || !on || !X || quiet() || document.hidden || pop.word || bench.open || open.el.contains(document.activeElement) || !finger.matches && open.el.matches(':hover')) return; go(Math.round(goal) + 1); }, 4800);
   const all = fn => slots.forEach(s => s.view && fn(s.view));
   return {
     lay() { measure(); draw(); }, rest,
     to(want) {
       if (!X) return; const now = Math.round(at); if (id(now) === want && !frame) return draw(); if (id(Math.round(goal)) === want) return;
-      let d = ((line.indexOf(want) - now) % n + n) % n; if (d > n / 2) d -= n;
+      let d = ((line.indexOf(want) - now) % n + n) % n; if (d > n / 2) d -= n; chosen = want; // the ones on the way are passed, not chosen
       // Far away: take the short way in, not a ride past fifty pieces.
       if (Math.abs(d) > 3) { const near = line.indexOf(want); slots.forEach(s => { if (s.view) s.view.end(); s.el.remove(); }); slots.clear(); at = near - Math.sign(d) * .8; speed = 0; draw(); return go(near); }
       go(now + d);
     },
     mid() { const s = slots.get(Math.round(goal)) || slots.get(Math.round(at)); return s && s.el; },
+    view() { const s = slots.get(Math.round(goal)) || slots.get(Math.round(at)); return s && s.view; },
     dress, own() { const s = slots.get(Math.round(at)); return s && s.view && s.view.own; },
-    apply() { all(v => v.apply()); dress(); }, sync() { all(v => v.sync()); }, end() {},
+    apply() { all(v => v.apply()); dress(); }, sync() { all(v => v.sync()); }, end() {}, calm() { all(v => { v.awake = false; }); },
     show(yes) { on = yes; all(v => v.show(yes)); }
   };
 })();
@@ -508,14 +780,20 @@ function fitOpen() { if (strip) strip.lay(); }
 const open = { el: $('#open'), say: $('#say'), stage: $('#openStage'), piece: BOOT.hero, view: null, seen: true, show: null };
 if (strip) open.view = strip;
 const openValues = () => ({ ...valuesOf(open.piece), ...(open.show || {}) });
-function syncSays() {
+/** Other browsers hold on to what is on the screen when something above it changes its height. Safari does not, so the pieces under the reader would move
+    with every line the sentence gains or loses far above them. */
+const anchors = CSS.supports('overflow-anchor', 'auto');
+function steady(change) {
+  const wall = $('#wall'), top = !anchors && scrollY > 0 && open.say.getBoundingClientRect().bottom < 0 ? wall.getBoundingClientRect().top : null; change();
+  const by = top === null ? 0 : wall.getBoundingClientRect().top - top; if (Math.abs(by) > .5) scrollBy({ top: by, behavior: 'instant' });
+}
+const syncSays = () => steady(() => {
   const piece = open.piece, values = openValues(), ground = open.view && (strip ? strip.own() : open.view.own) || groundOf(piece), parts = P.lead(piece, values, ground);
   sayInto(open.say, parts, piece, values, ground);
   if (!bench.open) fitOpen();
   tone(open.el, ground); if (strip) strip.dress(); wearEdge(); if (!bench.open) $('meta[name=theme-color]').content = ground;
   if (bench.open) syncBench();
-  wearDock();
-}
+});
 function fillOpen(again) {
   if (strip) return strip.to(open.piece.id);
   if (!open.seen || bench.open) { open.stale = true; return; }
@@ -523,7 +801,7 @@ function fillOpen(again) {
   if (open.view) open.view.end();
   let host = $('.host', open.stage);
   if (again) { host.remove(); host = hostFor(open.piece); open.stage.append(host); open.stage.classList.remove('in'); void open.stage.offsetWidth; open.stage.classList.add('in'); }
-  open.view = new Preview(open.piece, host, false, openValues);
+  open.view = new Preview(open.piece, host, { values: openValues });
 }
 function hostFor(piece) {
   const host = document.createElement('div');
@@ -535,10 +813,16 @@ function hostFor(piece) {
 function setPick(id) {
   const piece = byId.get(id); if (!piece) return;
   state.pick = id;
-  if (open.piece.id !== id) { open.piece = piece; open.show = null; if (!strip) open.el.style.setProperty('--len', P.plain(P.lead(piece, openValues(), groundOf(piece))).length); fillOpen(true); }
-  syncSays(); save();
+  steady(() => {
+    if (open.piece.id !== id) { open.piece = piece; open.show = null; if (!strip) open.el.style.setProperty('--len', P.plain(P.lead(piece, openValues(), groundOf(piece))).length); fillOpen(true); }
+    syncSays();
+  });
+  save();
 }
-if (!strip) open.stage.addEventListener('click', () => whenReady(() => openBench(open.piece.id, { push: true, from: open.stage })));
+/** The piece in the opening is live as well. It opens by its own button, and a small one by the ground around it. */
+const openFront = (e, from) => whenReady(() => openBench(open.piece.id, { push: true, from, view: strip ? strip.view() : open.view }));
+$('#openEdit').addEventListener('click', e => openFront(e, strip ? strip.mid() : open.stage));
+if (!strip) open.stage.addEventListener('click', e => { if (!showing && !justShut(pop) && !partOf(e) && !offAt(e, open.stage)) openFront(e, open.stage); });
 new IntersectionObserver(([e]) => { open.seen = e.isIntersecting; if (!open.seen) stopShow(); if (open.seen && open.stale) fillOpen(true); if (open.view) open.view.show(open.seen && !bench.open); }).observe(open.stage);
 
 /** The one way a word changes, wherever it was touched. On the wall, color and speed
@@ -548,6 +832,7 @@ function change(scope, key, value) {
   const wall = scope === 'wall', piece = wall ? open.piece : bench.piece, id = piece.id;
   stopShow();
   if (key === '@piece') { if (wall) setPick(value); else goTo(value); return true; }
+  if (!wall) adopt(id);
   if (key === '@ground') {
     if (!HEX.test(value)) return false; value = value.toLowerCase();
     if (value === piece.ground.toLowerCase()) delete state.grounds[id]; else state.grounds[id] = value;
@@ -559,12 +844,20 @@ function change(scope, key, value) {
     if (state.edits[id]) { delete state.edits[id][key]; if (!Object.keys(state.edits[id]).length) delete state.edits[id]; }
     if (P.isSpeed(control)) state.pace = next[key] === 1 ? null : next[key]; else { state.tint = next[key]; markDots(); }
     if (open.view) open.view.apply(); soonWall();
-  } else { state.edits[id] = next; applyPiece(id); }
+  } else {
+    const view = wall ? shownIn() : bench.view; state.edits[id] = next;
+    if (view && control === P.baseOf(piece)) view.straight();
+    applyPiece(id);
+  }
+  const view = wall ? shownIn() : bench.view;
+  if (view) { if (wall) view.settle(); if (P.isSpeed(control)) view.tour(); else { view.stay(); if (control.type === 'color') view.reveal(key); } }
   syncSays(); save(); return true;
 }
+/** The live piece in the opening. */
+const shownIn = () => strip ? strip.view() : open.view;
 const currentOf = (scope, key) => {
   const piece = scope === 'wall' ? open.piece : bench.piece;
-  if (key === '@piece') return piece.id; if (key === '@ground') return groundOf(piece);
+  if (key === '@piece') return piece.id; if (key === '@ground') return groundOf(piece); if (key === '@look') return lookOn(piece);
   return P.valueOf(piece.controls.find(c => P.keyOf(c) === key), scope === 'wall' ? openValues() : valuesOf(piece));
 };
 
@@ -603,10 +896,10 @@ addEventListener('pointerdown', e => {
       steps = ladder(scope, key); if (!steps) { off = true; return; }
       // The sentence holds the finger, because the word itself may be redrawn.
       try { box.setPointerCapture(e.pointerId); } catch { /* already lifted */ }
-      hidePop();
+      hidePop(); stretch(box);
     }
     const by = Math.round(dx / steps.px); if (by === last) return; last = by;
-    change(scope, key, rung(steps, by));
+    change(scope, key, rung(steps, by)); stretch(box);
     $$('.held', box).forEach(w => w.classList.remove('held')); const el = find(); if (el) el.classList.add('held');
     if (scope === 'bench' && bench.key !== key) selectWord(key);
   };
@@ -614,7 +907,7 @@ addEventListener('pointerdown', e => {
     if (ev.pointerId !== e.pointerId) return;
     removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
     $$('.held', box).forEach(w => w.classList.remove('held'));
-    if (steps) { slid = performance.now(); $('#status').textContent = (find() || word).textContent; }
+    if (steps) { slid = performance.now(); $('#status').textContent = (find() || word).textContent; box.style.minHeight = ''; if (scope === 'bench') keepName(); }
   };
   addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
 });
@@ -644,7 +937,10 @@ function playShow() {
     open.show = hex ? shared(open.piece, hex) : null; if (open.view) open.view.apply(); syncSays();
     const el = $(`[data-w="${CSS.escape(main.var)}"]`, open.say); if (el) el.classList.toggle('held', !!hex);
   };
-  const path = [1, 2, 3, 4, 5, 6, 7]; // round to coral, one name at a time
+  // Round to coral, one name at a time. Only names that leave the sentence as tall as it is: the page under it must not jump.
+  const word = `[data-w="${CSS.escape(main.var)}"]`, names = [0, 1, 2, 3, 4, 5, 6, 7].map(k => k ? P.nameOf(RING[(at + k) % n]) : P.nameOf(main.value));
+  const tall = heights(open.say, names.map(name => copy => { $(word, copy).firstChild.nodeValue = name; })), path = [1, 2, 3, 4, 5, 6, 7].filter(k => tall[k] === tall[0]);
+  if (path.length < 3) return;
   path.forEach((k, i) => showTimers.push(setTimeout(() => put(RING[(at + k) % n]), 1300 + i * 95)));
   showTimers.push(setTimeout(() => { const el = $('.held', open.say); if (el) el.classList.remove('held'); }, 2150));
   path.slice(0, -1).reverse().forEach((k, i) => showTimers.push(setTimeout(() => put(RING[(at + k) % n]), 3900 + i * 80)));
@@ -654,13 +950,22 @@ for (const type of ['wheel', 'touchmove', 'keydown', 'scroll']) addEventListener
 
 // ── Controls for one word ──────────────────────────────────────────────────
 const PAINTS = ['#ff5a36', '#f2b01e', '#a8cf2a', '#1b7a55', '#35c4c0', '#3f9bf0', '#2034cb', '#8a2f5c', '#e8457a', '#17171c', '#ffffff'];
+/** Colors for a sheet or a card: quiet ones, by day and by night. */
+const SHADES = ['#ffffff', '#f3f2ee', '#ede3d4', '#f3e3e1', '#e1e8dd', '#e8edf3', '#e8e4f3', '#2b2b31', '#151518', '#131b2b', '#13211b', '#26151a'];
+function lookHtml(piece, now) {
+  const main = P.mainOf(piece), accent = P.accentOf(piece), base = P.baseOf(piece);
+  return `<div class="ctl" data-key="@look"><div class="looks${accent && accent !== main ? ' two' : ''}" role="radiogroup" aria-label="Looks" style="--b:${groundOf(piece)}">${looksOf(piece).map(([name, set], i) => `<button class="look" type="button" role="radio" data-look="${i}" aria-checked="${i === now}" tabindex="${i === Math.max(0, now) ? 0 : -1}" style="--a:${set[main.var]}${accent ? `;--a2:${set[accent.var]}` : ''}${base ? `;--b:${set[base.var]}` : ''}"><i></i><span>${name}</span></button>`).join('')}</div></div>`;
+}
 const hueOf = hex => { const [, C, h] = P.toLch(hex); return C < .01 ? 0 : (h * 180 / Math.PI + 360) % 360; };
+/** The colors offered for one word, its own first. */
+const dotsOf = (piece, key) => { const c = piece.controls.find(x => P.keyOf(x) === key); return [...new Set([String(c ? c.value : piece.ground).toLowerCase(), ...(!c ? byHue : c === P.baseOf(piece) ? SHADES : PAINTS)])]; };
 const picker = (scope, key) => {
   const piece = scope === 'wall' ? open.piece : bench.piece, value = currentOf(scope, key);
   if (key === '@piece') return pieceHtml(piece);
-  if (key === '@ground') return colorHtml({ key, label: 'Background' }, value, [...new Set([piece.ground.toLowerCase(), ...byHue])]);
+  if (key === '@look') return lookHtml(piece, value);
+  if (key === '@ground') return colorHtml({ key, label: 'Background' }, value, dotsOf(piece, key));
   const c = piece.controls.find(x => P.keyOf(x) === key);
-  if (c.type === 'color') return colorHtml({ key, label: c.label }, value, [...new Set([String(c.value).toLowerCase(), ...PAINTS])]);
+  if (c.type === 'color') return colorHtml({ key, label: c.label }, value, dotsOf(piece, key));
   if (c.type === 'range') return rangeHtml(c, value);
   if (c.type === 'select') return `<div class="ctl" data-key="${esc(key)}"><div class="seg" role="radiogroup" aria-label="${esc(c.label)}">${c.options.map(o => `<label><input type="radio" name="opt" value="${esc(o.value)}"${o.value === value ? ' checked' : ''}><span>${esc(o.label)}</span></label>`).join('')}</div></div>`;
   return `<div class="ctl" data-key="${esc(key)}"><input class="txt-in" type="text" value="${esc(value)}" maxlength="${c.max || 60}" autocomplete="off" enterkeyhint="done" aria-label="${esc(c.label)}"></div>`;
@@ -668,14 +973,15 @@ const picker = (scope, key) => {
 function colorHtml(c, value, paints) {
   const hue = hueOf(value), label = esc(c.label);
   return `<div class="ctl" data-key="${esc(c.key)}"><div class="slide hue" style="--c:${value};--p:${hue / 360}"><input type="range" min="0" max="360" step="1" value="${Math.round(hue)}" aria-label="${label}, hue" aria-valuetext="${esc(P.nameOf(value))}"></div>` +
-    `<div class="row"><div class="paints" role="radiogroup" aria-label="${label}">${paints.map((p, i) => { const on = p === value.toLowerCase(); return `<button class="paint" type="button" role="radio" data-paint="${p}" aria-checked="${on}" aria-label="${esc(P.nameOf(p))}" title="${esc(P.nameOf(p))}" style="--c:${p}" tabindex="${on || !i ? 0 : -1}"><i></i></button>`; }).join('')}</div>` +
-    `<div class="mix"><span class="chip" style="--c:${value}"><input type="color" value="${value}" aria-label="${label}, pick any color"></span><input class="hex" type="text" value="${value}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${label}, color code"></div></div></div>`;
+    `<div class="row"><div class="paints${paints.length > 14 ? ' many' : ''}" role="radiogroup" aria-label="${label}">${paints.map((p, i) => { const on = p === value.toLowerCase(); return `<button class="paint" type="button" role="radio" data-paint="${p}" aria-checked="${on}" aria-label="${esc(P.nameOf(p))}" title="${esc(P.nameOf(p))}" style="--c:${p}" tabindex="${on || !i ? 0 : -1}"><i></i></button>`; }).join('')}</div>` +
+    `<div class="mix"><span class="chip" style="--c:${value}"><input type="color" value="${value}" aria-label="${label}, pick any color"></span><input class="hex" type="text" value="${value}" maxlength="40" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="${label}, color code"></div></div></div>`;
 }
 const share = (c, v) => (v - c.min) / (c.max - c.min || 1);
 function rangeHtml(c, value) {
   const steps = P.isSpeed(c) ? P.PACES.map(p => p[0]).filter(v => v >= c.min && v <= c.max) : [0, .3, .5, .7, 1].map(f => snap(c, c.min + f * (c.max - c.min)));
   const said = steps.map(v => P.wordFor(c, v)), wordy = !/\d/.test(said.join('')) && new Set(said).size === said.length, now = P.wordFor(c, value);
-  return `<div class="ctl" data-key="${esc(P.keyOf(c))}"><div class="slide" style="--p:${share(c, value)}"><input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${value}" aria-label="${esc(c.label)}" aria-valuetext="${esc(now)}"><output>${esc(P.show(c, value))}</output></div>` +
+  const longest = Math.max(...[c.min, snap(c, c.min + c.step), snap(c, c.max - c.step), c.max].map(v => P.show(c, v).length));
+  return `<div class="ctl" data-key="${esc(P.keyOf(c))}"><div class="dial"><div class="slide" style="--p:${share(c, value)}"><input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${value}" aria-label="${esc(c.label)}" aria-valuetext="${esc(now)}"></div><output style="--n:${longest}">${esc(P.show(c, value))}</output></div>` +
     (wordy ? `<div class="steps" role="radiogroup" aria-label="${esc(c.label)}">${steps.map((v, i) => `<button type="button" role="radio" data-step="${v}" aria-checked="${said[i] === now}" tabindex="${said[i] === now ? 0 : -1}">${esc(said[i])}</button>`).join('')}</div>` : '') + '</div>';
 }
 let kind = null;
@@ -687,7 +993,11 @@ function pieceHtml(piece) {
 /** Bring a control up to date with its value, leaving alone the part being used. */
 function syncField(row, scope, from) {
   const key = row.dataset.key, value = currentOf(scope, key);
-  if (key === '@piece') { const picked = $('[data-pick][aria-checked=true]', row); if (!picked || picked.dataset.pick !== value) { const box = document.createElement('div'); box.innerHTML = picker(scope, key); $('.names', row).innerHTML = $('.names', box).innerHTML; $('.kinds', row).innerHTML = $('.kinds', box).innerHTML; } return; }
+  if (key === '@piece') {
+    const picked = $('[data-pick][aria-checked=true]', row), there = $(`[data-pick="${CSS.escape(value)}"]`, row);
+    if (there) { if (there !== picked) $$('[data-pick]', row).forEach(b => { b.setAttribute('aria-checked', String(b === there)); b.tabIndex = b === there ? 0 : -1; }); return; }
+    { const box = document.createElement('div'); box.innerHTML = picker(scope, key); $('.names', row).innerHTML = $('.names', box).innerHTML; $('.kinds', row).innerHTML = $('.kinds', box).innerHTML; } return; }
+  if (key === '@look') { $('.looks', row).style.setProperty('--b', groundOf(bench.piece)); return $$('.look', row).forEach((b, i) => { b.setAttribute('aria-checked', String(i === value)); b.tabIndex = i === Math.max(0, value) ? 0 : -1; }); }
   const slide = $('.slide', row), input = slide && $('input', slide);
   if (slide && slide.classList.contains('hue')) {
     slide.style.setProperty('--c', value);
@@ -699,7 +1009,7 @@ function syncField(row, scope, from) {
   } else if (slide) {
     const piece = scope === 'wall' ? open.piece : bench.piece, c = piece.controls.find(x => P.keyOf(x) === key), now = P.wordFor(c, value);
     if (from !== input) input.value = value;
-    slide.style.setProperty('--p', share(c, value)); $('output', slide).textContent = P.show(c, Number(value)); input.setAttribute('aria-valuetext', now);
+    slide.style.setProperty('--p', share(c, value)); $('output', row).textContent = P.show(c, Number(value)); input.setAttribute('aria-valuetext', now);
     $$('[data-step]', row).forEach(b => { const on = b.textContent === now; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
   } else { const text = $('.txt-in', row); if (text && from !== text && text.value !== value) text.value = value; }
 }
@@ -707,25 +1017,40 @@ function onField(e, scope) {
   const t = e.target, row = t.closest('.ctl'); if (!row) return;
   const key = row.dataset.key;
   if (t.classList.contains('hex')) {
-    let v = t.value.trim().replace(/^#?/, '#'); if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + [...v.slice(1)].map(x => x + x).join('');
-    if (!HEX.test(v)) return void t.setAttribute('aria-invalid', 'true');
-    t.removeAttribute('aria-invalid'); change(scope, key, v.toLowerCase());
+    // A code counts as soon as it is whole. What is pasted counts at once, and anything else with Enter or when the field is left.
+    const pasted = /^insert(From|Replacement)/.test(e.inputType || ''), done = e.type === 'change', color = colorIn(t.value); t.fresh = false; t.removeAttribute('aria-invalid');
+    if (!color || !done && !pasted && !/^\s*#?[0-9a-f]{6}\s*$/i.test(t.value)) { if (done && !color) t.setAttribute('aria-invalid', 'true'); return; }
+    change(scope, key, color); if (done || pasted) t.value = color;
   } else if (t.closest('.hue')) {
-    const [L, C] = P.toLch(currentOf(scope, key)), pale = key === '@ground';
-    change(scope, key, P.toHex([C < .03 ? (pale ? .86 : .62) : L, C < .03 ? (pale ? .08 : .17) : Math.max(C, pale ? .06 : .12), t.value * Math.PI / 180]));
+    const [L, C] = P.toLch(currentOf(scope, key)), pale = key === '@ground', base = P.baseOf(scope === 'wall' ? open.piece : bench.piece), turn = t.value * Math.PI / 180;
+    // A sheet stays as light or as dark as it is and only takes a breath of the color.
+    change(scope, key, P.toHex(base && key === base.var ? [Math.min(.93, Math.max(.22, L)), Math.max(C, .035), turn] : [C < .03 ? (pale ? .86 : .62) : L, C < .03 ? (pale ? .08 : .17) : Math.max(C, pale ? .06 : .12), turn]));
   } else change(scope, key, t.value);
   syncField(row, scope, t);
 }
 function onFieldClick(e, scope) {
-  const b = e.target.closest('[data-paint],[data-step],[data-pick],[data-kind]'); if (!b) return false;
+  const b = e.target.closest('[data-paint],[data-step],[data-pick],[data-kind],[data-look]'); if (!b) return false;
   const row = b.closest('.ctl');
+  if (b.dataset.look) { bench.view.stay(); bench.view.straight(); wear(bench.piece, looksOf(bench.piece)[b.dataset.look][1]); bench.view.reveal(P.mainOf(bench.piece).var); syncField(row, scope, null); return true; }
   if (b.dataset.kind) { kind = b.dataset.kind; const box = document.createElement('div'); box.innerHTML = picker(scope, '@piece'); $('.names', row).innerHTML = $('.names', box).innerHTML; $('.names', row).scrollTop = 0; $$('[data-kind]', row).forEach(k => k.setAttribute('aria-pressed', String(k === b))); return true; }
   change(scope, row.dataset.key, b.dataset.paint || b.dataset.step || b.dataset.pick);
   if (row.isConnected) syncField(row, scope, null);
-  if (b.dataset.pick) $$('[data-pick]', row).forEach(x => { x.setAttribute('aria-checked', String(x.dataset.pick === b.dataset.pick)); x.tabIndex = x.dataset.pick === b.dataset.pick ? 0 : -1; });
+  // In the editor another piece brings other controls, so the list is gone. The word it hung on is still there.
+  else if (!e.detail && b.dataset.pick) { const word = $('.bench-name .w.piece', bench.el); if (word) word.focus({ preventScroll: true }); }
   return true;
 }
-addEventListener('focusout', e => { const t = e.target; if (t.classList && t.classList.contains('hex') && t.getAttribute('aria-invalid')) { t.value = $('input[type=color]', t.closest('.ctl')).value; t.removeAttribute('aria-invalid'); } });
+/** What somebody typed or pasted as a color: a code with or without its #, short or long, or anything else a style sheet can read. */
+function colorIn(text) {
+  const said = text.trim().replace(/;$/, ''), code = (/^#?([0-9a-f]{3,8})$/i.exec(said) || [])[1];
+  if (code && code.length !== 5 && code.length !== 7) return '#' + (code.length < 5 ? [...code.slice(0, 3)].map(x => x + x).join('') : code.slice(0, 6)).toLowerCase();
+  return /^([a-z]+|(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(.*\))$/i.test(said) && !/^(inherit|initial|unset|revert|currentcolor|transparent)$/i.test(said) && CSS.supports('color', said) ? toHex(said) : null;
+}
+// The code is marked whole when the field is entered, so a new one takes its place. It is never left with anything but the color that shows.
+const isHex = t => !!t.matches && t.matches('.ctl .hex');
+addEventListener('focusin', e => { if (isHex(e.target)) e.target.fresh = true; });
+addEventListener('click', e => { const t = e.target; if (isHex(t) && t.fresh) { t.fresh = false; t.select(); } });
+addEventListener('change', e => { if (isHex(e.target)) onField(e, e.target.closest('#pop') ? 'wall' : 'bench'); });
+addEventListener('focusout', e => { const t = e.target; if (isHex(t)) { t.value = $('input[type=color]', t.closest('.ctl')).value; t.removeAttribute('aria-invalid'); } });
 // The whole row slides, from wherever the finger lands. The real input stays for keys and screen readers.
 addEventListener('pointerdown', e => {
   const row = e.target.closest && e.target.closest('.slide'); if (!row || e.button) return;
@@ -748,23 +1073,33 @@ function openPop(word) {
   if (again || pop.closed && pop.closed.word === word && performance.now() - pop.closed.at < 400) { pop.closed = null; return hidePop(); }
   kind = null;
   const main = P.mainOf(piece), base = P.baseOf(piece), own = key === '@ground' || base && key === base.var;
-  const head = key === '@piece' ? '' : `<div class="ctl-head"><span>${key === '@ground' ? 'Background' : own ? esc(base.label) : main && key === main.var ? 'Your color' : 'Speed'}</span>${own ? '' : '<span style="color:var(--s)">Every piece follows</span>'}</div>`;
+  const head = key === '@piece' ? '' : `<div class="ctl-head"><span>${key === '@ground' ? 'Background' : own ? esc(base.label) : main && key === main.var ? 'Your color' : 'Speed'}${own ? '' : ' <small>on every piece</small>'}</span>${own || !main || key !== main.var ? '' : '<button class="text-btn" type="button" data-own>Own colors</button>'}</div>`;
+  if (pop.contains(toastBox)) document.body.append(toastBox);
   pop.innerHTML = head + picker('wall', key) + '<button class="go" type="button" data-copy><span class="txt">Copy the prompt</span></button>';
   pop.classList.toggle('wide', key === '@piece');
-  const r = word.getClientRects()[0] || word.getBoundingClientRect(), text = word.closest('.say').getBoundingClientRect();
-  pop.style.cssText = small.matches ? 'left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto' : 'left:0;top:0';
+  pop.style.cssText = ''; pop.classList.remove('whole');
   if (pop.showPopover) pop.showPopover(); else pop.setAttribute('open', '');
-  if (!small.matches) {
-    // It opens clear of the sentence and then stays put, so the words can change in plain sight.
-    const w = pop.offsetWidth, h = pop.offsetHeight;
-    const top = Math.max(8, Math.min(innerHeight - h - 8, text.bottom + 10)), beside = $('.open-intro').getBoundingClientRect();
-    const from = !wide.matches && top + h > $('#openCopy').getBoundingClientRect().top - 8 ? beside.right + 20 : 8;
-    pop.style.cssText = `left:${Math.min(innerWidth - w - 8, Math.max(from, r.left - 14))}px;top:${top}px`;
-  }
-  else { const low = word.getBoundingClientRect().bottom - (innerHeight - pop.offsetHeight - 20); if (low > 0) scrollBy({ top: low, behavior: calm.matches ? 'auto' : 'smooth' }); }
+  placePop(word); pop.width = innerWidth;
   pop.word = word; word.setAttribute('aria-expanded', 'true');
   showPicked(pop, 60);
   const first = $('[role=radio][aria-checked=true],input:not([type=color])', pop); if (first) first.focus({ preventScroll: true });
+}
+/** The panel keeps clear of the sentence, of the buttons that come next and of the piece that shows the change. On a desktop it goes under the card with the prompt,
+    or over it where there is more room. Anywhere else it lies along the bottom edge (app.css) and has the next button in it. */
+function placePop(word) {
+  const names = $('.names', pop);
+  if (wide.matches) {
+    const card = { top: $('.open .cue').getBoundingClientRect().top, bottom: $('.open-do').getBoundingClientRect().bottom, left: $('.open .cue').getBoundingClientRect().left };
+    const h = pop.offsetHeight, under = innerHeight - card.bottom - 16, over = card.top - $('.astryx-app-shell-header').getBoundingClientRect().bottom - 16, most = Math.max(under, over), rest = names ? h - names.offsetHeight : h;
+    const left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, card.left)); let top;
+    if (h <= under) top = card.bottom + 8;
+    else if (h <= over || names && most - rest >= 80) { if (names) names.style.maxHeight = Math.min(names.offsetHeight, most - rest) + 'px'; top = h > over && most === under ? card.bottom + 8 : card.top - 8 - pop.offsetHeight; }
+    else { pop.classList.add('whole'); top = Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, open.say.getBoundingClientRect().bottom + 10)); }
+    pop.style.cssText = `left:${left}px;top:${top}px`; return;
+  }
+  // The whole sentence stays in sight, or with the long list of pieces at least the word itself.
+  const edge = innerHeight - parseFloat(getComputedStyle(pop).bottom) - pop.offsetHeight, low = (names ? word : open.say).getBoundingClientRect().bottom + 14 - edge;
+  if (low > 0 && !lying.matches) { pop.back = { from: pop.back ? pop.back.from : scrollY, to: scrollY + low }; scrollBy({ top: low, behavior: calm.matches ? 'auto' : 'smooth' }); }
 }
 /** The chosen piece and its kind, both in sight. */
 function showPicked(box, above) {
@@ -775,11 +1110,23 @@ function showPicked(box, above) {
 pop.addEventListener('toggle', e => {
   if (e.newState !== 'closed' || !pop.word) return;
   pop.word.removeAttribute('aria-expanded'); pop.closed = { word: pop.word, at: performance.now() }; pop.word = null;
+  // The page goes back to where it was, unless the next word is opened or somebody has scrolled since.
+  setTimeout(() => { const { back } = pop; if (!back || pop.word) return; pop.back = null; if (Math.abs(scrollY - back.to) < 3) scrollTo({ top: back.from, behavior: calm.matches ? 'auto' : 'smooth' }); }, 220);
 });
 pop.addEventListener('input', e => onField(e, 'wall'));
-pop.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) return void copyOpen(b); if (onFieldClick(e, 'wall') && pop.word && !pop.word.isConnected) { const el = $(`.w[data-w="@piece"]`, open.say); if (el) { pop.word = el; el.setAttribute('aria-expanded', 'true'); } } });
+pop.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) return void copyOpen(b);
+  if (e.target.closest('[data-own]')) { const was = state.tint, paint = hex => { paintAll(hex); if (pop.word) $$('.ctl', pop).forEach(row => syncField(row, 'wall')); }; paint(null); return void toast('Every piece has its own colors again.', 'Undo', () => paint(was)); }
+  if (onFieldClick(e, 'wall') && pop.word && !pop.word.isConnected) { const el = $(`.w[data-w="@piece"]`, open.say); if (el) { pop.word = el; el.setAttribute('aria-expanded', 'true'); } } });
 pop.addEventListener('keydown', arrows);
-addEventListener('scroll', () => { if (pop.word && !small.matches) hidePop(); }, { passive: true });
+// Behind its last part, or before its first, Tab goes on from the word the panel belongs to. The panel itself stands at the end of the page.
+pop.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || !pop.word) return; const parts = $$('button,input', pop).filter(el => el.tabIndex >= 0 && el.offsetWidth), { word } = pop;
+  if (e.target === parts[e.shiftKey ? 0 : parts.length - 1]) { hidePop(); word.focus({ preventScroll: true }); }
+});
+// A wheel turned over the panel moves the list in it, and never the page under it: that would close the panel.
+pop.addEventListener('wheel', e => { if (Math.abs(e.deltaY) >= Math.abs(e.deltaX) && ![e.target.closest('.names'), pop].some(box => box && box.scrollHeight > box.clientHeight + 1)) e.preventDefault(); }, { passive: false });
+addEventListener('scroll', () => { if (pop.word && wide.matches) hidePop(); }, { passive: true });
+addEventListener('resize', () => { if (pop.word && innerWidth !== pop.width) hidePop(); });
 
 // ── Copying ────────────────────────────────────────────────────────────────
 function fallbackCopy(text) {
@@ -819,9 +1166,11 @@ const copyOpen = button => { const piece = open.piece; return copy(P.prompt(piec
 $('#openCopy').addEventListener('click', e => copyOpen(e.currentTarget));
 
 let toastTimer = 0;
+const toastBox = $('#toast');
+pop.addEventListener('beforetoggle', e => { if (e.newState === 'closed' && pop.contains(toastBox)) document.body.append(toastBox); });
 function toast(text, action, run) {
-  const box = $('#toast'); clearTimeout(toastTimer);
-  (bench.open ? bench.el : document.body).append(box); // a modal dialog covers everything outside it
+  const box = toastBox; clearTimeout(toastTimer);
+  (bench.open ? bench.el : pop.word ? pop : document.body).append(box); // a modal dialog covers everything outside it, and so does an open panel
   box.textContent = ''; box.append(Object.assign(document.createElement('span'), { textContent: text }));
   if (action) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: action }); b.onclick = () => { box.hidden = true; run(); }; box.append(b); }
   box.hidden = false; toastTimer = setTimeout(() => { box.hidden = true; }, action ? 7000 : 4200);
@@ -837,6 +1186,10 @@ function sayOnTile(tile, piece) {
   const gone = () => { box.classList.add('bye'); setTimeout(() => box.remove(), 200); };
   const timer = setTimeout(gone, 1700); return () => { clearTimeout(timer); box.remove(); };
 }
+// An iPhone shows the pressed look (:active) only on a page that listens for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });
+let pressed = null;
+$('#wall').addEventListener('pointerdown', e => { pressed = { x: e.clientX, y: e.clientY }; }, { passive: true, capture: true });
 $('#wall').addEventListener('click', e => {
   if (showing) return;
   const kit = e.target.closest('[data-style]'); // a whole kit, as rules an AI can build from
@@ -848,6 +1201,10 @@ $('#wall').addEventListener('click', e => {
     copy(piece ? promptText(piece) : ready.then(() => promptText(byId.get(id))), button, 'Prompt copied').then(ok => { if (!ok && undo) undo(); else if (ok) setPick(id); });
     return;
   }
+  // A piece on the wall is the real thing: pressing a part of it uses that part. Its name and "Customize" open the editor, and so does
+  // the ground around a small piece. A kit piece is big enough to be used where it is, so there only the two words do.
+  const asked = e.target.closest('.edit,h3'), dragged = pressed && e.detail && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 8;
+  if (!asked && (tile.kit || dragged || justShut(pop) || partOf(e) || offAt(e, tile))) return;
   if (e.metaKey || e.ctrlKey || e.shiftKey) { if (!e.target.closest('a')) window.open(`${BOOT.base}/${id}`, '_blank', 'noopener'); return; }
   e.preventDefault();
   whenReady(() => openBench(id, { push: true, from: e.detail ? tile : null }));
@@ -860,8 +1217,6 @@ const cats = $('.cats'), bar = $('#bar');
 const barLid = $('#barLid');
 new IntersectionObserver(([e]) => { barLid.classList.toggle('on', !e.isIntersecting && e.boundingClientRect.bottom < 1); wearEdge(); }, { rootMargin: '-1px 0px 0px 0px' }).observe($('.open'));
 new IntersectionObserver(([e]) => { atEnd = e.isIntersecting; wearEdge(); }).observe($('.foot'));
-/** Where results begin: under the bar on a phone, at the top of the pieces on a desktop. */
-const topOf = () => wide.matches ? $('#wall') : bar;
 let currentShelf;
 function markShelf(id) {
   if (id === currentShelf) return; currentShelf = id;
@@ -897,10 +1252,17 @@ $('.astryx-side-nav').addEventListener('click', toShelf);
 // Search and saved.
 // A phone and a desktop each have their own search box. They always say the same.
 const boxes = [$('#q'), $('#qw')];
-const find = { get el() { return boxes[wide.matches ? 1 : 0]; }, get value() { return this.el.value; }, set value(v) { boxes.forEach(b => { b.value = v; }); }, focus() { this.el.focus(); }, blur() { this.el.blur(); } };
-let query = '', onlySaved = false;
+const find = { get el() { return boxes[wide.matches ? 1 : 0]; }, get value() { return this.el.value; }, set value(v) { boxes.forEach(b => { b.value = v; }); }, focus() { this.el.focus({ preventScroll: true }); }, blur() { this.el.blur(); } };
+let query = '', asked = '', onlySaved = false;
+/** What a piece is called and does, with the name of its shelf, and apart from that the other words people use for the whole shelf. Those only count when nothing else is found:
+    a shelf with one player on it would otherwise answer to "player" with everything that stands there. */
 const hay = new Map();
-const says = (text, terms) => terms.every(t => P.says(text, t));
+function wordsFor(id) {
+  if (hay.has(id)) return hay.get(id);
+  const piece = byId.get(id), { title, find } = tiles.get(id).closest('.shelf').dataset; if (!piece) return [`${$('h3', tiles.get(id)).textContent} ${title}`.toLowerCase(), find.toLowerCase()];
+  const own = [[piece.name, P.callOf(piece), piece.about, ...piece.tags, title].join(' ').toLowerCase(), find.toLowerCase()]; hay.set(id, own); return own;
+}
+const says = ([own, more], terms, loose) => { const text = loose ? own + ' ' + more : own; return terms.every(t => P.says(text, t)); };
 /** Results keep full rows too: the pieces that are left are sized again for each column count. */
 function pack(shelf, some) {
   if (!shelf.classList.contains('quilt')) return;
@@ -922,8 +1284,10 @@ function lookOver(terms, shown) {
   if (!overs.length || !(terms.length || onlySaved)) return;
   if (!wordsOf) { wordsOf = fetch(BOOT.words).then(r => r.json()).then(all => { wordsOf = all; filter(); keepSeen(); }, () => { wordsOf = null; }); return; }
   if (wordsOf.then) return;
+  const roomOf = over => BOOT.others.find(o => o.key === over.dataset.room), count = (room, loose) => wordsOf[room.key].filter(([id, ...text]) => says(text, terms, loose) && (!onlySaved || state.saved.includes(id))).length;
+  const loose = !shown && !overs.some(over => count(roomOf(over)));
   for (const over of overs) {
-    const next = BOOT.others.find(o => o.key === over.dataset.room), n = wordsOf[next.key].filter(([id, text]) => says(text, terms) && (!onlySaved || state.saved.includes(id))).length;
+    const next = roomOf(over), n = count(next, loose);
     if (!n) continue;
     $('.w', over).textContent = shown ? `${n} more` : `${n} ${n === 1 ? 'piece' : 'pieces'}`;
     $('.say > :last-child', over).textContent = `in ${next.name}.`;
@@ -934,17 +1298,15 @@ function lookOver(terms, shown) {
   }
 }
 /** A shorter page can leave the results above the screen. */
-const keepSeen = () => { if (query && (overOn().pop() || $('#wall')).getBoundingClientRect().bottom < innerHeight / 2) topOf().scrollIntoView(); };
+const toFirst = () => $('#wall').scrollIntoView({ behavior: 'instant' });
+const keepSeen = () => { if (query && (overOn().pop() || $('#wall')).getBoundingClientRect().bottom < innerHeight / 2) toFirst(); };
+/** With every word typed the results begin again, so their beginning is what is shown: not somewhere above the screen, and not far down either. */
+const showFirst = () => { const { top } = $('#wall').getBoundingClientRect(), edge = wide.matches ? 0 : bar.offsetHeight; if (query && (top < edge - 2 || top > 160)) toFirst(); };
 function filter() {
-  query = find.value.trim().toLowerCase(); $('.find').classList.toggle('has', !!find.value);
-  const terms = query.split(/\s+/).filter(Boolean); let shown = 0;
-  for (const [id, tile] of tiles) {
-    const piece = byId.get(id);
-    if (!hay.has(id) && piece) hay.set(id, [piece.name, P.callOf(piece), piece.about, ...piece.tags, tile.closest('.shelf').dataset.find].join(' ').toLowerCase());
-    const text = hay.get(id) || $('h3', tile).textContent.toLowerCase();
-    const ok = says(text, terms) && (!onlySaved || state.saved.includes(id));
-    tile.hidden = !ok; if (ok) shown++;
-  }
+  asked = find.value.trim(); query = asked.toLowerCase(); $('.find').classList.toggle('has', !!find.value);
+  const terms = query.split(/\s+/).filter(Boolean), pick = loose => new Set(order.filter(id => (!onlySaved || state.saved.includes(id)) && says(wordsFor(id), terms, loose)));
+  let hits = pick(false); if (!hits.size && terms.length) hits = pick(true); const shown = hits.size;
+  for (const [id, tile] of tiles) tile.hidden = !hits.has(id);
   const narrowed = terms.length > 0 || onlySaved;
   $('#wall').classList.toggle('narrowed', narrowed); $('#wall').classList.toggle('none', !shown); $('#wall').classList.toggle('solo', narrowed && shown === 1);
   $$('.shelf').forEach(s => {
@@ -957,26 +1319,27 @@ function filter() {
   $('#foundSay').textContent = `${shown} ${shown === 1 ? 'piece' : 'pieces'} ${terms.length ? 'for “' + find.value.trim() + '”' : 'saved'}`;
   $('#status').textContent = narrowed ? `${shown} ${shown === 1 ? 'piece' : 'pieces'}${overOn().map(o => ', ' + $('.say', o).textContent.replace(/\.$/, '')).join('')}` : '';
   const url = new URL(location.href); if (query) url.searchParams.set('q', find.value.trim()); else url.searchParams.delete('q');
-  if (!bench.open && url.href !== location.href) history.replaceState(history.state, '', url);
-  renderDock(); front.next = undefined; lookFront();
+  if (!bench.open && location.pathname === BOOT.home && url.href !== location.href) history.replaceState(history.state, '', url);
+  renderDock();
 }
 let findTimer = 0;
 boxes.forEach(box => box.addEventListener('input', () => { find.value = box.value; clearTimeout(findTimer); findTimer = setTimeout(() => whenReady(() => {
-  const was = query; filter(); if (query && !was && $('#wall').getBoundingClientRect().top > 160) topOf().scrollIntoView(); else keepSeen(); }), 60); }));
+  filter(); showFirst(); }), 60); }));
 for (const form of ['.find', '.find-wide']) $(form).addEventListener('submit', e => { e.preventDefault(); find.blur(); $('#wall').scrollIntoView(); });
 $('.find').addEventListener('click', () => find.focus());
 for (const id of ['#clear', '#foundClear']) $(id).addEventListener('click', () => { find.value = ''; onlySaved = false; filter(); if (wide.matches) scrollTo(0, 0); });
 addEventListener('keydown', e => {
   if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.composedPath()[0] || {}).tagName || '');
+  const path = e.composedPath(), typing = /^(INPUT|TEXTAREA|SELECT)$/.test((path[0] || {}).tagName || '');
   if (bench.open) {
-    if (!typing && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !(e.target.closest && e.target.closest('[role=radiogroup]'))) { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); }
+    // The arrow keys go to the next piece, unless a part of this one or a row of choices has them.
+    if (!typing && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !path.some(n => n instanceof ShadowRoot) && !(e.target.closest && e.target.closest('[role=radiogroup],[role=tablist],pre'))) { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); }
   } else if (e.key === '/' && !typing) { e.preventDefault(); find.focus(); }
   else if (e.key === 'Escape' && document.activeElement === find.el && find.value) { find.value = ''; filter(); }
 });
 
 // ── The whole wall ─────────────────────────────────────────────────────────
-const dock = $('#dock'), dockWall = $('#dockWall');
+const dockWall = $('#dockWall');
 const TINTS = [['Cobalt', '#2034cb'], ['Coral', '#ff5a36'], ['Pine', '#1b7a55'], ['Plum', '#8a2f5c'], ['Honey', '#f2b01e']];
 function renderDock() {
   const had = dockWall.contains(document.activeElement) ? document.activeElement.dataset.k : null;
@@ -988,8 +1351,8 @@ function renderDock() {
   const still = $('#openStill'); still.innerHTML = icon(quiet() ? 'play' : 'pause'); still.setAttribute('aria-label', quiet() ? 'Play motion' : 'Pause motion'); still.title = quiet() ? 'Play motion' : 'Pause motion';
   if (had) { const el = dockWall.querySelector(`[data-k="${had}"]`); if (el) el.focus({ preventScroll: true }); }
 }
-function markDots() { const now = state.tint || 'orig', dots = $$('.dot', dockWall), any = dots.some(d => d.dataset.k === now); dots.forEach((d, i) => { const on = d.dataset.k === now; d.setAttribute('aria-checked', String(on)); d.tabIndex = on || !any && !i ? 0 : -1; }); }
-const flipMotion = () => { state.paused = !quiet(); applyAll(); save(); renderDock(); };
+function markDots() { pop.classList.toggle('tinted', !!state.tint); const now = state.tint || 'orig', dots = $$('.dot', dockWall), any = dots.some(d => d.dataset.k === now); dots.forEach((d, i) => { const on = d.dataset.k === now; d.setAttribute('aria-checked', String(on)); d.tabIndex = on || !any && !i ? 0 : -1; }); }
+const flipMotion = () => { state.paused = !quiet(); if (state.paused) { previews.forEach(v => { v.awake = false; }); if (strip) strip.calm(); else if (open.view) open.view.awake = false; } applyAll(); save(); renderDock(); };
 $('#openStill').addEventListener('click', flipMotion);
 dockWall.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
@@ -1000,154 +1363,115 @@ dockWall.addEventListener('click', e => {
   }
   paintAll(k === 'orig' ? null : k);
 });
-/** One color for all of it, the piece in the sentence and the one in front of you included. */
+/** One color for all of it, the piece in the sentence included. */
 function paintAll(color) {
-  for (const piece of new Set([open.piece, byId.get(front.id)])) {
-    const mine = piece && state.edits[piece.id]; if (!mine) continue;
-    paintKeys(piece).forEach(k => { delete mine[k]; }); if (!Object.keys(mine).length) delete state.edits[piece.id];
-  }
+  const piece = open.piece, mine = piece && state.edits[piece.id];
+  if (mine) { paintKeys(piece).forEach(k => { delete mine[k]; }); if (!Object.keys(mine).length) delete state.edits[piece.id]; }
   stopShow(); state.tint = color; markDots(); if (open.view) open.view.apply(); previews.forEach((v, id) => { v.apply(); dressTile(id); }); syncSays(); save();
 }
 /** What you saved is a shelf of its own on a phone, once there is something in it. A desktop has it at the side. */
 function renderMine() {
   const n = state.saved.filter(id => tiles.has(id)).length; let b = $('.mine', cats);
   if (!n && !onlySaved) { if (b) b.remove(); return; }
-  if (!b) { b = Object.assign(document.createElement('button'), { type: 'button', className: 'mine' }); b.dataset.k = 'saved'; cats.prepend(b); b.addEventListener('click', () => { onlySaved = !onlySaved; whenReady(() => { filter(); topOf().scrollIntoView(); cats.scrollTo({ left: 0 }); }); }); }
+  if (!b) { b = Object.assign(document.createElement('button'), { type: 'button', className: 'mine' }); b.dataset.k = 'saved'; cats.prepend(b); b.addEventListener('click', () => { onlySaved = !onlySaved; whenReady(() => { filter(); toFirst(); cats.scrollTo({ left: 0 }); }); }); }
   b.textContent = onlySaved ? 'Show all' : `Saved ${n}`; b.setAttribute('aria-pressed', String(onlySaved)); b.classList.toggle('on', onlySaved);
 }
 function arrows(e) {
-  if (!/^Arrow/.test(e.key) || e.target.getAttribute('role') !== 'radio') return;
-  const set = $$('[role=radio]', e.target.closest('[role=radiogroup]')), next = set[(set.indexOf(e.target) + (/Right|Down/.test(e.key) ? 1 : -1) + set.length) % set.length];
+  const role = /^Arrow/.test(e.key) && e.target.getAttribute('role'); if (role !== 'radio' && role !== 'tab') return;
+  const set = $$(`[role=${role}]`, e.target.closest('[role=radiogroup],[role=tablist]')), next = set[(set.indexOf(e.target) + (/Right|Down/.test(e.key) ? 1 : -1) + set.length) % set.length];
   e.preventDefault(); e.stopPropagation(); next.focus(); next.click();
 }
 dockWall.addEventListener('keydown', arrows);
 $('#sideTools').append(dockWall);
-wide.addEventListener('change', () => { hidePop(); find.value = boxes[wide.matches ? 0 : 1].value; watchShelves(); fitOpen(); lookFront(); if (bench.piece) { bench.fitted = null; renderPanel(); } });
+wide.addEventListener('change', () => { hidePop(); find.value = boxes[wide.matches ? 0 : 1].value; watchShelves(); fitOpen(); });
 
-// ── The piece in front of you ──────────────────────────────────────────────
-/** On a phone the dock belongs to the piece you are looking at. It wears that piece's colors, says its name, and
-    can do what the tile cannot: try another color on it right there, keep it, or open it. */
-const front = { id: null, next: null, timer: 0, x: 0, frame: 0, dir: 1, y: scrollY };
-const dockDots = $('.dock-dots', dock), away = new Set();
-function findFront() {
-  const line = innerHeight * .46; let best = null, least = innerHeight * .3;
-  for (const [id, tile] of tiles) {
-    if (!tile.seen || tile.hidden) continue;
-    const r = tile.getBoundingClientRect(), miss = Math.max(0, r.top - line, line - r.bottom);
-    // Two pieces side by side: the one nearer the thumb that is scrolling.
-    const far = miss + Math.abs((r.top + r.bottom) / 2 - line) * .2 + Math.abs((r.left + r.right) / 2 - (front.x || innerWidth / 4)) * .1;
-    if (far < least) { least = far; best = id; }
-  }
-  return best;
-}
-function lookFront() {
-  if (front.frame || wide.matches) return;
-  front.frame = requestAnimationFrame(() => {
-    front.frame = 0; if (bench.open) return;
-    if (scrollY !== front.y) { front.dir = scrollY > front.y ? 1 : -1; front.y = scrollY; }
-    const id = away.size ? null : findFront();
-    if (id === front.next) return; front.next = id; clearTimeout(front.timer);
-    // A piece that only flies past does not get a word in.
-    front.timer = setTimeout(() => setFront(front.next), front.id && id ? 90 : 0);
-  });
-}
-function setFront(id) {
-  const piece = byId.get(id);
-  if (front.id !== id) { const was = tiles.get(front.id); if (was) was.classList.remove('now'); openColors(false); }
-  if (!piece) { front.id = null; dock.classList.add('away'); return; }
-  const fresh = front.id !== id; front.id = id; tiles.get(id).classList.add('now');
-  dock.hidden = false; if (fresh) sayFront(piece); wearDock(); void dock.offsetWidth; dock.classList.remove('away');
-}
-function sayFront(piece) {
-  const shelf = tiles.get(piece.id).closest('.shelf'), list = $$('.tile:not([hidden])', shelf), roll = $('.roll', dock), old = $$('.roll>span', dock);
-  const now = document.createElement('span'); now.innerHTML = `<b>${esc(piece.name)}</b><small>${list.indexOf(tiles.get(piece.id)) + 1} of ${list.length} in ${esc(catLinks.get(shelf.id).textContent)}</small>`;
-  roll.style.setProperty('--d', front.dir); old.forEach(el => { el.className = 'bye'; setTimeout(() => el.remove(), 260); });
-  if (old.length) { now.className = 'come'; } roll.append(now); if (old.length) { void now.offsetWidth; now.className = ''; }
-  $('.dock-name', dock).setAttribute('aria-label', `Open ${piece.name}`); $('.dock-piece .go', dock).setAttribute('aria-label', `Edit ${piece.name}`);
-}
+// ── The colors of one piece ────────────────────────────────────────────────
 const paintKeys = piece => [P.mainOf(piece), P.accentOf(piece), P.baseOf(piece)].filter(Boolean).map(c => c.var);
-/** The dock in the colors of the piece, whatever changed them. */
-function wearDock() {
-  const piece = byId.get(front.id); if (!piece) return;
-  const main = P.mainOf(piece), ground = groundOf(piece), kept = state.saved.includes(piece.id), saver = $('[data-do=save]', dock), paint = $('#dockPaint');
-  tone(dock, ground); paint.hidden = !main;
-  if (saver.kept !== kept) { saver.kept = kept; saver.innerHTML = icon('save'); saver.setAttribute('aria-pressed', String(kept)); }
-  saver.setAttribute('aria-label', `Save ${piece.name}`);
-  if (!main) return;
-  const now = P.valueOf(main, valuesOf(piece)).toLowerCase(), own = main.value.toLowerCase();
-  paint.style.setProperty('--c', now); paint.setAttribute('aria-label', `Try a color on ${piece.name}`);
-  const list = [own, ...TINTS.map(t => t[1]).filter(c => P.gap(c, ground) >= .2 && P.gap(c, own) >= .1)], key = list.join();
-  if (dockDots.key !== key) { dockDots.key = key; dockDots.innerHTML = list.map((c, i) => `<button class="dot" type="button" role="radio" data-k="${c}" style="--c:${c}" aria-label="${i ? TINTS.find(t => t[1] === c)[0] : 'Its own color'}"><i></i></button>`).join(''); }
-  const dots = $$('.dot', dockDots), any = list.includes(now); dots.forEach((d, i) => { const on = d.dataset.k === now; d.setAttribute('aria-checked', String(on)); d.tabIndex = on || !any && !i ? 0 : -1; });
-  const all = $('[data-do=all]', dock), whole = !!state.tint && now === state.tint.toLowerCase();
-  $('.txt', all).textContent = whole ? 'Undo all' : 'Use on all'; all.whole = whole; all.color = now; all.disabled = !whole && now === own && !state.tint;
-}
-function openColors(on) {
-  if (dock.classList.contains('painting') === on) return;
-  dock.classList.toggle('painting', on); $('#dockPaint').setAttribute('aria-expanded', String(on));
-  $('.dock-piece', dock).inert = on; $('.dock-colors', dock).inert = !on;
-}
-/** One color on this one piece, with the second color that suits it. */
-function paintFront(color) {
-  const piece = byId.get(front.id), main = P.mainOf(piece), edit = { ...(state.edits[piece.id] || {}) }, keys = paintKeys(piece);
-  keys.forEach(k => { delete edit[k]; });
-  const plain = (shared(piece)[main.var] || main.value).toLowerCase();
-  if (color !== plain) { const set = color === main.value.toLowerCase() ? Object.fromEntries(piece.controls.filter(c => keys.includes(c.var)).map(c => [c.var, c.value])) : shared(piece, color); keys.forEach(k => { if (k in set) edit[k] = set[k]; }); }
-  if (Object.keys(edit).length) state.edits[piece.id] = edit; else delete state.edits[piece.id];
-  applyPiece(piece.id); if (open.piece.id === piece.id) syncSays(); else wearDock(); save();
-}
-dock.addEventListener('click', e => {
-  const b = e.target.closest('button'), piece = byId.get(front.id); if (!b || !piece) return;
-  if (b.id === 'dockPaint') return openColors(!dock.classList.contains('painting'));
-  if (b.classList.contains('dot')) return paintFront(b.dataset.k);
-  switch (b.dataset.do) {
-    case 'open': return whenReady(() => openBench(piece.id, { push: true, from: e.detail ? tiles.get(piece.id) : null }));
-    case 'save': {
-      const has = state.saved.includes(piece.id); state.saved = has ? state.saved.filter(id => id !== piece.id) : [...state.saved, piece.id];
-      renderDock(); wearDock(); save(); $('#status').textContent = has ? 'Removed from saved' : 'Saved'; return; }
-    case 'all': paintAll(b.whole ? null : b.color); $('#status').textContent = b.whole ? 'Every piece wears this color' : 'Every piece is in its own colors again';
+/** One set of colors on one piece. What the wall gives it anyway is not written down. */
+function wear(piece, set) {
+  adopt(piece.id); const edit = { ...(state.edits[piece.id] || {}) }, given = shared(piece), keys = paintKeys(piece);
+  for (const c of piece.controls) if (keys.includes(c.var)) {
+    const plain = String(given[c.var] ?? c.value).toLowerCase(), now = String(set[c.var] ?? plain).toLowerCase();
+    if (now === plain) delete edit[c.var]; else edit[c.var] = now;
   }
-});
-dock.addEventListener('keydown', e => { if (e.key === 'Escape' && dock.classList.contains('painting')) { e.preventDefault(); openColors(false); $('#dockPaint').focus(); } else arrows(e); });
-$('#wall').addEventListener('pointerdown', e => { front.x = e.clientX; }, { passive: true });
-addEventListener('scroll', lookFront, { passive: true }); addEventListener('resize', lookFront);
-whenReady(lookFront);
-// It comes when the big copy button leaves, and steps aside for the last page.
-const dockWatch = (el, margin) => el && new IntersectionObserver(([e]) => { e.isIntersecting ? away.add(el) : away.delete(el); lookFront(); }, { rootMargin: margin }).observe(el);
-dockWatch($('#openCopy'), '0px'); dockWatch($('.close'), '0px 0px -12% 0px'); dockWatch($('.foot'), '0px');
-
+  if (Object.keys(edit).length) state.edits[piece.id] = edit; else delete state.edits[piece.id];
+  applyPiece(piece.id); if (bench.open || open.piece.id === piece.id) syncSays(); save();
+}
+const ownPaint = piece => { const keys = paintKeys(piece); return Object.fromEntries(piece.controls.filter(c => keys.includes(c.var)).map(c => [c.var, String(c.value).toLowerCase()])); };
+/** Whole sets of colors for a soft piece: the sheet it is pressed out of and its one light. */
+const SHEETS = [['Paper', '#f3f2ee', '#f96149'], ['Violet', '#f3f2ee', '#7c6bff'], ['Mist', '#e8edf3', '#2f6fed'], ['Sand', '#ede3d4', '#c4581c'], ['Sage', '#e1e8dd', '#2e7d54'], ['Blush', '#f3e3e1', '#d63d6b'], ['Lilac', '#e8e4f3', '#6c4bdc'],
+  ['Night', '#151518', '#f96149'], ['Midnight', '#151518', '#7c6bff'], ['Harbor', '#131b2b', '#58a8ff'], ['Forest', '#13211b', '#5fd08f'], ['Wine', '#26151a', '#ff8a9f']];
+/** A piece in other colors, one press each. The first is how it was drawn. */
+function looksOf(piece) {
+  const main = P.mainOf(piece), base = P.baseOf(piece); if (!main) return [];
+  const own = ownPaint(piece), ground = piece.ground.toLowerCase(), list = [['Its own', own]];
+  const more = piece.melt ? SHEETS.map(([name, sheet, light]) => [name, { ...own, [base.var]: sheet, [main.var]: light }])
+    : TINTS.filter(([, c]) => P.gap(c, ground) >= .2 && P.gap(c, own[main.var]) >= .1).map(([name, c]) => { const set = shared(piece, c); return [name, Object.fromEntries(Object.keys(own).map(k => [k, String(set[k] ?? own[k]).toLowerCase()]))]; });
+  for (const look of more) if (!list.some(([, set]) => Object.keys(own).every(k => set[k] === look[1][k]))) list.push(look);
+  return list;
+}
+/** Which of them it wears now. None, once a single color was changed by hand. */
+const lookOn = (piece, values = valuesOf(piece)) => looksOf(piece).findIndex(([, set]) => Object.entries(set).every(([k, v]) => String(values[k] ?? piece.controls.find(c => c.var === k).value).toLowerCase() === v));
 // ── Editor ─────────────────────────────────────────────────────────────────
-const bench = { el: $('#bench'), open: false, piece: null, view: null, key: null };
+const bench = { el: $('#bench'), open: false, piece: null, view: null, gap: null, key: null };
 const baseTitle = BOOT.title;
 
 let running = null;
-/** Pairs are [name, element now, function that finds it afterwards]. */
-function morph(pairs, change) {
-  if (running) running.skipTransition();
+/** Pairs are [name, element now, function that finds it afterwards]. On its way back (`shut`) a tile passes under the bar at the top. */
+function morph(pairs, change, ground, shut = false) {
+  if (running) running.skipTransition(); document.documentElement.classList.toggle('shutting', shut);
   if (!document.startViewTransition || calm.matches || !pairs) return void change();
-  const ends = [];
+  const ends = [], top = [bar, $('.astryx-app-shell-header')].map(el => el ? el.getBoundingClientRect() : {}).find(r => r.height && r.top <= 0 && r.bottom > 0);
   pairs.forEach(([name, el]) => { el.style.viewTransitionName = name; });
   const run = running = document.startViewTransition(() => { pairs.forEach(([, el]) => { el.style.viewTransitionName = ''; }); change(); pairs.forEach(([name, , to]) => { const el = to(); if (el) { el.style.viewTransitionName = name; ends.push(el); } }); });
-  run.finished.finally(() => { ends.forEach(el => { el.style.viewTransitionName = ''; }); if (running === run) running = null; });
-  run.ready.catch(() => {}); run.updateCallbackDone.catch(() => {});
+  // What belongs to this one movement is put on its own parts. As a variable on <html> it cost Safari more time than the movement takes.
+  const looks = [], look = (part, css) => { try { looks.push(document.documentElement.animate([css, css], { duration: 1, fill: 'both', pseudoElement: '::view-transition' + part })); } catch { /* it moves without */ } };
+  run.ready.then(() => { if (pairs.some(([name]) => name === 'bench')) look('-group(bench)', { backgroundColor: ground }); if (shut && top) look('', { clipPath: `inset(${top.bottom}px 0 0 0)` }); }, () => {});
+  run.finished.finally(() => { looks.forEach(a => a.cancel()); ends.forEach(el => { el.style.viewTransitionName = ''; }); if (running === run) running = null; });
+  run.updateCallbackDone.catch(() => {});
 }
-function openBench(id, { push = false, from = null } = {}) {
+/** What a browser moves like this cannot be pressed meanwhile. So a press ends the movement, and what lies under it then gets the press. */
+let early = null;
+const under = (x, y) => { let el = document.elementFromPoint(x, y); for (let next; el && el.shadowRoot && (next = el.shadowRoot.elementFromPoint(x, y)) && next !== el;) el = next; return el; };
+addEventListener('pointerdown', e => { if (!e.isTrusted) return; early = running && !e.button ? { x: e.clientX, y: e.clientY } : null; if (early) running.skipTransition(); }, true);
+addEventListener('click', e => {
+  const at = early; early = null; if (!at || !e.isTrusted) return;
+  const hit = under(at.x, at.y), part = hit && hit.closest(PARTS); if (!part || e.composedPath().includes(part)) return;
+  e.preventDefault(); e.stopPropagation(); part.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: self, detail: 1, clientX: at.x, clientY: at.y }));
+}, true);
+/** The editor shows the very piece that was on the page, not a copy: what you did to it stays done, and nothing starts again.
+    Its place on the page stays open until it comes back. */
+function take(piece, view = previews.get(piece.id)) {
+  const stage = $('.bench-stage', bench.el), drawn = $('.host', stage), home = $('.host', tiles.get(piece.id)), host = drawn || (view ? view.host : home);
+  if (drawn) bench.gap = home; // the server drew it right here, and its tile has an empty place for it
+  else { bench.gap = host.cloneNode(false); host.before(bench.gap); carry(host, stage); }
+  if (!view) { view = new Preview(piece, host, { held: true }); previews.set(piece.id, view); }
+  view.hold(true); return view;
+}
+function giveBack() {
+  const { view, gap } = bench; if (!view) return;
+  bench.view = bench.gap = null; view.hold(false); view.show(false);
+  if (gap.isConnected) { carry(view.host, gap.parentNode, gap); gap.remove(); }
+  else { if (previews.get(view.piece.id) === view) previews.delete(view.piece.id); view.end(); view.host.remove(); }
+  dressTile(view.piece.id); if (strip) strip.dress();
+  if (guest) { const mine = guest; guest = null; setVersion(state, mine.id, mine); applyPiece(mine.id); }
+}
+function openBench(id, { push = false, from = null, view } = {}) {
   const piece = byId.get(id); if (!piece) return;
-  hidePop(); stopShow(); document.documentElement.style.setProperty('--vt', groundOf(piece));
+  hidePop(); stopShow(); const live = view || previews.get(id), ground = live && live.own || groundOf(piece);
   if (push) history.pushState({ piece: id, wall: true }, '', `${BOOT.base}/${id}`);
-  const inner = from && $('.stage', from); bench.top = !!from && open.stage.contains(from);
-  morph(from && (inner ? [['bench', from, () => bench.el], ['piece', inner, () => $('.bench-stage', bench.el)]] : [['piece', from, () => $('.bench-stage', bench.el)]]), () => {
-    if (!bench.open) buildBench();
-    fillBench(piece);
+  const host = from && $('.host', from), there = () => $('.bench-stage .host', bench.el); bench.top = !!from && open.stage.contains(from);
+  morph(host && (from.matches('.tile') ? [['bench', from, () => bench.el], ['piece', host, there]] : [['piece', host, there]]), () => {
     if (!bench.open) {
-      bench.el.removeAttribute('open'); bench.opening = true; bench.el.showModal(); bench.opening = false; bench.open = true;
+      if (!bench.el.firstChild) bench.el.innerHTML = P.frame({ format: state.format });
+      bench.el.removeAttribute('open'); bench.el.showModal(); bench.open = true; bench.key = null;
       document.body.classList.add('benched');
       // The wall keeps moving until the editor has covered it.
       setTimeout(() => { if (bench.open) { previews.forEach(v => v.show(false)); if (open.view) open.view.show(false); } }, 340);
-      bench.el.append($('#status'));
+      bench.el.append($('#status')); $(`[name=format][value=${state.format}]`, bench.el).checked = true;
     }
-    syncBench(); $('.bench-name', bench.el).focus({ preventScroll: true });
-  });
+    fillBench(piece, view); $(beside.matches ? '.bench-name' : '.bench-at', bench.el).focus({ preventScroll: true });
+  }, ground);
 }
 function closeBench(fromHistory, still) {
   if (!bench.open) return;
@@ -1155,82 +1479,107 @@ function closeBench(fromHistory, still) {
     if (history.state && history.state.wall) return void history.back();
     history.replaceState(null, '', BOOT.home + (query ? '?q=' + encodeURIComponent(find.value.trim()) : ''));
   }
-  document.documentElement.style.setProperty('--vt', groundOf(bench.piece));
+  const ground = bench.view.own || groundOf(bench.piece);
+  if (onlySaved && !state.saved.includes(bench.piece.id)) filter();
   const tile = tiles.get(bench.piece.id), shown = tile && !tile.hidden, top = bench.top && open.seen;
   if (shown && !top) { const r = tile.getBoundingClientRect(); if (r.bottom < 100 || r.top > innerHeight - 180) tile.scrollIntoView({ block: 'center' }); }
-  morph(!still && (top ? [['piece', $('.bench-stage', bench.el), () => strip ? strip.mid() : open.stage]] : shown && [['bench', bench.el, () => tile], ['piece', $('.bench-stage', bench.el), () => $('.stage', tile)]]), () => {
+  const host = $('.bench-stage .host', bench.el);
+  morph(!still && (top ? [['piece', host, () => $('.host', strip ? strip.mid() : open.stage)]] : shown && [['bench', bench.el, () => tile], ['piece', host, () => $('.host', tile)]]), () => {
     const id = bench.piece.id;
-    bench.view.end(); bench.view = null; bench.piece = null; bench.open = false;
-    $('#wall').prepend($('#status')); document.body.append($('#toast'));
-    bench.el.close(); bench.el.textContent = ''; document.body.classList.remove('benched'); document.title = baseTitle;
+    giveBack(); bench.piece = null; bench.open = false;
+    $('#wall').prepend($('#status')); document.body.append(toastBox);
+    bench.el.close(); bench.el.textContent = ''; bench.el.classList.remove('reading', 'typing'); bench.el.style.padding = ''; document.body.classList.remove('benched'); document.title = baseTitle;
     tiles.forEach((t, key) => { const v = previews.get(key); if (v) v.show(!!t.seen); });
-    if (open.view) open.view.show(open.seen); setPick(id); if (open.stale && open.seen) fillOpen(true); front.next = undefined; lookFront(); wearDock();
-    if (top) $('.w', open.say).focus({ preventScroll: true }); else if (shown) $('h3 a', tile).focus({ preventScroll: true });
-  });
+    if (open.view) open.view.show(open.seen); setPick(id); if (open.stale && open.seen) fillOpen(true);
+    if (top) handOver($('#openEdit')); else if (shown) handOver($('h3 a', tile));
+  }, ground, true);
 }
 function step(by) {
   const list = order.filter(id => !tiles.get(id).hidden), at = list.indexOf(bench.piece.id);
-  const id = list[(at + by + list.length) % list.length]; if (id) whenReady(() => { bench.key = null; goTo(id); $('#status').textContent = P.callOf(byId.get(id)); });
+  const id = list[(at + by + list.length) % list.length]; if (id) whenReady(() => { goTo(id); $('#status').textContent = P.callOf(byId.get(id)); });
 }
 function goTo(id) {
   if (!byId.has(id) || id === bench.piece.id) return;
-  history.replaceState({ ...(history.state || {}), piece: id }, '', `${BOOT.base}/${id}`); fillBench(byId.get(id)); syncBench(); $('.bench-in', bench.el).scrollTop = bench.el.scrollTop = 0;
+  history.replaceState({ ...(history.state || {}), piece: id }, '', `${BOOT.base}/${id}`); fillBench(byId.get(id));
+  const stage = $('.bench-stage', bench.el); stage.classList.remove('in'); void stage.offsetWidth; stage.classList.add('in');
+  for (const box of ['.bench-in', '.bench-panel']) $(box, bench.el).scrollTop = 0;
 }
-/** The frame is drawn once per visit, so going to the next piece keeps your place and focus. */
-function buildBench() {
-  bench.key = null;
-  bench.el.innerHTML = `<i class="lid" aria-hidden="true"></i><i class="lid low" aria-hidden="true"></i><div class="bench-stage"></div><div class="bench-panel"><div class="bench-in"><div class="bench-head"><p class="bench-title"></p><p class="bench-sub"></p></div><p class="cue">Your prompt</p><h1 class="bench-name" tabindex="-1"></h1><p class="bench-about"></p>` +
-    `<div class="code"><div><pre tabindex="0" aria-label="Everything you copy"></pre></div></div><p class="fine"></p></div>` +
-    `<div class="tray"><div class="ctl-head"><span id="trayName"></span><button class="text-btn" type="button" data-do="reset">Start over</button></div><div id="trayBody"></div></div>` +
-    `<div class="as"><div class="seg" role="radiogroup" aria-label="Copy it as">${[['prompt', 'Prompt'], ['html', 'HTML'], ['react', 'React']].map(([v, n]) => `<label><input type="radio" name="format" value="${v}"${state.format === v ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div><button class="text-btn" type="button" data-do="look" aria-expanded="false">Read it first</button></div>` +
-    `<div class="act"><button class="go main" type="button" data-do="copy"><span class="txt"></span></button><button class="side" type="button" data-do="save">${icon('save')}</button><button class="side" type="button" data-do="send" aria-label="Send it to your AI tool" title="Send it to your AI tool" aria-haspopup="menu" aria-controls="send">${icon('send')}</button></div></div>` +
-    `<div class="bench-top"><button class="round" type="button" data-do="prev" aria-label="Previous piece">${icon('prev')}</button><button class="round" type="button" data-do="next" aria-label="Next piece">${icon('next')}</button><button class="round" type="button" data-do="share" aria-label="Copy a link to your version" title="Copy a link to your version">${icon('link')}</button><button class="round" type="button" data-do="close" aria-label="Back to the wall">${icon('close')}</button></div>`;
-}
-function fillBench(piece) {
-  if (bench.view) bench.view.end();
+/** The frame is drawn once per visit, so going to the next piece keeps your place, your tab and your focus. */
+function fillBench(piece, view) {
+  giveBack();
   bench.piece = piece; document.title = `${piece.name}: animated component by Regent Studio`;
-  const stage = $('.bench-stage', bench.el), host = hostFor(piece); host.removeAttribute('aria-hidden');
-  bench.el.classList.toggle('real', !!piece.phone); bench.el.style.setProperty('--tall', piece.phone ? piece.phone[1] : 0);
-  stage.textContent = ''; stage.append(host);
-  if (bench.open) { stage.classList.remove('in'); void stage.offsetWidth; stage.classList.add('in'); }
-  bench.view = new Preview(piece, host, true);
-  renderPanel();
-}
-const changedKeys = piece => { const v = valuesOf(piece); return Object.keys(v).filter(k => { const c = piece.controls.find(x => P.keyOf(x) === k); return c && String(v[k]).toLowerCase() !== String(c.value).toLowerCase(); }); };
-function renderPanel() {
-  const piece = bench.piece;
-  const main = P.mainOf(piece), known = k => k === '@piece' || k === '@ground' && !piece.fill && !piece.melt || piece.controls.some(c => P.keyOf(c) === k);
-  if (!bench.key || !known(bench.key)) bench.key = main ? main.var : '@piece';
-  const name = $('.bench-name', bench.el); name.style.setProperty('--len', P.plain(P.sentence(piece, valuesOf(piece), groundOf(piece))).length);
+  $('.bench-stage', bench.el).className = 'bench-stage' + P.kindOf(piece); bench.view = take(piece, view);
+  $('.bench-at', bench.el).textContent = $('h3 a', tiles.get(piece.id)).textContent;
   $('.bench-about', bench.el).textContent = piece.about + ' ' + piece.motion;
   $('.bench-title', bench.el).textContent = piece.name; $('.bench-sub', bench.el).textContent = piece.about;
   $('.fine', bench.el).innerHTML = `${piece.credit ? `Based on work by <a href="${esc(piece.credit.url)}" target="_blank" rel="noopener">${esc(piece.credit.by)}</a>, ${esc(piece.credit.license || 'MIT')} License. The credit stays in the code you copy.` : 'Drawn by Regent Studio. Free to use on any site.'} The code comes along with the sentence, so it works in Claude, ChatGPT, Cursor, Lovable and v0.`;
-  const saved = state.saved.includes(piece.id), side = $('[data-do=save]', bench.el); side.setAttribute('aria-pressed', String(saved)); side.setAttribute('aria-label', 'Save this piece'); side.title = 'Save';
-  // Only the control for the word you chose is on show.
-  const keys = [...(main ? [main.var] : []), ...piece.controls.map(P.keyOf).filter(k => !main || k !== main.var), ...(piece.fill || piece.melt ? [] : ['@ground'])];
-  $('#trayBody').innerHTML = keys.map(k => picker('bench', k)).join('') + (bench.key === '@piece' ? picker('bench', '@piece') : '');
-  showTray(); syncBench();
+  renderPanel(); syncBench(); keepName();
+  const alone = order.filter(id => !tiles.get(id).hidden).length < 2; $$('[data-do=prev],[data-do=next]', bench.el).forEach(b => { b.disabled = alone; });
+}
+/** Beside the piece the sentence stands over the controls. With a longer or shorter name it would gain or lose a line, and the row somebody is choosing in would jump.
+    So it has room for the longest names from the start. */
+const nameWatch = new ResizeObserver(([e]) => {
+  const name = e.target, w = e.contentRect.width; if (!name.isConnected || !beside.matches) return; name.wide ??= w;
+  if (Math.abs(w - name.wide) > .5) requestAnimationFrame(keepName); else stretch(name);
+});
+function keepName() {
+  const name = $('.bench-name', bench.el); nameWatch.disconnect(); if (!name) return; name.style.minHeight = ''; if (!beside.matches) return;
+  const words = $$('.w.color,.w.ground', name).map(w => [`[data-w="${CSS.escape(w.dataset.w)}"]`, w.firstChild.nodeValue, dotsOf(bench.piece, w.dataset.w).map(P.nameOf).reduce((a, b) => b.length > a.length ? b : a)]);
+  const tall = heights(name, [() => {}, ...words.map(([word, , long], i) => copy => { if (i) $(words[i - 1][0], copy).firstChild.nodeValue = words[i - 1][1]; $(word, copy).firstChild.nodeValue = long; })]);
+  name.style.minHeight = Math.max(...tall) + 'px'; name.wide = null; nameWatch.observe(name);
+}
+const changedKeys = piece => { const v = valuesOf(piece); return Object.keys(v).filter(k => { const c = piece.controls.find(x => P.keyOf(x) === k); return c && String(v[k]).toLowerCase() !== String(c.value).toLowerCase(); }); };
+/** Everything about a piece that can be changed, in the order it is offered. */
+function keysOf(piece) {
+  const main = P.mainOf(piece);
+  return [...(looksOf(piece).length > 1 ? ['@look'] : []), ...(main ? [main.var] : []), ...piece.controls.map(P.keyOf).filter(k => !main || k !== main.var), ...(piece.fill || piece.melt ? [] : ['@ground'])];
+}
+const labelOf = (piece, key) => ({ '@look': 'Looks', '@ground': 'Background', '@piece': 'Pick another piece' })[key] || piece.controls.find(c => P.keyOf(c) === key).label;
+/** The same piece in other settings, all of them at once. */
+function wearVersion(id, version) {
+  setVersion(state, id, version); const here = bench.piece && bench.piece.id === id; if (here) bench.view.straight();
+  applyPiece(id); syncSays(); if (here) $$('#trayBody>.ctl').forEach(row => syncField(row, 'bench')); save();
+}
+const plainAddress = () => { if (location.search) history.replaceState(history.state, '', location.pathname); };
+/** The first change to a version from a link makes it the visitor's own. The one they had is a press away for a moment. */
+function adopt(id) {
+  if (!guest || guest.id !== id) return; const mine = guest; guest = null; plainAddress();
+  toast('This version is yours now.', 'Back to my old one', () => wearVersion(id, mine));
+}
+const rowOf = key => $(`#trayBody>.ctl[data-key="${CSS.escape(key)}"]`);
+/** A row of its own for every control. The panel beside the piece shows all of them. On a phone the tabs above choose one, so it never covers the piece. */
+function renderPanel() {
+  const { piece } = bench, keys = keysOf(piece), saved = state.saved.includes(piece.id);
+  if (!keys.includes(bench.key)) bench.key = keys[0];
+  $('[data-do=save]', bench.el).setAttribute('aria-pressed', String(saved));
+  $('#tabs').innerHTML = keys.map(k => `<button type="button" role="tab" data-tab="${esc(k)}" aria-controls="trayBody">${esc(labelOf(piece, k))}</button>`).join('');
+  $('#trayBody').innerHTML = keys.map(k => picker('bench', k)).join(''); $('.tray', bench.el).classList.add('full');
+  keys.forEach(k => rowOf(k).insertAdjacentHTML('afterbegin', `<p class="ctl-name">${esc(labelOf(piece, k))}</p>`));
+  showTray();
 }
 function showTray() {
-  const piece = bench.piece, key = bench.key, c = piece.controls.find(x => P.keyOf(x) === key);
-  // A desktop has room for all of them, each under its own name. A phone shows the one for the word you chose.
-  $$('#trayBody>.ctl').forEach(row => {
-    const k = row.dataset.key, own = piece.controls.find(x => P.keyOf(x) === k);
-    row.hidden = wide.matches ? false : k !== key; row.classList.toggle('on', k === key);
-    if (!$('.ctl-name', row)) row.insertAdjacentHTML('afterbegin', `<p class="ctl-name">${k === '@piece' ? 'Pick another piece' : k === '@ground' ? 'Background' : esc(own.label)}</p>`);
-  });
-  $('#trayName').textContent = key === '@piece' ? 'Pick another piece' : key === '@ground' ? 'Background' : c.label;
+  const { key } = bench, tabs = $('#tabs');
+  $$('#trayBody>.ctl').forEach(row => { const on = row.dataset.key === key; row.hidden = !beside.matches && !on; row.classList.toggle('on', on); });
+  $$('[role=tab]', tabs).forEach(tab => { const on = tab.dataset.tab === key; tab.setAttribute('aria-selected', String(on)); tab.tabIndex = on ? 0 : -1; if (on) tabs.scrollTo({ left: tab.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2, behavior: calm.matches ? 'auto' : 'smooth' }); });
   $$('.bench-name .w', bench.el).forEach(w => w.classList.toggle('on', w.dataset.w === key));
   const row = rowOf(key); if (row) showPicked(row, 50);
 }
-const rowOf = key => $(`#trayBody>.ctl[data-key="${CSS.escape(key)}"]`);
+/** Chosen by its word in the sentence or by its tab. */
 function selectWord(key, byKey) {
+  const old = rowOf('@piece'); if (old && key !== '@piece') old.remove();
   bench.key = key;
-  if (key === '@piece') { kind = null; const old = $('#trayBody [data-key="@piece"]'); if (old) old.remove(); $('#trayBody').insertAdjacentHTML('beforeend', picker('bench', '@piece')); }
-  showTray(); const row = rowOf(key); syncField(row, 'bench');
-  if (wide.matches) row.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
-  const text = $('.txt-in', row); if (text) { text.focus({ preventScroll: true }); text.select(); }
-  else if (byKey) { const first = $('[role=radio][aria-checked=true],input:not([type=color])', row); if (first) first.focus({ preventScroll: true }); }
+  if (key === '@piece' && !old) { kind = null; $('#trayBody').insertAdjacentHTML('afterbegin', picker('bench', key)); rowOf(key).insertAdjacentHTML('afterbegin', `<p class="ctl-name">${labelOf(bench.piece, key)}</p>`); }
+  showTray(); const row = rowOf(key); syncField(row, 'bench'); if (!beside.matches) return;
+  row.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
+  const text = $('.txt-in', row), first = byKey && $('[role=radio][aria-checked=true],input:not([type=color])', row);
+  if (text) { text.focus({ preventScroll: true }); text.select(); } else if (first) first.focus({ preventScroll: true });
+}
+/** The code: a page of its own on a phone, the end of the panel beside the piece. */
+function read(on) {
+  const panel = $('.bench-panel', bench.el), code = $('.code', bench.el), smooth = calm.matches ? 'auto' : 'smooth'; bench.el.classList.toggle('reading', on);
+  $$('[data-do=look]', bench.el).forEach(b => { b.setAttribute('aria-expanded', String(on)); b.textContent = b.classList.contains('round') ? on ? 'Customize' : 'Code' : on ? 'Hide the code' : 'See the code'; });
+  if (on && !beside.matches && bench.view) bench.view.stay(); // its show would go on unseen behind the code, and take the page to its night side
+  if (beside.matches) { const as = $('.as', bench.el), over = as.compareDocumentPosition(code) && getComputedStyle(as).top !== 'auto' ? as.offsetHeight : 0; panel.scrollTo({ top: on ? code.offsetTop - over : 0, behavior: smooth }); } else $('.bench-in', bench.el).scrollTop = 0;
 }
 const MARK_IN = '\u0001', MARK_OUT = '\u0002';
 function currentText(values) {
@@ -1238,41 +1587,41 @@ function currentText(values) {
   return state.format === 'html' ? P.code(piece, values) : state.format === 'react' ? P.react(piece, values) : P.prompt(piece, values, groundOf(piece));
 }
 let codeFrame = 0;
-/** The sentence answers in the same moment. The long text under it can wait one frame. */
-/** The whole sentence stays in view. The stylesheet guesses a size; this measures it and steps down if it has to. */
-function fitSentence(again) {
-  const box = $('.bench-in', bench.el), name = $('.bench-name', bench.el), free = box.clientHeight - 54; if (wide.matches) { name.style.fontSize = ''; return; } if (free < 60) return;
-  if (again || bench.fitted !== bench.piece.id) name.style.fontSize = '';
-  bench.fitted = bench.piece.id;
-  const floor = innerWidth < 700 ? 21 : 24;
-  for (let i = 0, px = parseFloat(getComputedStyle(name).fontSize); i < 7 && px > floor && name.offsetHeight > free; i++) {
-    px = Math.max(floor, Math.floor(px * Math.min(.97, Math.sqrt(free / name.offsetHeight)))); name.style.fontSize = px + 'px';
-  }
-}
+/** The piece and the sentence answer in the same moment. The long text can wait one frame. */
 function syncBench() {
-  if (!bench.piece) return;
-  const piece = bench.piece, values = valuesOf(piece), ground = bench.view && bench.view.own || groundOf(piece), name = $('.bench-name', bench.el); if (!name) return;
+  if (!bench.piece || !bench.open) return;
+  const { piece } = bench, values = valuesOf(piece), ground = bench.view && bench.view.own || groundOf(piece), name = $('.bench-name', bench.el); if (!name) return;
   tone(bench.el, ground); $('meta[name=theme-color]').content = ground;
-  sayInto(name, P.sentence(piece, values, ground), piece, values, ground); fitSentence();
+  sayInto(name, P.sentence(piece, values, ground), piece, values, beside.matches ? '#f1f1f3' : ground); // beside the piece it stands on the panel
   $$('.w', name).forEach(w => w.classList.toggle('on', w.dataset.w === bench.key));
   $$('#trayBody>.ctl:not([hidden])').forEach(row => { if (!row.contains(document.activeElement)) syncField(row, 'bench'); });
-  $('[data-do=reset]', bench.el).disabled = !Object.keys(state.edits[piece.id] || {}).length && !state.grounds[piece.id];
+  const own = !Object.keys(state.edits[piece.id] || {}).length && !state.grounds[piece.id]; $$('[data-do=reset]', bench.el).forEach(b => { b.disabled = own; });
   if (!codeFrame) codeFrame = requestAnimationFrame(renderCode);
 }
 function renderCode() {
   codeFrame = 0; if (!bench.piece) return;
   const piece = bench.piece, values = valuesOf(piece), marked = { ...values }, pre = $('.code pre', bench.el), main = $('.act .main', bench.el);
   changedKeys(piece).forEach(k => { marked[k] = MARK_IN + values[k] + MARK_OUT; });
-  pre.innerHTML = esc(currentText(marked)).replaceAll(MARK_IN, '<mark>').replaceAll(MARK_OUT, '</mark>');
+  pre.innerHTML = esc(currentText(marked)).replace(/\u0001|\\u0001/g, '<mark>').replace(/\u0002|\\u0002/g, '</mark>'); // in a line of React the two signs are written out
   pre.classList.toggle('wrapped', state.format === 'prompt');
-  const label = { prompt: 'Copy the prompt', html: 'Copy the HTML', react: 'Copy the React code' }[state.format];
+  const label = P.COPIES[state.format];
   if (!main.classList.contains('done')) $('.txt', main).textContent = label;
   labels.set(main, label);
 }
+/** While somebody types with a phone's keyboard, the editor keeps to the part of the screen that is left: the piece and the field, nothing else. */
+function fitKeys() {
+  const left = self.visualViewport; if (!left || !bench.open) return;
+  const field = document.activeElement, on = !beside.matches && left.scale < 1.05 && innerHeight - left.height > 120 && !!field && field.matches('.tray input[type=text]');
+  bench.el.classList.toggle('typing', on); bench.el.style.padding = on ? `${left.offsetTop}px 0 ${Math.max(0, bench.el.offsetHeight - left.offsetTop - left.height)}px` : '';
+}
+if (self.visualViewport) for (const type of ['resize', 'scroll']) visualViewport.addEventListener(type, fitKeys);
+bench.el.addEventListener('focusout', () => setTimeout(fitKeys, 60));
+
 /** This piece with your changes: the page (''), its markdown ('.md') or its install file ('r/', '.json'). */
 function addressOf(piece, end = '', from = '', origin = location.origin) {
   const url = new URL(`${BOOT.base}/${from}${piece.id}${end}`, origin), values = valuesOf(piece);
   changedKeys(piece).forEach(k => url.searchParams.set(k.replace(/^--/, ''), String(values[k]).replace(/^#/, '')));
+  if (!from && !piece.fill && !piece.melt && groundOf(piece) !== piece.ground.toLowerCase()) url.searchParams.set('ground', groundOf(piece).slice(1));
   return url.href;
 }
 /** Where a sentence can be sent: the address, what may follow it, and how long the whole text may be once encoded
@@ -1287,9 +1636,11 @@ const SEND_TO = [
 ];
 const send = $('#send');
 function openSend(button) {
+  if (justShut(send)) return;
   const piece = bench.piece, item = addressOf(piece, '.json', 'r/', BOOT.origin), whole = encodeURIComponent(promptText(piece));
   const short = encodeURIComponent(`${P.plain(P.sentence(piece, valuesOf(piece), groundOf(piece)))}\n\nThe exact code, with my settings in it, is at ${addressOf(piece, '.md', '', BOOT.origin)}\nUse that code as the source of truth and keep its proportions, colors and timing. If you cannot open the link, ask me to paste the code. It is on my clipboard.`);
-  send.innerHTML = SEND_TO.map(([name, to, end, room]) => `<a role="menuitem" href="${esc(to + (whole.length < room ? whole : short) + end)}" target="_blank" rel="noopener">Open in ${name}${icon('out')}</a>`).join('') + `<button role="menuitem" type="button" data-copy="${esc(`npx shadcn@latest add "${item}"`)}"><span class="txt">Copy the install command</span></button>`;
+  const line = (text, said, label) => `<button role="menuitem" type="button" data-copy="${esc(text)}" data-said="${said}"><span class="txt">${label}</span></button>`;
+  send.innerHTML = SEND_TO.map(([name, to, end, room]) => `<a role="menuitem" href="${esc(to + (whole.length < room ? whole : short) + end)}" target="_blank" rel="noopener">Open in ${name}${icon('out')}</a>`).join('') + line(addressOf(piece), 'Link copied', 'Copy a link to your version') + line(`npx shadcn@latest add "${item}"`, 'Install command copied', 'Copy the install command');
   bench.el.append(send); // a dialog hides everything outside itself
   if (!send.showPopover) return void send.toggleAttribute('open');
   send.showPopover();
@@ -1303,7 +1654,7 @@ send.addEventListener('keydown', e => {
 });
 send.addEventListener('click', e => {
   const b = e.target.closest('[data-copy]');
-  if (b) copy(b.dataset.copy, b, 'Install command copied').then(ok => ok && setTimeout(() => { if (send.hidePopover && send.matches(':popover-open')) send.hidePopover(); }, 900));
+  if (b) copy(b.dataset.copy, b, b.dataset.said).then(ok => ok && setTimeout(() => { if (send.hidePopover && send.matches(':popover-open')) send.hidePopover(); }, 900));
   else if (e.target.closest('a')) {
     // The tool may open with an empty box, so the whole prompt is on the clipboard as well.
     if (navigator.clipboard) navigator.clipboard.writeText(promptText(bench.piece)).then(() => toast('Copied too, in case the box opens empty.'), () => {});
@@ -1313,20 +1664,26 @@ send.addEventListener('click', e => {
 $('#ai').addEventListener('click', e => { const b = e.target.closest('[data-line]'); if (b) copy($(`[data-for="${$('#ai input:checked').value}"] code`).textContent, b, 'Copied'); });
 
 bench.el.addEventListener('input', e => {
-  if (e.target.name === 'format') { state.format = e.target.value; flash($('.act .main', bench.el), false); renderCode(); $('.code pre', bench.el).scrollTop = 0; return save(); }
+  if (e.target.name === 'format') { state.format = e.target.value; flash($('.act .main', bench.el), false); renderCode(); $('.code pre', bench.el).scrollTop = 0; if (bench.el.classList.contains('reading')) read(true); return save(); }
   onField(e, 'bench');
 });
 bench.el.addEventListener('keydown', arrows);
-bench.el.addEventListener('cancel', e => { e.preventDefault(); closeBench(); });
+bench.el.addEventListener('cancel', e => {
+  if (e.target !== bench.el) return; e.preventDefault();
+  // Safari asks the editor as well when Escape closes a menu that lies on it. Then only the menu goes.
+  if (send.showPopover && send.matches(':popover-open')) return void send.hidePopover();
+  if (!justShut(send, 250)) closeBench();
+});
 bench.el.addEventListener('click', e => {
   if (onFieldClick(e, 'bench')) return;
+  const tab = e.target.closest('[data-tab]'); if (tab) return selectWord(tab.dataset.tab);
   const b = e.target.closest('[data-do]'); if (!b) return;
   const piece = bench.piece;
   switch (b.dataset.do) {
     case 'close': return closeBench();
     case 'prev': return step(-1);
     case 'next': return step(1);
-    case 'look': { const on = $('.code', bench.el).classList.toggle('open'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? 'Hide it' : 'Read it first'; const box = $('.code', bench.el), pane = $('.bench-in', bench.el); pane.scrollTo({ top: on ? box.offsetTop - pane.offsetTop - 12 : 0, behavior: calm.matches || !e.detail ? 'auto' : 'smooth' }); return; }
+    case 'look': return read(!bench.el.classList.contains('reading'));
     case 'copy': return void copy(currentText(valuesOf(piece)), b, { prompt: 'Prompt copied', html: 'HTML copied', react: 'React component copied' }[state.format], state.format === 'prompt' ? 'Copied. Now paste it.' : 'Copied');
     case 'save': {
       const has = state.saved.includes(piece.id); state.saved = has ? state.saved.filter(id => id !== piece.id) : [...state.saved, piece.id];
@@ -1335,18 +1692,31 @@ bench.el.addEventListener('click', e => {
       return void copy(addressOf(piece), b, 'Link copied').then(ok => ok && toast('Link copied. It opens your version.')); }
     case 'send': return void openSend(b);
     case 'reset': {
-      const id = piece.id, before = { edits: state.edits[id], ground: state.grounds[id] };
-      delete state.edits[id]; delete state.grounds[id]; applyPiece(id); syncSays(); $$('#trayBody>.ctl').forEach(r => syncField(r, 'bench')); save();
-      return toast('Back to the original.', 'Undo', () => { if (before.edits) state.edits[id] = before.edits; if (before.ground) state.grounds[id] = before.ground; applyPiece(id); syncSays(); if (bench.piece && bench.piece.id === id) $$('#trayBody>.ctl').forEach(r => syncField(r, 'bench')); save(); }); }
+      const id = piece.id, before = versionOf(id), theirs = !!guest; wearVersion(id, {});
+      toast('Back to the original.', 'Undo', () => { if (!theirs || guest) wearVersion(id, before); });
+      if (!e.detail) $('button', toastBox).focus(); // by a key: the button that was pressed is switched off now
+      return; }
   }
 });
-// Edge swipes and the Back button both land here.
+// Edge swipes, the Back button and the Forward button land here.
 addEventListener('popstate', e => {
-  const id = (location.pathname.match(/\/studio\/assets\/([a-z0-9-]+)$/) || [])[1];
-  if (id && byId.has(id)) { if (!bench.open) openBench(id); else if (bench.piece.id !== id) { fillBench(byId.get(id)); syncBench(); } } else closeBench(true, e.hasUAVisualTransition);
+  const id = location.pathname.startsWith(BOOT.base + '/') ? location.pathname.slice(BOOT.base.length + 1) : '';
+  if (byId.has(id)) { if (!bench.open) openBench(id); else if (bench.piece.id !== id) fillBench(byId.get(id)); } else closeBench(true, e.hasUAVisualTransition);
 });
+beside.addEventListener('change', () => { if (!bench.piece) return; read(false); fitKeys(); renderPanel(); syncBench(); keepName(); });
 
-addEventListener('resize', () => { if (bench.open) fitSentence(true); else fitOpen(); });
+addEventListener('resize', () => { if (!bench.open) fitOpen(); });
+/** Turning an iPad lays the whole wall out again. Safari keeps the number of pixels and not the place, so the piece that was in the middle comes back there. */
+const midst = { tile: null, at: 0, width: innerWidth }; let midstTimer = 0;
+const middleOf = tile => { const r = tile.getBoundingClientRect(); return r.top + r.height / 2 - innerHeight / 2; };
+function noteMidst() {
+  if (bench.open || innerWidth !== midst.width) return; midst.tile = null; if (scrollY < innerHeight / 2) return;
+  for (const id of near) { const tile = tiles.get(id), at = tile.hidden ? 1e9 : middleOf(tile); if (at < 1e9 && (!midst.tile || Math.abs(at) < Math.abs(midst.at))) { midst.tile = tile; midst.at = at; } }
+}
+if (!anchors) {
+  addEventListener('scroll', () => { clearTimeout(midstTimer); midstTimer = setTimeout(noteMidst, 140); }, { passive: true });
+  addEventListener('resize', () => { if (innerWidth === midst.width) return; midst.width = innerWidth; if (midst.tile && !midst.tile.hidden && !bench.open) scrollBy({ top: middleOf(midst.tile) - midst.at, behavior: 'instant' }); });
+}
 if (document.fonts) document.fonts.ready.then(() => { if (!bench.open) fitOpen(); });
 
 // ── Start ──────────────────────────────────────────────────────────────────
@@ -1355,13 +1725,26 @@ if (strip) { strip.lay(); whenReady(() => { let most = 0; for (const p of byId.v
 syncSays();
 const params = new URLSearchParams(location.search);
 if (BOOT.piece) {
-  const piece = BOOT.piece, given = {};
-  piece.controls.forEach(c => { const name = P.keyOf(c).replace(/^--/, ''); if (params.has(name)) given[P.keyOf(c)] = c.type === 'color' ? '#' + params.get(name) : params.get(name); });
-  const from = P.clean(piece, given);
-  if (Object.keys(from).length) { state.edits[piece.id] = from; save(); history.replaceState(history.state, '', location.pathname); }
-  document.body.classList.add('benched'); openBench(piece.id);
+  const piece = BOOT.piece, { id } = piece, asked = {}, behind = '#' + (params.get('ground') || '').replace(/^#/, '');
+  piece.controls.forEach(c => { const name = P.keyOf(c).replace(/^--/, ''); if (params.has(name)) asked[P.keyOf(c)] = c.type === 'color' ? '#' + params.get(name).replace(/^#/, '') : params.get(name); });
+  const edits = P.clean(piece, asked), mine = versionOf(id); let ground = HEX.test(behind) && !piece.fill && !piece.melt ? behind.toLowerCase() : undefined;
+  if (Object.keys(edits).length || ground) {
+    // The one color for the whole wall is this visitor's. It is no part of what somebody sent them.
+    for (const key of Object.keys(shared(piece))) edits[key] ??= P.valueOf(piece.controls.find(c => P.keyOf(c) === key));
+    if (state.tint && !piece.fill && !piece.melt) ground ??= piece.ground.toLowerCase();
+    const look = () => JSON.stringify([piece.controls.map(c => P.valueOf(c, valuesOf(piece))), groundOf(piece)]).toLowerCase(), had = look();
+    setVersion(state, id, { edits, ground });
+    if (look() === had) { setVersion(state, id, mine); plainAddress(); }
+    else if (mine.ground || Object.keys(mine.edits || {}).length) guest = { id, ...mine };
+    else { save(); plainAddress(); }
+  }
+  document.body.classList.add('benched'); openBench(id);
+  if (guest) toast('You see the version from the link. Yours is kept.', 'Show mine', () => { if (guest) { const own = guest; guest = null; plainAddress(); wearVersion(id, own); } });
+  // Somebody who comes straight to a piece has not seen it move yet: one round, then it waits for them.
+  if (piece.demo) bench.view.tour(piece.demo.play ? piece.demo.play.length : 5);
 } else {
-  if (params.get('q') || params.has('saved')) { find.value = (params.get('q') || '').slice(0, 60); onlySaved = params.has('saved'); whenReady(filter); }
+  if (params.get('q') || params.has('saved')) { find.value = (params.get('q') || '').slice(0, 60); onlySaved = params.has('saved');
+    const [how] = performance.getEntriesByType('navigation'); whenReady(() => { filter(); if (!how || how.type === 'navigate') toFirst(); }); }
   if (BOOT.missing) { history.replaceState(null, '', BOOT.home); toast('That piece is not here any more. This is the whole library.'); }
   // Coming back part way down the wall, the sentence still holds the piece you had.
   ready.then(() => { if (state.pick && scrollY > innerHeight / 2) setPick(state.pick); }, () => {});
