@@ -209,7 +209,7 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
   const ball = () => ({ x: spring(0), y: spring(0), r: spring(0) });
   const send = (ball, [x, y, r], move = go, ...how) => { move(ball.x, x, ...how); move(ball.y, y, ...how); move(ball.r, r, ...how); };
   const dots = guests.map(guest => ({ guest, ...ball(), home: [0, 0, 0] })), tip = ball(), hub = ball(), at = spring(0), pillLeft = spring(0), pillRight = spring(0);
-  let held = null, ask = names[0], groups = [], chosen = 0, met = null, back = null, reach = false; // met is the dot of the guest on show, back is the one before
+  let held = null, hit = {}, ask = names[0], groups = [], chosen = 0, met = null, back = null, reach = false; // met is the dot of the guest on show, back is the one before
   let W = 0, small = false, R = 0, cx = 0, cy = 0, rows = [];
 
   // A crowd that waits is packed like sunflower seeds. The chosen one stands round its count.
@@ -272,7 +272,7 @@ document.querySelectorAll('.bright-crowd').forEach((root, copy) => {
     const el = document.createElement('button');
     el.type = 'button'; el.dataset.group = group.name; el.innerHTML = `<div><b>${group.dots.length}</b><span>${group.name}</span></div>`;
     el.setAttribute('aria-label', `${group.dots.length} ${group.name}`);
-    el.addEventListener('click', () => take(groups.indexOf(group)));
+    el.addEventListener('click', e => { if (e.timeStamp - hit.timeStamp < 350 && Math.hypot(e.x - hit.x, e.y - hit.y) < 20) return; hit = e; take(groups.indexOf(group)); }); // or a double press takes two
     rowsBox.append(el);
     return { el, group, room: spring(0) };
   }

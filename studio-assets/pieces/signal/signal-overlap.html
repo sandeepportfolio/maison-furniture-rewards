@@ -143,7 +143,7 @@ document.querySelectorAll('.signal-overlap').forEach(root => {
     { name: 'Leo', busy: [[h(10, 30), h(10, 50)], [h(13), h(14, 10)]] },
     { name: 'Maya', busy: [[h(9, 30), h(10, 40)], [h(13, 30), h(14)], [h(16), h(16, 50)]] }
   ];
-  let start = h(9, 30), state = 'look', offer = -1; // state is look, found or booked
+  let start = h(9, 30), state = 'look', offer = -1, since = -999; // state is look, found or booked
 
   const clock = t => `${Math.floor(t / 60 + 11) % 12 + 1}:${String(t % 60).padStart(2, '0')}`, list = names => names.join(' and ');
   const find = name => root.querySelector('.signal-overlap-' + name);
@@ -277,11 +277,12 @@ document.querySelectorAll('.signal-overlap').forEach(root => {
   }
   function show(i) { offer = i; state = 'found'; start = offers[i].at; write(); tell('change'); }
   go.addEventListener('click', () => {
+    if (performance.now() - since < 350) return; since = performance.now(); // not the second half of a double press
     if (state === 'booked') { state = offers.some(o => o.at === start) ? 'found' : 'look'; tell('undo'); write(); }
     else if (who().length === people.length) { state = 'booked'; tell('book'); write(); }
     else if (offers.length) show(0);
   });
-  next.addEventListener('click', () => show((offers.findIndex(o => o.at === start) + 1) % offers.length));
+  next.addEventListener('click', () => { if (performance.now() - since > 350) show((offers.findIndex(o => o.at === start) + 1) % offers.length); });
 
   function draw() {
     const thin = small() ? 3 : 5, from = at.x * pitch, to = from + size * pitch, gap = 8, wide = row.clientWidth;
@@ -336,5 +337,6 @@ document.querySelectorAll('.signal-overlap').forEach(root => {
   }
   new ResizeObserver(fit).observe(field);
   fit();
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

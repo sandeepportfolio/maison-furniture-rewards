@@ -75,22 +75,31 @@
 <span class="icon-rocket" role="img" aria-label="Rocket">
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <g class="icon-rocket-ship">
-      <path class="icon-rocket-flame" d="M4.7 16.7c-1.5 1.26-2 4.8-2 4.8s3.54-.5 4.8-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.71.11z"/>
-      <path class="icon-rocket-body" d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11 0 0 1.08 3.38 0 5-.97 1.45-4 2-4 2v-5zM15.9 5.7a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/>
+      <path class="icon-rocket-flame" d="M4.7 16.7c-1.5 1.26-1.96 4.56-2 4.8.24-.04 3.54-.5 4.8-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.71.11z"/>
+      <path class="icon-rocket-body" d="M9 12H4c.03-.18.55-3.03 2-4c1.62-1.08 5 .05 5 .05A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11 0 0 1.08 3.38 0 5-.97 1.45-3.82 1.97-4 2v-5zM15.9 5.7a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z"/>
     </g>
   </svg>
 </span>
 <script>
 document.querySelectorAll('.icon-rocket').forEach(root => {
+  let runs = [], again;
   // One run of the move. It always finishes, even when the pointer has left.
   const play = () => {
-    if (root.classList.contains('is-on')) return;
+    if (runs.length) return;
     root.classList.add('is-on');
-    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+    runs = root.getAnimations({ subtree: true });
+    Promise.allSettled(runs.map(a => a.finished)).then(() => {
+      root.classList.remove('is-on'); runs = [];
+      if (again && root.getClientRects()) { again = 0; play(); }
+    });
   };
   // Inside a link or a button, the whole of it is the trigger.
   const area = root.closest('a, button') || root;
   ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Pressed in the middle of a run, it hurries to the end and plays once more.
+  area.addEventListener('pointerdown', () => {
+    if (runs.some(a => a.currentTime > 80)) runs.forEach(a => { again = a.playbackRate = 3; }); else play();
+  });
   // Now and then on its own, unless --plays says hover.
   const later = ms => setTimeout(() => {
     if (!root.isConnected) return;

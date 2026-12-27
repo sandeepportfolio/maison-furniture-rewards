@@ -42,8 +42,8 @@
 .ready-stamp-paper > span { font-size: 16px; line-height: 22px; color: #57524a; }
 .ready-stamp-paper svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 22px; }
 .ready-stamp-print { position: absolute; left: 50%; top: 122px; transform: translate(-50%, -50%) rotate(var(--tilt)) scale(var(--shrink, 1)); }
-.ready-stamp-print > .ready-stamp-word { position: relative; display: block; padding: 5px 17px 7px; border: 5px solid var(--c1); border-radius: 11px; font-size: 58px; line-height: 58px; font-weight: 800; letter-spacing: -.02em; color: var(--c1); white-space: nowrap; filter: url(#ready-stamp-worn); animation: ready-stamp-ink 4.6s steps(1) infinite; }
-.ready-stamp-print > .ready-stamp-word::after { content: ""; position: absolute; inset: 3px; border: 1.5px solid var(--c1); border-radius: 5px; }
+.ready-stamp-print > .ready-stamp-word { --ink: oklch(from var(--c1) min(l, .68) c h); position: relative; display: block; padding: 5px 17px 7px; border: 5px solid var(--ink); border-radius: 11px; font-size: 58px; line-height: 58px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); white-space: nowrap; filter: url(#ready-stamp-worn); animation: ready-stamp-ink 4.6s steps(1) infinite; }
+.ready-stamp-print > .ready-stamp-word::after { content: ""; position: absolute; inset: 3px; border: 1.5px solid var(--ink); border-radius: 5px; }
 .ready-stamp-tool, .ready-stamp-shade { position: absolute; inset: -17px -13px; }
 .ready-stamp-shade { border-radius: 16px; background: rgb(22 34 60 / .5); filter: blur(7px); opacity: 0; animation: ready-stamp-shade 4.6s infinite; }
 .ready-stamp-tool { opacity: 0; animation: ready-stamp-drop 4.6s infinite; }
@@ -88,6 +88,7 @@ document.querySelectorAll('.ready-stamp').forEach(root => {
   new ResizeObserver(() => print.style.setProperty('--shrink', Math.min(1, 262 / print.offsetWidth))).observe(print); // a longer word makes a smaller stamp, so it stays on the slip
   slip.addEventListener('click', () => { // the stamp comes down again at once, unless it is just coming down
     const runs = slip.getAnimations({ subtree: true }).filter(run => run.animationName), at = runs.length ? runs[0].currentTime % 4600 : 0;
+    if (!runs.length) print.animate({ opacity: [0, 1] }, 400); // reduced motion
     if (at < 400 || at > 1200) runs.forEach(run => { run.currentTime = 400; });
   });
 });

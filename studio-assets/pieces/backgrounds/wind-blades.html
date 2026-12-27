@@ -62,7 +62,7 @@ document.querySelectorAll('.wind-blades').forEach(root => {
   const mix = (a, b, k) => [16, 8, 0].reduce((n, s) => n | Math.round((a >> s & 255) * (1 - k) + (b >> s & 255) * k) << s, 0);
   const ink = (n, alpha = '') => '#' + n.toString(16).padStart(6, '0') + alpha;
   let blades = [], key = '', hand = null, off;
-  const feel = e => { clearTimeout(off); const box = root.getBoundingClientRect(); hand = { x: (e.clientX - box.left) * w / box.width, y: (e.clientY - box.top) * h / box.height }; };
+  const feel = e => { clearTimeout(off); next = 0; const box = root.getBoundingClientRect(); hand = { x: (e.clientX - box.left) * w / box.width, y: (e.clientY - box.top) * h / box.height }; };
   root.addEventListener('pointerdown', feel);
   root.addEventListener('pointermove', feel);
   root.addEventListener('pointerleave', e => { off = setTimeout(() => { hand = null; }, e.pointerType === 'mouse' ? 0 : 1200); }); // a finger is gone at once, so the blades wait a moment
@@ -87,7 +87,7 @@ document.querySelectorAll('.wind-blades').forEach(root => {
     const long = set.gap * .55, wide = set.gap * .185, shades = 14, faces = Array.from({ length: shades }, () => new Path2D()), shadow = new Path2D();
     for (const b of blades) {
       let to = wind(b.x, b.y);
-      if (hand && step) {
+      if (hand) {
         const dx = b.x - hand.x, dy = b.y - hand.y, near = Math.exp(-(dx * dx + dy * dy) / 9000);
         let turn = Math.atan2(dy, dx) - to;
         turn -= Math.PI * Math.round(turn / Math.PI); // a blade has two ends, so take the short way

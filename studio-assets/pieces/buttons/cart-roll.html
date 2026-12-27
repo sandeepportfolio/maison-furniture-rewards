@@ -26,7 +26,7 @@
   --round: 18px;
   --speed: 1;
   --t: calc(2.9s / var(--speed));
-  --wire: oklch(from var(--c1) clamp(.24, (.58 - l) * 99, .91) .095 88);
+  --wire: oklch(from var(--c1) clamp(.24, (.58 - l) * 9999, .91) .095 88);
   position: relative;
   display: block;
   width: 252px;
@@ -42,15 +42,15 @@
   user-select: none;
 }
 .cart-roll-face { position: absolute; left: 8px; top: 64px; width: 232px; height: 78px; border-radius: var(--round); background: linear-gradient(168deg, color-mix(in oklab, var(--c1) 82%, #fff), var(--c1) 48%); box-shadow: inset 0 1.5px 0 color-mix(in oklab, var(--c1) 55%, #fff), 0 7px 0 color-mix(in oklab, var(--c1) 62%, #000), 10px 19px 18px color-mix(in srgb, color-mix(in oklab, var(--c1) 40%, #000) 32%, transparent); transition: transform calc(.3s / var(--speed)) cubic-bezier(.34, 1.7, .5, 1); }
-.cart-roll-track { position: absolute; left: 8px; top: 64px; width: 232px; height: 78px; clip-path: inset(-80px 0 0 0 round 0 0 var(--round) var(--round)); color: oklch(from var(--c1) clamp(.2, (.58 - l) * 99, .98) .03 h); }
-.cart-roll-word { position: absolute; left: 84px; top: 0; line-height: 77px; font-size: 24px; font-weight: 700; letter-spacing: -.015em; white-space: nowrap; }
+.cart-roll-track { position: absolute; left: 8px; top: 64px; width: 232px; height: 78px; clip-path: inset(-80px 0 0 0 round 0 0 var(--round) var(--round)); color: oklch(from var(--c1) clamp(.2, (.58 - l) * 9999, .98) .03 h); }
+.cart-roll-word { position: absolute; left: 84px; top: 0; line-height: 77px; font-size: 24px; font-weight: 700; letter-spacing: -.015em; white-space: nowrap; scale: var(--shrink, 1); transform-origin: 0 50%; }
 .cart-roll-cart { position: absolute; left: 14px; top: 14px; width: 58px; height: 54px; overflow: visible; }
 .cart-roll-body { transform-box: fill-box; transform-origin: 50% 100%; }
 .cart-roll-wheel { transform-box: fill-box; transform-origin: 50% 50%; }
 .cart-roll-loaf { opacity: 0; }
 .cart-roll-shelf { position: absolute; left: 0; top: 0; width: 252px; height: 56px; overflow: visible; }
 .cart-roll-next { transform-box: fill-box; transform-origin: 50% 100%; }
-.cart-roll-count { position: absolute; right: 2px; top: 50px; min-width: 36px; height: 36px; padding: 0 8px; box-sizing: border-box; border-radius: 18px; line-height: 36px; text-align: center; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: oklch(from var(--c2) clamp(.2, (.58 - l) * 99, .98) .05 h); background: var(--c2); box-shadow: inset 0 1.5px 0 color-mix(in oklab, var(--c2) 60%, #fff), 3px 5px 0 color-mix(in srgb, var(--c1) 34%, transparent); }
+.cart-roll-count { position: absolute; right: 2px; top: 50px; min-width: 36px; height: 36px; padding: 0 8px; box-sizing: border-box; border-radius: 18px; line-height: 36px; text-align: center; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: oklch(from var(--c2) clamp(.2, (.58 - l) * 9999, .98) .05 h); background: var(--c2); box-shadow: inset 0 1.5px 0 color-mix(in oklab, var(--c2) 60%, #fff), 3px 5px 0 color-mix(in srgb, var(--c1) 34%, transparent); }
 @media (hover: hover) {
   .cart-roll:hover .cart-roll-face { transform: translateY(-2px); }
 }
@@ -84,7 +84,9 @@
 @keyframes cart-roll-word { 0% { transform: none; opacity: 1; animation-timing-function: cubic-bezier(.4, 0, .6, 1); } 15%, 68% { transform: translateX(150px); opacity: 0; } 69% { transform: translateX(-14px); opacity: 0; animation-timing-function: cubic-bezier(.22, 1, .36, 1); } 92%, 100% { transform: none; opacity: 1; } }
 @keyframes cart-roll-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35) rotate(-8deg); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .cart-roll *, .cart-roll.is-adding * { animation: none; transition: none; }
+  .cart-roll * { animation: none !important; transition: none !important; }
+  .cart-roll.is-adding .cart-roll-loaf { opacity: 1; }
+  .cart-roll.is-adding .cart-roll-next { opacity: 0; }
 }
 </style>
 
@@ -111,6 +113,7 @@
 document.querySelectorAll('.cart-roll').forEach(root => {
   const count = root.querySelector('.cart-roll-count');
   let land = 0, end = 0, due = false;
+  root.querySelectorAll('.cart-roll-word').forEach(words => new ResizeObserver(() => words.style.setProperty('--shrink', Math.min(1, 136 / words.offsetWidth))).observe(words)); // longer words are set smaller
   const add = () => {
     due = false;
     count.firstChild.data = Number(count.textContent) % 9 + 1;

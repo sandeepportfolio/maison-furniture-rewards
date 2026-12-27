@@ -50,21 +50,22 @@
 .date-window-set { margin: 0; padding: 0; border: 0; min-width: 0; }
 .date-window-set legend, .date-window-box { position: absolute; opacity: 0; pointer-events: none; }
 .date-window-bar { position: absolute; left: 0; top: 0; width: 100%; display: flex; gap: 8px; }
-.date-window-chip { position: relative; flex: 1 1 auto; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 7px; border-radius: 12px; background: #ffffffa8; box-shadow: inset 0 0 0 1px #ffffffb3; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .2s, color .2s; }
+.date-window-chip, .date-window-dates, .date-window-plane { color: oklch(from var(--ink) min(l, .3) c h); } /* dark words on the light parts, whatever the page */
+.date-window-chip { position: relative; flex: 1 1 auto; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 3px; border-radius: 12px; background: #ffffffa8; box-shadow: inset 0 0 0 1px #ffffffb3; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .2s, color .2s; }
 @media (hover: hover) {
   .date-window-chip:hover { background: #fff; }
 }
 .date-window-chip b { font-weight: 600; }
-.date-window-chip:has(:checked) { background: var(--ink); color: #fff; box-shadow: none; }
+.date-window-chip:has(:checked) { background: var(--ink); color: #fff; color: oklch(from var(--ink) clamp(.17, (.66 - l) * 999, 1) 0 0); box-shadow: none; }
 .date-window-chip:has(:disabled) { opacity: .6; cursor: not-allowed; }
 .date-window-chip:has(:focus-visible), .date-window-dates:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .date-window-tick { width: 20px; height: 20px; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 2px var(--c2); transition: background-color .2s; }
-.date-window-tick path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset .28s var(--out); }
+.date-window-tick path { fill: none; stroke: #fff; stroke: oklch(from var(--c2) clamp(.17, (.72 - l) * 999, 1) 0 0); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 16; stroke-dashoffset: 16; transition: stroke-dashoffset .28s var(--out); }
 .date-window-chip:has(> :checked) .date-window-tick { background: var(--c2); }
 .date-window-chip:has(> :checked) .date-window-tick path { stroke-dashoffset: 0; }
 .date-window-sum { position: absolute; left: 0; top: 56px; margin: 0; }
 .date-window-sum strong { display: block; font-size: 60px; line-height: 56px; font-weight: 600; letter-spacing: -.04em; }
-.date-window-dates { position: absolute; left: 0; top: 144px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 12px; border: 0; border-radius: 12px; background: #ffffffa8; box-shadow: inset 0 0 0 1px #ffffffb3; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.date-window-dates { position: absolute; left: 0; top: 144px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 12px; border: 0; border-radius: 12px; background: #ffffffa8; box-shadow: inset 0 0 0 1px #ffffffb3; font: inherit; font-weight: 500; cursor: pointer; }
 @media (hover: hover) {
   .date-window-dates:hover { background: #fff; }
 }
@@ -178,6 +179,7 @@ document.querySelectorAll('.date-window').forEach(root => {
   const dayOf = e => { const b = e.target.closest('[data-day]'); return b ? +b.dataset.day : 0; };
   // A finger only presses: a drag there would fight with scrolling the page.
   plane.addEventListener('pointerdown', e => { down = e.pointerType === 'touch' ? 0 : dayOf(e); dragged = false; });
+  root.addEventListener('mousedown', e => { e.preventDefault(); e.target.closest('button')?.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words
   plane.addEventListener('pointerover', e => {
     const day = dayOf(e); if (e.buttons !== 1) down = 0;
     if (down && day && (day !== down || dragged)) { dragged = true; open = 0; pick(down, day); }

@@ -42,10 +42,11 @@
   --round: 1;
   --speed: 1;
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
+  --say: oklab(from color-mix(in oklab, var(--c1), oklab(from var(--base) 0 0 0 / l)) clamp(2 * alpha - .7 - 9 * clamp(0, (alpha - .8) * 9999, 1), 2 * l * alpha, 2 * alpha + 7.75 - 9 * clamp(0, (alpha - .8) * 9999, 1)) calc(2 * a * alpha) calc(2 * b * alpha) / 1); /* the accent for words, never too close to the sheet */
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -81,7 +82,7 @@
 .soft-tasks-disc::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c1) 34%, transparent), color-mix(in srgb, var(--c1) 12%, transparent) 42%, transparent 70%); opacity: 0; transition: opacity calc(.45s / var(--speed)); }
 .soft-tasks .is-on .soft-tasks-disc { color: var(--c1); }
 .soft-tasks .is-on .soft-tasks-disc::before { opacity: 1; }
-.soft-tasks h3 { position: absolute; left: 27px; top: 34px; margin: 0; font-weight: 600; font-size: 27px; line-height: 34px; letter-spacing: -.035em; }
+.soft-tasks h3 { position: absolute; left: 27px; right: 106px; top: 34px; margin: 0; font-weight: 600; font-size: 27px; line-height: 34px; letter-spacing: -.035em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .soft-tasks-state { position: absolute; left: 27px; top: 70px; margin: 0; color: var(--quiet); }
 .soft-tasks-state span { display: block; animation: soft-tasks-in calc(.4s / var(--speed)) var(--out); }
 
@@ -106,7 +107,7 @@
 .soft-tasks .soft-tasks-field:focus-visible { outline: 1.4px solid color-mix(in srgb, var(--c1) 46%, transparent); outline-offset: 0; }
 .soft-tasks-add.soft-tasks-key { position: absolute; right: 7px; top: 7px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: calc(13px * var(--round)); box-shadow: -2px -2px 4px var(--lite), 3px 3px 6px var(--dark), 1px 1px 2px var(--dark); color: var(--mark); transition: color calc(.3s / var(--speed)); }
 .soft-tasks-add::after { content: ""; position: absolute; inset: -5px; }
-.soft-tasks-add.is-ready { color: var(--c1); }
+.soft-tasks-add.is-ready { color: var(--say); }
 .soft-tasks-add svg { width: 17px; height: 17px; stroke-width: 2.5; transition: rotate calc(.45s / var(--speed)) var(--pop); }
 .soft-tasks-add.is-ready svg { rotate: 90deg; }
 .soft-tasks-new.is-wrong { animation: soft-tasks-shake calc(.4s / var(--speed)) ease-in-out; }
@@ -133,7 +134,7 @@
 .soft-tasks-check i { position: relative; width: 24px; height: 24px; border-radius: calc(9px * var(--round)); box-shadow: var(--well); transition: scale calc(.2s / var(--speed)); }
 .soft-tasks-check:active i { scale: .9; transition-duration: calc(.05s / var(--speed)); }
 .soft-tasks-check i::before { content: ""; position: absolute; inset: 0; border-radius: calc(9px * var(--round)); background: linear-gradient(135deg, color-mix(in oklab, var(--c1), #fff 10%), var(--c1)); box-shadow: 0 1px 7px color-mix(in srgb, var(--c1) 45%, transparent); opacity: 0; scale: .5; transition: opacity calc(.2s / var(--speed)), scale calc(.4s / var(--speed)) var(--pop); }
-.soft-tasks-check svg { position: absolute; left: 5px; top: 5px; width: 14px; height: 14px; color: #fff; stroke-width: 3.6; }
+.soft-tasks-check svg { position: absolute; left: 5px; top: 5px; width: 14px; height: 14px; color: oklab(from var(--c1) calc(1 - .78 * clamp(0, (l - .78) * 9999, 1)) 0 0); stroke-width: 3.6; }
 .soft-tasks-check path { stroke-dasharray: 1 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset calc(.15s / var(--speed)), opacity 1ms calc(.15s / var(--speed)); }
 .soft-tasks .is-done .soft-tasks-check i::before { opacity: 1; scale: 1; }
 .soft-tasks .is-done .soft-tasks-check path { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset calc(.3s / var(--speed)) calc(.1s / var(--speed)) ease-out, opacity 1ms calc(.1s / var(--speed)); }
@@ -215,6 +216,8 @@ document.querySelectorAll('.soft-tasks').forEach(root => {
     it.check.addEventListener('click', () => { it.done = !it.done; show(); hear($('state').textContent); });
     el.querySelector('p').addEventListener('click', () => it.check.click());
     away.addEventListener('click', () => {
+      const at = items.indexOf(it), next = items[at + 1] || items[at - 1], kept = root.getRootNode().activeElement === away;
+      if (kept) (next ? next.el.querySelector('.soft-tasks-away') : add).focus({ preventScroll: true, focusVisible: away.matches(':focus-visible') });
       items = items.filter(other => other !== it); el.classList.add('is-gone'); el.inert = true; setTimeout(() => el.remove(), 320 / speed());
       show(); hear(`${text} removed`);
     });

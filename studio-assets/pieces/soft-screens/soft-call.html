@@ -58,7 +58,7 @@
 .soft-call-part label { -webkit-user-select: none; user-select: none; }
 .soft-call-face {
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
@@ -245,6 +245,7 @@ document.querySelectorAll('.soft-call').forEach(root => {
     tools.forEach(tool => { if (tool.dataset.name === 'keypad') tool.setAttribute('aria-pressed', keypad); });
   }
   function go(next) {
+    const was = root.getRootNode().activeElement, ring = was && was.matches(':focus-visible');
     state = next; turn++; keypad = false; typed.textContent = '';
     if (state === 'live') { began = performance.now(); tools.forEach(tool => tool.setAttribute('aria-pressed', false)); requestAnimationFrame(ripple); }
     if (state === 'ringing') { slide.classList.add('is-held'); slide.style.setProperty('--p', 0); void slide.offsetWidth; slide.classList.remove('is-held'); length = 0; for (const line of [...sum.children].slice(1)) line.textContent = ''; }
@@ -255,6 +256,7 @@ document.querySelectorAll('.soft-call').forEach(root => {
       sum.children[2].textContent = 'Today, ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     }
     show(); $('heard').textContent = state === 'live' ? 'Connected' : state === 'ended' && length ? `Call ended after ${clock(length)}` : sub.textContent;
+    if (ring && was.closest('[inert]') && root.contains(was)) (state === 'live' ? tools[0] : state === 'ringing' || state === 'calling' ? end : $('done')).focus({ preventScroll: true }); // by keyboard you keep a place
   }
 
   // The voice: a circle that a few waves run round, as high as the voice is loud. It stops with the call.
@@ -299,6 +301,9 @@ document.querySelectorAll('.soft-call').forEach(root => {
   slide.addEventListener('pointerup', drop); slide.addEventListener('pointercancel', drop);
   knob.addEventListener('click', event => { if (!event.detail) answer(); });
 
+  // These keys come up in each other's place: the second press of a double tap is not for the next one.
+  let last = 0;
+  root.querySelectorAll('.soft-call-foot').forEach(foot => foot.addEventListener('click', event => { if (event.detail && performance.now() - last < 350) event.stopPropagation(); last = performance.now(); }, true));
   end.addEventListener('click', () => { const was = state; go(was === 'ringing' ? 'declined' : 'ended'); tell(was === 'ringing' ? 'decline' : 'end', { seconds: Math.floor(length) }); });
   $('back').addEventListener('click', async () => { length = 0; go('calling'); const now = turn; await connect(); if (now === turn && root.isConnected) go('live'); });
   $('done').addEventListener('click', () => { tell('done'); go('ringing'); }); // take this out when your own page comes next

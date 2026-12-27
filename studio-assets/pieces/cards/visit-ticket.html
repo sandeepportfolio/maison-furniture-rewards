@@ -36,6 +36,7 @@
 .visit-ticket-stub { left: 358px; width: 144px; padding: 0; border: 0; background: none; font: inherit; color: #121211; color: oklch(from var(--c1) clamp(.17, (.62 - l) * 999, 1) 0 0); cursor: pointer; transform-origin: 0 100%; transition: transform calc(.95s / var(--speed)) linear(0, .33 7%, .87 16%, 1.13 24%, 1.17 29%, 1.08 40%, .97 53%, .97 62%, 1.01 78%, 1); }
 .visit-ticket-paper { position: absolute; inset: 0; }
 .visit-ticket-main::before, .visit-ticket-stub::before { content: ""; position: absolute; inset: 12px 10px 0; border-radius: 16px; box-shadow: 0 16px 20px -4px rgb(3 6 45 / .62); }
+.visit-ticket-stub::after { content: ""; position: absolute; inset: -6px 0 0 -30px; }
 .visit-ticket-main .visit-ticket-paper { --x: 100%; border-radius: 18px 0 0 18px; background: linear-gradient(100deg, color-mix(in oklab, var(--c2) 88%, #fff), var(--c2) 60%); }
 .visit-ticket-stub .visit-ticket-paper { --x: 0%; border-radius: 0 18px 18px 0; background: linear-gradient(100deg, var(--c1) 50%, color-mix(in oklab, var(--c1) 90%, #000)); }
 .visit-ticket-paper { -webkit-mask: radial-gradient(circle at var(--x) 7px, #0000 3.2px, #000 3.8px) 0 0 / 100% 14px, radial-gradient(circle at var(--x) 0, #0000 13px, #000 13.6px), radial-gradient(circle at var(--x) 100%, #0000 13px, #000 13.6px); -webkit-mask-composite: source-in; mask: radial-gradient(circle at var(--x) 7px, #0000 3.2px, #000 3.8px) 0 0 / 100% 14px, radial-gradient(circle at var(--x) 0, #0000 13px, #000 13.6px), radial-gradient(circle at var(--x) 100%, #0000 13px, #000 13.6px); mask-composite: intersect; }
@@ -46,7 +47,7 @@
 .visit-ticket-stub:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: 12px; }
 .visit-ticket-main p { position: absolute; left: 22px; margin: 0; }
 .visit-ticket-main .visit-ticket-shop { top: 16px; font-size: 16px; line-height: 1.2; font-weight: 600; }
-.visit-ticket-main .visit-ticket-time { top: 37px; left: 19px; font-size: 80px; line-height: 1; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
+.visit-ticket-main .visit-ticket-time { top: 37px; left: 19px; font-size: 80px; line-height: 1; font-weight: 700; letter-spacing: -.055em; font-variant-numeric: tabular-nums; transform: scale(var(--shrink, 1)); transform-origin: 0 50%; }
 .visit-ticket-main .visit-ticket-day { top: 54px; left: auto; right: 24px; width: 118px; font-size: 21px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; }
 .visit-ticket-main .visit-ticket-note { right: 24px; top: 126px; padding-top: 9px; border-top: 2px solid; font-size: 15px; line-height: 1.2; }
 .visit-ticket-stub svg { position: absolute; left: 12px; top: 8px; width: 124px; height: 114px; overflow: visible; }
@@ -89,7 +90,8 @@
 </div>
 <script>
 document.querySelectorAll('.visit-ticket').forEach(root => {
-  const stub = root.querySelector('.visit-ticket-stub');
+  const stub = root.querySelector('.visit-ticket-stub'), time = root.querySelector('.visit-ticket-time');
+  new ResizeObserver(() => time.style.setProperty('--shrink', Math.min(1, 179 / time.offsetWidth))).observe(time); // a longer time is set smaller
   stub.addEventListener('click', () => {
     const torn = stub.getAttribute('aria-pressed') !== 'true';
     stub.setAttribute('aria-pressed', torn);

@@ -68,8 +68,10 @@
   --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
   --on: color(from var(--accent) var(--words));
   /* A fill on the hot color steps away from its words: darker under white, lighter under black. */
-  --dim: calc(1.4 - .8 * var(--lit));
-  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim)) calc(y * var(--dim)) calc(z * var(--dim)));
+  /* Next to white and next to black there is no such step left, so it goes the other way. */
+  --dim: calc(1.4 - .8 * var(--lit) - .6 * clamp(0, (min(x, y, z) - .66) * 999, 1));
+  --lift: clamp(0, (.02 - max(x, y, z)) * 999, .035);
+  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim) + .95 * var(--lift)) calc(y * var(--dim) + var(--lift)) calc(z * var(--dim) + 1.09 * var(--lift)));
   position: relative;
   height: 240px;
   margin: 0;
@@ -222,7 +224,7 @@ document.querySelectorAll('.bright-ask').forEach((root, copy) => {
   const card = $('card'), flood = $('flood'), button = $('go'), copyButton = $('copy'), choice = $('depth');
   const [asking, answered] = root.querySelectorAll('.bright-ask-page'), [field, reply, echo] = root.querySelectorAll('.bright-ask-words');
   const cover = spring(0), stop = spring(0), page = spring(0), icon = spring(0), at = spring(0), pillLeft = spring(0), pillRight = spring(0);
-  let state = 'asking', depth = 2, run = 0, W = 0, H = 0;
+  let state = 'asking', since = -999, depth = 2, run = 0, W = 0, H = 0;
 
   // How hard to think.
   const names = ['Quick', 'Think', 'Deep'];
@@ -266,7 +268,7 @@ document.querySelectorAll('.bright-ask').forEach((root, copy) => {
   }
   function become(next, words = '') {
     const here = root.matches(':focus-within');
-    state = next;
+    state = next; since = performance.now();
     const busy = state === 'working', told = state === 'answered';
     asking.inert = busy || told; answered.inert = !told;
     button.setAttribute('aria-label', busy ? 'Stop' : told ? 'Ask something else' : 'Send');
@@ -292,6 +294,7 @@ document.querySelectorAll('.bright-ask').forEach((root, copy) => {
     go(stop, 0, .26, 0, .3); go(cover, 0, .72, 0, .34); become('answered', words);
   }
   button.addEventListener('click', () => {
+    if (performance.now() - since < 350) return; // not the second half of a double press
     if (state === 'asking') { send(); return; }
     if (state === 'working') { run++; go(stop, 0, .22, 0); go(cover, 0, .5, 0); go(at, 0, .5, 0); } // stop, and give the question back
     else { go(page, 0, .44, .06); go(icon, 0, .4, .1); go(at, 0, .6, 0); }

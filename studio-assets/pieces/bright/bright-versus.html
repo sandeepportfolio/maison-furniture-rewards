@@ -285,6 +285,13 @@ document.querySelectorAll('.bright-versus').forEach(root => {
     }
   }
 
+  // The rows grow and shrink at once, so the second half of a double press can lie on a neighbor. It marks nothing.
+  let hit = { at: -999 };
+  root.addEventListener('click', e => {
+    const to = e.target.closest('button'), { timeStamp: at, x, y } = e;
+    if (e.detail && to !== hit.to && at - hit.at < 350 && Math.hypot(x - hit.x, y - hit.y) < 20) e.stopPropagation(); else hit = { to, at, x, y };
+  }, true);
+
   // Start, and measure again when the width changes.
   rows.forEach((row, i) => { const on = marked.has(i); row.el.setAttribute('aria-pressed', on); if (on && row.side >= 0) put(row.to, row.edge); });
   judge(put); arrange(put); paint();

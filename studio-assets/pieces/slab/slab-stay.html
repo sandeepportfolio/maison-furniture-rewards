@@ -76,7 +76,7 @@
 
 .slab-stay-day b, .slab-stay-end .slab-stay-words, .slab-stay-title, .slab-stay-all { font-size: 25px; letter-spacing: -.03em; }
 
-/* A button's corners open under the pointer, and fully when pressed or focused. */
+/* Corners open under the pointer, and fully when pressed or focused. */
 @property --slab-stay-open { syntax: "<length>"; inherits: false; initial-value: 0px; }
 .slab-stay button {
   padding: 0; border: 0; border-radius: max(6px, var(--slab-stay-open)); font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation;
@@ -101,7 +101,7 @@
 .slab-stay-sheet, .slab-stay-week > div { position: absolute; inset: 0; }
 .slab-stay-sheet { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 3px; }
 
-/* A week is drawn three times: plain, for the nights, and for the day you leave. Clips decide where each shows. */
+/* A week is drawn three times: plain, for the nights, for the day you leave. Clips decide what shows. */
 .slab-stay-week { position: relative; }
 .slab-stay-week > .slab-stay-paint { pointer-events: none; }
 .slab-stay-day { grid-row: 1; display: grid; place-content: center; justify-items: center; gap: 2px; border-radius: 32px; }
@@ -119,7 +119,7 @@
 .slab-stay-figure [inert] { position: absolute; }
 .slab-stay .slab-stay-reserve { position: absolute; right: 0; bottom: 0; width: 35%; height: var(--cut); overflow: clip; }
 
-/* The bill lies ready behind Reserve, which opens like a window. */
+/* The bill lies behind Reserve, which opens like a window. */
 .slab-stay-bill { display: flex; flex-direction: column; gap: 3px; padding: 0; }
 .slab-stay-bill li { display: flex; justify-content: space-between; align-items: center; padding: 0 20px 0 24px; }
 .slab-stay-back { grid-area: back; }
@@ -185,7 +185,7 @@
 
 <script>
 document.querySelectorAll('.slab-stay').forEach(root => {
-  // Your own nights, one list per month. 0 is a taken night.
+  // Your nights, a list a month. 0 is a taken night.
   const data = {
     today: '2026-12-21', from: '2027-01-07', to: '2027-01-12',
     prices: {
@@ -270,7 +270,7 @@ document.querySelectorAll('.slab-stay').forEach(root => {
   let hover = 0; // a day to leave, pointed at
   let month = months.indexOf(data.from.slice(0, 7)), cursor = from, open = false;
 
-  // The knife counts in hundredths of a day, and runs on from week to week.
+  // The knife counts in hundredths of a day, on through the weeks.
   const start = spring(0, 430, .84), end = spring(0, 820, .84), leave = spring(0, 420, .9);
   const page = spring(0, 300, .88); // the month, in hundredths
   const cut = spring(0, 300, .86), grow = spring(0, 300, .9); // how far Reserve is cut out, and has grown
@@ -319,7 +319,7 @@ document.querySelectorAll('.slab-stay').forEach(root => {
   const loose = x => INNER + (OUTER - INNER) * clamp(x, 0, 1);
 
   function draw() {
-    // The months lie on each other; the cut between two runs across.
+    // The months lie on each other, the cut runs across.
     const side = i => (i - page.x / 100) * (MW + SEAM);
     sheets.forEach(({ el, weeks, zero }, i) => {
       const l = Math.max(0, side(i)), r = Math.min(MW, side(i + 1) - SEAM);
@@ -366,7 +366,7 @@ document.querySelectorAll('.slab-stay').forEach(root => {
     words($('note'), last ? `${money(sum(from, last) / n)} a night` : 'The first night');
     count(money(last ? sum(from, last) : price(from)));
 
-    // Reserve is as high as the last week or two.
+    // As high as the last week or two.
     const narrow = W <= 640, forward = from * 100 > start.x;
     reserve = narrow ? [Math.min(150, W * .42), 110] : [W - MW - SEAM, (MH + SEAM) / weeks.length * (weeks.length < 5 ? 1 : 2) - SEAM];
     [start.to, end.to, leave.to] = [from * 100, (last || from + 1) * 100, last ? 100 : 0];
@@ -411,6 +411,7 @@ document.querySelectorAll('.slab-stay').forEach(root => {
     [open, picking] = [on, ''];
     if (on) bill();
     update();
+    if (!on) { $('view').inert = true; setTimeout(update, 350); } // a double press
     $('page').style.visibility = '';
     if (had) $(next).focus({ preventScroll: true });
   }
@@ -424,13 +425,13 @@ document.querySelectorAll('.slab-stay').forEach(root => {
   on($('arrive'), 'click', () => { picking = 'from'; update(); });
   on($('leave'), 'click', () => { [to, picking] = [0, 'to']; update(); });
 
-  let down = 0, dragged = false, held;
+  let down = 0, dragged = false, held, just;
   function dayAt(e) {
     const b = area.getBoundingClientRect(), { zero, weeks, days } = sheets[month];
     const d = zero + Math.floor((e.clientX - b.left) / b.width * 7) + 7 * Math.floor((e.clientY - b.top) / b.height * weeks.length);
     return days.has(d) ? d : 0;
   }
-  on(area, 'mousedown', e => { e.preventDefault(); e.target.closest('button')?.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls the page
+  on(area, 'mousedown', e => { e.preventDefault(); e.target.closest('button')?.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls
   on(area, 'pointerdown', e => { [down, dragged, held] = [dayAt(e), false, [from, to, picking]]; });
   on(area, 'pointercancel', () => { [down, hover, [from, to, picking]] = [0, 0, held]; update(); }); // the page scrolls
   on(area, 'pointermove', e => {
@@ -452,8 +453,8 @@ document.querySelectorAll('.slab-stay').forEach(root => {
   });
   on(area, 'click', e => {
     const day = e.target.closest('button'), d = day ? num(day.dataset.day) : dayAt(e); // a chosen day is covered
-    if (d && !(dragged && e.detail)) choose(d); // a key has no detail
-    dragged = false;
+    if (d && d !== just && !(dragged && e.detail)) choose(d); // a key has no detail
+    dragged = false; just = d; setTimeout(() => { just = 0; }, 350); // pressed twice
   });
 
   on(area, 'keydown', e => {

@@ -87,7 +87,7 @@
 .slab-upload-words span { grid-area: 1 / 1; white-space: nowrap; }
 
 /* The files. Each is drawn three times: on the page, as the slab that is on its way, and as the slab that came. */
-.slab-upload-list { position: absolute; left: 0; bottom: 0; width: 100%; overflow: hidden auto; clip-path: inset(3px 0 0 round 6px 6px 0 0); scrollbar-width: none; }
+.slab-upload-list { position: absolute; left: 0; bottom: 0; width: 100%; overflow: hidden auto; overflow-anchor: none; clip-path: inset(3px 0 0 round 6px 6px 0 0); scrollbar-width: none; }
 .slab-upload-file, .slab-upload-gap { position: absolute; left: 0; width: 100%; height: 55px; }
 .slab-upload-gap { padding: 0 24px; line-height: 55px; }
 .slab-upload-slab { position: absolute; inset: 0 calc(55px + var(--cut) + min(3px, var(--cut))) 0 0; overflow: clip; }
@@ -181,6 +181,8 @@ document.querySelectorAll('.slab-upload').forEach(root => {
   const block = root.firstElementChild, choose = $('choose'), list = $('list'), pick = $('pick');
   let W = 0, H = 0;
 
+  let hit = {};
+  const twice = e => { const was = hit; hit = e; return e.timeStamp - was.timeStamp < 350 && (!e.detail || Math.hypot(e.x - was.x, e.y - was.y) < 20); }; // the second half of a double press, or a key held down, means nothing else
   const icon = { again: 'M19.5 12.5A7.5 7.5 0 1 1 17 6.4L20 9M20 3v6h-6', remove: 'm6 6 12 12M18 6 6 18' };
   function button(parent, name, press) {
     const el = add(parent, 'button', `${name} paint`);
@@ -202,7 +204,7 @@ document.querySelectorAll('.slab-upload').forEach(root => {
       return { el, note: add(el, 'p', 'quiet'), far: add(el, 'p', 'far') };
     });
     f.retry = button(f.el, 'again', () => { if (document.activeElement === f.retry) f.remove.focus({ preventScroll: true }); start(f); });
-    f.remove = button(f.el, 'remove', () => f.state === 'going' ? halt(f, 'stopped') : take(f));
+    f.remove = button(f.el, 'remove', e => { if (!twice(e)) f.state === 'going' ? halt(f, 'stopped') : take(f); });
     f.retry.setAttribute('aria-label', `Try ${file.name} again`);
     f.remove.dataset.remove = file.name;
     return f;
@@ -328,7 +330,8 @@ document.querySelectorAll('.slab-upload').forEach(root => {
   // ---- Mouse, touch and keyboard ----
   let hand = false; // whether a person pressed, or a script
   for (const type of ['pointerdown', 'mousedown', 'keydown']) on(choose, type, e => { hand = !e.key || 'Enter '.includes(e.key); });
-  on(choose, 'click', () => {
+  on(choose, 'click', e => {
+    if (twice(e)) return;
     if (hand) pick.click();
     else bring([data.samples[next++ % data.samples.length]]);
     hand = false;
@@ -352,5 +355,6 @@ document.querySelectorAll('.slab-upload').forEach(root => {
   for (const f of files) { f.state = 'done'; reach(f, 1); }
   lay();
   new ResizeObserver(lay).observe(block);
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

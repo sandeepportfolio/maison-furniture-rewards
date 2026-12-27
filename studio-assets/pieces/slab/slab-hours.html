@@ -350,7 +350,10 @@ document.querySelectorAll('.slab-hours').forEach(root => {
   }
 
   // ---- The copy. The tall slab is lifted to the first day, then it drops, and every open day it passes takes its hours. ----
+  let since = -999;
   function same() {
+    if (performance.now() - since < 350) return; // the second half of a double press would take it back
+    since = performance.now();
     if (before) {
       land();
       week.forEach((d, i) => Object.assign(d, before.week[i]));
@@ -408,7 +411,7 @@ document.querySelectorAll('.slab-hours').forEach(root => {
     on(el, 'pointermove', e => {
       if (!drag || !e.buttons) return;
       pulling = true;
-      move(k, drag[1] + (e.clientX - drag[0]) / W * (LAST - FIRST));
+      move(k, drag[1] + (e.clientX - drag[0]) / rows[0].strip.getBoundingClientRect().width * (LAST - FIRST)); // the week may be shown scaled
       pulling = false;
     });
     for (const type of ['pointerup', 'pointercancel']) on(el, type, () => { drag = null; $('total').ariaLive = 'polite'; });

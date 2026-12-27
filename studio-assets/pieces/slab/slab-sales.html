@@ -113,7 +113,7 @@
 .slab-sales-over .slab-sales-top { fill: var(--c2); }
 .slab-sales-over .slab-sales-bar { fill: var(--c1); }
 .slab-sales-tick, .slab-sales-marker, .slab-sales-value { position: absolute; left: 0; bottom: 0; line-height: 54px; text-align: center; white-space: nowrap; background: none; }
-.slab-sales-tick { translate: -50%; }
+.slab-sales-tick { translate: -50%; transition: opacity calc(.1s / var(--speed)); }
 .slab-sales-marker { --fill: var(--c1); border-radius: 27px; }
 .slab-sales-value { --fill: var(--c2); top: 0; }
 
@@ -390,7 +390,7 @@ document.querySelectorAll('.slab-sales').forEach(root => {
     for (const t of ticks.children) {
       const [l, r] = places[t.at], edge = Math.min(24, W / 22), x = Math.max(edge, Math.min(W - edge, (l + r) / 2));
       t.style.left = `${x}px`;
-      t.style.opacity = Math.max(0, Math.min(1, (Math.abs(x - (a + b) / 2) - (b - a) / 2 - t.half) / 2)); // gone at the knife
+      t.style.opacity = +(Math.abs(x - (a + b) / 2) - (b - a) / 2 - t.half > 6); // whole or gone, never half beside the marker
     }
   }
 
@@ -480,5 +480,6 @@ document.querySelectorAll('.slab-sales').forEach(root => {
   };
   lay();
   for (const el of [plot, probe]) new ResizeObserver(lay).observe(el);
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

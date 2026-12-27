@@ -137,7 +137,7 @@ document.querySelectorAll('.signal-price').forEach(root => {
   // Every home: what a night costs, how many bedrooms, and 1 if it has a pool.
   const homes = [[40,1,0],[50,2,0],[54,1,0],[62,2,0],[62,2,0],[65,2,1],[74,1,0],[75,2,0],[77,1,1],[78,1,1],[80,3,0],[82,1,0],[84,1,0],[86,2,0],[89,3,0],[90,2,0],[90,2,0],[95,1,0],[95,1,0],[95,2,0],[98,1,1],[98,1,0],[105,1,0],[108,2,1],[109,2,0],[112,1,0],[113,2,0],[115,2,1],[119,2,0],[120,1,0],[122,2,0],[123,2,1],[128,1,0],[129,3,1],[134,2,1],[134,2,0],[136,2,1],[145,1,0],[145,1,1],[145,1,1],[148,2,1],[148,2,0],[148,1,0],[148,2,1],[151,1,0],[155,3,1],[158,3,1],[159,2,1],[160,3,0],[160,3,0],[164,1,1],[173,3,1],[175,3,0],[179,2,0],[181,1,0],[187,1,0],[188,2,0],[195,3,0],[195,1,0],[195,1,1],[196,2,0],[198,3,0],[199,3,1],[203,2,1],[207,1,1],[208,3,1],[211,3,0],[211,1,1],[214,3,0],[221,3,1],[225,3,0],[231,3,0],[235,1,1],[239,3,0],[244,2,0],[245,2,0],[245,3,0],[248,3,1],[248,2,1],[257,2,1],[259,2,1],[264,2,0],[268,3,1],[273,2,1],[280,2,1],[286,3,1],[295,3,1],[297,2,1],[297,3,1],[299,3,0],[302,3,1],[312,2,1]];
   const where = 'Lisbon', when = 'Jan 8 to 11', scale = { from: 40, to: 320, step: 10 }, sizes = ['Any', '1 bed', '2', '3']; // sizes are bedrooms
-  let price = [90, 200], beds = 0, pool = false, done = false;
+  let price = [90, 200], beds = 0, pool = false, done = false, since = -999;
 
   const find = name => root.querySelector('.signal-price-' + name);
   const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-price-' + name; parent.append(el); return el; };
@@ -281,7 +281,10 @@ document.querySelectorAll('.signal-price').forEach(root => {
     });
   });
   swim.addEventListener('click', () => { pool = !pool; change(ends[0]); });
-  go.addEventListener('click', () => { done = !done; write(); if (done) { wave.set(0); wave.go(1); tell('apply'); } });
+  go.addEventListener('click', () => {
+    if (performance.now() - since < 350) return; since = performance.now(); // not the second half of a double press
+    done = !done; write(); if (done) { wave.set(0); wave.go(1); tell('apply'); }
+  });
 
   function draw() {
     const wide = card.clientWidth, at = pins.map(p => 24 + p.x.x * pitch), crest = ends[0] - 4 + wave.x * (ends[1] - ends[0] + 8);

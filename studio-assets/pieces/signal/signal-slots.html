@@ -127,7 +127,7 @@ document.querySelectorAll('.signal-slots').forEach(root => {
   // Times are minutes since midnight.
   const name = 'Fitting with Nora', day = 'Tue, Dec 22', opens = 9 * 60, closes = 18 * 60, step = 10, shortest = 30, longest = 120;
   const taken = [[9 * 60 + 30, 10 * 60 + 30], [12 * 60, 13 * 60 + 30], [15 * 60, 16 * 60 + 10]];
-  let from = 10 * 60 + 40, to = 11 * 60 + 40, booked = false;
+  let from = 10 * 60 + 40, to = 11 * 60 + 40, booked = false, since = -999;
 
   const find = name => root.querySelector('.signal-slots-' + name);
   const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-slots-' + name; parent.append(el); return el; };
@@ -290,7 +290,10 @@ document.querySelectorAll('.signal-slots').forEach(root => {
     else if (e.key === 'Home') i ? stretch(0) : place(opens); else if (e.key === 'End') i ? stretch(closes) : place(closes); else return;
     e.preventDefault();
   }));
-  go.addEventListener('click', () => { booked = !booked; write(); find('live').textContent = booked ? `Booked for ${day}, ${clock(from)} to ${clock(to)} ${half(to)}` : ''; if (booked) tell('book'); });
+  go.addEventListener('click', () => {
+    if (performance.now() - since < 350) return; since = performance.now(); // not the second half of a double press
+    booked = !booked; write(); find('live').textContent = booked ? `Booked for ${day}, ${clock(from)} to ${clock(to)} ${half(to)}` : ''; if (booked) tell('book');
+  });
 
   function size() {
     if (!rail.clientHeight) return;

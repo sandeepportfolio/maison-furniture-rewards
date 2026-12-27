@@ -204,6 +204,12 @@ document.querySelectorAll('.slab-switches').forEach(root => {
     if (!root.dispatchEvent(new CustomEvent('change', { bubbles: true, cancelable: true, detail }))) setting.on = !setting.on;
     show();
   }
+  // The slabs move at once, so the second half of a double press can lie on another one. It presses nothing.
+  let hit = { at: -999 };
+  root.addEventListener('click', e => {
+    const to = e.target.closest('button'), { timeStamp: at, x, y } = e;
+    if (e.detail && to !== hit.to && at - hit.at < 350 && Math.hypot(x - hit.x, y - hit.y) < 20) e.stopPropagation(); else hit = { to, at, x, y };
+  }, true);
   show(true);
   new ResizeObserver(() => wake(true)).observe(block);
 });

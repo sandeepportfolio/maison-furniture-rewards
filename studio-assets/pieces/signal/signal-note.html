@@ -207,7 +207,7 @@ document.querySelectorAll('.signal-note').forEach(root => {
   const strokes = Array.from({ length: count }, (_, i) => ({ el: make('i', 'stroke', dial), rest: spring((first + i) % 15 ? (first + i) % 5 ? 13 : 19 : 28, .4, .14) })), needle = make('i', 'needle', dial);
   const at = spring(offer - first, .3, .1), near = spring(1, .4, .16), wide = buttons.map(() => spring(0, .4, .1));
   const total = counter(find('total'), () => dial.clientWidth - 148);
-  let state = 'ask', pick = 1, left = 0, pitch = 5; // pick is 0 for keep and 1 for move
+  let state = 'ask', since = -999, pick = 1, left = 0, pitch = 5; // pick is 0 for keep and 1 for move
 
   /** Say where things stand, and light the minutes that are still open. */
   function write(jump) {
@@ -229,6 +229,7 @@ document.querySelectorAll('.signal-note').forEach(root => {
   const tell = name => { const t = pick ? offer : planned; root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { moved: !!pick, time: `${clock(t)} ${half(t)}` } })); };
 
   buttons.forEach((b, i) => b.addEventListener('click', () => {
+    if (performance.now() - since < 350) return; since = performance.now(); // not the second half of a double press
     if (state === 'ask') { state = 'wait'; pick = i; left = seconds; live.textContent = `${i ? 'Moved to' : 'Kept at'} ${clock(i ? offer : planned)}. You have ${seconds} seconds to undo`; tell('choose'); }
     else { const over = state === 'done'; state = 'ask'; live.textContent = ''; if (!over) tell('undo'); }
     write();
@@ -268,5 +269,6 @@ document.querySelectorAll('.signal-note').forEach(root => {
   function size() { if (!dial.clientWidth) return; pitch = dial.clientWidth / count; write(true); draw(0); }
   new ResizeObserver(size).observe(dial);
   size();
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

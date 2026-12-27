@@ -313,10 +313,13 @@ document.querySelectorAll('.slab-inbox').forEach(root => {
   }
 
   // ---- Mouse, touch and keyboard ----
-  let drag = null, swiped = false;
+  let drag = null, swiped = false, since = -999;
+  const twice = () => performance.now() - since < 350 || !(since = performance.now()); // the second half of a double press
+  const own = () => W / block.getBoundingClientRect().width; // the list may be shown scaled
   for (const r of rows) {
     on(r.el, 'click', () => {
       if (swiped) return swiped = false;
+      if (twice()) return;
       if (r.cleared) put(r, false);
       else go('inbox', open === r ? null : r);
     });
@@ -330,7 +333,7 @@ document.querySelectorAll('.slab-inbox').forEach(root => {
         r.el.querySelector('.slab-inbox-does').textContent = 'Clear';
         try { r.el.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
       }
-      const by = e.clientX - drag.x;
+      const by = (e.clientX - drag.x) * own();
       drag.speed = (by - drag.by) / Math.max(1, e.timeStamp - drag.at);
       [drag.by, drag.at] = [by, e.timeStamp];
       r.side = Math.sign(by) || 1;
@@ -348,14 +351,14 @@ document.querySelectorAll('.slab-inbox').forEach(root => {
   }
   // Slabs that are pressed flat are too thin for a button, but a mouse can still press them.
   on(block, 'click', e => {
-    const y = e.clientY - block.getBoundingClientRect().top, r = !e.target.closest('button') && rows.find(r => y >= r.y && y < r.y + r.high + SEAM);
-    if (r) go(r.cleared ? 'cleared' : 'inbox', open && !r.cleared ? r : null);
+    const y = (e.clientY - block.getBoundingClientRect().top) * own(), r = !e.target.closest('button') && rows.find(r => y >= r.y && y < r.y + r.high + SEAM);
+    if (r && !twice()) go(r.cleared ? 'cleared' : 'inbox', open && !r.cleared ? r : null);
   });
   on(block, 'mouseup', e => e.target.closest('button')?.focus({ preventScroll: true, focusVisible: false })); // Safari does not do this by itself, and the keys need it
   on(head, 'click', () => go('inbox'));
-  on(foot, 'click', () => go(view === 'cleared' ? 'inbox' : 'cleared'));
-  on($('back'), 'click', () => go('inbox'));
-  on($('clear'), 'click', () => { if (open) { open.side = 1; put(open, true); } });
+  on(foot, 'click', () => { if (!twice()) go(view === 'cleared' ? 'inbox' : 'cleared'); });
+  on($('back'), 'click', () => { if (!twice()) go('inbox'); });
+  on($('clear'), 'click', () => { if (open && !twice()) { open.side = 1; put(open, true); } });
   on(root, 'keydown', e => {
     const at = rows.find(r => r.el === document.activeElement), by = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     const last = rows.filter(r => r.cleared).sort((a, b) => b.cleared - a.cleared)[0];
@@ -376,5 +379,6 @@ document.querySelectorAll('.slab-inbox').forEach(root => {
   };
   lay();
   new ResizeObserver(lay).observe(block);
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

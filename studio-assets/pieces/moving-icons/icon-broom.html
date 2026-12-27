@@ -77,8 +77,8 @@
 </style>
 <span class="icon-broom" role="img" aria-label="Broom">
   <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path class="icon-broom-dust" d="M-1.4 17.6v.01M.6 21.6v.01M4.6 24.4v.01"/>
-    <g transform="translate(20.8 3.2) rotate(45)">
+    <path class="icon-broom-dust" d="M-.5 16.9v.01M1.5 20.9v.01M5.5 23.7v.01"/>
+    <g transform="translate(21.7 2.5) rotate(45)">
       <g class="icon-broom-sweep">
         <path class="icon-broom-straw" d="M-3.2 12.5h6.4l2.5 8.4a1 1 0 0 1-1 1.3h-9.4a1 1 0 0 1-1-1.3z"/>
         <path class="icon-broom-slit" d="M-1.9 22.6l.4-4.6M1.9 22.6l-.4-4.6"/>
@@ -89,15 +89,24 @@
 </span>
 <script>
 document.querySelectorAll('.icon-broom').forEach(root => {
+  let runs = [], again;
   // One run of the move. It always finishes, even when the pointer has left.
   const play = () => {
-    if (root.classList.contains('is-on')) return;
+    if (runs.length) return;
     root.classList.add('is-on');
-    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+    runs = root.getAnimations({ subtree: true });
+    Promise.allSettled(runs.map(a => a.finished)).then(() => {
+      root.classList.remove('is-on'); runs = [];
+      if (again && root.getClientRects()) { again = 0; play(); }
+    });
   };
   // Inside a link or a button, the whole of it is the trigger.
   const area = root.closest('a, button') || root;
   ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Pressed in the middle of a run, it hurries to the end and plays once more.
+  area.addEventListener('pointerdown', () => {
+    if (runs.some(a => a.currentTime > 80)) runs.forEach(a => { again = a.playbackRate = 3; }); else play();
+  });
   // Now and then on its own, unless --plays says hover.
   const later = ms => setTimeout(() => {
     if (!root.isConnected) return;

@@ -98,8 +98,8 @@
 
 @container (max-width: 560px) {
   .signal-limit-card { height: 368px; }
-  .signal-limit-total { left: 22px; top: 7px; }
-  .signal-limit-side { left: 22px; top: 123px; }
+  .signal-limit-total { left: 22px; top: 2px; }
+  .signal-limit-side { left: 22px; top: 128px; } /* below the tail of a comma */
   .signal-limit-row { left: 20px; top: 178px; }
   .signal-limit-row button { width: 56px; height: 56px; border-radius: 28px; }
   .signal-limit-row .signal-limit-raise { flex: 1; }
@@ -130,7 +130,7 @@
 document.querySelectorAll('.signal-limit').forEach(root => {
   // One stroke is 20 messages. most is how far over the limit you may go before sending stops.
   const plans = [1000, 1500], step = 20, each = .02, most = 300, renews = 'Jan 1';
-  let used = 920, plan = 0;
+  let used = 920, plan = 0, since = -999;
 
   const find = name => root.querySelector('.signal-limit-' + name);
   const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-limit-' + name; parent.append(el); return el; };
@@ -237,7 +237,10 @@ document.querySelectorAll('.signal-limit').forEach(root => {
   }
   const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { used, limit: limit(), left: Math.max(0, limit() - used), over: over(), cost: +(over() * each).toFixed(2) } }));
   function use(n, by = step) { n = keep(Math.round(n / by) * by, 0, limit() + most); if (n !== used) { used = n; write(); tell('change'); } }
-  raise.addEventListener('click', () => { plan = 1 - plan; used = Math.min(used, limit() + most); write(); tell('raise'); });
+  raise.addEventListener('click', () => {
+    if (performance.now() - since < 350) return; since = performance.now(); // not the second half of a double press
+    plan = 1 - plan; used = Math.min(used, limit() + most); write(); tell('raise');
+  });
   root.addEventListener('use', e => use(e.detail.used, 1));
 
   // ── Plus and minus. Hold one and it goes on.

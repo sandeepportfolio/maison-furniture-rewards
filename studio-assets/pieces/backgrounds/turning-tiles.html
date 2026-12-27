@@ -66,7 +66,7 @@ document.querySelectorAll('.turning-tiles').forEach(root => {
     (x, y) => (x * 73 ^ y * 151 ^ x * y * 7) >> 2 & 1, // maze
     (x, y) => (x + (y >> 1)) & 1
   ];
-  let tiles = [], faces = [], key = '', plan = 0, wave = 1.1, busy = 0;
+  let tiles = [], faces = [], key = '', plan = 0, wave = 1.1;
   const face = turned => {
     const c = document.createElement('canvas'), g = set.tile, k = canvas.width / w, p = c.getContext('2d');
     c.width = c.height = Math.ceil(g * k);
@@ -88,18 +88,17 @@ document.querySelectorAll('.turning-tiles').forEach(root => {
     const cols = Math.ceil(w / set.tile / 2) * 2 + 1, rows = Math.ceil(h / set.tile / 2) * 2 + 1;
     if (tiles.length === cols * rows && tiles.size === set.tile) return;
     tiles = []; tiles.size = set.tile;
-    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) tiles.push({ i, j, x: (i + .5 - cols / 2) * set.tile + w / 2, y: (j + .5 - rows / 2) * set.tile + h / 2, now: PLANS[plan](i, j), to: 0, at: 1e9 });
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) tiles.push({ i, j, x: (i + .5 - cols / 2) * set.tile + w / 2, y: (j + .5 - rows / 2) * set.tile + h / 2, now: PLANS[plan](i, j), to: 0, at: 1e9, due: [] });
   };
   const ripple = (x, y) => {
-    if (busy > time) return;
     plan = (plan + 1) % PLANS.length;
     const pace = Math.max(170, Math.hypot(w, h) / 4); // px a second: slow enough to watch each tile go
     for (const t of tiles) {
-      const dx = t.x - x, dy = t.y - y;
-      t.to = PLANS[plan](t.i, t.j); t.at = time + Math.hypot(dx, dy) / pace;
+      const at = time + Math.hypot(t.x - x, t.y - y) / pace, way = PLANS[plan](t.i, t.j);
+      if (calm.matches) t.now = way;
+      else t.due = [...t.due.filter(d => d[0] < at), [at, way]]; // an older ripple that would come later is overruled
     }
-    busy = time + Math.hypot(w, h) / pace + .8;
-    wave = busy + 1.4;
+    wave = time + Math.hypot(w, h) / pace + 2.2;
   };
   root.addEventListener('pointerdown', e => { const b = root.getBoundingClientRect(); ripple((e.clientX - b.left) * w / b.width, (e.clientY - b.top) * h / b.height); });
   const draw = step => {
@@ -109,6 +108,7 @@ document.querySelectorAll('.turning-tiles').forEach(root => {
     ctx.fillStyle = ink(mix(set.c2, set.c1, .24));
     ctx.fillRect(0, 0, w, h);
     for (const t of tiles) {
+      if (t.at > time) while (t.due.length && t.due[0][0] <= time) { t.at = time; t.to = t.due.shift()[1]; } // lies still, and a ripple is here
       const p = (time - t.at) / .75;
       if (p >= 1) { t.now = t.to; t.at = 1e9; }
       if (p > 0 && p < 1) moving.push([t, p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2]);

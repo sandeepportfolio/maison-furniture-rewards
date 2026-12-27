@@ -66,7 +66,7 @@
 .ask-to-filter-clear[hidden] { display: none; }
 .ask-to-filter svg.ask-to-filter-icon { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ask-to-filter-chips { position: absolute; left: -6px; top: 50px; box-sizing: border-box; width: 312px; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 6px; list-style: none; }
-.ask-to-filter-chips.is-long { max-height: 96px; overflow-y: auto; scrollbar-width: none; -webkit-mask: linear-gradient(#000 calc(100% - 12px), #0000); mask: linear-gradient(#000 calc(100% - 12px), #0000); } /* a third row scrolls */
+.ask-to-filter-chips.is-long { max-height: 96px; overflow-y: auto; scrollbar-width: none; -webkit-mask: linear-gradient(#000 87.5%, #0000); mask: linear-gradient(#000 87.5%, #0000); } /* a third row scrolls */
 .ask-to-filter-chip { position: relative; display: flex; align-items: center; height: 36px; box-sizing: border-box; padding-left: 14px; border-radius: var(--round); background: #ffffff24; box-shadow: inset 0 0 0 1px #ffffff2e, inset 0 1px 0 #ffffff3d; font-size: 16px; font-weight: 500; animation: ask-to-filter-pop .36s var(--out); }
 @media (hover: hover) {
   .ask-to-filter-chip:hover { background: #ffffff38; }
@@ -169,7 +169,6 @@ document.querySelectorAll('.ask-to-filter').forEach(root => {
       select.setAttribute('aria-label', 'Change ' + name);
       off.setAttribute('aria-label', 'Remove ' + name);
     });
-    if (parts.length > had) list.scrollTop = list.scrollHeight;
     const found = count(parts);
     number.textContent = found;
     $('sum').querySelector('span').textContent = 'of ' + jobs.length;
@@ -185,10 +184,12 @@ document.querySelectorAll('.ask-to-filter').forEach(root => {
     more.classList.toggle('is-up', !parts.length);
     more.hidden = list.scrollHeight > 52;
     list.classList.toggle('is-long', list.scrollHeight > 96);
+    if (parts.length > had) list.scrollTop = list.scrollHeight;
     // Nothing fits: offer to drop the one part that gets the most back. Otherwise name any word it could not use.
     const rest = parts.map((p, i) => ({ i, n: count(parts.filter(q => q !== p)) })).sort((a, b) => b.n - a.n)[0];
     const lost = text.replace(LANGUAGE, ' ').split(/[\s,.]+/).filter(word => word.length > 1 && !SMALL.test(word));
     put(note, !found && rest && rest.n ? `<button class="ask-to-filter-fix" type="button" data-i="${rest.i}">Drop ${title(parts[rest.i].say.replace('due ', ''))}</button>` : lost.length ? '<span>Not used: ' + safe(lost[0]) + '</span>' : '');
+    if (!text && !undo && root.getRootNode().activeElement === clear) input.focus({ preventScroll: true }); // it goes, the focus stays
     clear.hidden = !text && !undo;
     put(clear, text ? CROSS : BACK);
     clear.setAttribute('aria-label', text ? 'Clear all' : 'Undo clear');
@@ -204,7 +205,7 @@ document.querySelectorAll('.ask-to-filter').forEach(root => {
   const drop = (i, keys) => { write(parts[i], ''); const next = list.children[Math.min(i, list.children.length - 1)]; if (next || keys) (next ? next.querySelector('button') : input).focus(); };
   root.addEventListener('click', e => {
     const off = e.target.closest('.ask-to-filter-off'), fix = e.target.closest('.ask-to-filter-fix'), add = e.target.closest('.ask-to-filter-add');
-    if (add) { input.value = (input.value.trim() + ' ' + add.dataset.say).trim(); undo = ''; show(); (list.lastChild.querySelector('button')).focus(); }
+    if (add) { input.value = (input.value.trim() + ' ' + add.dataset.say).trim(); undo = ''; show(); list.lastChild.querySelector('button').focus({ preventScroll: true }); }
     if (off) drop([...list.children].indexOf(off.parentNode), !e.detail);
     if (fix) drop(+fix.dataset.i, !e.detail);
   });

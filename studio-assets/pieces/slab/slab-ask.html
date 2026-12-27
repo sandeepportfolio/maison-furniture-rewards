@@ -113,7 +113,7 @@
 .slab-ask-answer { --gone: calc(var(--cut) + min(3px, var(--cut))); grid-area: answer; position: relative; margin-right: var(--gone); overflow: clip; }
 .slab-ask-answer > div { --fill: var(--c1); position: absolute; inset: 0 auto 0 0; width: 100cqw; }
 .slab-ask-answer > .slab-ask-pale { --fill: var(--c2); }
-.slab-ask-said { position: absolute; inset: 0 auto 0 0; width: calc(100cqw - 189px); padding: 23px 30px; overflow: hidden auto; scrollbar-width: none; }
+.slab-ask-said { position: absolute; inset: 0 auto 0 0; width: calc(100cqw - 189px); padding: 23px 30px; overflow: hidden auto; overflow-anchor: none; scrollbar-width: none; }
 .slab-ask-words { position: relative; display: inline-grid; padding: .14em 0; margin: -.14em 0; overflow: visible clip; vertical-align: top; }
 .slab-ask-words span { grid-area: 1 / 1; white-space: nowrap; pointer-events: none; /* or Safari loses the press when they change */ }
 .slab-ask-said .slab-ask-words { display: grid; font-size: 17px; line-height: 1.35; }
@@ -233,7 +233,8 @@ document.querySelectorAll('.slab-ask').forEach(root => {
   }
 
   let file = data.file, effort = data.effort, state = 'write'; // or 'work', or 'done'
-  let answer = '', turn = 0, timer = 0;
+  let answer = '', turn = 0, timer = 0, since = -999;
+  const twice = () => performance.now() - since < 350; // the second half of a double press
 
   // The chosen effort has two edges, and the one in front is quicker. They count in hundredths of a slab.
   const start = spring(0, 430, .84), end = spring(0, 820, .84);
@@ -323,7 +324,7 @@ document.querySelectorAll('.slab-ask').forEach(root => {
   function ask() {
     const question = text.value.trim(), mine = ++turn, had = document.activeElement;
     if (!question || state !== 'write') return;
-    state = 'work';
+    [state, since] = ['work', performance.now()];
     $('asked').textContent = question;
     for (const label of [$('again'), $('copy')]) label.firstElementChild.textContent = ''; // so that they do not roll
     words($('copy').firstElementChild, 'Copy');
@@ -349,7 +350,7 @@ document.querySelectorAll('.slab-ask').forEach(root => {
     if (had === text || had === $('send')) $('again').focus({ preventScroll: true });
   }
   function finish(words) {
-    [state, answer] = ['done', words];
+    [state, answer, since] = ['done', words, performance.now()];
     const first = words.match(/^.*?[.?](?=\s|$)/s)?.[0] ?? words; // the first sentence is the large one
     say(first, words.slice(first.length).trim(), ['52px', '34px', '25px', '19px']);
     [done.to, done.k] = [100, 300];
@@ -359,7 +360,7 @@ document.querySelectorAll('.slab-ask').forEach(root => {
     const had = document.activeElement === $('again');
     clearTimeout(timer);
     turn++;
-    state = 'write';
+    [state, since] = ['write', performance.now()];
     [done.to, done.k] = [0, 300]; // the slab turns back into Ask
     update();
     if (had) { text.focus({ preventScroll: true }); text.select(); }
@@ -380,8 +381,8 @@ document.querySelectorAll('.slab-ask').forEach(root => {
     update();
     efforts.children[effort].focus({ preventScroll: true });
   });
-  on($('send'), 'click', ask);
-  on($('again'), 'click', back);
+  on($('send'), 'click', () => { if (!twice()) ask(); });
+  on($('again'), 'click', () => { if (!twice()) back(); });
   on($('file'), 'click', () => {
     const had = document.activeElement === $('file');
     file = $('pick').value = '';

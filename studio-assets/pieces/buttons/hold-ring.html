@@ -43,7 +43,7 @@
   border: 0;
   border-radius: 42px;
   font: inherit;
-  color: oklch(from var(--c1) clamp(.2, (.58 - l) * 99, .98) .05 h);
+  color: oklch(from var(--c1) clamp(.2, (.58 - l) * 9999, .98) .05 h);
   background: color-mix(in oklab, var(--c1) 58%, #14060a);
   cursor: pointer;
   user-select: none;
@@ -62,8 +62,9 @@
   transform-origin: 50% 100%;
   transition: transform .45s cubic-bezier(.34, 1.9, .5, 1);
 }
-.hold-ring-word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 22px; font-weight: 700; letter-spacing: -.015em; white-space: nowrap; transition: transform .4s cubic-bezier(.22, 1, .36, 1), opacity .2s ease-out; }
-.hold-ring-word svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+.hold-ring-word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0 16px; line-height: 1.05; font-size: 22px; font-weight: 700; letter-spacing: -.015em; transition: transform .4s cubic-bezier(.22, 1, .36, 1), opacity .2s ease-out; }
+.hold-ring-word > span { display: flex; align-items: center; gap: 9px; scale: var(--shrink, 1); }
+.hold-ring-word svg { flex: none; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100 200; stroke-dashoffset: 101; }
 .hold-ring-word + .hold-ring-word { transform: translateY(40px); opacity: 0; }
 @media (hover: hover) {
   .hold-ring-btn:hover .hold-ring-pad { transform: translateY(-11px); }
@@ -90,14 +91,15 @@
     <g mask="url(#hold-ring-mask)"><path class="hold-ring-on" pathLength="60" stroke-dasharray=".34 .66" d="M125 12H184A58 58 0 0 1 184 128H66A58 58 0 0 1 66 12Z" transform="translate(0 4)"/></g>
   </svg>
   <button class="hold-ring-btn" type="button"><span class="hold-ring-pad">
-    <span class="hold-ring-word" data-edit="label">Hold to book</span>
-    <span class="hold-ring-word" aria-hidden="true"><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 12.5L9.5 18 20 6.5"/></svg><span data-edit="done">Booked</span></span>
+    <span class="hold-ring-word"><span data-edit="label">Hold to book</span></span>
+    <span class="hold-ring-word" aria-hidden="true"><span><svg viewBox="0 0 24 24"><path pathLength="100" d="M4 12.5L9.5 18 20 6.5"/></svg><span data-edit="done">Booked</span></span></span>
   </span></button>
 </div>
 <script>
 document.querySelectorAll('.hold-ring').forEach(root => {
   const button = root.querySelector('.hold-ring-btn');
   let timer = 0, reset = 0, ease = 0, since = 0, byKey = false;
+  root.querySelectorAll('.hold-ring-word > span').forEach(words => new ResizeObserver(() => words.style.setProperty('--shrink', Math.min(1, 162 / words.offsetWidth))).observe(words)); // a longer word is set smaller
   const seconds = () => parseFloat(getComputedStyle(root).getPropertyValue('--hold')) || 1.6;
   const start = () => {
     if (timer || root.classList.contains('is-done')) return;
@@ -112,12 +114,18 @@ document.querySelectorAll('.hold-ring').forEach(root => {
       reset = setTimeout(() => root.classList.remove('is-done'), 1500);
     }, seconds() * 1000);
   };
+  // Pressed while it still says so: the marks run back first, then the new hold begins.
+  const again = () => { clearTimeout(reset); root.classList.remove('is-done'); timer = setTimeout(() => { timer = 0; start(); }, 380); };
   const stop = () => {
     if (byKey) return;
     clearTimeout(timer); clearTimeout(ease); timer = 0;
     ease = setTimeout(() => root.classList.remove('is-held'), Math.max(0, 320 - (performance.now() - since))); // a short press still shows what holding does
   };
-  button.addEventListener('pointerdown', () => { byKey = false; start(); });
+  button.addEventListener('pointerdown', event => {
+    byKey = false;
+    try { event.target.releasePointerCapture(event.pointerId); } catch {} // a finger that slides off lets go, like a mouse
+    if (root.classList.contains('is-done')) again(); else start();
+  });
   for (const name of ['pointerup', 'pointerleave', 'pointercancel']) button.addEventListener(name, stop);
   button.addEventListener('contextmenu', event => event.preventDefault());
   // A click with no pointer behind it comes from a keyboard or a screen reader.

@@ -53,7 +53,7 @@
 }
 .soft-focus-face {
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
@@ -97,7 +97,7 @@
 .soft-focus-label { position: absolute; left: 24px; top: 25.5px; margin: 0; color: var(--quiet); font-weight: 600; font-size: 10.6px; line-height: 14px; letter-spacing: .02em; text-transform: uppercase; }
 
 /* Sixty little keys round the dial, one for each minute. The light stays top left, so each works out its own shadow. */
-.soft-focus-card .soft-focus-dial { position: absolute; left: 70px; top: 86px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.soft-focus-card .soft-focus-dial { position: absolute; left: 70px; top: 86px; cursor: grab; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .soft-focus-card .soft-focus-dial:active { cursor: grabbing; }
 .soft-focus-dial::before { content: ""; position: absolute; inset: -32px; border-radius: 50%; }
 .soft-focus-ticks { position: absolute; inset: 0; pointer-events: none; }
@@ -136,7 +136,7 @@
 /* Start, and on to the break */
 .soft-focus-card .soft-focus-key { position: absolute; left: 24px; top: 476px; width: 214px; height: 56px; border-radius: calc(20px * var(--round)); font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
 .soft-focus-card .soft-focus-skip { left: auto; right: 24px; width: 68px; color: var(--mark); transition: opacity calc(.3s / var(--speed)); }
-.soft-focus-skip:disabled { opacity: .45; cursor: default; }
+.soft-focus-skip[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 .soft-focus-main { display: flex; align-items: center; justify-content: center; gap: 9px; }
 .soft-focus-main svg, .soft-focus-skip svg { width: 18px; height: 18px; color: var(--c1); fill: currentColor; }
 .soft-focus-skip svg { margin: auto; color: inherit; }
@@ -196,7 +196,7 @@ document.querySelectorAll('.soft-focus').forEach(root => {
   const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
   // state is one of set, focus, break and done. While `on`, time runs.
   let state = 'set', on = false, minutes = own('minutes', 25), left = minutes * 60, done = 0, spent = 0;
-  let shown = left, held = null, frame = 0, last = 0, pace = 1;
+  let shown = left, fresh = 0, held = null, frame = 0, last = 0, pace = 1;
 
   $('ticks').innerHTML = Array.from({ length: 60 }, (_, i) => `<i style="--i:${i}"></i>`).join('');
   marks.innerHTML = '<i></i>'.repeat(rounds);
@@ -215,7 +215,7 @@ document.querySelectorAll('.soft-focus').forEach(root => {
     say($('sub'), end ? `${Math.round(spent / 60)} minutes of focus. Rest well.` : plain ? 'Turn the dial to set the minutes' : hold ? 'The time waits for you' : state === 'break' ? 'Stretch, drink some water, breathe' : done + 1 < rounds ? `Then a break of ${rest} minutes` : 'The last one for now');
     say($('word'), hold ? 'Paused' : { set: 'Ready', focus: 'Focus', break: 'Break', done: '' }[state]);
     const key = end ? 'Start over' : plain ? 'Start' : on ? 'Pause' : 'Carry on'; if (word.data !== key) word.data = key; // a new text under a finger would lose the press
-    skip.disabled = plain || end; skip.setAttribute('aria-label', state === 'break' ? 'Skip the break' : 'Skip to the break');
+    skip.setAttribute('aria-disabled', plain || end); skip.setAttribute('aria-label', state === 'break' ? 'Skip the break' : 'Skip to the break');
     marks.setAttribute('aria-label', `${done} of ${rounds} sessions done`);
     [...marks.children].forEach((mark, i) => { mark.classList.toggle('is-full', i < done); mark.classList.toggle('is-now', i === done && state === 'focus'); });
     run();
@@ -240,23 +240,27 @@ document.querySelectorAll('.soft-focus').forEach(root => {
   function run() { pace = speed(); if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } }
   function next() {
     if (state === 'focus') { done++; state = done < rounds ? 'break' : 'done'; } else state = 'focus';
-    on = state !== 'done'; left = on ? (state === 'break' ? rest : minutes) * 60 : 0;
+    on = state !== 'done'; if (!on) fresh = performance.now(); left = on ? (state === 'break' ? rest : minutes) * 60 : 0;
     show(); $('heard').textContent = `${$('label').textContent}. ${$('title').textContent}`; tell();
   }
   function start() { state = 'set'; on = false; minutes = own('minutes', 25); left = minutes * 60; done = spent = 0; show(); $('heard').textContent = `Set to ${minutes} minutes`; }
 
-  main.addEventListener('click', () => {
-    if (state === 'done') start(); else { if (state === 'set') state = 'focus'; on = !on; show(); }
+  main.addEventListener('click', event => {
+    if (event.detail && performance.now() - fresh < 350) return; // the second press of a double tap is not for the next key
+    if (state === 'done') { start(); fresh = performance.now(); } else { if (state === 'set') { state = 'focus'; fresh = performance.now(); } on = !on; show(); }
     tell();
   });
-  skip.addEventListener('click', next);
+  skip.addEventListener('click', () => { if (state === 'focus' || state === 'break') next(); });
 
   // Wind the dial from wherever you take hold of it. A tap on its rim or on a tick brings the mark there. While time runs, this adds or takes minutes.
   const wind = to => { to = Math.round(Math.min(60, Math.max(5, to))); if (to * 60 === left) return; left = to * 60; if (state !== 'break') minutes = to; run(); };
   const angle = event => { const box = dial.getBoundingClientRect(); return Math.atan2(event.clientX - box.left - box.width / 2, box.top + box.height / 2 - event.clientY) * 180 / Math.PI; };
   dial.addEventListener('mousedown', event => { event.preventDefault(); dial.focus({ preventScroll: true, focusVisible: false }); }); // or Safari marks words and scrolls the page
-  dial.addEventListener('pointerdown', event => { if (event.button || state === 'done') return; held = { a: angle(event), to: left / 60, x: event.clientX, y: event.clientY, tap: true }; try { dial.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } });
-  dial.addEventListener('pointermove', event => { if (!held) return; const a = angle(event); if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > 5) held.tap = false; held.to = Math.min(60, Math.max(5, held.to + (((a - held.a + 540) % 360) - 180) / 6)); held.a = a; wind(held.to); });
+  // On a phone the finger turns it at the rim. From the middle and from the ticks it scrolls the page, and a tap still counts.
+  const rim = event => Math.abs(far(event) - .44) < .15;
+  dial.addEventListener('touchstart', event => { if (state !== 'done' && rim(event.changedTouches[0])) event.preventDefault(); }, { passive: false });
+  dial.addEventListener('pointerdown', event => { if (event.button || state === 'done') return; held = { a: angle(event), to: left / 60, x: event.clientX, y: event.clientY, tap: true, free: event.pointerType === 'touch' && !rim(event) }; try { dial.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ } });
+  dial.addEventListener('pointermove', event => { if (!held) return; const a = angle(event); if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > 5) held.tap = false; const by = ((a - held.a + 540) % 360) - 180; held.a = a; if (held.free || far(event) < .15) return; held.to = Math.min(60, Math.max(5, held.to + by / 6)); wind(held.to); });
   const far = event => { const box = dial.getBoundingClientRect(); return Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2) / box.width; };
   const drop = event => { if (!held) return; if (held.tap && event.type === 'pointerup' && far(event) > .3) wind(Math.round((held.a + 360) % 360 / 6) || 60); held = null; tell(); };
   dial.addEventListener('pointerup', drop); dial.addEventListener('pointercancel', drop);

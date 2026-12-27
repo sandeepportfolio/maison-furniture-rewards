@@ -274,11 +274,13 @@ document.querySelectorAll('.bright-book').forEach(root => {
     leaving = leaving.filter(({ el, items }) => { const on = items.some(({ turn }) => turn.x > -1); if (!on) { el.remove(); items.forEach(({ turn }) => springs.delete(turn)); } return on; });
   }
 
-  steps.forEach((one, i) => one.block.addEventListener('click', () => ask(i)));
-  room.addEventListener('click', event => { const pick = event.target.closest('button'); if (pick) choose(pick.dataset.pick); });
-  no.addEventListener('click', () => { begin(go); tell(); });
+  let since = -999;
+  const twice = () => performance.now() - since < 350 || !(since = performance.now()); // the second half of a double press is no answer
+  steps.forEach((one, i) => one.block.addEventListener('click', () => { if (!twice()) ask(i); }));
+  room.addEventListener('click', event => { const pick = event.target.closest('button'); if (pick && !twice()) choose(pick.dataset.pick); });
+  no.addEventListener('click', () => { if (!twice()) { begin(go); tell(); } });
   root.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && open >= 0 && steps[open].answer) ask(missing());
+    if (event.key === 'Escape' && open >= 0 && steps[open].answer) { event.preventDefault(); ask(missing()); }
     const way = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key], picks = group ? group.items.slice(1).map(({ el }) => el) : [], now = picks.indexOf(event.target);
     if (way && now >= 0) { event.preventDefault(); picks[(now + way + picks.length) % picks.length].focus(); }
   });

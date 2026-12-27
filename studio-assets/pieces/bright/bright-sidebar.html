@@ -71,8 +71,10 @@
   --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
   --on: color(from var(--accent) var(--words));
   /* A fill on the hot color steps away from its words: darker under white, lighter under black. */
-  --dim: calc(1.4 - .8 * var(--lit));
-  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim)) calc(y * var(--dim)) calc(z * var(--dim)));
+  /* Next to white and next to black there is no such step left, so it goes the other way. */
+  --dim: calc(1.4 - .8 * var(--lit) - .6 * clamp(0, (min(x, y, z) - .66) * 999, 1));
+  --lift: clamp(0, (.02 - max(x, y, z)) * 999, .035);
+  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim) + .95 * var(--lift)) calc(y * var(--dim) + var(--lift)) calc(z * var(--dim) + 1.09 * var(--lift)));
   --wall: 224px; /* where the sidebar ends and the page begins */
   position: relative;
   height: 580px;
@@ -113,7 +115,7 @@
 .bright-sidebar .bright-sidebar-go:active { background: color-mix(in oklab, currentColor 14%, transparent); transition-duration: 0s; }
 .bright-sidebar .bright-sidebar-go[aria-current] { color: var(--on); }
 .bright-sidebar button:focus-visible { outline: 3px solid currentColor; outline-offset: -5px; }
-.bright-sidebar-edge { position: absolute; left: calc(var(--wall) - 10px); top: 0; width: 20px; height: 100%; cursor: ew-resize; touch-action: none; }
+.bright-sidebar-edge { position: absolute; left: calc(var(--wall) - 10px); top: 0; width: 20px; height: 100%; cursor: ew-resize; touch-action: pan-y; }
 .bright-sidebar .bright-sidebar-knob { left: calc(var(--wall) - 12px); top: 16px; width: 56px; height: 56px; border-radius: 28px; cursor: ew-resize; touch-action: none; }
 .bright-sidebar-knob svg { display: block; width: 24px; height: 24px; margin: 0 auto; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; transition: scale calc(.18s / var(--speed)); }
 .bright-sidebar-knob:active svg { scale: .8; }
@@ -274,7 +276,7 @@ document.querySelectorAll('.bright-sidebar').forEach(root => {
         if (Math.abs(event.clientX - held.x) < (event.pointerType === 'mouse' ? 4 : 10)) return; // a finger that presses is never quite still
         moved = true; held.x = event.clientX;
       }
-      const goal = held.from + event.clientX - held.x, past = goal > OPEN ? goal - OPEN : Math.min(0, goal - SHUT); // it gives a little beyond both ends
+      const goal = held.from + (event.clientX - held.x) * W / card.getBoundingClientRect().width, past = goal > OPEN ? goal - OPEN : Math.min(0, goal - SHUT); // it gives a little beyond both ends
       held.way = held.way * .6 + (goal - (held.at ?? goal)) * .4; held.at = goal;
       put(wall, Math.min(OPEN, Math.max(SHUT, goal)) + 14 * past / (40 + Math.abs(past))); wake();
     });

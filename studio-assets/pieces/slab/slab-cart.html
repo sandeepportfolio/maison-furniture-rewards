@@ -251,6 +251,7 @@ document.querySelectorAll('.slab-cart').forEach(root => {
     on(el, 'click', press);
     return el;
   };
+  let since = -999; // when a row or the receipt last went or came
   let hole = null, paid = false, busy = false, held = false; // the item taken out last, whether the receipt shows, whether you take the payment now, and whether the focus was on Pay
   const rows = data.items.flatMap(item => {
     const row = add($('rows'), 'div', 'row'), what = [add(row, 'p', 'n paint'), add(row, 'div', 'what paint')][1];
@@ -343,9 +344,11 @@ document.querySelectorAll('.slab-cart').forEach(root => {
   const detail = () => ({ items: data.items.filter(i => i.n).map(({ id, name, n, price }) => ({ id, name, n, price })), delivery: fee(), total: goods() + fee() });
   /** What was pressed may be gone after this, so the focus moves along. */
   function set(item, n) {
+    if (performance.now() - since < 350) return; // the second half of a double press lands on what came
     const had = document.activeElement, was = item.n;
     item.n = Math.min(n, data.most);
     hole = n ? null : item;
+    if (!n || !was) since = performance.now();
     update();
     const next = !n ? item.back : !was ? item.more : item.more.disabled ? item.less : null;
     if (next && [item.less, item.more, item.back].includes(had)) { item.back.style.visibility = item.more.parentElement.style.visibility = ''; next.focus({ preventScroll: true }); }
@@ -381,13 +384,14 @@ document.querySelectorAll('.slab-cart').forEach(root => {
     if (had) $(on ? 'close' : 'pay').focus({ preventScroll: true });
   }
   on($('pay'), 'click', pay);
-  on($('close'), 'click', () => turn(false));
+  on($('close'), 'click', () => { turn(false); since = performance.now(); });
 
   const lay = () => {
     [W, H, PAY] = [block.clientWidth, block.clientHeight, $('pay').offsetHeight];
     update(true);
   };
   lay();
-  new ResizeObserver(lay).observe(block);
+  for (const el of [block, probe]) new ResizeObserver(lay).observe(el); // the room changed, or the typeface arrived
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

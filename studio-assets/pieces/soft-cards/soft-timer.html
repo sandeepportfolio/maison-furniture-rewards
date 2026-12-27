@@ -40,10 +40,11 @@
   --round: 1;
   --speed: 1;
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
+  --say: oklab(from color-mix(in oklab, var(--c1), oklab(from var(--base) 0 0 0 / l)) clamp(2 * alpha - .7 - 9 * clamp(0, (alpha - .8) * 9999, 1), 2 * l * alpha, 2 * alpha + 7.75 - 9 * clamp(0, (alpha - .8) * 9999, 1)) calc(2 * a * alpha) calc(2 * b * alpha) / 1); /* the accent for words, never too close to the sheet */
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -85,7 +86,7 @@
 .soft-timer .is-on .soft-timer-disc { color: var(--ink); }
 .soft-timer .is-on .soft-timer-disc::before { opacity: 0; }
 .soft-timer .is-done .soft-timer-disc::before { opacity: 1; }
-.soft-timer .is-done .soft-timer-time b { color: var(--c1); }
+.soft-timer .is-done .soft-timer-time b { color: var(--say); }
 .soft-timer .is-done .soft-timer-dial { animation: soft-timer-wobble calc(.62s / var(--speed)) ease-in-out 3; }
 @keyframes soft-timer-wobble { 10% { rotate: -5deg; translate: -2px 0; } 25% { rotate: 5deg; translate: 2px 0; } 40% { rotate: -4deg; translate: -1px 0; } 55% { rotate: 3deg; translate: 1px 0; } 70% { rotate: -1.5deg; } 80%, to { rotate: 0deg; translate: 0 0; } }
 
@@ -98,7 +99,7 @@
 .soft-timer-keys .soft-timer-key { color: var(--ink); transition: color calc(.3s / var(--speed)), box-shadow calc(.25s / var(--speed)); }
 .soft-timer-key b { display: block; font-weight: 500; font-size: 19px; line-height: 21px; letter-spacing: -.01em; }
 .soft-timer-key small { display: block; color: var(--quiet); font-size: 10px; line-height: 12px; }
-.soft-timer-keys .soft-timer-key[aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; color: var(--c1); }
+.soft-timer-keys .soft-timer-key[aria-pressed="true"] { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; color: var(--say); }
 .soft-timer-keys .soft-timer-go { grid-column: 1 / 3; display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
 .soft-timer-go svg { width: 16px; height: 16px; color: var(--c1); fill: currentColor; }
 .soft-timer-go span { width: 38px; text-align: left; }
@@ -173,7 +174,7 @@ document.querySelectorAll('.soft-timer').forEach(root => {
     hear('One minute more'); tell('change', { seconds: Math.ceil(left) });
   });
   go.addEventListener('click', () => {
-    if (state === 'on') { run++; dress('held'); hear('Stopped at ' + count.textContent); tell('stop', { seconds: Math.ceil(left) }); }
+    if (state === 'on') { dress('held'); slide(() => hear('Stopped at ' + count.textContent)); tell('stop', { seconds: Math.ceil(left) }); }
     else if (state === 'done') { left = whole; dress('ready'); slide(); }
     else begin();
   });

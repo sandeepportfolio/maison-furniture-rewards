@@ -62,8 +62,10 @@
   --accent: color-mix(in oklch, var(--c1), var(--c2) calc(var(--at) * 100%));
   --on: color(from var(--accent) var(--words));
   /* A fill on the hot color steps away from its words: darker under white, lighter under black. */
-  --dim: calc(1.4 - .8 * var(--lit));
-  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim)) calc(y * var(--dim)) calc(z * var(--dim)));
+  /* Next to white and next to black there is no such step left, so it goes the other way. */
+  --dim: calc(1.4 - .8 * var(--lit) - .6 * clamp(0, (min(x, y, z) - .66) * 999, 1));
+  --lift: clamp(0, (.02 - max(x, y, z)) * 999, .035);
+  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim) + .95 * var(--lift)) calc(y * var(--dim) + var(--lift)) calc(z * var(--dim) + 1.09 * var(--lift)));
   position: relative;
   height: 580px;
   border-radius: 44px;
@@ -169,7 +171,7 @@ document.querySelectorAll('.bright-player').forEach(root => {
   const card = $('card'), seek = $('seek'), play = $('play'), flood = $('flood');
   const ROW = 52, at = spring(0), beat = spring(0), turn = spring(0), upper = spring(0), lower = spring(ROW);
   const edge = spring(0), rest = spring(400); // how far the song has come, and what is left of the one before
-  let song = 0, over = false, shown = '', W = 340, held = false; // over: the last song still runs to its end
+  let song = 0, chosen = -999, over = false, shown = '', W = 340, held = false; // over: the last song still runs to its end
 
   // Draw everything on both faces and lay the buttons over it.
   const lines = songs.map(({ name, length }, i) => `<p style="top: ${i * ROW}px"><b>${name}</b><span>${say(length)}</span></p>`).join('');
@@ -183,7 +185,10 @@ document.querySelectorAll('.bright-player').forEach(root => {
   });
   songs.forEach(({ name, by, length }, i) => {
     $('list').insertAdjacentHTML('beforeend', `<button type="button" data-song="${name}" aria-label="${name}, ${by}, ${say(length)}" style="top: ${356 + i * ROW}px"></button>`);
-    $('list').lastChild.addEventListener('click', () => { if (i === song) sound(!playing); else choose(i); });
+    $('list').lastChild.addEventListener('click', event => {
+      if (i !== song) { chosen = event.timeStamp; choose(i); }
+      else if (event.timeStamp - chosen > 350) sound(!playing); // a double press plays it, and does not stop it at once
+    });
   });
 
   // The time. Every digit is a strip of 0 to 9 behind a window one line high, and turns the short way round.

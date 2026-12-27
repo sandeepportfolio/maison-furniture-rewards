@@ -303,6 +303,7 @@ document.querySelectorAll('.signal-timer').forEach(root => {
   }
   function pause() { beat(); if (state !== 'run') return; clearTimeout(timer); state = 'rest'; live.textContent = 'Paused'; write(); tell('pause', { left: Math.ceil(left) }); }
   function finish() {
+    since = performance.now();
     if (state === 'run') left = Math.max(0, (end - Date.now()) / 1000);
     clearTimeout(timer); early = left > 0; state = 'done';
     const spent = Math.floor((minutes * 60 - left) / 60);
@@ -315,10 +316,12 @@ document.querySelectorAll('.signal-timer').forEach(root => {
   }
   function set(n) { n = keep(Math.round(n), 5, 60); if (state === 'set' && n !== minutes) { minutes = n; left = n * 60; write(); } }
 
+  let since = -999;
   go.addEventListener('click', () => {
+    if (performance.now() - since < 350) return; // this press was for the button that was here before
     if (state === 'run') return pause();
     if (state !== 'done') return start();
-    state = 'set'; minutes = usual; left = minutes * 60; rows.textContent = ''; live.textContent = ''; write();
+    since = performance.now(); state = 'set'; minutes = usual; left = minutes * 60; rows.textContent = ''; live.textContent = ''; write();
   });
   less.addEventListener('click', () => { if (state === 'set') set(minutes - 5); else if (state !== 'done') finish(); });
   more.addEventListener('click', () => {
@@ -351,6 +354,9 @@ document.querySelectorAll('.signal-timer').forEach(root => {
   });
 
   pool(60);
-  new ResizeObserver(() => { if (!card.clientWidth) return; wide = card.clientWidth; write(true); if (state === 'done') unroll(true); draw(); }).observe(card);
+  function lay() { if (!card.clientWidth) return; wide = card.clientWidth; write(true); if (state === 'done') unroll(true); draw(); }
+  new ResizeObserver(lay).observe(card);
+  lay();
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

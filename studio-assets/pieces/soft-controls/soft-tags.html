@@ -38,10 +38,11 @@
   --round: 1;
   --speed: 1;
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
+  --say: oklab(from color-mix(in oklab, var(--c1), oklab(from var(--base) 0 0 0 / l)) clamp(2 * alpha - .7 - 9 * clamp(0, (alpha - .8) * 9999, 1), 2 * l * alpha, 2 * alpha + 7.75 - 9 * clamp(0, (alpha - .8) * 9999, 1)) calc(2 * a * alpha) calc(2 * b * alpha) / 1); /* the accent for words, never too close to the sheet */
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -82,9 +83,9 @@
 .soft-tags-tag button::before { content: ""; position: absolute; inset: -4px -8px -5px; }
 .soft-tags-tag button:active, .soft-tags-tag.is-up button { color: var(--c1); }
 .soft-tags-tag svg { width: 11px; height: 11px; stroke-width: 3.2; }
-.soft-tags-tag.is-up { z-index: 1; color: var(--c1); scale: 1.09; box-shadow: -4px -4px 7px var(--lite), 7px 9px 14px var(--dark), 1px 2px 4px var(--deep); }
+.soft-tags-tag.is-up { z-index: 1; color: var(--say); scale: 1.09; box-shadow: -4px -4px 7px var(--lite), 7px 9px 14px var(--dark), 1px 2px 4px var(--deep); }
 .soft-tags-tag.is-new { animation: soft-tags-in calc(.45s / var(--speed)) var(--pop); }
-.soft-tags-tag.is-same { color: var(--c1); animation: soft-tags-shake calc(.5s / var(--speed)) ease-in-out; }
+.soft-tags-tag.is-same { color: var(--say); animation: soft-tags-shake calc(.5s / var(--speed)) ease-in-out; }
 .soft-tags-tag.is-gone { position: absolute; z-index: 1; opacity: 0; scale: .7; translate: 0 -10px; box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; transition: opacity calc(.2s / var(--speed)), scale calc(.25s / var(--speed)) ease-in, translate calc(.25s / var(--speed)) ease-in, box-shadow calc(.2s / var(--speed)); pointer-events: none; }
 .soft-tags-input { flex: 1 1 74px; min-width: 74px; box-sizing: border-box; height: 40.8px; margin: -4.4px 0; border: 0; border-radius: 0; padding: 0 0 0 5px; background: none; color: var(--ink); caret-color: var(--c1); font: inherit; font-size: 13px; font-weight: 600; font-feature-settings: inherit; letter-spacing: -.005em; outline: none; }
 .soft-tags-input::placeholder { color: var(--quiet); font-weight: 500; opacity: 1; }
@@ -93,7 +94,7 @@
 
 .soft-tags-say { position: relative; height: 17px; margin: 11px 3px 0; color: var(--quiet); }
 .soft-tags-say span { position: absolute; left: 0; top: 0; white-space: nowrap; animation: soft-tags-word calc(.4s / var(--speed)) var(--out); }
-.soft-tags-say .is-loud { color: var(--c1); }
+.soft-tags-say .is-loud { color: var(--say); }
 @keyframes soft-tags-in { from { opacity: 0; scale: .5; } }
 @keyframes soft-tags-word { from { opacity: 0; translate: 0 6px; } }
 @keyframes soft-tags-shake { 15% { translate: -5px 0; } 35% { translate: 5px 0; } 55% { translate: -3px 0; } 75% { translate: 2px 0; } }
@@ -151,8 +152,10 @@ document.querySelectorAll('.soft-tags').forEach((root, copy) => {
     tell(all().length >= most ? 'That is as much as fits' : first);
   };
   const remove = tag => {
+    const at = all().indexOf(tag), here = tag.contains(root.getRootNode().activeElement);
     changed(slide(() => { tag.style.left = tag.offsetLeft + 'px'; tag.style.top = tag.offsetTop + 'px'; tag.classList.remove('is-up', 'is-new', 'is-same'); void tag.offsetWidth; tag.classList.add('is-gone'); }));
     setTimeout(() => tag.remove(), 300 / speed()); tell(first);
+    if (here) { const left = all(), next = left[at] || left.pop(); (next ? next.lastChild : input).focus({ preventScroll: true }); } // by keyboard you keep a place
   };
   const live = () => well.classList.toggle('is-live', !!input.value || root.getRootNode().activeElement === input);
 
@@ -170,12 +173,13 @@ document.querySelectorAll('.soft-tags').forEach((root, copy) => {
       const last = all().pop(); if (!last) return;
       e.preventDefault();
       if (last.classList.contains('is-up')) remove(last); else { last.classList.add('is-up'); tell(`Once more takes out ${name(last)}`); }
-    } else if (e.key === 'Escape') { lower(); tell(first); }
+    } else if (e.key === 'Escape' && all().some(tag => tag.classList.contains('is-up'))) { e.preventDefault(); lower(); tell(first); }
   });
   input.addEventListener('change', e => e.stopPropagation());
   input.addEventListener('focus', live); input.addEventListener('blur', () => { live(); lower(); tell(first); });
   well.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); }); // a cursor that is in the field stays there
-  well.addEventListener('click', e => { const out = e.target.closest('button'); if (out) remove(out.parentNode); if (e.detail && (!out || matchMedia('(hover: hover)').matches)) input.focus({ preventScroll: true }); }); // taking one out does not call the keyboard of a phone
+  let last = { t: -999 }; // the next tag slides under the finger: the second press of a double tap is not for it
+  well.addEventListener('click', e => { const out = e.target.closest('button'), now = { t: performance.now(), x: e.clientX, y: e.clientY }, twice = out && e.detail && now.t - last.t < 350 && Math.hypot(now.x - last.x, now.y - last.y) < 14; if (out) last = now; if (twice) return; if (out) remove(out.parentNode); if (e.detail && (!out || matchMedia('(hover: hover)').matches)) input.focus({ preventScroll: true }); }); // taking one out does not call the keyboard of a phone
   slide(() => {});
 });
 </script>

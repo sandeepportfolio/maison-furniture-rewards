@@ -84,13 +84,15 @@
 .bright-tags-lead, .bright-tags-lead + p, .bright-tags-ruler { position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: pre; }
 .bright-tags-lead + p { background: var(--accent); color: var(--on); }
 .bright-tags-ruler { visibility: hidden; }
-.bright-tags-field { position: absolute; left: 0; top: 0; height: 56px; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; outline: 0; caret-color: var(--c1); transform-origin: 0 0; will-change: transform; /* or Safari loses the words when it moves */ }
+.bright-tags-field { position: absolute; left: 0; top: 0; height: 56px; box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; outline: 0; caret-color: var(--c1); transform-origin: 0 0; } /* moved by left and top: Safari loses the words of a field that a transform moves */
 .bright-tags-field::placeholder { color: var(--mute); opacity: 1; }
 .bright-tags-card:has(.bright-tags-field:focus-visible) { outline: 3px solid var(--ink); outline-offset: -3px; }
 
 /* A person has three copies: in the row of suggestions, in the sentence, and hot. */
-.bright-tags button { position: absolute; z-index: 1; left: 0; top: 0; height: 56px; margin: 0; padding: 0; border: 0; border-radius: 28px; overflow: hidden; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: scale calc(.18s / var(--speed)); }
-.bright-tags button:active { scale: .94; }
+.bright-tags button { position: absolute; z-index: 1; left: 0; top: 0; height: 56px; margin: 0; padding: 0; border: 0; border-radius: 28px; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+/* What is seen shrinks. The button keeps its size, or a press near its end is lost. */
+.bright-tags button i { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; font-style: normal; transition: scale calc(.18s / var(--speed)); }
+.bright-tags button:active i { scale: .94; }
 .bright-tags button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .bright-tags button span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 16px 0 20px; background: var(--bar); color: color(from var(--bar) var(--words)); }
 .bright-tags button span:nth-child(2) { background: var(--ink); color: var(--surface); }
@@ -111,7 +113,7 @@
   .bright-tags-count b { height: 48px; font-size: 69px; line-height: 69px; }
   .bright-tags-count i { margin-top: -11px; }
 }
-@media (prefers-reduced-motion: reduce) { .bright-tags button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .bright-tags button i { transition: none; } }
 </style>
 
 <section class="bright-tags" aria-label="Who is coming">
@@ -168,13 +170,14 @@ document.querySelectorAll('.bright-tags').forEach(root => {
   // A person is one button that moves between the suggestions and the sentence.
   function makePerson(name) {
     const el = document.createElement('button'), copy = '<b></b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg>';
-    el.type = 'button'; el.innerHTML = `<span>${copy}</span><span>${copy}</span><span>${copy}</span>`;
-    const person = { el, copies: [...el.children], x: spring(0), y: spring(0), size: spring(1), width: spring(0), room: spring(0) };
+    el.type = 'button'; el.innerHTML = `<i><span>${copy}</span><span>${copy}</span><span>${copy}</span></i>`;
+    const person = { el, copies: [...el.firstChild.children], x: spring(0), y: spring(0), size: spring(1), width: spring(0), room: spring(0) };
     rename(person, name);
     el.addEventListener('pointerdown', event => { if (event.pointerType === 'mouse') event.preventDefault(); }); // the field keeps the focus
     el.addEventListener('mousedown', event => event.preventDefault());
     el.addEventListener('click', event => {
-      const byKey = !event.detail && root.matches(':focus-within');
+      if (event.timeStamp - hit.timeStamp < 350 && Math.hypot(event.x - hit.x, event.y - hit.y) < 20) return; // the second half of a double press would hit who slides into the place
+      const byKey = !event.detail && root.matches(':focus-within'); hit = event;
       if (chosen.includes(person)) remove(person); else add(person);
       if (byKey) field.focus({ preventScroll: true });
     });
@@ -186,7 +189,7 @@ document.querySelectorAll('.bright-tags').forEach(root => {
   }
 
   const known = names.map(makePerson), here = [], left = spring(0), right = spring(0), top = spring(0), bottom = spring(0), at = spring(0), taken = spring(0), scale = spring(1), leadX = spring(0), fieldX = spring(0), fieldY = spring(0);
-  let chosen = start.map(name => known.find(person => person.name === name)), draft = null, shown = [], active = 0, aim = null, rides = null, W = 0, H = 0, line = 0;
+  let hit = {}, chosen = start.map(name => known.find(person => person.name === name)), draft = null, shown = [], active = 0, aim = null, rides = null, W = 0, H = 0, line = 0;
   const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
   /** Work out who is suggested. A name nobody has becomes a new person while it is typed. */
@@ -292,7 +295,7 @@ document.querySelectorAll('.bright-tags').forEach(root => {
     }
     else if ((key === 'ArrowDown' || key === 'ArrowUp') && typed && shown.length) { active = (active + (key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length; refresh(); hint(); }
     else if (key === 'Escape' && field.value) { field.value = ''; refresh(); }
-    else return;
+    else if (!(event.key === ' ' && field.readOnly) && (key !== ' ' || field.value)) return; // with all seats taken a space would scroll the page, and no name begins with one
     event.preventDefault();
   });
   field.addEventListener('change', event => event.stopPropagation()); // only the piece's own event leaves it
@@ -313,7 +316,7 @@ document.querySelectorAll('.bright-tags').forEach(root => {
     hot.style.clipPath = `inset(${px(top.x)} ${px(W - right.x)} ${px(H - bottom.x)} ${px(left.x)} round 28px)`;
     const k = scale.x; lead.style.transform = twin.style.transform = `translate(${px(leadX.x)}, ${SIDE}px) scale(${k.toFixed(4)})`;
     cut(twin, leadX.x, SIDE, k, lead.offsetWidth);
-    field.style.transform = `translate(${px(fieldX.x)}, ${px(fieldY.x)}) scale(${k.toFixed(4)})`;
+    field.style.left = px(fieldX.x); field.style.top = px(fieldY.x); field.style.transform = `scale(${k.toFixed(4)})`;
     for (const person of [...here]) {
       const { el, copies: [low, high, bright], x: { x }, y: { x: y }, size: { x: size }, width: { x: w }, room } = person, open = part(room.x);
       if (!open && !room.to) {
@@ -321,7 +324,7 @@ document.querySelectorAll('.bright-tags').forEach(root => {
         if (person !== draft && !known.includes(person)) { el.remove(); for (const s of Object.values(person)) springs.delete(s); }
         continue;
       }
-      el.style.visibility = ''; el.style.width = px(w);
+      el.style.visibility = open * w < 8 ? 'hidden' : ''; el.style.width = px(w); // or its last pixels stand there as a line
       el.style.transform = `translate(${px(x - w * (1 - size) / 2)}, ${px(y - TALL * (1 - size) / 2)}) scale(${size.toFixed(4)})`;
       el.style.clipPath = open < 1 ? `inset(0 ${px(w * (1 - open) / 2)} round 28px)` : '';
       // Between the sentence and the suggestions runs a line. A name changes color exactly where it crosses it.

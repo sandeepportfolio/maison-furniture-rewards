@@ -196,7 +196,7 @@ document.querySelectorAll('.slab-note').forEach(root => {
     now.animate({ transform: ['none', 'translateY(-115%)'] }, { duration: duration * .6, easing: 'cubic-bezier(.4, 0, .7, 1)', fill: 'forwards' }).onfinish = () => now.remove();
   }
 
-  let at = 0, state = 'note'; // or 'said', or 'end'
+  let at = 0, state = 'note', since = -999; // or 'said', or 'end', and when it last changed
   let answer = 'yes', left = 0, held = false; // the milliseconds left to undo, and whether the clock stands still
   let W = 0, H = 0, from = [0, 0, 0, 0]; // where the pressed button is
   let cover = null; // what the cut is taking away
@@ -262,6 +262,7 @@ document.querySelectorAll('.slab-note').forEach(root => {
   /** Shows what is there now, and moves the focus along if it was here */
   function turn(next, focus, had = root.contains(document.activeElement)) {
     state = next;
+    since = performance.now();
     show();
     for (const el of [view, page, end]) if (!el.inert) el.style.visibility = '';
     if (had) focus().focus({ preventScroll: true });
@@ -309,11 +310,11 @@ document.querySelectorAll('.slab-note').forEach(root => {
   }
 
   // ---- Mouse, touch and keyboard ----
-  for (const which of ['yes', 'no']) on($(which), 'click', e => say(which, e.detail > 0));
+  for (const which of ['yes', 'no']) on($(which), 'click', e => { if (performance.now() - since > 350) say(which, e.detail > 0); }); // or the second half of a double press would answer
   on($('undo'), 'click', undo);
   on($('said'), 'click', () => { if (left < data.seconds * 1000 - 400) send(); }); // not the second half of a double press
   on($('again'), 'click', () => { at = 0; cut(end); turn('note', () => $('yes')); });
-  on(root, 'keydown', e => { if (e.key === 'Escape' && state === 'said') undo(); });
+  on(root, 'keydown', e => { if (e.key === 'Escape' && state === 'said') { e.preventDefault(); undo(); } });
   const hold = on => { held = on; wake(); };
   on($('undo'), 'pointerenter', e => { if (e.pointerType === 'mouse') hold(true); });
   on($('undo'), 'pointerleave', () => hold(false));

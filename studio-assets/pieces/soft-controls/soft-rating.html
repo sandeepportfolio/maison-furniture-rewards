@@ -35,7 +35,7 @@
   --depth: 1;
   --speed: 1;
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
@@ -67,6 +67,7 @@
 .soft-rating-star::before { content: ""; position: absolute; inset: 0 -5px; }
 .soft-rating .soft-rating-star svg { position: absolute; left: 0; top: 0; width: 52px; height: 52px; stroke: none; }
 .soft-rating-star:active { scale: .92; }
+.soft-rating-star:active::before { inset: -3px -9px; } /* its area does not shrink with it, or a press between two stars is lost */
 
 /* A star that stands up, and the same star pressed in and lit */
 .soft-rating-up { fill: url(#soft-rating-dome); filter: drop-shadow(-3px -3px 3px var(--lite)) drop-shadow(4px 5px 5px var(--dark)) drop-shadow(1px 1px 1.5px var(--dark)); transition: opacity calc(.25s / var(--speed)) calc(var(--wait, 0) * 1s / var(--speed)), scale calc(.35s / var(--speed)) calc(var(--wait, 0) * 1s / var(--speed)) var(--pop); transform-origin: 26px 27px; }
@@ -107,7 +108,7 @@ document.querySelectorAll('.soft-rating').forEach(root => {
   const row = root.querySelector('.soft-rating-stars'), word = root.querySelector('.soft-rating-word');
   const shape = root.querySelector('clipPath path').getAttribute('d'), cut = root.querySelector('clipPath').id;
   const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
-  let value = +row.dataset.value || 0;
+  let value = +row.dataset.value || 0, fresh = 0;
 
   row.innerHTML = words.map((name, i) => `<button class="soft-rating-star" type="button" role="radio" aria-label="${i + 1} of ${words.length}, ${name}"><svg viewBox="0 0 52 52" aria-hidden="true"><path class="soft-rating-up" d="${shape}"/><g class="soft-rating-down"><g clip-path="url(#${cut})"><path class="soft-rating-fill" d="${shape}"/><path class="soft-rating-edge" d="${shape}"/><path class="soft-rating-edge" d="${shape}"/><path class="soft-rating-edge" d="${shape}"/></g></g></svg></button>`).join('');
   const stars = [...row.children];
@@ -130,7 +131,8 @@ document.querySelectorAll('.soft-rating').forEach(root => {
     if (focus) stars[Math.max(0, value - 1)].focus({ preventScroll: true });
     root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { value, word: words[value - 1] || '' } }));
   }
-  stars.forEach((star, i) => star.addEventListener('click', () => set(value === i + 1 ? 0 : i + 1)));
+  // The same star again clears the score, but not as the second half of a double tap.
+  stars.forEach((star, i) => star.addEventListener('click', event => { const now = performance.now(), same = value === i + 1; if (same && event.detail && now - fresh < 350) return; fresh = now; set(same ? 0 : i + 1); }));
   row.addEventListener('keydown', event => {
     const to = { ArrowRight: value + 1, ArrowUp: value + 1, ArrowLeft: value - 1, ArrowDown: value - 1, Home: 1, End: words.length, Delete: 0, Backspace: 0 }[event.key]; if (to === undefined) return;
     event.preventDefault(); set(to, true);

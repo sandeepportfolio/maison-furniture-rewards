@@ -23,7 +23,7 @@
   --c1: #2034cb;
   --c2: #fffdf6;
   --speed: 1;
-  --ink: oklch(from var(--c2) clamp(.222, (.6 - l) * 99, .96) .005 67);
+  --ink: oklch(from var(--c2) clamp(.222, (.6 - l) * 999, .96) .005 67);
   position: relative;
   width: 252px;
   height: 418px;
@@ -36,6 +36,7 @@
 .slow-receipt-slot { position: absolute; left: 20px; right: 20px; top: 50px; height: 12px; border-radius: 6px; background: #0c0b12; box-shadow: 0 1.5px 0 rgb(255 255 255 / .3); }
 .slow-receipt-lamp { position: absolute; left: 22px; top: 16px; width: 11px; height: 11px; border-radius: 50%; background: #a9e3c6; box-shadow: 0 1px 1px rgb(0 0 0 / .3) inset; animation: slow-receipt-lamp calc(9s / var(--speed)) infinite; }
 .slow-receipt-again { position: absolute; right: 14px; top: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.slow-receipt-again::before { content: ""; position: absolute; inset: 0 -14px -40px -38px; }
 .slow-receipt-again svg { display: block; margin: 8px; width: 28px; height: 28px; border-radius: 50%; background: #fdfbf7; fill: none; stroke: #1d1b19; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; box-shadow: 0 2.5px 0 rgb(0 0 0 / .28); transition: transform .14s, box-shadow .14s; }
 .slow-receipt-again:active svg { transform: translateY(2.5px); box-shadow: none; }
 .slow-receipt-again:focus-visible { outline: 3px solid #fff; outline-offset: -3px; border-radius: 50%; }
@@ -89,7 +90,8 @@
 document.querySelectorAll('.slow-receipt').forEach(root => {
   const parts = root.querySelectorAll('.slow-receipt-feed, .slow-receipt-lamp');
   root.querySelector('.slow-receipt-again').addEventListener('click', () => {
-    parts.forEach(part => { part.style.animation = 'none'; part.getBoundingClientRect(); part.style.animation = ''; });
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    parts.forEach(part => { if (calm) return part.animate({ opacity: [0, 1] }, 500); part.style.animation = 'none'; part.getBoundingClientRect(); part.style.animation = ''; });
   });
 });
 </script>

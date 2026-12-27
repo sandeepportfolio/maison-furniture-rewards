@@ -24,7 +24,7 @@
   --stitch: 3.5;
   --speed: 1;
   --t: calc(7s / var(--speed));
-  --on: color-mix(in oklab, var(--c2) 56%, oklch(from var(--c1) clamp(.12, (.58 - l) * 99, .99) .02 h));
+  --on: oklch(from color-mix(in oklab, var(--c2) 53.4%, oklch(from var(--c1) clamp(.12, (.58 - l) * 9999, .99) .02 h / clamp(.9, (l - .58) * 9999, 1))) clamp((1 - alpha) * 15, l, .3 + (1 - alpha) * 9999) c h / 1); /* the thread's color, always light on a dark cloth and dark on a light one */
   position: relative;
   display: block;
   width: 246px;
@@ -54,7 +54,8 @@
   transition: transform calc(.3s / var(--speed)) cubic-bezier(.34, 1.6, .5, 1), box-shadow calc(.35s / var(--speed)) ease-out, translate calc(.35s / var(--speed)) cubic-bezier(.34, 1.6, .5, 1);
 }
 .stitch-patch-word, .stitch-patch-seam, .stitch-patch-needle { transition: translate calc(.35s / var(--speed)) cubic-bezier(.34, 1.6, .5, 1); }
-.stitch-patch-word { position: absolute; left: 10px; top: 22px; width: 226px; line-height: 107px; text-align: center; white-space: nowrap; font-size: 27px; font-weight: 750; letter-spacing: -.02em; color: var(--on); text-shadow: 0 1.5px 0 color-mix(in oklab, var(--on) 58%, #4a2c00), 1.5px 3px 2px rgb(5 10 25 / .4); }
+.stitch-patch-word span { scale: var(--shrink, 1); }
+.stitch-patch-word { position: absolute; left: 10px; top: 22px; display: grid; place-content: center; box-sizing: border-box; width: 226px; height: 107px; padding: 0 24px; line-height: 1.1; text-align: center; font-size: 27px; font-weight: 750; letter-spacing: -.02em; color: var(--on); text-shadow: 0 1.5px 0 color-mix(in oklab, var(--on) 58%, #4a2c00), 1.5px 3px 2px rgb(5 10 25 / .4); }
 .stitch-patch-seam { position: absolute; inset: 0; width: 246px; height: 156px; fill: none; overflow: visible; stroke-linecap: round; }
 .stitch-patch-pull { stroke: #fff; stroke-width: 12; stroke-linecap: butt; stroke-dasharray: 100 100; stroke-dashoffset: 100; animation: stitch-patch-sew var(--t) linear infinite; }
 .stitch-patch-needle { position: absolute; left: 0; top: 0; width: 62px; height: 12px; overflow: visible; offset-path: path("M36 33H210A15 15 0 0 1 225 48V104A15 15 0 0 1 210 119H36A15 15 0 0 1 21 104V48A15 15 0 0 1 36 33"); offset-anchor: 4px 6px; offset-rotate: auto; filter: drop-shadow(3px 5px 2px rgb(20 12 0 / .4)); animation: stitch-patch-run var(--t) linear infinite; }
@@ -77,7 +78,7 @@
 
 <button class="stitch-patch" type="button">
   <span class="stitch-patch-cloth"></span>
-  <span class="stitch-patch-word" data-edit="label">Book a fitting</span>
+  <span class="stitch-patch-word"><span data-edit="label">Book a fitting</span></span>
   <svg class="stitch-patch-seam" viewBox="0 0 246 156" aria-hidden="true">
     <defs><path id="stitch-patch-line" d="M36 33H210A15 15 0 0 1 225 48V104A15 15 0 0 1 210 119H36A15 15 0 0 1 21 104V48A15 15 0 0 1 36 33"/>
       <mask id="stitch-patch-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="246" height="156"><path class="stitch-patch-pull" pathLength="100" d="M36 33H210A15 15 0 0 1 225 48V104A15 15 0 0 1 210 119H36A15 15 0 0 1 21 104V48A15 15 0 0 1 36 33"/></mask></defs>
@@ -89,6 +90,7 @@
 <script>
 document.querySelectorAll('.stitch-patch').forEach(root => {
   let calm = 0;
+  root.querySelectorAll('.stitch-patch-word span').forEach(words => new ResizeObserver(() => words.style.setProperty('--shrink', Math.min(1, 178 / words.offsetWidth))).observe(words)); // longer words are set smaller
   root.addEventListener('click', () => { // sew the edge again from the start, fast, then go on as before
     const runs = root.getAnimations({ subtree: true }).filter(run => /sew|run/.test(run.animationName));
     if (!runs.length) return;

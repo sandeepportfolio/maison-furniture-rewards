@@ -57,10 +57,11 @@
 /* One surface, lit from the top left. Every color but the accent is that surface, a little lighter or darker. */
 .soft-code-face {
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
+  --say: oklab(from color-mix(in oklab, var(--c1), oklab(from var(--base) 0 0 0 / l)) clamp(2 * alpha - .7 - 9 * clamp(0, (alpha - .8) * 9999, 1), 2 * l * alpha, 2 * alpha + 7.75 - 9 * clamp(0, (alpha - .8) * 9999, 1)) calc(2 * a * alpha) calc(2 * b * alpha) / 1); /* the accent for words, never too close to the sheet */
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -134,23 +135,23 @@
 .soft-code .is-wrong .soft-code-cells { animation: soft-code-shake calc(.45s / var(--speed)) ease-in-out; }
 .soft-code .is-wrong .soft-code-cell { color: var(--hot); }
 .soft-code .is-wrong .soft-code-cell::after { opacity: 1; }
-.soft-code .is-right .soft-code-cell { color: var(--c1); transition-delay: calc((.25s + var(--i) * .08s) / var(--speed)); }
+.soft-code .is-right .soft-code-cell { color: var(--say); transition-delay: calc((.25s + var(--i) * .08s) / var(--speed)); }
 .soft-code .is-right .soft-code-cell::after { opacity: 1; transition-delay: calc((.25s + var(--i) * .08s) / var(--speed)); }
 /* A real field lies over the wells, for typing, pasting and filling in. */
 .soft-code-input { position: absolute; inset: -6px 0; width: 100%; box-sizing: border-box; height: calc(100% + 12px); margin: 0; border: 0; padding: 0; background: none; color: transparent; caret-color: transparent; font: 16px/1 sans-serif; opacity: 0; cursor: text; }
 .soft-code-cells:has(:focus-visible) { --caret: var(--c1); }
 
 /* Send again, or take the code from the message */
-.soft-code-card .soft-code-again { position: absolute; left: 50%; top: 279px; height: 24px; padding: 0 12px; border-radius: calc(9px * var(--round)); translate: -50% 0; color: var(--quiet); font-size: 10.7px; white-space: nowrap; transition: opacity calc(.25s / var(--speed)), visibility calc(.25s / var(--speed)); }
+.soft-code-card .soft-code-again { position: absolute; left: 50%; top: 279px; height: 24px; padding: 0 12px; border-radius: calc(9px * var(--round)); translate: -50% 0; color: var(--quiet); font-size: 10.7px; white-space: nowrap; transition: opacity calc(.25s / var(--speed)) calc(.22s / var(--speed)), visibility 0s calc(.22s / var(--speed)); }
 .soft-code-again::before, .soft-code-pill::before { content: ""; position: absolute; inset: -5px -6px -15px; }
-.soft-code-again:disabled { cursor: default; }
-.soft-code-again:not(:disabled) { color: var(--c1); font-weight: 600; }
+.soft-code-again[aria-disabled="true"] { cursor: default; }
+.soft-code-again:not([aria-disabled="true"]) { color: var(--say); font-weight: 600; }
 .soft-code-card .soft-code-pill { position: absolute; left: 50%; top: 281px; display: flex; align-items: center; gap: 7px; width: 208px; height: 33px; margin-left: -104px; padding: 0 0 0 25px; border-radius: 17px; background: var(--dome); box-shadow: -4px -4px 6px var(--lite), 4px 5px 10px var(--dark); color: var(--quiet); font-size: 11px; white-space: nowrap; opacity: 0; scale: .92; translate: 0 6px; visibility: hidden; transition: opacity calc(.3s / var(--speed)), scale calc(.45s / var(--speed)) var(--out), translate calc(.45s / var(--speed)) var(--out), visibility 0s calc(.3s / var(--speed)); }
 .soft-code-pill svg { width: 13px; height: 13px; stroke-width: 1.2; color: var(--c1); }
 .soft-code-pill b { color: var(--ink); font-weight: 600; font-size: 13.4px; letter-spacing: .02em; }
-.soft-code .has-message .soft-code-pill { opacity: 1; scale: 1; translate: 0 0; visibility: visible; transition-delay: 0s; }
+.soft-code .has-message .soft-code-pill { opacity: 1; scale: 1; translate: 0 0; visibility: visible; transition-delay: calc(.16s / var(--speed)); }
 .soft-code .has-message .soft-code-pill:active { scale: .97; }
-.soft-code .has-message .soft-code-again, .soft-code .is-busy .soft-code-again { opacity: 0; visibility: hidden; }
+.soft-code .has-message .soft-code-again, .soft-code .is-busy .soft-code-again { opacity: 0; visibility: hidden; transition: opacity calc(.2s / var(--speed)), visibility calc(.2s / var(--speed)); }
 .soft-code .is-right .soft-code-again { transition-delay: calc(.75s / var(--speed)); }
 
 /* The keypad */
@@ -189,7 +190,7 @@
       <h3><span class="is-said" data-say="ask" data-edit="title">Enter the code</span><span data-say="right">You’re verified</span></h3>
       <p class="soft-code-sub"><span class="is-said" data-say="ask">Sent to +1 (555) •••-0142</span><span data-say="wrong">That code didn’t work</span><span data-say="right">Welcome back, it’s really you</span></p>
       <div class="soft-code-cells"><input class="soft-code-input" inputmode="none" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Six digit code"></div>
-      <button class="soft-code-again" type="button" disabled>Resend code</button>
+      <button class="soft-code-again" type="button" aria-disabled="true">Resend code</button>
       <button class="soft-code-pill" type="button"><svg viewBox="0 0 13 13" aria-hidden="true"><path d="M1.2 1.6h10.4v7.2H5.3l-2.7 2.4-.1-2.4H1.2z"/></svg><span>From Messages</span><b></b></button>
       <div class="soft-code-keys" role="group" aria-label="Keypad"></div>
       <output class="soft-code-heard"></output>
@@ -246,11 +247,13 @@ document.querySelectorAll('.soft-code').forEach(root => {
     open = false; state('busy');
     const [good] = await Promise.all([ask(), wait(1250)]);
     if (!root.isConnected) return;
-    if (good) { state('right'); say('right'); count(); offer(''); card.style.setProperty('--part', 1); card.dataset.full = 6; keys.inert = true; return tell('verified'); }
+    if (good) { state('right'); say('right'); count(); offer(''); card.style.setProperty('--part', 1); card.dataset.full = 6; stay(keys); keys.inert = true; return tell('verified'); }
     state('wrong'); say('wrong'); await wait(1500);
     for (let n = 5; n >= 0; n--) { show(code.slice(0, n)); await wait(70); }
     state(''); say('ask'); open = true; show(''); arrive();
   }
+  /** By keyboard you keep a place: the field has it when the pressed key goes. */
+  const stay = part => { const now = root.getRootNode().activeElement; if (part.contains(now) && now.matches(':focus-visible')) input.focus({ preventScroll: true }); };
   function offer(text) { face.classList.toggle('has-message', !!text); if (text) pill.lastChild.textContent = text.slice(0, 3) + ' ' + text.slice(3); }
   async function arrive() { const text = await message(); await wait(700); if (open && text) offer(text); }
   function start() { keys.inert = false; open = true; state(''); say('ask'); offer(''); show(''); left = 24; count(); }
@@ -263,8 +266,9 @@ document.querySelectorAll('.soft-code').forEach(root => {
     else enter(name === 'delete' ? code.slice(0, -1) : code + name);
   });
   input.addEventListener('input', () => { if (open) enter(input.value); else input.value = code; });
+  input.addEventListener('keydown', event => { if (event.key === ' ' && input.readOnly) event.preventDefault(); }); // or the page jumps
   pill.addEventListener('click', async () => {
-    const digits = pill.lastChild.textContent.replace(/\D/g, ''); if (!open) return; offer('');
+    const digits = pill.lastChild.textContent.replace(/\D/g, ''); if (!open || !face.classList.contains('has-message')) return; stay(pill); offer('');
     for (let n = 1; n <= 6; n++) { enter(digits.slice(0, n)); await wait(130); }
   });
   dial.addEventListener('click', start);
@@ -273,9 +277,9 @@ document.querySelectorAll('.soft-code').forEach(root => {
   const right = () => face.classList.contains('is-right');
   const count = () => {
     const text = right() ? 'Enter another code' : left > 0 ? `Resend code in 0:${String(left).padStart(2, '0')}` : 'Resend code';
-    dial.disabled = !right(); again.disabled = !right() && left > 0; if (words.data !== text) words.data = text; // a new text under a finger would lose the press
+    dial.disabled = !right(); again.setAttribute('aria-disabled', !right() && left > 0); if (words.data !== text) words.data = text; // a new text under a finger would lose the press
   };
-  again.addEventListener('click', async () => { if (right()) return start(); left = 24; count(); await resend(); arrive(); });
+  again.addEventListener('click', async () => { if (right()) return start(); if (left > 0) return; left = 24; count(); await resend(); arrive(); });
   const clock = setInterval(() => { if (!root.isConnected) return clearInterval(clock); if (left > 0) { left--; count(); } }, 1000);
 
   // Night spreads from the switch. The old look stays behind it with a hole that grows, so both casts of shadow are right.

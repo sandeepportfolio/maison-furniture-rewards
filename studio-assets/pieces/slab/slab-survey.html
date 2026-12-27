@@ -302,7 +302,8 @@ document.querySelectorAll('.slab-survey').forEach(root => {
   }
 
   // ---- Answer, change, order ----
-  let since = -999; // when the open page was opened
+  let since = -999; // when the open page was opened. The second half of a double press does nothing on it
+  root.addEventListener('click', e => { if (performance.now() - since < 350) e.stopPropagation(); }, true);
   function go(next) {
     old = pages[open];
     open = next;
@@ -315,7 +316,6 @@ document.querySelectorAll('.slab-survey').forEach(root => {
     buttons[0].focus({ preventScroll: true });
   }
   function answer(i, k) {
-    if (performance.now() - since < 300 / speed) return; // the second half of a double press is no answer
     const s = slabs[i], b = pages[i].buttons[k], had = root.contains(document.activeElement);
     if (said[i] !== k) {
       // The pressed answer comes loose exactly where it was.
@@ -359,7 +359,7 @@ document.querySelectorAll('.slab-survey').forEach(root => {
   on($('again'), 'click', () => {
     const focused = document.activeElement === $('again');
     said = [...data.said];
-    open = said.length;
+    go(said.length);
     old = null;
     cover.to = H + SEAM;
     show();
@@ -384,5 +384,6 @@ document.querySelectorAll('.slab-survey').forEach(root => {
   };
   lay();
   new ResizeObserver(lay).observe(view);
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

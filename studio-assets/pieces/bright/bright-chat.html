@@ -80,7 +80,7 @@
 .bright-chat-head p { overflow: hidden; color: var(--mute); text-overflow: ellipsis; }
 
 /* The thread scrolls behind the box, and leaves room for it at its end. */
-.bright-chat-thread { position: absolute; inset: 80px 0 0; overflow: hidden auto; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 22px); }
+.bright-chat-thread { position: absolute; inset: 80px 0 0; overflow: hidden auto; overflow-anchor: none; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 22px); }
 .bright-chat-flow { --ring: 0px; position: relative; overflow-x: clip; }
 
 /* A message is as wide as the card and is cut to its own shape. Its words are drawn again on the hot color. */
@@ -193,7 +193,7 @@ document.querySelectorAll('.bright-chat').forEach(root => {
   const make = (...names) => Object.fromEntries(names.map(name => [name, spring(0)]));
   const send = (set, to, move = go, ...how) => { for (const name in to) move(set[name], to[name], ...how); };
   const edge = make('left', 'right', 'top', 'bottom'), sheet = make('x', 'y', 'w', 'h', 'tx', 'ty', 's'), lift = spring(0), at = spring(0);
-  let all = [], W = 0, turn = 0, high = 0, fresh = null, reply = null, peeled = '';
+  let all = [], W = 0, turn = 0, high = 0, fresh = null, reply = null, peeled = '', dropped = -999;
 
   const arrow = '<svg viewBox="0 0 20 20"><path d="M8 3.5 3 8.5l5 5M3.5 8.5H12a5 5 0 0 1 5 5V17"/></svg>';
   /** One message, drawn twice: on its own fill, and on the hot color. Everything is measured from the lower left. */
@@ -253,21 +253,28 @@ document.querySelectorAll('.bright-chat').forEach(root => {
   const low = () => { thread.scrollTop = 1e6; };
   const near = () => thread.scrollTop > thread.scrollHeight - thread.clientHeight - 60;
 
+  /** The newest came or grew. Whoever has scrolled back to read keeps their place. */
+  function grow(stay) {
+    const was = high; lay();
+    if (stay) low(); else if (!calm.matches) for (const s of [...all.slice(0, -1).map(one => one.up), edge.top, edge.bottom]) s.x += high - was;
+  }
+
   /** Somebody begins to write. A pill grows as long as they are at it. */
   function writes(from) {
+    if (fresh) land(); // on a slow page the message before is still on its way
     const stay = near(), one = add({ from });
     send(one, { x: 16, w: one.name + 44, up: lift.to, h: 56, s: 1, tx: 36, ty: 40, ny: 18 }, put);
-    lay(); if (stay) low();
+    grow(stay);
     soon(350).then(() => { if (!one.text && one === all.at(-1)) { go(one.w, W - 32, 2.6, 0); go(edge.right, W - 16, 2.6, 0); } });
   }
   function says(text) {
     const one = all.at(-1), stay = near(); if (one.text) return;
-    one.text = text; write(one); lay(); if (stay) low();
+    one.text = text; write(one); grow(stay);
   }
   /** Send. The button runs over the words, and then the whole box goes up as the message. */
   function post() {
+    if (fresh) land(); // or a double press would send the same words twice
     const text = field.value.trim(); if (!text) { field.focus(); return; }
-    if (fresh) land();
     if (reply && peeled) settle();
     if (!all.at(-1).text) { const one = all.pop(); one.els.forEach(el => el.remove()); lay.newest = null; } // whoever was writing starts again
     const quote = reply && { html: strip.innerHTML, wide: strip.firstChild.offsetWidth }, one = add({ text, quote });
@@ -298,10 +305,10 @@ document.querySelectorAll('.bright-chat').forEach(root => {
   }
   function settle() { // it lies on the box now, so it becomes the strip
     peel.firstChild.style.clipPath = ''; peel.firstChild.style.transform = 'translate(18px, 12px) scale(.567)'; strip.replaceChildren(peel.firstChild);
-    strip.style.visibility = 'visible'; put(sheet.w, 0); peeled = '';
+    strip.style.visibility = 'visible'; put(sheet.w, 0); peeled = ''; go(lift, LINE + 4, .4, .06); drop.inert = false;
   }
   function pull(button, one) {
-    let start = null, far = 0;
+    let start = null, far = 0, was = null; // was: the reply on the box before this
     button.addEventListener('selectstart', event => event.preventDefault()); // or Safari marks the words it passes
     button.addEventListener('pointerdown', event => { start = { x: event.clientX, k: card.getBoundingClientRect().width / W }; far = 0; });
     button.addEventListener('pointermove', event => {
@@ -309,15 +316,15 @@ document.querySelectorAll('.bright-chat').forEach(root => {
       if (!start) return;
       if (!far) {
         if (event.clientX - start.x < (event.pointerType === 'mouse' ? 4 : 10)) return; // a finger that presses is never quite still
-        start.x = event.clientX; cover(one); try { button.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
+        start.x = event.clientX; was = reply; if (was && peeled) { settle(); lay(); } cover(one); try { button.setPointerCapture(event.pointerId); } catch { /* a scripted pointer */ }
       }
       far = Math.max(1, Math.min(one.w.x, (event.clientX - start.x) / start.k * 1.8)); put(sheet.w, far); wake();
     });
     for (const type of ['pointerup', 'pointercancel']) button.addEventListener(type, () => {
-      if (far > one.w.x * .4) answer(one); else if (far) { go(sheet.w, 0, .24, 0); peeled = ''; }
+      if (far > one.w.x * .4) answer(one); else if (far) { go(sheet.w, 0, .24, 0); peeled = ''; reply = was; }
       start = null; setTimeout(() => { far = 0; });
     });
-    button.addEventListener('click', event => { if (!far || !event.detail) answer(one); });
+    button.addEventListener('click', event => { if (event.timeStamp - dropped > 350 && (!far || !event.detail)) answer(one); }); // not with the second half of a double press on the cross
   }
 
   function paint() {
@@ -354,8 +361,8 @@ document.querySelectorAll('.bright-chat').forEach(root => {
       words.style.clipPath = `inset(0 0 ${px(Math.min(1, 1 - more) * (peeled.tall - 34))})`;
     }
   }
-  drop.addEventListener('click', () => { if (peeled) settle(); reply = null; drop.inert = true; strip.style.visibility = ''; go(lift, 0); lay(); field.focus({ preventScroll: true }); });
-  root.addEventListener('keydown', event => { if (event.key === 'Escape' && reply) drop.click(); });
+  drop.addEventListener('click', event => { dropped = event.timeStamp; if (peeled) settle(); reply = null; drop.inert = true; strip.style.visibility = ''; go(lift, 0); lay(); field.focus({ preventScroll: true }); });
+  root.addEventListener('keydown', event => { if (event.key === 'Escape' && reply) { event.preventDefault(); drop.click(); } });
   field.addEventListener('change', event => event.stopPropagation()); // only the card's own `change` gets out
   $('send').addEventListener('click', post);
   $('box').addEventListener('submit', event => { event.preventDefault(); post(); });

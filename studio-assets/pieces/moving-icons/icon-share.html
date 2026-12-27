@@ -68,7 +68,7 @@
 }
 @keyframes icon-share-line {
   0% { stroke-dashoffset: 0; animation-timing-function: cubic-bezier(.5, 0, .8, .5); }
-  30%, 42% { stroke-dashoffset: 1.02; animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  30%, 42% { stroke-dashoffset: 1.33; animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
   64%, 100% { stroke-dashoffset: 0; }
 }
 @keyframes icon-share-from {
@@ -92,15 +92,24 @@
 </span>
 <script>
 document.querySelectorAll('.icon-share').forEach(root => {
+  let runs = [], again;
   // One run of the move. It always finishes, even when the pointer has left.
   const play = () => {
-    if (root.classList.contains('is-on')) return;
+    if (runs.length) return;
     root.classList.add('is-on');
-    Promise.allSettled(root.getAnimations({ subtree: true }).map(a => a.finished)).then(() => root.classList.remove('is-on'));
+    runs = root.getAnimations({ subtree: true });
+    Promise.allSettled(runs.map(a => a.finished)).then(() => {
+      root.classList.remove('is-on'); runs = [];
+      if (again && root.getClientRects()) { again = 0; play(); }
+    });
   };
   // Inside a link or a button, the whole of it is the trigger.
   const area = root.closest('a, button') || root;
   ['pointerenter', 'focusin', 'click'].forEach(sign => area.addEventListener(sign, play));
+  // Pressed in the middle of a run, it hurries to the end and plays once more.
+  area.addEventListener('pointerdown', () => {
+    if (runs.some(a => a.currentTime > 80)) runs.forEach(a => { again = a.playbackRate = 3; }); else play();
+  });
   // Now and then on its own, unless --plays says hover.
   const later = ms => setTimeout(() => {
     if (!root.isConnected) return;

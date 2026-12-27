@@ -119,7 +119,7 @@
 document.querySelectorAll('.signal-order').forEach(root => {
   // Each stage and the minute it begins. It all began at 6:02, and the last stage is the arrival.
   const stages = [['Baked', 0], ['Packed', 11], ['On the way', 16], ['Here', 45]], began = 6 * 60 + 2, who = 'Sam', ask = 5;
-  let gone = 28, extra = 0, calling = false, since = 0, seconds = 0;
+  let gone = 28, extra = 0, calling = false, since = -999, seconds = 0;
 
   const find = name => root.querySelector('.signal-order-' + name);
   const make = (tag, name, parent) => { const el = document.createElement(tag); el.className = 'signal-order-' + name; parent.append(el); return el; };
@@ -221,8 +221,10 @@ document.querySelectorAll('.signal-order').forEach(root => {
     call.textContent = calling ? 'Hang up' : `Call ${who}`; row.classList.toggle('is-calling', calling);
   }
   const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail }));
-  more.addEventListener('click', () => { extra = extra ? 0 : ask; write(); tell(extra ? 'more' : 'undo', { left: left(), arrives: clock() }); });
-  call.addEventListener('click', () => { const spent = Math.floor(seconds); calling = !calling; since = performance.now(); seconds = 0; ring.go(+calling); write(); tell(calling ? 'call' : 'hangup', { seconds: calling ? 0 : spent }); });
+  // The second half of a double press must not take back what the first half did, nor press the button that has come to lie there when a call begins or ends.
+  const once = (button, act) => { let last = -999; button.addEventListener('click', () => { const now = performance.now(); if (now - Math.max(last, since) < 350) return; last = now; act(); }); };
+  once(more, () => { extra = extra ? 0 : ask; write(); tell(extra ? 'more' : 'undo', { left: left(), arrives: clock() }); });
+  once(call, () => { const spent = Math.floor(seconds); calling = !calling; since = performance.now(); seconds = 0; ring.go(+calling); write(); tell(calling ? 'call' : 'hangup', { seconds: calling ? 0 : spent }); });
   root.addEventListener('left', e => { gone = keep(all() - Math.round(e.detail.left), 0, all()); write(); });
 
   // The way: up the left edge, around the corner, along the top and down the right edge. Returns the point and the turn of a stroke there.
@@ -247,5 +249,6 @@ document.querySelectorAll('.signal-order').forEach(root => {
   }
   new ResizeObserver(() => { if (card.clientWidth) { write(true); draw(); } }).observe(card);
   write(true); draw();
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

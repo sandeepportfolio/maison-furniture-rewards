@@ -155,16 +155,16 @@ document.querySelectorAll('.pull-cord-lamp').forEach(root => {
     if (!hold) return;
     const scale = root.getBoundingClientRect().width / 240 || 1, soft = (d, max) => Math.sign(d) * max * (1 - Math.exp(-Math.abs(d) / max));
     const dx = (event.clientX - hold.sx) / scale, dy = (event.clientY - hold.sy) / scale;
-    hold.far = Math.max(hold.far, Math.hypot(dx, dy));
+    hold.far = Math.max(hold.far, Math.hypot(event.clientX - hold.sx, event.clientY - hold.sy));
     hold.x = soft(dx, 60); hold.y = soft(Math.max(-14, dy), 52);
     if (!hold.done && hold.y > 27) { hold.done = true; bead.checked = !bead.checked; bead.dispatchEvent(new Event('change', { bubbles: true })); }
     start();
   });
-  const drop = () => { if (hold) { skip = hold.far > 6; hold = null; start(); } };
+  const drop = () => { if (hold) { skip = hold.done || hold.far > 12; hold = null; start(); } };
   bead.addEventListener('pointerup', drop);
   bead.addEventListener('pointercancel', drop);
   bead.addEventListener('mousedown', event => { event.preventDefault(); bead.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls the page
-  root.addEventListener('click', event => { if (skip) { event.preventDefault(); skip = false; } });
+  root.addEventListener('click', event => { if (skip && event.detail) event.preventDefault(); skip = false; }); // the space key clicks with detail 0
   read(); draw();
   // Follow the cord length while someone is editing it.
   const timer = setInterval(() => { if (!root.isConnected) clearInterval(timer); else if (!frame) { read(); draw(); } }, 400);

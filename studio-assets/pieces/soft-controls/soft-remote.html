@@ -43,10 +43,11 @@
   --round: 1;
   --speed: 1;
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
+  --say: oklab(from color-mix(in oklab, var(--c1), oklab(from var(--base) 0 0 0 / l)) clamp(2 * alpha - .7 - 9 * clamp(0, (alpha - .8) * 9999, 1), 2 * l * alpha, 2 * alpha + 7.75 - 9 * clamp(0, (alpha - .8) * 9999, 1)) calc(2 * a * alpha) calc(2 * b * alpha) / 1); /* the accent for words, never too close to the sheet */
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -79,9 +80,9 @@
 .soft-remote.is-live .is-off .soft-remote-beam { animation: soft-remote-beam calc(.62s / var(--speed)) calc(.2s / var(--speed)) ease-in; }
 .soft-remote-number { position: absolute; left: 19px; top: 13px; width: 60px; height: 32px; font-weight: 600; font-size: 30px; line-height: 32px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .soft-remote-name { position: absolute; left: 20px; right: 12px; top: 46px; height: 17px; font-weight: 600; font-size: 12.5px; letter-spacing: -.005em; white-space: nowrap; }
-.soft-remote-note { position: absolute; right: 19px; top: 17px; width: 80px; height: 15px; color: var(--c1); font-weight: 600; font-size: 10.5px; line-height: 15px; text-align: right; }
-.soft-remote-number span, .soft-remote-name span, .soft-remote-note span { position: absolute; inset: 0; animation: soft-remote-in calc(.42s / var(--speed)) var(--out) backwards; }
-.soft-remote-show span.is-gone { opacity: 0; translate: 0 calc(var(--way, 1) * -10px); transition: opacity calc(.16s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
+.soft-remote-note { position: absolute; right: 19px; top: 17px; width: 80px; height: 15px; color: var(--say); font-weight: 600; font-size: 10.5px; line-height: 15px; text-align: right; }
+.soft-remote-number span, .soft-remote-name span, .soft-remote-note span { position: absolute; inset: 0; animation: soft-remote-in calc(.42s / var(--speed)) calc(.07s / var(--speed)) var(--out) backwards; }
+.soft-remote-show span.is-gone { opacity: 0; translate: 0 calc(var(--way, 1) * -10px); transition: opacity calc(.09s / var(--speed)), translate calc(.35s / var(--speed)) var(--out); }
 .soft-remote .is-looking .soft-remote-number, .soft-remote .is-looking .soft-remote-name { color: var(--quiet); }
 .soft-remote-number, .soft-remote-name { transition: color calc(.25s / var(--speed)); }
 .soft-remote-speaker { position: absolute; left: 19px; bottom: 15px; width: 14px; height: 14px; stroke-width: 2.4; color: var(--quiet); }
@@ -134,7 +135,7 @@
 .soft-remote-ok::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 3px var(--lite), 3px 4px 7px var(--dark), 1px 1px 2px var(--deep); transition: box-shadow calc(.18s / var(--speed)); }
 .soft-remote-ok:active::before, .soft-remote-ok.is-down::before { background: var(--base); box-shadow: inset -2px -2px 3px var(--lite), inset 2px 2px 4px var(--dark), 0 0 0 transparent; }
 .soft-remote-ok b { position: relative; color: var(--ink); font-weight: 600; font-size: 13px; letter-spacing: .01em; transition: color calc(.3s / var(--speed)); }
-.soft-remote-ok.is-down b, .soft-remote-ok:active b { color: var(--c1); }
+.soft-remote-ok.is-down b, .soft-remote-ok:active b { color: var(--say); }
 
 /* Two rockers */
 .soft-remote-side { position: absolute; top: 346px; width: 62px; height: 120px; perspective: 300px; }
@@ -152,6 +153,11 @@
 .soft-remote-rock button svg { width: 18px; height: 18px; stroke-width: 2.4; translate: 0 -6px; }
 .soft-remote-rock button + button svg { translate: 0 6px; }
 .soft-remote-rock button.is-down { color: var(--c1); transition-duration: 0s; }
+/* The side you press sinks away from under the finger, so the area of a key goes on beyond its outer edge. */
+.soft-remote-top::after, .soft-remote-rock button::after { content: ""; position: absolute; inset: -12px 0 0; }
+.soft-remote-bottom::after, .soft-remote-rock button + button::after { content: ""; position: absolute; inset: 0 0 -12px; }
+.soft-remote-left::after { content: ""; position: absolute; inset: 0 0 0 -12px; }
+.soft-remote-right::after { content: ""; position: absolute; inset: 0 -12px 0 0; }
 .soft-remote-rock small { position: absolute; z-index: 1; left: 0; right: 0; top: 52px; color: var(--quiet); font-weight: 600; font-size: 10.5px; line-height: 16px; text-align: center; pointer-events: none; }
 
 .soft-remote [data-key="mute"] { left: 115px; top: 381px; }

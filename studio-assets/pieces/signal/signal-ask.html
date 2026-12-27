@@ -69,7 +69,7 @@
 .signal-ask-card { position: relative; height: 240px; border-radius: 32px; background: var(--surface); }
 
 /* The question. Once it is asked, the same field shrinks into the slot beside the answer. */
-.signal-ask-field { position: absolute; left: 28px; top: 23px; width: calc(100% - 56px); height: 98px; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--c1); font: inherit; font-size: 40px; line-height: 46px; letter-spacing: -.04em; resize: none; overflow: hidden; transform-origin: 0 0; transition: color calc(.25s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-ask-field { position: absolute; left: 28px; top: 23px; width: calc(100% - 56px); height: 98px; padding: 0; border: 0; outline: 0; background: none; color: inherit; caret-color: var(--c1); font: inherit; font-size: 40px; line-height: 46px; letter-spacing: -.04em; resize: none; overflow: hidden; transform-origin: 0 0; transition: color calc(.25s / var(--speed)); }
 .signal-ask-field.is-long { height: 102px; font-size: 28px; line-height: 34px; letter-spacing: -.03em; overflow: auto; }
 .signal-ask-field::placeholder { color: var(--quiet); opacity: 1; }
 .signal-ask-slot { position: absolute; left: 51%; right: 28px; top: 27px; visibility: hidden; font-size: 17px; }
@@ -104,7 +104,7 @@
 .signal-ask-tally b { font-weight: 600; color: var(--ink); }
 @keyframes signal-ask-in { from { opacity: 0; } }
 
-.signal-ask-go { --surface: var(--c1); position: absolute; right: 28px; bottom: 28px; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 28px; background: var(--surface); color: var(--ink); cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), border-radius calc(.3s / var(--speed)); -webkit-tap-highlight-color: transparent; }
+.signal-ask-go { --surface: var(--c1); position: absolute; right: 28px; bottom: 28px; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 28px; background: var(--surface); color: var(--ink); cursor: pointer; transition: transform calc(.38s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9), border-radius calc(.3s / var(--speed)); }
 .signal-ask-go:active { transform: scale(.94); transition-duration: calc(.08s / var(--speed)); }
 .signal-ask-go:disabled { --surface: var(--soft); cursor: default; }
 .signal-ask-go svg { position: absolute; inset: 0; margin: auto; transition: transform calc(.35s / var(--speed)) cubic-bezier(.42, 1.67, .21, .9); }
@@ -122,10 +122,12 @@
   .signal-ask-card { height: 384px; }
   .signal-ask-field { left: 22px; top: 20px; width: calc(100% - 44px); height: 126px; font-size: 36px; line-height: 42px; }
   .signal-ask-field.is-long { height: 192px; font-size: 26px; line-height: 32px; }
-  .signal-ask-card.is-asked .signal-ask-field.is-long { clip-path: inset(0 0 50%); }
+  /* Three lines fit above the figure, and it makes room for two more. */
+  .signal-ask-card.is-asked .signal-ask-field.is-long { clip-path: inset(0 0 calc(50% - var(--more) * 32px)); }
   .signal-ask-slot { left: 22px; top: 22px; right: 22px; font-size: 16px; }
-  .signal-ask-total { left: 22px; top: 77px; font-size: 128px; }
-  .signal-ask-say { left: 22px; top: 205px; bottom: auto; }
+  .signal-ask-field.is-long + .signal-ask-slot { font-size: 14px; }
+  .signal-ask-total { left: 22px; top: calc(77px + var(--more) * 14px); font-size: 128px; }
+  .signal-ask-say { left: 22px; top: calc(205px + var(--more) * 11px); bottom: auto; }
   .signal-ask-text { font-size: 25px; line-height: 30px; }
   .signal-ask-rule { left: 22px; right: 96px; bottom: 22px; }
   .signal-ask-mode { bottom: 88px; }
@@ -266,11 +268,11 @@ document.querySelectorAll('.signal-ask').forEach(root => {
   const strokes = Array.from({ length: count }, (_, i) => ({ el: make('i', 'stroke', rule), x: spring(0, .5, .1), tall: spring(0, .4, .16) })), needle = make('i', 'needle', rule), tally = make('div', 'tally', rule);
   const at = spring(0, .2, .1), near = spring(1, .3, .1), low = spring(0, .4, .1), small = spring(0, .46, .06); // the needle, its swell, how far strokes have sunk to the base line, and the question shrinking
   const total = counter(find('total'), () => slot.offsetLeft > 100 ? slot.offsetLeft - 46 : card.clientWidth - 44);
-  let state = 'ask', limit = 0, spent = 0, reply = null, turn = 0, pitch = 9, wide = 432, size = 40;
+  let state = 'ask', limit = 0, spent = 0, reply = null, turn = 0, pitch = 9, wide = 432, size = 40, since = -999;
 
   function set(next, jump) {
     const how = jump ? 'set' : 'go', asked = next !== 'ask';
-    state = next;
+    if (next !== state) since = performance.now(); state = next;
     card.classList.toggle('is-asked', asked); card.classList.toggle('is-thinking', next === 'think'); card.classList.toggle('is-answered', next === 'answer');
     say.classList.toggle('is-in', asked);
     field.readOnly = dial.disabled = asked;
@@ -290,6 +292,7 @@ document.querySelectorAll('.signal-ask').forEach(root => {
     go.disabled = !field.value.trim();
     field.classList.remove('is-long'); field.classList.toggle('is-long', field.scrollHeight > field.clientHeight + 4);
     size = parseFloat(getComputedStyle(field).fontSize);
+    field.style.height = 0; card.style.setProperty('--more', keep(Math.round(field.scrollHeight / size / 1.23) - 3, 0, 2)); field.style.height = ''; // lines beyond the third
     paint();
   }
   function paint() {
@@ -353,10 +356,11 @@ document.querySelectorAll('.signal-ask').forEach(root => {
   function edit() { turn++; set('ask'); live.textContent = ''; }
   field.addEventListener('input', () => write());
   field.addEventListener('focus', () => { if (state === 'answer') edit(); }); // the small question is still the field: step into it and it grows back
-  field.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (state === 'ask') ask(); } });
-  card.addEventListener('keydown', e => { if (e.key === 'Escape' && state === 'think') edit(); });
+  field.addEventListener('keydown', e => { if (e.key === ' ' && field.readOnly) e.preventDefault(); /* or it scrolls the page */ if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (state === 'ask') ask(); } });
+  card.addEventListener('keydown', e => { if (e.key === 'Escape' && state === 'think') { e.preventDefault(); edit(); } });
   dial.addEventListener('input', () => write());
   go.addEventListener('click', () => {
+    if (performance.now() - since < 350) return; // not the second half of a double press
     if (state === 'ask') return ask();
     const back = state === 'answer' && document.activeElement === go; edit();
     if (back) field.focus({ preventScroll: true });
@@ -375,5 +379,6 @@ document.querySelectorAll('.signal-ask').forEach(root => {
   total.show('0', true);
   for (const el of [rule, find('probe')]) new ResizeObserver(lay).observe(el); // the room changed, or the typeface arrived
   lay();
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

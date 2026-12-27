@@ -52,7 +52,7 @@
 }
 .soft-delivery-face {
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
@@ -223,7 +223,7 @@ document.querySelectorAll('.soft-delivery').forEach(root => {
   const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
   const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
   const long = road.getTotalLength(); $('gone').setAttribute('d', road.getAttribute('d'));
-  let left = 24, at = 0, legs = [], from = 24, since = 0, frame = 0, later = 0;
+  let left = 24, at = 0, legs = [], from = 24, since = 0, frame = 0, later = 0, fresh = 0;
 
   root.querySelectorAll('.soft-delivery-stop').forEach((stop, i) => stop.append(stages[i ? 3 : 1].firstChild.cloneNode(true)));
   stars.innerHTML = [1, 2, 3, 4, 5].map(n => `<button type="button" role="radio" aria-checked="false" data-star="${n}" aria-label="${n}" style="--i:${n - 1}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.9l2.8 5.7 6.3.9-4.55 4.45 1.07 6.25L12 17.25 6.38 20.2l1.07-6.25L2.9 9.5l6.3-.9z"/></svg></button>`).join('');
@@ -233,7 +233,11 @@ document.querySelectorAll('.soft-delivery').forEach(root => {
     if (old) { old.className = 'is-gone'; setTimeout(() => old.remove(), 200 / speed()); }
     const next = document.createElement('span'); next.textContent = text; line.append(next);
   }
-  const show = n => turns.forEach((turn, i) => { turn.classList.toggle('is-in', i === n); turn.inert = i !== n; });
+  function show(n) {
+    const was = root.getRootNode().activeElement; if (turns[n].inert) fresh = performance.now();
+    turns.forEach((turn, i) => { turn.classList.toggle('is-in', i === n); turn.inert = i !== n; });
+    if (was && was.closest('[inert]') && root.contains(was)) turns[n].querySelector('button:not([tabindex="-1"])').focus({ preventScroll: true }); // by keyboard you keep a place
+  }
   const note = () => { const on = name => does.find(b => b.dataset.does === name).getAttribute('aria-pressed') === 'true'; say($('note'), on('call') ? 'Calling' : on('message') ? 'Leaves it at the door' : 'Rides a blue bike'); };
   function stage(to) {
     at = to; clearTimeout(later); card.dataset.at = to; card.style.setProperty('--at', to); $('dial').classList.toggle('is-on', to === 3);
@@ -268,6 +272,8 @@ document.querySelectorAll('.soft-delivery').forEach(root => {
     later = setTimeout(() => { say(root.querySelector('h3'), n > 2 ? 'Thank you' : 'Sorry about that'); say($('line'), n > 2 ? `${who()} gets ${n} stars from you` : `We will talk to ${who()}`); show(2); }, 1200 / speed());
   }
 
+  // One comes up where the other was: the second press of a double tap is not for it.
+  turns.forEach(turn => turn.addEventListener('click', event => { if (event.detail && performance.now() - fresh < 350) event.stopPropagation(); }, true));
   stages.forEach((b, i) => b.addEventListener('click', () => go(i, starts[i])));
   does.forEach(b => b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); note(); tell(b.dataset.does, { on }); }));
   stars.addEventListener('click', event => { const b = event.target.closest('button'); if (b) rate(+b.dataset.star); });

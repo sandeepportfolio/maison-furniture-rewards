@@ -61,13 +61,14 @@
 }
 .signal-amount *, .signal-amount *::before { box-sizing: border-box; margin: 0; }
 .signal-amount-card { position: relative; height: 240px; border-radius: 32px; overflow: clip; background: var(--surface); }
+.signal-amount-line, .signal-amount-most, .signal-amount-field { -webkit-user-select: none; user-select: none; }
 .signal-amount-line { position: absolute; left: 24px; top: 20px; line-height: 22px; white-space: nowrap; color: var(--quiet); }
 .signal-amount-most { position: absolute; left: 24px; bottom: 20px; font-size: 15px; line-height: 20px; color: var(--quiet); }
 .signal-amount-line b { font-weight: 600; color: var(--ink); }
 
-/* The field is laid over the figures and is not seen itself. It takes the typing, and what is pulled passes through it. A finger on the strokes scrolls the page. */
-.signal-amount-field { position: absolute; left: 24px; right: 24px; top: 45px; bottom: 0; cursor: ns-resize; -webkit-user-select: none; user-select: none; }
-.signal-amount-in { position: absolute; left: -20px; top: 0; z-index: 1; width: calc(100% + 40px); height: calc((100cqi - 48px) / 2.5); padding: 0; border: 0; outline: 0; background: none; opacity: 0; font-size: 17px; cursor: inherit; touch-action: none; }
+/* The field is laid over the figures and is not seen itself. It takes the typing, and what is pulled passes through it. It covers the figures only: a finger on the sign or on the strokes scrolls the page. */
+.signal-amount-field { position: absolute; left: 24px; right: 24px; top: 45px; bottom: 0; cursor: ns-resize; }
+.signal-amount-in { position: absolute; left: 22%; top: 0; z-index: 1; width: calc(78% + 20px); height: calc((100cqi - 48px) / 2.5); padding: 0; border: 0; outline: 0; background: none; opacity: 0; font-size: 17px; cursor: inherit; touch-action: none; }
 .signal-amount-row { display: flex; height: 100%; font-size: calc((100cqi - 48px) / 2.5); font-weight: 540; font-stretch: 112%; font-kerning: none; line-height: 1; }
 .signal-amount-sign { flex: none; width: .67em; margin-left: -.078em; font: inherit; }
 .signal-amount-drum { flex: 1; position: relative; min-width: 0; }
@@ -198,6 +199,7 @@ document.querySelectorAll('.signal-amount').forEach(root => {
   box.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
     choose(under(e));
+    if (e.pointerType === 'touch' && e.target !== field) return; // it may be scrolling the page
     const d = drums[chosen];
     held = { d, y: e.clientY, amount, turn: d.turn.x, low: -Math.floor(amount / d.one), high: Math.floor(most / d.one) - Math.floor(amount / d.one) };
     try { e.target.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
@@ -235,5 +237,6 @@ document.querySelectorAll('.signal-amount').forEach(root => {
   }
   new ResizeObserver(size).observe(row);
   size();
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

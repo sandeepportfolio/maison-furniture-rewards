@@ -39,10 +39,11 @@
   --round: 1;
   --speed: 1;
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
+  --say: oklab(from color-mix(in oklab, var(--c1), oklab(from var(--base) 0 0 0 / l)) clamp(2 * alpha - .7 - 9 * clamp(0, (alpha - .8) * 9999, 1), 2 * l * alpha, 2 * alpha + 7.75 - 9 * clamp(0, (alpha - .8) * 9999, 1)) calc(2 * a * alpha) calc(2 * b * alpha) / 1); /* the accent for words, never too close to the sheet */
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -77,7 +78,7 @@
 .soft-time .soft-time-wheel:focus-visible { outline-offset: -13px; }
 .soft-time-wheel b { position: absolute; left: 0; right: 0; top: 60px; height: 40px; font-weight: 600; font-size: 27px; line-height: 40px; letter-spacing: -.03em; text-align: center; font-variant-numeric: tabular-nums; transition: color calc(.35s / var(--speed)); }
 .soft-time-wheel[data-wheel="half"] b { font-size: 19px; letter-spacing: -.01em; }
-.soft-time.is-set .soft-time-wheel .is-mid, .soft-time.is-set .soft-time-colon { color: var(--c1); }
+.soft-time.is-set .soft-time-wheel .is-mid, .soft-time.is-set .soft-time-colon { color: var(--say); }
 
 .soft-time-foot { display: flex; align-items: center; height: 48px; margin-top: 24px; }
 .soft-time-bell { position: relative; flex: none; width: 21px; height: 21px; margin: 0 13px 0 9px; color: var(--mark); stroke-width: 2.1; transition: color calc(.35s / var(--speed)); }
@@ -92,7 +93,7 @@
 .soft-time:not(.is-set) .soft-time-say span:first-child, .soft-time.is-set .soft-time-say span + span { opacity: 1; translate: 0 0; transition-delay: calc(.08s / var(--speed)); }
 .soft-time.is-set .soft-time-say span:first-child { translate: 0 -8px; }
 .soft-time .soft-time-set { flex: none; width: 100px; height: 48px; font-weight: 600; font-size: 14px; letter-spacing: -.01em; transition: color calc(.3s / var(--speed)), box-shadow calc(.2s / var(--speed)); }
-.soft-time .soft-time-set[aria-pressed="true"] { color: var(--c1); box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
+.soft-time .soft-time-set[aria-pressed="true"] { color: var(--say); box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
 @keyframes soft-time-swing { 15% { transform: rotate(20deg); } 35% { transform: rotate(-17deg); } 55% { transform: rotate(11deg); } 75% { transform: rotate(-6deg); } }
 @keyframes soft-time-clap { 15% { transform: rotate(-6deg); } 35% { transform: rotate(8deg); } 55% { transform: rotate(-5deg); } 75% { transform: rotate(3deg); } }
 .soft-time-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -172,7 +173,8 @@ document.querySelectorAll('.soft-time').forEach(root => {
     count(); $('heard').textContent = on ? left.textContent : 'Alarm off';
     root.dispatchEvent(new CustomEvent('set', { bubbles: true, detail: { on, ...clock() } }));
   }
-  button.addEventListener('click', () => turn(!set));
+  let fresh = 0; // the second press of a double tap does not turn it off again
+  button.addEventListener('click', event => { const now = performance.now(); if (event.detail && now - fresh < 350) return; fresh = now; turn(!set); });
 
   wheels.forEach((w, n) => {
     const scale = () => w.el.getBoundingClientRect().height / w.el.offsetHeight || 1;

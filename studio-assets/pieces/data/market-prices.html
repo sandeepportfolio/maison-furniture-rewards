@@ -34,17 +34,17 @@
   overflow: hidden;
   container-type: size;
 }
-.market-prices-row { position: absolute; left: 4.2em; top: 50%; display: flex; gap: 1.1em; margin: 0; padding: 0; list-style: none; font-size: min(7cqh, 4.600cqw, 30px); color: #1d1b19; transform: translate(calc(var(--at, 0) * -14.1em), -50%); transition: transform .9s cubic-bezier(.65, 0, .35, 1); }
-.market-prices-card { position: relative; flex: none; width: 13em; height: 11.200em; box-sizing: border-box; padding: .8em .95em; border-radius: .7em; background: var(--c2); transform: rotate(calc(var(--tilt) * -1)); transition: transform .7s cubic-bezier(.22, 1, .36, 1), background-color .5s; }
+.market-prices-row { position: absolute; left: 4.2em; top: 50%; display: flex; gap: 1.1em; margin: 0; padding: 0; list-style: none; font-size: min(7cqh, 4.600cqw, 30px); transform: translate(calc(var(--at, 0) * -14.1em), -50%); transition: transform .9s cubic-bezier(.65, 0, .35, 1); }
+.market-prices-card { position: relative; flex: none; width: 13em; height: 11.200em; box-sizing: border-box; padding: .8em .95em; border-radius: .7em; --bg: var(--c2); color: oklch(from var(--bg) clamp(.222, (.62 - l) * 999, .96) .005 67); background: var(--bg); transform: rotate(calc(var(--tilt) * -1)); transition: transform .7s cubic-bezier(.22, 1, .36, 1), background-color .5s, color .5s; }
 .market-prices-card:nth-child(even) { transform: rotate(var(--tilt)); }
-.market-prices-card.market-prices-front { background: var(--c3); transform: translateY(-.35em) scale(1.04); }
+.market-prices-card.market-prices-front { --bg: var(--c3); transform: translateY(-.35em) scale(1.04); }
 .market-prices-card p { margin: 0; font-size: 1.300em; line-height: 1.200; font-weight: 600; letter-spacing: -.02em; }
 .market-prices-card b { display: block; margin-top: .02em; font-size: 3em; line-height: 1; letter-spacing: -.055em; font-variant-numeric: tabular-nums; }
 .market-prices-card b small { margin-left: .2em; font-size: .36em; font-weight: 500; letter-spacing: -.01em; }
 .market-prices-fruit { position: absolute; right: .7em; top: .7em; width: 3.900em; height: 3.900em; overflow: visible; }
 .market-prices-line { position: absolute; left: .95em; right: .95em; bottom: .95em; width: calc(100% - 1.900em); height: 3.300em; overflow: visible; fill: none; stroke: var(--c1); stroke-width: 2.600; stroke-linecap: round; stroke-linejoin: round; }
 .market-prices-line path { stroke-dasharray: 1 1; }
-.market-prices-line .market-prices-base { stroke: #1d1b19; stroke-opacity: .2; stroke-width: .7; stroke-dasharray: none; }
+.market-prices-line .market-prices-base { stroke: currentColor; stroke-opacity: .2; stroke-width: .7; stroke-dasharray: none; }
 .market-prices-line .market-prices-dot { fill: var(--c1); stroke: none; transform-box: fill-box; transform-origin: 50% 50%; }
 .market-prices-front .market-prices-up { animation: market-prices-draw 1.100s .35s cubic-bezier(.5, 0, .3, 1) backwards; }
 .market-prices-front .market-prices-dot { animation: market-prices-dot .5s 1.300s linear(0, .6 25%, 1.25 48%, .95 72%, 1) backwards; }
@@ -75,10 +75,10 @@ document.querySelectorAll('.market-prices').forEach(root => {
   const show = () => { row.style.setProperty('--at', at); Array.from(row.children).forEach((card, i) => card.classList.toggle('market-prices-front', i === at)); };
   const step = () => {
     if (!root.isConnected) return;
-    if (at === first.length) { // the copies look the same, so jump back unseen
-      const all = [row, ...row.children]; at = 0;
+    if (at > first.length) { // the copies look the same, so jump back unseen: to the second card, the first has none to its left
+      const all = [row, ...row.children]; at = 1;
       all.forEach(el => { el.style.transition = 'none'; });
-      const still = Array.from(row.children[0].querySelectorAll('*')); still.forEach(el => { el.style.animation = 'none'; });
+      const still = Array.from(row.children[1].querySelectorAll('*')); still.forEach(el => { el.style.animation = 'none'; });
       show(); row.getBoundingClientRect();
       all.forEach(el => { el.style.transition = ''; }); still.forEach(el => { el.style.animationDuration = '0s'; el.style.animationDelay = '0s'; el.style.animation = ''; });
     }

@@ -37,7 +37,7 @@
   --round: 1;
   --speed: 1;
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
@@ -102,7 +102,7 @@
 
 /* The paces */
 .soft-heart-seg { position: absolute; left: 24px; right: 24px; bottom: 20px; display: grid; grid-template-columns: repeat(3, 1fr); box-sizing: border-box; height: 44px; padding: 4px; border-radius: calc(16px * var(--round)); }
-.soft-heart-seg::before { content: ""; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 3); border-radius: calc(13px * var(--round)); background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); translate: calc(var(--on, 0) * 100%) 0; transition: translate calc(.5s / var(--speed)) var(--out); }
+.soft-heart-seg::before { content: ""; position: absolute; left: calc(4px + var(--on, 0) * (100% - 8px) / 3); top: 4px; bottom: 4px; width: calc((100% - 8px) / 3); border-radius: calc(13px * var(--round)); background: var(--dome); box-shadow: -3px -3px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); transition: left calc(.5s / var(--speed)) var(--out); } /* not translate: Safari laid the moving key over the words */
 .soft-heart-seg button { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--quiet); font-weight: 600; font-size: 12px; transition: color calc(.3s / var(--speed)); }
 .soft-heart-seg button::after { content: ""; position: absolute; inset: -4px 0; }
 .soft-heart-seg svg { width: 15px; height: 15px; stroke-width: 2.4; color: var(--mark); transition: color calc(.3s / var(--speed)), scale calc(.2s / var(--speed)); }
@@ -144,7 +144,7 @@ document.querySelectorAll('.soft-heart').forEach(root => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const speed = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
   let pace = 0, goal = +root.dataset.rate || paces[0].rate, rate = goal, time = 0, phase = 0, beats = [], going = false, seen = true, last = 0;
-  for (let t = 0; t > -4; t -= 60 / rate) beats.unshift(t - .25);
+  const lay = ago => { beats = []; for (let t = time - ago; t > time - 4; t -= 60 / rate) beats.unshift(t); }; lay(.25);
 
   // Only the digits that change roll.
   const roll = (box, text) => {
@@ -179,7 +179,7 @@ document.querySelectorAll('.soft-heart').forEach(root => {
     if (phase >= 1) { phase -= 1; beats.push(time - phase * 60 / rate); while (time - beats[1] > wide / paper) beats.shift(); }
     draw(); requestAnimationFrame(step);
   }
-  const go = () => { if (calm.matches) { rate = goal; draw(); return; } if (going) return; going = true; last = performance.now(); requestAnimationFrame(step); };
+  const go = () => { if (calm.matches) { rate = goal; lay(.5); draw(); return; } if (going) return; going = true; last = performance.now(); requestAnimationFrame(step); };
 
   function choose(n, first) {
     pace = n; const me = paces[n]; goal = first ? goal : me.rate;

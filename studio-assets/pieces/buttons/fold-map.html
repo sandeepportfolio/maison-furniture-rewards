@@ -27,7 +27,8 @@
   --t: calc(.9s / var(--speed));
   --ease: cubic-bezier(.3, 1.16, .4, 1);
   --land: color-mix(in oklab, var(--c1) 20%, #fbf6e9);
-  --on: oklch(from var(--c1) clamp(.2, (.58 - l) * 99, .98) .03 h);
+  --on: oklch(from var(--c1) clamp(.2, (.58 - l) * 9999, .98) .03 h);
+  --way: oklch(from var(--c2) min(l, .5 + c * 2) c h); /* a pale color is drawn darker, or it is lost on the map */
   position: relative;
   display: block;
   width: 412px;
@@ -70,9 +71,9 @@
   transform: translateZ(3px);
 }
 .fold-map-cover svg { width: 30px; height: 36px; }
-.fold-map-cover span { font-size: 18px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em; }
+.fold-map-cover span { align-self: flex-start; scale: var(--shrink, 1); transform-origin: 0 100%; font-size: 18px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em; }
 .fold-map-shade { position: absolute; left: 4px; top: 108px; width: 100px; height: 26px; border-radius: 50%; background: color-mix(in oklab, var(--c1) 40%, #10180f); opacity: .34; filter: blur(8px); transform: translate(104px, 6px) scaleX(2.1); transform-origin: 0 50%; transition: transform var(--t) var(--ease); }
-.fold-map-route { fill: none; stroke: var(--c2); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 100 200; stroke-dashoffset: 101; transition: stroke-dashoffset calc(.16s / var(--speed)) linear; }
+.fold-map-route { fill: none; stroke: var(--way); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 100 200; stroke-dashoffset: 101; transition: stroke-dashoffset calc(.16s / var(--speed)) linear; }
 .fold-map-pin { transform-box: fill-box; transform-origin: 50% 100%; transform: translateY(-90px); opacity: 0; transition: transform calc(.2s / var(--speed)), opacity calc(.15s / var(--speed)); }
 .fold-map.is-open .fold-map-sheet { transform: translateX(0) rotateX(6deg); }
 .fold-map.is-open .fold-map-shade { transform: translate(14px, 6px) scaleX(3.86); }
@@ -88,6 +89,7 @@
 @media (prefers-reduced-motion: reduce) {
   .fold-map * { transition: none !important; }
   .fold-map .fold-map-sheet { transform: rotateX(6deg); }
+  .fold-map:active .fold-map-sheet { transform: rotateX(20deg); }
   .fold-map .fold-map-shade { transform: translate(14px, 6px) scaleX(3.86); }
   .fold-map .fold-map-panel { transform: rotateY(var(--crease)); }
   .fold-map .fold-map-panel .fold-map-panel { transform: rotateY(calc(var(--crease) * -2)); }
@@ -112,7 +114,7 @@
     <span class="fold-map-panel"><span class="fold-map-back"></span><span class="fold-map-face"><svg viewBox="0 0 78 128" aria-hidden="true"><use href="#fold-map-town"/><path class="fold-map-route" style="--n:0" pathLength="100" d="M-2 66C24 62 40 60 78 50"/></svg></span>
       <span class="fold-map-panel fold-map-up"><span class="fold-map-back"></span><span class="fold-map-face"><svg viewBox="78 0 78 128" aria-hidden="true"><use href="#fold-map-town"/><path class="fold-map-route" style="--n:1" pathLength="100" d="M78 50C86 48 96 70 112 68S146 58 156 55"/></svg></span>
         <span class="fold-map-panel"><span class="fold-map-back"></span><span class="fold-map-face"><svg viewBox="156 0 78 128" aria-hidden="true"><use href="#fold-map-town"/><path class="fold-map-route" style="--n:2" pathLength="100" d="M156 55C176 50 188 28 206 24S226 24 234 28"/></svg></span>
-          <span class="fold-map-panel fold-map-up"><span class="fold-map-back"></span><span class="fold-map-face"><svg viewBox="234 0 78 128" aria-hidden="true"><use href="#fold-map-town"/><path class="fold-map-route" style="--n:3" pathLength="100" d="M234 28C250 36 260 51 285 52"/><ellipse cx="288" cy="54" rx="8" ry="3.5" fill="#10180f" fill-opacity=".3"/><path class="fold-map-pin" fill-rule="evenodd" d="M286 9C275 9 268 16.6 268 26.4 268 39 286 53 286 53S304 39 304 26.4C304 16.6 297 9 286 9ZM286 19.5A6.5 6.5 0 1 1 286 32.5A6.5 6.5 0 1 1 286 19.5Z" fill="var(--c2)"/></svg></span></span>
+          <span class="fold-map-panel fold-map-up"><span class="fold-map-back"></span><span class="fold-map-face"><svg viewBox="234 0 78 128" aria-hidden="true"><use href="#fold-map-town"/><path class="fold-map-route" style="--n:3" pathLength="100" d="M234 28C250 36 260 51 285 52"/><ellipse cx="288" cy="54" rx="8" ry="3.5" fill="#10180f" fill-opacity=".3"/><path class="fold-map-pin" fill-rule="evenodd" d="M286 9C275 9 268 16.6 268 26.4 268 39 286 53 286 53S304 39 304 26.4C304 16.6 297 9 286 9ZM286 19.5A6.5 6.5 0 1 1 286 32.5A6.5 6.5 0 1 1 286 19.5Z" fill="var(--way)"/></svg></span></span>
         </span>
       </span>
     </span>
@@ -123,6 +125,7 @@
 document.querySelectorAll('.fold-map').forEach(root => {
   // A mouse opens it by pointing. A finger or a key opens it with one press and folds it up with the next.
   let mouse = false;
+  root.querySelectorAll('.fold-map-cover span').forEach(words => new ResizeObserver(() => words.style.setProperty('--shrink', Math.min(1, 83 / words.offsetWidth))).observe(words)); // longer words are set smaller
   root.addEventListener('pointerenter', event => { mouse = event.pointerType === 'mouse'; if (mouse) root.classList.add('is-open'); });
   root.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') root.classList.remove('is-open'); });
   root.addEventListener('click', event => { if (!mouse || !event.detail) root.classList.toggle('is-open'); });

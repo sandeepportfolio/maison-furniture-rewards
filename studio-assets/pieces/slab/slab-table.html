@@ -339,8 +339,10 @@ document.querySelectorAll('.slab-table').forEach(root => {
     people = n;
     show();
   }
+  let since = -999;
+  const twice = () => performance.now() - since < 350 || !(since = performance.now()); // the second half of a double press would take it back
   function book() {
-    if (!fits() || booked) return;
+    if (!fits() || booked || twice()) return;
     const [h, m] = time.split(':'), until = h * 60 + +m + data.hold, had = $('book') === document.activeElement;
     $('booked').children[1].innerHTML = '';
     $('booked').children[1].append(`${data.when} at ${time}, ${two() ? 'two tables' : 'a table'} for ${people}.`, document.createElement('br'), `We hold ${two() ? 'them' : 'it'} until ${Math.floor(until / 60)}:${`${until % 60}`.padStart(2, 0)}.`);
@@ -361,6 +363,7 @@ document.querySelectorAll('.slab-table').forEach(root => {
   });
   on($('book'), 'click', book);
   on($('change'), 'click', () => {
+    if (twice()) return;
     const had = $('change') === document.activeElement;
     booked = false;
     show();
@@ -394,5 +397,6 @@ document.querySelectorAll('.slab-table').forEach(root => {
   };
   lay();
   new ResizeObserver(lay).observe($('room'));
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

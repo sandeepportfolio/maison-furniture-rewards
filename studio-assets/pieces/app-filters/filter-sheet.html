@@ -207,7 +207,7 @@ document.querySelectorAll('.filter-sheet').forEach(root => {
   const rooms = all('room'), chips = all('chip'), picks = chips.map(chip => chip.querySelector('input'));
   const sheet = $('sheet'), after = $('after'), applied = $('list'), wipe = $('all'), reset = $('reset'), openUp = $('open');
   const say = n => n + (n === 1 ? ' room' : ' rooms');
-  let before = null;
+  let before = null, turned = -999;
   // Beds add up. Must haves narrow down.
   const fits = (room, on) => {
     const has = room.dataset.has.split(' '), beds = on.filter(v => /bed$/.test(v));
@@ -250,7 +250,7 @@ document.querySelectorAll('.filter-sheet').forEach(root => {
   };
   const shut = yes => {
     const inside = root.matches(':focus-within');
-    root.toggleAttribute('data-shut', yes); sheet.inert = yes; after.inert = !yes;
+    root.toggleAttribute('data-shut', yes); sheet.inert = yes; after.inert = !yes; turned = performance.now();
     if (inside) (yes ? openUp : picks[0]).focus({ preventScroll: true });
   };
   picks.forEach(pick => {
@@ -269,6 +269,8 @@ document.querySelectorAll('.filter-sheet').forEach(root => {
   $('shut').addEventListener('click', () => shut(true));
   $('art').addEventListener('click', () => shut(true)); // a press beside the sheet
   openUp.addEventListener('click', () => shut(false));
+  // The second tap of a hasty double tap would land on what has just come up there. It does not count.
+  root.addEventListener('click', event => { if (event.detail && performance.now() - turned < 350) { event.preventDefault(); event.stopPropagation(); } }, true);
   sheet.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); shut(true); } });
   // Pull the sheet down by its top strip. A short tap on the handle closes it too.
   let from = null, pull = 0, dragged = false;

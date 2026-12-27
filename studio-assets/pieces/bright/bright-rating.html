@@ -187,8 +187,10 @@ document.querySelectorAll('.bright-rating').forEach(root => {
     move(size, page === 2 ? 28 : page ? Math.hypot(W, H) + 8 : reach(mark), page ? .56 : .4, page ? 0 : .22);
     move(wheel, mark - 1, .4, .1); move(at, (mark - 1) / 4, .4, 0);
   }
+  let since = -999; // the second half of a double press does nothing on the page that has just come
+  for (const type of ['pointerdown', 'click']) card.addEventListener(type, event => { if (performance.now() - since < 350) event.stopPropagation(); }, true);
   function turnTo(next) {
-    const held = base.contains(document.activeElement); page = next; show();
+    const held = base.contains(document.activeElement); page = next; since = performance.now(); show();
     if (held) [dial, picks[0][0], base.querySelector('.bright-rating-again')][next].focus({ preventScroll: true });
   }
   function tell() {
@@ -232,7 +234,7 @@ document.querySelectorAll('.bright-rating').forEach(root => {
   base.querySelector('.bright-rating-again').addEventListener('click', () => turnTo(0));
   picks[0].forEach((pick, i) => pick.addEventListener('click', () => { if (page !== 1) return; answer = i; turnTo(2); tell(); }));
   root.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && page) turnTo(0);
+    if (event.key === 'Escape' && page) { event.preventDefault(); turnTo(0); }
     const way = { ArrowDown: 1, ArrowUp: -1 }[event.key], now = picks[0].indexOf(event.target);
     if (way && now >= 0) { event.preventDefault(); picks[0][(now + way + 3) % 3].focus(); }
   });

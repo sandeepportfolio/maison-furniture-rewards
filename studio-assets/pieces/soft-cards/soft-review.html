@@ -38,10 +38,11 @@
   --round: 1;
   --speed: 1;
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
+  --say: oklab(from color-mix(in oklab, var(--c1), oklab(from var(--base) 0 0 0 / l)) clamp(2 * alpha - .7 - 9 * clamp(0, (alpha - .8) * 9999, 1), 2 * l * alpha, 2 * alpha + 7.75 - 9 * clamp(0, (alpha - .8) * 9999, 1)) calc(2 * a * alpha) calc(2 * b * alpha) / 1); /* the accent for words, never too close to the sheet */
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -80,9 +81,10 @@
 .soft-review-pile:focus-visible .is-front { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-review-card { position: absolute; inset: 0; box-sizing: border-box; padding: 24px 28px 0; border-radius: calc(40px * var(--round)); background: var(--base); box-shadow: -12px -12px 18px var(--lite), 13px 15px 26px var(--dark), 1px 2px 5px var(--dark); z-index: calc(9 - var(--i)); transform-origin: 50% 100%; translate: var(--x, 0px) calc(var(--i) * 9px); rotate: var(--tilt, 0deg); scale: calc(1 - var(--i) * .06); touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; transition: translate calc(.55s / var(--speed)) var(--out), rotate calc(.55s / var(--speed)) var(--out), scale calc(.55s / var(--speed)) var(--out), opacity calc(.3s / var(--speed)); }
 .soft-review-card.is-held { cursor: grabbing; transition: none; }
-.soft-review-card.is-gone { z-index: 10; scale: 1; opacity: 0; pointer-events: none; transition: translate calc(.42s / var(--speed)) cubic-bezier(.3, .5, .5, 1), rotate calc(.42s / var(--speed)) ease-out, opacity calc(.34s / var(--speed)) ease-in; }
+.soft-review-card.is-gone { z-index: 10; scale: 1; opacity: 0; pointer-events: none; transition: translate calc(.42s / var(--speed)) cubic-bezier(.3, .5, .5, 1), rotate calc(.42s / var(--speed)) ease-out, opacity calc(.26s / var(--speed)) ease-in; }
 .soft-review-card.is-set { transition: none; }
-.soft-review-card > * { transition: opacity calc(.3s / var(--speed)); }
+.soft-review-card > * { transition: opacity calc(.15s / var(--speed)); }
+.soft-review-card.is-front > * { transition: opacity calc(.26s / var(--speed)) calc(.17s / var(--speed)); }
 .soft-review-card:not(.is-front):not(.is-gone) > * { opacity: 0; }
 
 /* Stars lie in the card until they are lit */
@@ -99,7 +101,7 @@
 .soft-review-dots { position: absolute; left: 28px; bottom: 18px; display: flex; gap: 7px; }
 .soft-review-dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--mark); opacity: .45; transition: width calc(.45s / var(--speed)) var(--out), background-color calc(.3s / var(--speed)), opacity calc(.3s / var(--speed)); }
 .soft-review-dots .is-now { width: 24px; background: var(--c1); opacity: 1; }
-.soft-review-round.soft-review-round { position: absolute; right: 4px; bottom: 0; box-shadow: -4px -4px 7px var(--lite), 4px 5px 10px var(--dark), 1px 1px 4px var(--dark); color: var(--c1); }
+.soft-review-round.soft-review-round { position: absolute; right: 4px; bottom: 0; box-shadow: -4px -4px 7px var(--lite), 4px 5px 10px var(--dark), 1px 1px 4px var(--dark); color: var(--say); }
 .soft-review-round.soft-review-prev { right: 60px; color: var(--mark); }
 .soft-review-round.soft-review-round:active { box-shadow: 0 0 0 transparent, 0 0 0 transparent, 0 0 0 transparent; }
 .soft-review-round > svg { stroke-width: 2.3; }
@@ -146,14 +148,14 @@ document.querySelectorAll('.soft-review').forEach(root => {
   }
   const land = card => { clearTimeout(card.timer); card.timer = 0; card.el.classList.add('is-set'); card.el.classList.remove('is-gone'); push(card, 0); void card.el.offsetWidth; card.el.classList.remove('is-set'); };
   /** The top card leaves to one side and goes to the bottom of the pile. */
-  function next(side = -1) {
+  function next(x = -170) { // no further, something may stand beside it
     const card = order.shift(); order.push(card); if (order[0].timer) land(order[0]);
-    card.el.classList.add('is-gone'); push(card, side * 370); show(); card.timer = setTimeout(() => land(card), 430 / speed());
+    card.el.classList.add('is-gone'); push(card, x); show(); card.timer = setTimeout(() => land(card), 430 / speed());
   }
   /** The bottom card comes back from where it left. */
   function prev() {
     const card = order.pop(); order.unshift(card); clearTimeout(card.timer); card.timer = 0;
-    card.el.classList.add('is-set', 'is-gone'); push(card, -370); void card.el.offsetWidth; card.el.classList.remove('is-set'); void card.el.offsetWidth;
+    card.el.classList.add('is-set', 'is-gone'); push(card, -170); void card.el.offsetWidth; card.el.classList.remove('is-set'); void card.el.offsetWidth;
     card.el.classList.remove('is-gone'); push(card, 0); show();
   }
   $('next').addEventListener('click', () => next()); $('prev').addEventListener('click', prev);
@@ -166,8 +168,8 @@ document.querySelectorAll('.soft-review').forEach(root => {
   });
   pile.addEventListener('pointermove', event => { if (hold) { hold.to = (event.clientX - hold.x) / hold.k; push(order[0], hold.to); } });
   const drop = event => {
-    if (!hold) return; const { to, at } = hold, quick = Math.abs(to) / Math.max(1, event.timeStamp - at) > .5; hold = null; order[0].el.classList.remove('is-held');
-    if (event.type === 'pointerup' && (Math.abs(to) > 90 || quick && Math.abs(to) > 24)) next(Math.sign(to)); else push(order[0], 0);
+    if (!hold) return; const { to, at } = hold, quick = Math.abs(to) / Math.max(1, event.timeStamp - at) > .5; hold = null; cards.forEach(({ el }) => el.classList.remove('is-held'));
+    if (event.type === 'pointerup' && (Math.abs(to) > 90 || quick && Math.abs(to) > 24)) next(to + Math.sign(to) * 130); else push(order[0], 0);
   };
   ['pointerup', 'pointercancel'].forEach(name => pile.addEventListener(name, drop));
   pile.addEventListener('mousedown', event => { event.preventDefault(); pile.focus({ preventScroll: true, focusVisible: false }); }); // Safari would mark the words beside it

@@ -103,7 +103,7 @@ function parsePiece(source, id, shelf, plan = {}) {
   return {
     id, shelf, name: meta.name, about: meta.about, motion: meta.motion, notes: meta.notes || [],
     tags: meta.tags || [], size: SIZES.includes(meta.size) ? meta.size : 's',
-    frame: meta.fill ? null : meta.frame, phone: meta.phone || undefined, fill: !!meta.fill, webgl: !!meta.webgl,
+    frame: meta.fill ? null : meta.frame, phone: meta.phone || undefined, fill: !!meta.fill, webgl: !!meta.webgl, sharp: !meta.fill && !/^icon-/.test(id) && !PLACES.test(js) && !BOXES.test(css) && !ROOTS.test(html + js) || undefined,
     ground: GROUNDS[meta.ground] || meta.ground || GROUNDS.paper,
     controls, demo: meta.demo || null, credit: meta.credit || null, hands: HANDS.test(html + js) || undefined,
     css: css.trim(), html, js: js.trim(), props,
@@ -119,6 +119,12 @@ function textOf(html, key) {
 }
 
 /** What a hand can use: a part to press, or a listener for a press. */
+// Safari draws a part with frost, depth or motion at its own size and enlarges the picture, so it is blurred in the editor. A piece can be drawn large
+// instead, with `zoom` (see .sharp in app.css), when its styles know no container and mix no % with px in a gradient, no `<svg>` hands a line width down, and its script reads no other places
+// than getBoundingClientRect (which app.js sets right) and the sizes from before the zoom, like offsetWidth. The flat icons are one drawing each and sharp anyway.
+const PLACES = /(?:offset|page|screen|layer)[XY]\b|getClientRects|createRange|IntersectionObserver|inner(?:Width|Height)\b/;
+const BOXES = /@container|container-type|\d(?:cq[whib]|cqmin|cqmax|[sld]?v[wh]|vmin|vmax)\b|gradient\([^;{}]*calc\([^()]*%[^()]*px/;
+const ROOTS = /<svg[^>]*\s(?:stroke-width|font-size|letter-spacing)=/;
 const HANDS = /<(?:a|button|input|select|textarea|summary|label)\b|tabindex="0"|role="(?:button|switch|slider|radio|option|tab|checkbox|menuitem|spinbutton)"|addEventListener\('(?:pointerdown|mousedown|click)'/;
 
 /** One way to say what is an icon, in any room. */
@@ -169,7 +175,7 @@ const MARK = fs.readFileSync(path.join(__dirname, '../public/images/studio/regen
 function shadowTemplate(piece, shadowCss) {
   return `<template shadowrootmode="open"><style>${shadowCss}</style><style>${words.shownCss(piece)}</style>${piece.html}</template>`;
 }
-const host = (piece, inner) => `<div class="host${piece.fill ? ' fill' : ''}"${piece.frame ? ` style="${words.frameCss(piece)}"` : ''} aria-hidden="true">${inner}</div>`;
+const host = (piece, inner) => `<div class="host${piece.fill ? ' fill' : ''}${piece.sharp ? ' sharp' : ''}"${piece.frame ? ` style="${words.frameCss(piece)}"` : ''} aria-hidden="true">${inner}</div>`;
 /** A ground and the text colors that belong on it. */
 const tone = ground => { const { ink, soft, pill } = words.inkOf(ground.toLowerCase()); return `--g:${ground};--i:${ink};--s:${soft};--p:${pill}`; };
 /** The bar with the shelves wears the color of the first one until somebody scrolls (markShelf in app.js). */
@@ -288,7 +294,7 @@ function build({ only, quick } = {}) {
       title: esc(title), description: esc(summary), canonical, robots: missing ? '<meta name="robots" content="noindex">' : '',
       css: url('app.css'), shellcss: url('shell.css'), js: url('app.js'), pieces: url(room.files + 'pieces.js'), catalog: url(room.files + 'catalog.json'),
       fonts: ['schibsted', ...(room.fonts || [])].map(f => `<link rel="preload" href="${url(f + '.woff2')}" as="font" type="font/woff2" crossorigin>`).join('\n'), ld: inlineJson(ld), props: room.props, share: `${ORIGIN}/images/studio/${room.share}`, sharealt: esc(room.shareAlt),
-      early: piece ? `<script src="${url('early.js')}"></script>` : '', still: words.icon('pause'), bartone: barTone(room.shelves[0].ground),
+      early: `<script src="${url('early.js')}"${piece ? ` data-piece="${piece.id}"` : ''}></script>`, still: words.icon('pause'), bartone: barTone(room.shelves[0].ground),
       mark: MARK, wall: room.wall, home: room.path, intro: esc(room.intro(room.count)),
       rooms: Object.values(rooms).map(r => `<a href="${r.path}"${r === room ? ' aria-current="page"' : ''}>${r.name}</a>`).join(''),
       headline: esc(room.headline), lead: esc(room.lead(room.count)), searchhint: `Search ${room.count} pieces`,

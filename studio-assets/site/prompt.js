@@ -213,8 +213,10 @@
   const shownCss = (piece, rem = 16) => piece.css
     .replace(/@container[^{]+/g, rule => rule.replace(/([\d.]+)px/g, (_, n) => n / rem + 'rem'))
     .replace(/font-size:([^;}]*\dcq[whib][^;}]*)/g, (_, size) => `--one:1px;${[...new Set(size.match(/cq[whib]/g))].map(unit => `--${unit}:1${unit};`).join('')}font-size:${size.replace(/([\d.]+)(cq[whib])/g, (_, n, unit) => `calc(${n}*tan(atan2(var(--${unit}),var(--one)))*1px)`)}`);
+  /** After Back, or a reload, a browser puts old ticks and values into boxes and sliders, and the piece knows nothing of them. */
+  const forgets = html => html.replace(/<input\b(?![^>]*\bautocomplete=)(?=[^>]*\btype="(?:checkbox|radio|range|number)")|<select\b(?![^>]*\bautocomplete=)/g, '$& autocomplete="off"');
   function htmlFor(piece, values) {
-    let html = piece.html;
+    let html = forgets(piece.html);
     for (const control of piece.controls) {
       if (control.type !== 'text') continue;
       const value = escapeText(valueOf(control, values));
@@ -369,7 +371,7 @@
   const kindOf = piece => piece.fill ? ' full' : piece.phone ? ' real' : '';
   /** Everything handed in is HTML already. A phone stacks these parts, a wider screen sets the panel beside the piece. */
   function frame({ host = '', kind = '', name = '', title = '', about = '', motion = '', say = '', text = '', more = '', format = 'prompt' } = {}) {
-    const round = (does, label, inner, kind = '') => `<button class="round${kind}" type="button" data-do="${does}" aria-label="${label}">${inner}</button>`;
+    const round = (does, label, inner, kind = '') => `<button class="round${kind}" type="button" data-do="${does}" aria-label="${label}" title="${label}">${inner}</button>`;
     return '<i class="lid" aria-hidden="true"></i><i class="lid low" aria-hidden="true"></i>' +
       `<div class="bench-top">${round('prev', 'Previous piece', icon('prev'))}${round('next', 'Next piece', icon('next'))}<h2 class="bench-at" tabindex="-1">${name}</h2>` +
       `${round('share', 'Copy a link to your version', icon('link'))}<button class="round words" type="button" data-do="look" aria-expanded="false" aria-controls="benchCode">Code</button>${round('close', 'Back to the pieces', icon('close'))}</div>` +
@@ -389,10 +391,12 @@
   const SPACE = 36;
   /** On the line an icon gets a card of its own to stand on. */
   const lineBox = (p, phone) => /^(soft-)?icon-/.test(p.id) ? [270, 270] : phone && p.phone || p.frame || [360, 300];
-  const slotCss = p => { const [w, h] = lineBox(p), [w1, h1] = lineBox(p, true); return `--w0:${w};--h0:${h};--w1:${w1};--h1:${h1}`; };
+  /** A line 600 high makes a low piece tiny next to a tall one. It is drawn larger, as far as the line has room for it. */
+  const bigger = (p, phone) => { const [w, h] = lineBox(p, phone); return /^(soft-)?icon-/.test(p.id) ? phone ? 1.3 : 1.15 : Math.round(Math.max(1, Math.min(450 / h, (phone ? 880 : 680) / w, phone ? 2.2 : 1.6)) * 100) / 100; };
+  const slotCss = p => { const [w, h] = lineBox(p), [w1, h1] = lineBox(p, true); return `--w0:${w};--h0:${h};--b0:${bigger(p)};--w1:${w1};--h1:${h1};--b1:${bigger(p, true)}`; };
   function along(line, phone) {
     // Soft pieces cast light and shadow on the page, so they stand further apart.
-    const wide = p => lineBox(p, phone)[0] + (p.melt ? phone ? 8 : 44 : 0), n = line.length, stops = [0];
+    const wide = p => lineBox(p, phone)[0] * bigger(p, phone) + (p.melt ? phone ? 8 : 44 : 0), n = line.length, stops = [0];
     for (let i = 0; i < n; i++) stops.push(stops[i] + (wide(line[i]) + wide(line[(i + 1) % n])) / 2 + SPACE);
     const whole = k => Math.floor(k / n) * stops[n] + stops[((k % n) + n) % n];
     const at = k => { const a = Math.floor(k), f = k - a; return f ? whole(a) + (whole(a + 1) - whole(a)) * f : whole(a); };

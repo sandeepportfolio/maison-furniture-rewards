@@ -19,10 +19,37 @@ const beside = matchMedia('(min-width: 860px), (min-width: 600px) and (max-heigh
     whole page to it, so there the field is pressed and not its label. */
 let showing = false;
 const showPress = el => { const label = el.closest('button,a,input') ? null : el.closest('label'); showing = true; try { (label && label.control || el).click(); } finally { showing = false; } };
+/** Safari enlarges the finished picture of a part, so there most pieces are drawn large with `zoom` instead (see .sharp in app.css). Until version 26 it then gives
+    the places inside them in the pixels from before the zoom, counted from the top of the page. The scripts of the pieces, and ours, want the ones on the screen.
+    Newer ones give those by themselves, so it is measured once, at the first piece that needs it. */
+if (CSS.supports('font', '-apple-system-body')) {
+  const before = Element.prototype.getBoundingClientRect; let small;
+  const measure = () => {
+    const bit = document.createElement('i'); bit.style.cssText = 'position:absolute;width:9px;zoom:2'; document.body.append(bit); small = before.call(bit).width < 12; bit.remove();
+    if (!small) Element.prototype.getBoundingClientRect = before; return small;
+  };
+  Element.prototype.getBoundingClientRect = function () {
+    const r = before.call(this), host = this.ownerSVGElement ? null : this.getRootNode().host || this; // inside a drawing the zoom is taken out again
+    const by = host && host.classList.contains('sharp') && (small ?? measure()) ? parseFloat(getComputedStyle(host).zoom) || 1 : 1;
+    return by === 1 ? r : new DOMRect((r.x + scrollX) * by - scrollX, (r.y + scrollY) * by - scrollY, r.width * by, r.height * by);
+  };
+}
 const HEX = /^#[0-9a-f]{6}$/i;
 const REM = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+/** People press twice. The second half must not land on what the first one brought up in the same place: the logo under the cross, a color under "Customize".
+    So whatever opens, closes or turns something over says `swapped`, and for a moment another press there counts for nothing. A panel that a press beside it
+    shuts all the same is opened again by `again`. */
+let byHand = false, lastPress = null, swap = null, second = false;
+const swapped = again => { if (byHand && lastPress && performance.now() - lastPress.at < 1500) swap = { ...lastPress, at: performance.now(), again }; };
+for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick']) addEventListener(type, e => {
+  if (!e.isTrusted || type === 'click' && !e.detail) return;
+  if (type === 'pointerdown') second = false;
+  second ||= !!swap && performance.now() - swap.at < 450 && Math.hypot(e.clientX - swap.x, e.clientY - swap.y) < 24;
+  if (!second) { if (type === 'pointerdown') lastPress = { x: e.clientX, y: e.clientY, at: performance.now() }; return; }
+  e.stopImmediatePropagation(); if (!type.startsWith('pointer')) e.preventDefault();
+  if (type === 'click' && swap.again) swap.again();
+}, true);
 /** Was the last thing a press, and not a key? Then the focus moves along without a ring: Safari draws one round whatever a script chooses. */
-let byHand = false;
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, e => { byHand = e.type === 'pointerdown'; }, true);
 const handOver = el => { el.classList.toggle('unringed', byHand); if (byHand) el.addEventListener('blur', () => el.classList.remove('unringed'), { once: true }); el.focus({ preventScroll: true }); };
 document.documentElement.classList.add('js');
@@ -76,7 +103,7 @@ const byId = new Map();
 for (const piece of [BOOT.hero, BOOT.piece]) if (piece) byId.set(piece.id, piece);
 const order = $$('.tile').map(t => t.dataset.id);
 const tiles = new Map($$('.tile').map(t => [t.dataset.id, t]));
-let styles = {}, ready = fetchCatalog();
+let styles = {}, loaded = false, ready = fetchCatalog();
 async function fetchCatalog(tries = 0) {
   try {
     // A browser uses the preloaded file only for a request exactly like its own: no crossorigin on the <link>, these two words here. Safari loads it twice for any other pair.
@@ -84,27 +111,47 @@ async function fetchCatalog(tries = 0) {
     if (!res.ok) throw new Error(res.status);
     const all = await res.json(); styles = all.styles || {};
     for (const piece of all.pieces) byId.set(piece.id, piece);
-    return true;
+    return loaded = true;
   } catch (error) {
     if (tries < 2) { await new Promise(r => setTimeout(r, 500 * 3 ** tries)); return fetchCatalog(tries + 1); }
     throw error;
   }
 }
-function whenReady(then) {
-  ready.then(then, () => toast('The library did not finish loading.', 'Try again', () => { ready = fetchCatalog(); whenReady(() => { near.forEach(mountTile); then(); }); }));
+function whenReady(then, failed) {
+  ready.then(then, () => { if (failed) failed(); toast('The library did not finish loading.', 'Try again', () => { ready = fetchCatalog(); whenReady(() => { near.forEach(mountTile); then(); }); }); });
+}
+let asker = null;
+/** A press that needs the library. Its button shows that it was heard, only the last one counts, and a piece that is here already does not wait for the others. */
+const forget = () => { if (asker) asker.classList.remove('wait'); asker = null; };
+function whenAsked(then, el, id) {
+  forget(); if (loaded || id && byId.has(id)) return void then();
+  asker = el; el.classList.add('wait');
+  whenReady(() => { el.classList.remove('wait'); if (asker === el) { asker = null; then(); } }, () => el.classList.remove('wait'));
 }
 
 // ── Color and speed for the whole wall ─────────────────────────────────────
-/** A second color that sits beside the visitor's: a short step round the wheel, and lighter. Only a pale color gets a deeper one, because a dark orange is brown. */
-const partner = hex => { const [L, C, h] = P.toLch(hex); return P.toHex(L > .78 ? [L - .24, Math.max(C, .16), h - .85] : L > .6 ? [Math.min(.92, L + .2), Math.min(C, .11), h + .7] : [L + .28, Math.min(C, .16), h + .7]); };
+/** A second color that sits beside the visitor's: a short step round the wheel, and lighter. Only a pale color gets a deeper one, because a dark orange is brown.
+    Where it would be lost on what lies under it, it goes on, lighter or deeper and stronger, until it is as clear there as `clear` says. */
+const partners = new Map();
+function partner(hex, under, clear = 0) {
+  const key = [hex, under, clear.toFixed(2)].join(); if (partners.has(key)) return partners.get(key);
+  const [L, C, h] = P.toLch(hex), [l, c, t] = L > .78 ? [L - .24, Math.max(C, .16), h - .85] : L > .6 ? [Math.min(.92, L + .2), Math.min(C, .11), h + .7] : [L + .28, Math.min(C, .16), h + .7];
+  let out = P.toHex([l, c, t]);
+  if (under && P.gap(out, under) < clear) for (let d = .02; d < .6; d += .02) {
+    const next = [[l - d, Math.min(.18, Math.max(c, c + d))], [l + d, c]].filter(([x]) => x > .24 && x < .96).map(([x, y]) => P.toHex([x, y, t])).find(x => P.gap(x, under) >= clear && P.gap(x, hex) >= .13);
+    if (next) { out = next; break; }
+  }
+  if (partners.size > 900) partners.clear();
+  partners.set(key, out); return out;
+}
 function shared(piece, tint = state.tint) {
   const out = {}, speed = piece.controls.find(P.isSpeed);
   if (tint) {
     const main = P.mainOf(piece), accent = P.accentOf(piece), base = P.baseOf(piece), far = hex => P.gap(tint, hex) >= .2;
     if (main) out[main.var] = tint;
-    if (accent && accent !== main) out[accent.var] = partner(tint);
     // Their color on a card of that same color would hide what is chosen, so the card takes the color that was there.
     if (base && !far(base.value)) out[base.var] = [...(piece.melt ? ['#f3f2ee', '#151518'] : []), main.value, accent && accent.value, '#17171c', '#ffffff'].find(hex => hex && far(hex));
+    if (accent && accent !== main) out[accent.var] = piece.fill ? partner(tint) : partner(tint, String(base ? out[base.var] || base.value : clearOf(piece, tint)).toLowerCase(), Math.min(.2, P.gap(accent.value, base ? base.value : piece.ground)));
   }
   if (state.pace && speed) out[speed.var] = state.pace;
   return P.clean(piece, out);
@@ -114,13 +161,26 @@ function groundOf(piece) {
   if (piece.melt) return P.valueOf(P.baseOf(piece), valuesOf(piece)).toLowerCase(); // a soft piece is one surface with the page behind it
   if (state.grounds[piece.id]) return state.grounds[piece.id];
   if (P.baseOf(piece)) return piece.ground.toLowerCase(); // a kit piece is a card, so its color never touches the ground
+  return clearOf(piece, state.tint);
+}
+/** The ground a piece stands on while the whole wall wears one color. */
+function clearOf(piece, tint) {
+  const own = piece.ground.toLowerCase(); if (!tint) return own;
+  // A background covers its ground. Only the strip with its name is left, and that takes the hue of the picture.
+  if (piece.fill) { const [L, C] = P.toLch(own), [, c, h] = P.toLch(tint); return P.toHex([L, Math.min(C, c), h]); }
+  // Words in both colors, right on the ground: it keeps its hue and gets as pale or as dark as they need.
+  const main = P.mainOf(piece), accent = P.accentOf(piece), least = (g, a, b) => Math.min(P.contrast(a, g), P.contrast(b, g));
+  if (piece.shelf === 'type' && main && accent && least(own, main.value, accent.value) >= 4.5) {
+    const [L, C, h] = P.toLch(own), read = g => least(g, tint, partner(tint));
+    return read(own) >= 2.6 ? own : [P.toHex([.95, Math.min(C, .05), h]), P.toHex([.27, Math.min(C, .11), h])].sort((a, b) => read(b) - read(a))[0];
+  }
   // A brand color the same as the ground would hide the piece, so move the ground. Light stays
   // light and dark stays dark, because the words in a piece were chosen for one or the other.
-  if (state.tint && !piece.fill && P.gap(state.tint, piece.ground) < .2) {
-    const spare = P.toLch(piece.ground)[0] > .6 ? ['#e9e5dc', '#a9d3f7', '#ffdb72'] : ['#1c2148', '#0d3d2c', '#17171c'];
-    return spare.find(g => P.gap(state.tint, g) >= .2) || spare[2];
+  if (P.gap(tint, own) < .2) {
+    const spare = P.toLch(own)[0] > .6 ? ['#e9e5dc', '#a9d3f7', '#ffdb72', '#8cb9f2'] : ['#1c2148', '#0d3d2c', '#17171c', '#3a4a8c'];
+    return spare.find(g => P.gap(tint, g) >= .2) || spare.sort((a, b) => P.gap(tint, b) - P.gap(tint, a))[0];
   }
-  return piece.ground.toLowerCase();
+  return own;
 }
 /** Any color a browser can name, as a hex. */
 const toHex = (() => { let c; return color => { if (HEX.test(color)) return color.toLowerCase(); c ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }); c.clearRect(0, 0, 1, 1); c.fillStyle = color; c.fillRect(0, 0, 1, 1); return '#' + [...c.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(v => v.toString(16).padStart(2, '0')).join(''); }; })();
@@ -387,7 +447,7 @@ class Preview {
     this.hear('pointerleave', e => { if (e.pointerType === 'mouse') this.over = false; });
     this.hear('pointerdown', e => {
       if (!e.isTrusted) return;
-      const own = partOf(e) || this.piece.phone && inside(e).length; this.down = true; this.turns = 0; this.last = performance.now(); this.reach(true); this.rest();
+      const own = partOf(e) || this.piece.phone && inside(e).length; this.down = true; this.turns = 0; this.last = performance.now(); this.reach(true); const part = partOf(e), type = (this.piece.demo || {}).type; this.rest(!!type && !!part && !part.matches(type));
       const end = ev => {
         if (ev.pointerId !== e.pointerId) return;
         removeEventListener('pointerup', end, true); removeEventListener('pointercancel', end, true); this.down = false; this.last = performance.now();
@@ -452,12 +512,12 @@ class Preview {
   }
   /** Hold still, so that what has just come into sight can be looked at: what would come next waits, a motion that has begun goes on. */
   pose(ms) { clearTimeout(this.posing); this.posing = ms ? setTimeout(() => this.pose(0), ms) : 0; if (!ms) this.wake(); }
-  /** Whatever it was doing by itself stops and leaves no trace. */
-  rest() {
+  /** Whatever it was doing by itself stops and leaves no trace. Only the word it typed stays when somebody presses what that word has found (`keep`). */
+  rest(keep) {
     if (this.posing) this.pose(0);
     const d = this.piece.demo; if (!d) return;
     if (this.finger) this.finger.lift();
-    if (d.type && this.typed) { const field = this.root.querySelector(d.type); this.typed = false; if (field) { field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); } }
+    if (d.type && this.typed) { const field = this.root.querySelector(d.type); this.typed = false; if (field && !keep) { field.value = ''; field.dispatchEvent(new Event('input', { bubbles: true })); } }
     this.root.querySelectorAll('.is-demo').forEach(e => e.classList.remove('is-demo'));
   }
   hold(yes) { this.held = yes; this.over = this.down = false; this.turns = 0; this.rest(); this.reach(yes || !!this.used); if (yes) this.show(true); }
@@ -584,8 +644,15 @@ class Preview {
       if (!this.ran) this.root.getAnimations().forEach(a => { try { a.currentTime = 2600; } catch { /* not seekable */ } });
     }
     if (!still) this.ran = true;
+    this.ease(calm.matches && state.paused === false);
     this.host.toggleAttribute('data-still', still);
     this.wake();
+  }
+  /** The system asks for less motion, and this visitor has pressed Play all the same: then a piece's own rules for less motion rest too. */
+  ease(off) {
+    if (!off === !this.eased) return;
+    this.eased ||= [...this.root.querySelectorAll('style')].flatMap(s => [...(s.sheet ? s.sheet.cssRules : [])]).filter(r => r.media && /prefers-reduced-motion/.test(r.media.mediaText)).map(r => [r, r.media.mediaText]);
+    for (const [rule, text] of this.eased) rule.media.mediaText = off ? 'not all' : text; if (!off) this.eased = null;
   }
   wake() { if (this.live()) for (const [id, task] of this.tasks) if (task.due) { task.due = false; this.arm(id, task); } }
   show(on) { if (this.held) on = true; if (this.on !== on) { this.on = on; this.sync(); } }
@@ -803,7 +870,7 @@ function fillOpen(again) {
 }
 function hostFor(piece) {
   const host = document.createElement('div');
-  host.className = 'host' + (piece.fill ? ' fill' : ''); host.setAttribute('aria-hidden', 'true');
+  host.className = 'host' + (piece.fill ? ' fill' : '') + (piece.sharp ? ' sharp' : ''); host.setAttribute('aria-hidden', 'true');
   host.style.cssText = P.frameCss(piece);
   return host;
 }
@@ -818,7 +885,7 @@ function setPick(id) {
   save();
 }
 /** The piece in the opening is live as well. It opens by its own button. One without parts of its own opens by a press on it, too. */
-const openFront = (e, from) => whenReady(() => openBench(open.piece.id, { push: true, from, view: strip ? strip.view() : open.view }));
+const openFront = (e, from) => whenAsked(() => openBench(open.piece.id, { push: true, from, view: strip ? strip.view() : open.view }), $('#openEdit'), open.piece.id);
 $('#openEdit').addEventListener('click', e => openFront(e, strip ? strip.mid() : open.stage));
 if (!strip) open.stage.addEventListener('click', e => { if (!showing && !justShut(pop) && !open.piece.hands) openFront(e, open.stage); });
 new IntersectionObserver(([e]) => { open.seen = e.isIntersecting; if (!open.seen) stopShow(); if (open.seen && open.stale) fillOpen(true); if (open.view) open.view.show(open.seen && !bench.open); }).observe(open.stage);
@@ -870,13 +937,18 @@ function ladder(scope, key) {
   if (key === '@piece') { const list = order.filter(id => byId.has(id) && !tiles.get(id).hidden); return { list, at: Math.max(0, list.indexOf(now)), px: 46, wrap: true }; }
   if (key === '@ground') return { list: byHue, at: nearest(byHue, now), px: 26, wrap: true };
   const c = piece.controls.find(x => P.keyOf(x) === key);
-  if (c.type === 'color') return { list: RING, at: nearest(RING, now), px: 24, wrap: true };
+  if (c.type === 'color') {
+    // A color too close to its sheet turns the sheet over, and in the soft room the whole page with it. Passing by, that would be a flash.
+    const base = P.baseOf(piece), sheet = base && c !== base && (scope === 'wall' ? base.value : P.valueOf(base, valuesOf(piece))), list = sheet ? RING.filter(hex => P.gap(hex, sheet) >= .2) : RING;
+    return { list, at: nearest(list, now), px: 24, wrap: true };
+  }
   if (P.isSpeed(c)) { const list = P.PACES.map(p => p[0]); return { list, at: list.reduce((b, v, i) => Math.abs(v - now) < Math.abs(list[b] - now) ? i : b, 0), px: 38 }; }
   if (c.type === 'range') { const n = Math.min(24, Math.round((c.max - c.min) / c.step)), list = Array.from({ length: n + 1 }, (_, i) => snap(c, c.min + (c.max - c.min) * i / n)); return { list, at: Math.round((now - c.min) / (c.max - c.min) * n), px: 200 / n }; }
   if (c.type === 'select') { const list = c.options.map(o => o.value); return { list, at: list.indexOf(now), px: 40, wrap: true }; }
   return null;
 }
 const rung = (l, by) => l.wrap ? l.list[((l.at + by) % l.list.length + l.list.length) % l.list.length] : l.list[Math.min(l.list.length - 1, Math.max(0, l.at + by))];
+const wordAt = key => $(`[data-w="${CSS.escape(key)}"]`, open.say);
 const scopeOf = el => el.closest('#say') ? 'wall' : el.closest('.bench-name') && bench.open ? 'bench' : null;
 let slid = 0;
 addEventListener('pointerdown', e => {
@@ -899,7 +971,7 @@ addEventListener('pointerdown', e => {
     const by = Math.round(dx / steps.px); if (by === last) return; last = by;
     change(scope, key, rung(steps, by)); stretch(box);
     $$('.held', box).forEach(w => w.classList.remove('held')); const el = find(); if (el) el.classList.add('held');
-    if (scope === 'bench' && bench.key !== key) selectWord(key);
+    if (scope === 'bench' && bench.key !== key) selectWord(key, false, true);
   };
   const end = ev => {
     if (ev.pointerId !== e.pointerId) return;
@@ -916,7 +988,7 @@ addEventListener('click', e => {
   if (performance.now() - slid < 60) { e.preventDefault(); e.stopPropagation(); return; }
   if (!scope || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault();
-  whenReady(() => scope === 'bench' ? selectWord(word.dataset.w, e.detail === 0) : openPop(word));
+  const key = word.dataset.w; whenAsked(() => scope === 'bench' ? selectWord(key, e.detail === 0) : openPop(word.isConnected ? word : wordAt(key)), word, key !== '@piece' && open.piece.id);
 }, true);
 addEventListener('keydown', e => {
   if (!/^Arrow(Up|Down)$/.test(e.key) || !e.target.closest) return;
@@ -1015,7 +1087,7 @@ function syncField(row, scope, from) {
     if (from !== input) input.value = value;
     slide.style.setProperty('--p', share(c, value)); $('output', row).textContent = P.show(c, Number(value)); input.setAttribute('aria-valuetext', now);
     $$('[data-step]', row).forEach(b => { const on = b.textContent === now; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
-  } else { const text = $('.txt-in', row); if (text && from !== text && text.value !== value) text.value = value; }
+  } else { const text = $('.txt-in', row); if (text && from !== text && text.value !== value) { text.value = value; text.parentNode.classList.remove('full'); } }
 }
 function onField(e, scope) {
   const t = e.target, row = t.closest('.ctl'); if (!row) return;
@@ -1072,7 +1144,7 @@ addEventListener('pointerdown', e => {
 // ── The panel for a word in the opening ────────────────────────────────────
 const pop = $('#pop');
 function hidePop() { if (pop.word) { try { pop.hidePopover(); } catch { /* already gone */ } } }
-function openPop(word) {
+function openPop(word, still = false) {
   const key = word.dataset.w, piece = open.piece, again = pop.word === word;
   if (again || pop.closed && pop.closed.word === word && performance.now() - pop.closed.at < 400) { pop.closed = null; return hidePop(); }
   kind = null;
@@ -1081,12 +1153,13 @@ function openPop(word) {
   if (pop.contains(toastBox)) document.body.append(toastBox);
   pop.innerHTML = head + picker('wall', key) + '<button class="go" type="button" data-copy><span class="txt">Copy the prompt</span></button>';
   pop.classList.toggle('wide', key === '@piece');
-  pop.style.cssText = ''; pop.classList.remove('whole');
+  pop.style.cssText = ''; pop.classList.remove('whole'); pop.classList.toggle('still', still);
   if (pop.showPopover) pop.showPopover(); else pop.setAttribute('open', '');
-  placePop(word); pop.width = innerWidth;
+  placePop(word);
   pop.word = word; word.setAttribute('aria-expanded', 'true');
   showPicked(pop, 60);
   const first = $('[role=radio][aria-checked=true],input:not([type=color])', pop); if (first) first.focus({ preventScroll: true });
+  swapped(() => { if (!pop.showPopover || pop.matches(':popover-open')) return; pop.word = pop.closed = null; openPop(word.isConnected ? word : wordAt(key), true); });
 }
 /** The panel keeps clear of the sentence, of the buttons that come next and of the piece that shows the change. On a desktop it goes under the card with the prompt,
     or over it where there is more room. Anywhere else it lies along the bottom edge (app.css) and has the next button in it. */
@@ -1097,7 +1170,8 @@ function placePop(word) {
     const h = pop.offsetHeight, under = innerHeight - card.bottom - 16, over = card.top - $('.astryx-app-shell-header').getBoundingClientRect().bottom - 16, most = Math.max(under, over), rest = names ? h - names.offsetHeight : h;
     const left = Math.max(8, Math.min(innerWidth - pop.offsetWidth - 8, card.left)); let top;
     if (h <= under) top = card.bottom + 8;
-    else if (h <= over || names && most - rest >= 80) { if (names) names.style.maxHeight = Math.min(names.offsetHeight, most - rest) + 'px'; top = h > over && most === under ? card.bottom + 8 : card.top - 8 - pop.offsetHeight; }
+    // Four rows of names at least, and the last one cut in the middle: that is how a list says that it goes on.
+    else if (h <= over || names && most - rest >= 168) { if (names) { const row = $('button', names).offsetHeight || 43; names.style.maxHeight = Math.min(names.offsetHeight, (Math.floor((most - rest) / row - .5) + .5) * row) + 'px'; } top = h > over && most === under ? card.bottom + 8 : card.top - 8 - pop.offsetHeight; }
     else { pop.classList.add('whole'); top = Math.max(8, Math.min(innerHeight - pop.offsetHeight - 8, open.say.getBoundingClientRect().bottom + 10)); }
     pop.style.cssText = `left:${left}px;top:${top}px`; return;
   }
@@ -1112,7 +1186,7 @@ function showPicked(box, above) {
   if (kind) $('.kinds', box).scrollLeft = kind.offsetLeft - 60;
 }
 pop.addEventListener('toggle', e => {
-  if (e.newState !== 'closed' || !pop.word) return;
+  if (e.newState !== 'closed' || !pop.word || pop.matches(':popover-open')) return;
   pop.word.removeAttribute('aria-expanded'); pop.closed = { word: pop.word, at: performance.now() }; pop.word = null;
   // The page goes back to where it was, unless the next word is opened or somebody has scrolled since.
   setTimeout(() => { const { back } = pop; if (!back || pop.word) return; pop.back = null; if (Math.abs(scrollY - back.to) < 3) scrollTo({ top: back.from, behavior: calm.matches ? 'auto' : 'smooth' }); }, 220);
@@ -1130,7 +1204,6 @@ pop.addEventListener('keydown', e => {
 // A wheel turned over the panel moves the list in it, and never the page under it: that would close the panel.
 pop.addEventListener('wheel', e => { if (Math.abs(e.deltaY) >= Math.abs(e.deltaX) && ![e.target.closest('.names'), pop].some(box => box && box.scrollHeight > box.clientHeight + 1)) e.preventDefault(); }, { passive: false });
 addEventListener('scroll', () => { if (pop.word && wide.matches) hidePop(); }, { passive: true });
-addEventListener('resize', () => { if (pop.word && innerWidth !== pop.width) hidePop(); });
 
 // ── Copying ────────────────────────────────────────────────────────────────
 function fallbackCopy(text) {
@@ -1153,20 +1226,23 @@ async function writeClipboard(text) {
   fallbackCopy(await text);
 }
 const labels = new WeakMap();
-function flash(button, on, word = 'Copied') {
-  const text = $('.txt', button); clearTimeout(button.timer);
+/** The button says for a moment that it copied. It keeps its width meanwhile, or whatever stands beside it would jump, so the words are the longest that fit. */
+function flash(button, on, words = []) {
+  const text = $('.txt', button), was = button.classList.contains('done'); clearTimeout(button.timer);
   if (text && !labels.has(button)) labels.set(button, text.textContent);
-  if (on) button.style.minWidth = button.offsetWidth + 'px';
-  button.classList.toggle('done', on); if (text) text.textContent = on ? word : labels.get(button);
-  if (on) button.timer = setTimeout(() => flash(button, false), 1700); else button.style.minWidth = '';
+  if (on && !was) Object.assign(button.style, { width: getComputedStyle(button).width, flex: 'none', paddingInline: '0' });
+  button.classList.toggle('done', on);
+  if (text) for (const word of on ? [...words, 'Copied'] : [labels.get(button)]) { text.textContent = word; if (text.offsetWidth <= button.clientWidth - 8) break; }
+  if (on) button.timer = setTimeout(() => flash(button, false), 1700); else Object.assign(button.style, { width: '', flex: '', paddingInline: '' });
 }
-function copy(text, button, said, word) {
-  flash(button, true, word); // shown at once; taken back if the browser refuses
+function copy(text, button, said, words) {
+  flash(button, true, words); // shown at once; taken back if the browser refuses
   $('#status').textContent = said;
   return writeClipboard(text).then(() => true, () => { flash(button, false); $('#status').textContent = ''; toast('Your browser blocked copying. Open the piece and select the text by hand.'); return false; });
 }
 const promptText = piece => P.prompt(piece, valuesOf(piece), groundOf(piece));
-const copyOpen = button => { const piece = open.piece; return copy(P.prompt(piece, openValues(), groundOf(piece)), button, 'Prompt copied', 'Copied. Now paste it.'); };
+const PASTE = ['Copied. Now paste it.', 'Copied. Paste it.'];
+const copyOpen = button => { const piece = open.piece; return copy(P.prompt(piece, openValues(), groundOf(piece)), button, 'Prompt copied', PASTE); };
 $('#openCopy').addEventListener('click', e => copyOpen(e.currentTarget));
 
 let toastTimer = 0;
@@ -1175,8 +1251,8 @@ pop.addEventListener('beforetoggle', e => { if (e.newState === 'closed' && pop.c
 function toast(text, action, run) {
   const box = toastBox, from = document.activeElement; clearTimeout(toastTimer);
   (bench.open ? bench.el : pop.word ? pop : document.body).append(box); // a modal dialog covers everything outside it, and so does an open panel
-  box.textContent = ''; box.append(Object.assign(document.createElement('span'), { textContent: text }));
-  if (action) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: action }); b.onclick = e => { box.hidden = true; run(); if (!e.detail && from.isConnected) from.focus({ preventScroll: true }); }; box.append(b); }
+  box.textContent = ''; delete box.dataset.about; box.append(Object.assign(document.createElement('span'), { textContent: text }));
+  if (action) { const b = Object.assign(document.createElement('button'), { type: 'button', textContent: action }); b.onclick = e => { swapped(); box.hidden = true; run(); if (!e.detail && from.isConnected) from.focus({ preventScroll: true }); }; box.append(b); }
   box.hidden = false; toastTimer = setTimeout(() => { box.hidden = true; }, action ? 7000 : 4200);
 }
 
@@ -1197,7 +1273,7 @@ $('#wall').addEventListener('pointerdown', e => { pressed = { x: e.clientX, y: e
 $('#wall').addEventListener('click', e => {
   if (showing) return;
   const kit = e.target.closest('[data-style]'); // a whole kit, as rules an AI can build from
-  if (kit) return void copy(ready.then(() => styles[kit.dataset.style]), kit, 'Style copied', 'Copied');
+  if (kit) return void copy(ready.then(() => styles[kit.dataset.style]), kit, 'Style copied');
   const tile = e.target.closest('.tile'); if (!tile) return;
   const id = tile.dataset.id, button = e.target.closest('.copy');
   if (button) {
@@ -1211,7 +1287,7 @@ $('#wall').addEventListener('click', e => {
   if (!asked && (tile.kit || tile.classList.contains('own') || dragged || justShut(pop))) return;
   if (e.metaKey || e.ctrlKey || e.shiftKey) { if (!e.target.closest('a')) window.open(`${BOOT.base}/${id}`, '_blank', 'noopener'); return; }
   e.preventDefault();
-  whenReady(() => openBench(id, { push: true, from: e.detail ? tile : null }));
+  whenAsked(() => openBench(id, { push: true, from: e.detail ? tile : null }), asked || tile, id);
 });
 
 // Shelves: the bar follows the scroll and wears the color of the shelf under it.
@@ -1228,7 +1304,8 @@ function markShelf(id) {
   sideLinks.forEach((a, key) => { if (key === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
   const a = catLinks.get(id) || $('.cats a'), { ink, soft } = P.inkOf(a.dataset.g.toLowerCase());
   bar.style.setProperty('--bg', a.dataset.g); barLid.style.setProperty('--bg', a.dataset.g); bar.style.setProperty('--bi', ink); bar.style.setProperty('--bs', soft); wearEdge();
-  cats.scrollTo({ left: id ? a.offsetLeft - cats.offsetLeft - 16 : 0, behavior: calm.matches ? 'auto' : 'smooth' });
+  const mine = $('.mine', cats); // stays at the left edge, over whatever slides by
+  cats.scrollTo({ left: id ? a.offsetLeft - cats.offsetLeft - 16 - (mine ? mine.offsetWidth + 14 : 0) : 0, behavior: calm.matches ? 'auto' : 'smooth' });
 }
 const shelfSeen = new Set();
 let shelfWatch;
@@ -1245,12 +1322,15 @@ function watchShelves() {
 watchShelves();
 const toShelf = e => {
   const a = e.target.closest('[data-shelf],[data-side]'); if (!a || e.metaKey || e.ctrlKey) return;
-  e.preventDefault(); if (query || onlySaved) { find.value = ''; onlySaved = false; filter(); }
+  e.preventDefault(); if (query || onlySaved) { find.value = ''; onlySaved = false; filter('shelf'); }
   const id = a.dataset.shelf || a.dataset.side, shelf = document.getElementById(id);
-  history.replaceState(history.state, '', `${BOOT.home}#${id}`);
+  history.replaceState((history.state || {}).find ? null : history.state, '', `${BOOT.home}#${id}`);
   shelf.scrollIntoView({ behavior: calm.matches || !e.detail ? 'auto' : 'smooth' });
 };
 cats.addEventListener('click', toShelf);
+// While somebody looks for something the part about AI tools steps back. Its link brings it out again.
+addEventListener('click', e => { if (looking() && e.target.closest && e.target.closest('a[href="#ai"]') && !e.metaKey && !e.ctrlKey) { find.value = ''; onlySaved = false; filter('shelf'); } });
+cats.addEventListener('focusin', e => { if (!byHand) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 $('.astryx-side-nav').addEventListener('click', toShelf);
 
 // Search and saved.
@@ -1283,11 +1363,12 @@ function pack(shelf, some) {
 // The other rooms may have what this one lacks. Their words are fetched the first time someone searches.
 let wordsOf = null;
 const overs = $$('.over'), overOn = () => overs.filter(o => !o.hidden);
+const getWords = () => { wordsOf ||= fetch(BOOT.words).then(r => r.json()).then(all => { wordsOf = all; if (looking()) { filter(); keepSeen(); } }, () => { wordsOf = null; $('#empty').classList.remove('unsure'); }); };
 function lookOver(terms, shown) {
   overs.forEach(o => { o.hidden = true; });
   if (!overs.length || !(terms.length || onlySaved)) return;
-  if (!wordsOf) { wordsOf = fetch(BOOT.words).then(r => r.json()).then(all => { wordsOf = all; filter(); keepSeen(); }, () => { wordsOf = null; }); return; }
-  if (wordsOf.then) return;
+  // "We have not made that one" is only said when the other rooms have been asked as well.
+  getWords(); $('#empty').classList.toggle('unsure', !!wordsOf.then); if (wordsOf.then) return;
   const roomOf = over => BOOT.others.find(o => o.key === over.dataset.room), count = (room, loose) => wordsOf[room.key].filter(([id, ...text]) => says(text, terms, loose) && (!onlySaved || state.saved.includes(id))).length;
   const loose = !shown && !overs.some(over => count(roomOf(over)));
   for (const over of overs) {
@@ -1300,18 +1381,47 @@ function lookOver(terms, shown) {
     over.style.cssText = next.tone; over.hidden = false;
     if (!shown) $('#empty').hidden = true;
   }
+  const on = overOn(); on.forEach(o => o.classList.toggle('sole', on.length === 1));
 }
 /** A shorter page can leave the results above the screen. */
 const toFirst = () => $('#wall').scrollIntoView({ behavior: 'instant' });
 const keepSeen = () => { if (query && (overOn().pop() || $('#wall')).getBoundingClientRect().bottom < innerHeight / 2) toFirst(); };
 /** With every word typed the results begin again, so their beginning is what is shown: not somewhere above the screen, and not far down either. */
-const showFirst = () => { const { top } = $('#wall').getBoundingClientRect(), edge = wide.matches ? 0 : bar.offsetHeight; if (query && (top < edge - 2 || top > 160)) toFirst(); };
-function filter() {
+const showFirst = () => { const { top } = $('#wall').getBoundingClientRect(), edge = wide.matches ? 0 : bar.offsetHeight; if (query && (top < edge - 2 || top > (wide.matches ? 160 : edge + 2))) toFirst(); };
+/** One step further in the history. The place that is left is ours to give back: after Back a browser puts its own number in again, and that one can be old. */
+function stepTo(state, url, y = scrollY) { history.scrollRestoration = 'manual'; history.replaceState({ ...history.state, y }, ''); history.pushState(state, '', url); }
+const settle = () => setTimeout(() => { leaving = false; if (!bench.open) history.scrollRestoration = 'auto'; }, 400);
+/** Looking for something, or at what was saved, is a step of its own. Back, the cross in the field and "Show everything" all lead to the place it began at. */
+let begun = null, leaving = false, lost = false;
+const looking = () => document.body.classList.contains('looking');
+function comeBack() {
+  const { y } = history.state || {}, at = begun || y != null && { y, w: innerWidth }; begun = null;
+  if (!at && leaving) return void (lost = true); // reloaded in the search: the place is in the entry that is on its way
+  if (at && at.w === innerWidth) scrollTo({ top: at.y, behavior: 'instant' }); else if (wide.matches) scrollTo({ top: 0, behavior: 'instant' }); else return toFirst();
+  if (!wide.matches && document.activeElement === find.el && $('#wall').getBoundingClientRect().top > bar.offsetHeight) toFirst(); // the field stays clear of the keyboard
+}
+/** The address says what is shown, so that a reload, Back and Forward bring the same thing back. */
+function sayWhere(begins) {
+  if (leaving || bench.open || location.pathname !== BOOT.home) return;
+  const url = new URL(location.href), put = (key, value) => { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key); };
+  put('q', query && asked); put('saved', onlySaved && '1'); if (looking()) url.hash = '';
+  if (url.href === location.href) return;
+  if (begins) { stepTo({ find: true }, url, begun ? begun.y : scrollY); history.scrollRestoration = 'auto'; } else history.replaceState(history.state, '', url);
+}
+/** And the other way round, after Back or Forward. */
+function follow() {
+  const says = new URLSearchParams(location.search), q = (says.get('q') || '').trim().slice(0, 60), saved = says.has('saved') && !!state.saved.length;
+  if (q === asked && saved === onlySaved) return false;
+  find.value = q; onlySaved = saved; whenReady(() => { filter('history'); if (looking()) toFirst(); }); return true;
+}
+function filter(by = 'hand') {
+  if (!state.saved.length) onlySaved = false;
+  const was = looking(), began = { y: scrollY, w: innerWidth };
   asked = find.value.trim(); query = asked.toLowerCase(); $('.find').classList.toggle('has', !!find.value);
   const terms = query.split(/\s+/).filter(Boolean), pick = loose => new Set(order.filter(id => (!onlySaved || state.saved.includes(id)) && says(wordsFor(id), terms, loose)));
   let hits = pick(false); if (!hits.size && terms.length) hits = pick(true); const shown = hits.size;
   for (const [id, tile] of tiles) tile.hidden = !hits.has(id);
-  const narrowed = terms.length > 0 || onlySaved;
+  const narrowed = terms.length > 0 || onlySaved; if (narrowed && !was) begun = by === 'start' ? null : began;
   $('#wall').classList.toggle('narrowed', narrowed); $('#wall').classList.toggle('none', !shown); $('#wall').classList.toggle('solo', narrowed && shown === 1);
   $$('.shelf').forEach(s => {
     const on = $$('.tile:not([hidden])', s); s.hidden = !on.length; s.classList.toggle('lone', narrowed && on.length === 1);
@@ -1322,23 +1432,39 @@ function filter() {
   document.body.classList.toggle('looking', narrowed); $('#found').hidden = !narrowed || !shown; markNow();
   $('#foundSay').textContent = `${shown} ${shown === 1 ? 'piece' : 'pieces'} ${terms.length ? 'for “' + find.value.trim() + '”' : 'saved'}`;
   $('#status').textContent = narrowed ? `${shown} ${shown === 1 ? 'piece' : 'pieces'}${overOn().map(o => ', ' + $('.say', o).textContent.replace(/\.$/, '')).join('')}` : '';
-  const url = new URL(location.href); if (query) url.searchParams.set('q', find.value.trim()); else url.searchParams.delete('q');
-  if (!bench.open && location.pathname === BOOT.home && url.href !== location.href) history.replaceState(history.state, '', url);
-  renderDock();
+  const out = was && !narrowed && !bench.open;
+  if (out && by === 'hand' && (history.state || {}).find) { leaving = true; history.back(); setTimeout(() => { leaving = false; }, 1500); } else sayWhere(narrowed && !was && by === 'hand');
+  renderDock(); if (out && by !== 'shelf') comeBack();
+}
+/** What somebody has saved, in all the rooms: this one shows its own and says how many are in the others. */
+function showSaved() {
+  if (!onlySaved && !state.saved.length) return toast('Nothing saved yet. Open a piece and press the bookmark.');
+  swapped(); onlySaved = !onlySaved; whenReady(() => { filter(); if (looking()) toFirst(); cats.scrollTo({ left: 0 }); });
 }
 let findTimer = 0;
-boxes.forEach(box => box.addEventListener('input', () => { find.value = box.value; clearTimeout(findTimer); findTimer = setTimeout(() => whenReady(() => {
+boxes.forEach(box => box.addEventListener('input', () => { forget(); find.value = box.value; clearTimeout(findTimer); findTimer = setTimeout(() => whenReady(() => {
   filter(); showFirst(); }), 60); }));
-for (const form of ['.find', '.find-wide']) $(form).addEventListener('submit', e => { e.preventDefault(); find.blur(); $('#wall').scrollIntoView(); });
+boxes.forEach(box => box.addEventListener('focus', () => { if (overs.length) getWords(); }));
+/** From the field a key leads straight to what was found. On a phone the keyboard goes, and that is all. */
+const toHits = () => { clearTimeout(findTimer); whenReady(() => {
+  if (find.value.trim() !== asked) filter(); toFirst(); const hit = $('.tile:not([hidden]) h3 a', $('#wall')); if (wide.matches && hit) hit.focus({ preventScroll: true }); else find.blur(); }); };
+for (const form of ['.find', '.find-wide']) $(form).addEventListener('submit', e => { e.preventDefault(); toHits(); });
 $('.find').addEventListener('click', () => find.focus());
-for (const id of ['#clear', '#foundClear']) $(id).addEventListener('click', e => { find.value = ''; onlySaved = false; filter(); if (wide.matches) scrollTo(0, 0); if (!e.detail) find.focus(); }); // by a key: the button goes away
+for (const id of ['#clear', '#foundClear']) $(id).addEventListener('click', e => { swapped(); find.value = ''; onlySaved = false; filter(); if (!e.detail) find.focus(); }); // by a key: the button goes away
 addEventListener('keydown', e => {
-  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.defaultPrevented || e.altKey) return;
   const path = e.composedPath(), typing = /^(INPUT|TEXTAREA|SELECT)$/.test((path[0] || {}).tagName || '');
+  if (e.metaKey || e.ctrlKey) {
+    // "Select all" in the code means the code, not the whole editor.
+    const pre = bench.open && !typing && e.key.toLowerCase() === 'a' && $('.code pre', bench.el), sel = pre && getSelection();
+    if (pre && (pre.contains(document.activeElement) || pre.contains(sel.anchorNode))) { e.preventDefault(); sel.selectAllChildren(pre); }
+    return;
+  }
   if (bench.open) {
     // The arrow keys go to the next piece, unless a part of this one or a row of choices has them.
     if (!typing && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !path.some(n => n instanceof ShadowRoot) && !(e.target.closest && e.target.closest('[role=radiogroup],[role=tablist],pre'))) { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); }
-  } else if (e.key === '/' && !typing) { e.preventDefault(); find.focus(); }
+  } else if (e.key === '/' && !typing) { e.preventDefault(); hidePop(); find.focus(); }
+  else if (e.key === 'ArrowDown' && wide.matches && path[0] === find.el && find.value) { e.preventDefault(); toHits(); }
   else if (e.key === 'Escape' && document.activeElement === find.el && find.value) { find.value = ''; filter(); }
 });
 
@@ -1356,15 +1482,12 @@ function renderDock() {
   if (had) { const el = dockWall.querySelector(`[data-k="${had}"]`); if (el) el.focus({ preventScroll: true }); }
 }
 function markDots() { pop.classList.toggle('tinted', !!state.tint); const now = state.tint || 'orig', dots = $$('.dot', dockWall), any = dots.some(d => d.dataset.k === now); dots.forEach((d, i) => { const on = d.dataset.k === now; d.setAttribute('aria-checked', String(on)); d.tabIndex = on || !any && !i ? 0 : -1; }); }
-const flipMotion = () => { state.paused = !quiet(); if (state.paused) { previews.forEach(v => { v.awake = false; }); if (strip) strip.calm(); else if (open.view) open.view.awake = false; } applyAll(); save(); renderDock(); };
+const flipMotion = () => { swapped(); state.paused = !quiet(); if (state.paused) { previews.forEach(v => { v.awake = false; }); if (strip) strip.calm(); else if (open.view) open.view.awake = false; } applyAll(); save(); renderDock(); };
 $('#openStill').addEventListener('click', flipMotion);
 dockWall.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k;
   if (k === 'pause') return flipMotion();
-  if (k === 'saved') {
-    if (!onlySaved && !state.saved.some(id => tiles.has(id))) return toast('Nothing saved yet. Open a piece and press the bookmark.');
-    onlySaved = !onlySaved; return whenReady(() => { filter(); if (onlySaved) $('#wall').scrollIntoView(); });
-  }
+  if (k === 'saved') return showSaved();
   paintAll(k === 'orig' ? null : k);
 });
 /** One color for all of it, the piece in the sentence included. */
@@ -1375,9 +1498,9 @@ function paintAll(color) {
 }
 /** What you saved is a shelf of its own on a phone, once there is something in it. A desktop has it at the side. */
 function renderMine() {
-  const n = state.saved.filter(id => tiles.has(id)).length; let b = $('.mine', cats);
+  const n = state.saved.length; let b = $('.mine', cats);
   if (!n && !onlySaved) { if (b) b.remove(); return; }
-  if (!b) { b = Object.assign(document.createElement('button'), { type: 'button', className: 'mine' }); b.dataset.k = 'saved'; cats.prepend(b); b.addEventListener('click', () => { onlySaved = !onlySaved; whenReady(() => { filter(); toFirst(); cats.scrollTo({ left: 0 }); }); }); }
+  if (!b) { b = Object.assign(document.createElement('button'), { type: 'button', className: 'mine' }); b.dataset.k = 'saved'; cats.prepend(b); b.addEventListener('click', showSaved); }
   b.textContent = onlySaved ? 'Show all' : `Saved ${n}`; b.setAttribute('aria-pressed', String(onlySaved)); b.classList.toggle('on', onlySaved);
 }
 function arrows(e) {
@@ -1417,7 +1540,7 @@ function looksOf(piece) {
 /** Which of them it wears now. None, once a single color was changed by hand. */
 const lookOn = (piece, values = valuesOf(piece)) => looksOf(piece).findIndex(([, set]) => Object.entries(set).every(([k, v]) => String(values[k] ?? piece.controls.find(c => c.var === k).value).toLowerCase() === v));
 // ── Editor ─────────────────────────────────────────────────────────────────
-const bench = { el: $('#bench'), open: false, piece: null, view: null, gap: null, key: null };
+const bench = { el: $('#bench'), open: false, piece: null, view: null, gap: null, key: null, left: -1e9 };
 const baseTitle = BOOT.title;
 
 let running = null;
@@ -1458,12 +1581,14 @@ function giveBack() {
   if (gap.isConnected) { carry(view.host, gap.parentNode, gap); gap.remove(); }
   else { if (previews.get(view.piece.id) === view) previews.delete(view.piece.id); view.end(); view.host.remove(); }
   dressTile(view.piece.id); if (strip) strip.dress();
-  if (guest) { const mine = guest; guest = null; setVersion(state, mine.id, mine); applyPiece(mine.id); }
+  if (guest) { const mine = guest; guest = null; setVersion(state, mine.id, mine); applyPiece(mine.id); if (toastBox.dataset.about === 'guest') toastBox.hidden = true; }
 }
 function openBench(id, { push = false, from = null, view } = {}) {
   const piece = byId.get(id); if (!piece) return;
-  hidePop(); stopShow(); const live = view || previews.get(id), ground = live && live.own || groundOf(piece);
-  if (push) history.pushState({ piece: id, wall: true }, '', `${BOOT.base}/${id}`);
+  swapped(); hidePop(); stopShow(); const live = view || previews.get(id), ground = live && live.own || groundOf(piece);
+  if (push && (history.state || {}).piece !== id) {
+    stepTo({ piece: id, wall: true }, `${BOOT.base}/${id}`);
+  }
   const host = from && $('.host', from), there = () => $('.bench-stage .host', bench.el); bench.top = !!from && open.stage.contains(from);
   morph(host && (from.matches('.tile') ? [['bench', from, () => bench.el], ['piece', host, there]] : [['piece', host, there]]), () => {
     if (!bench.open) {
@@ -1471,36 +1596,39 @@ function openBench(id, { push = false, from = null, view } = {}) {
       bench.el.removeAttribute('open'); bench.el.showModal(); bench.open = true; bench.key = null;
       document.body.classList.add('benched');
       // The wall keeps moving until the editor has covered it.
-      setTimeout(() => { if (bench.open) { previews.forEach(v => v.show(false)); if (open.view) open.view.show(false); } }, 340);
+      const covered = () => { if (bench.open) { previews.forEach(v => v.show(false)); if (open.view) open.view.show(false); } };
+      if (running) running.finished.then(covered, covered); else setTimeout(covered, 340);
       bench.el.append($('#status')); $(`[name=format][value=${state.format}]`, bench.el).checked = true;
     }
-    fillBench(piece, view); $(beside.matches ? '.bench-name' : '.bench-at', bench.el).focus({ preventScroll: true });
+    swapped(); fillBench(piece, view); $(beside.matches ? '.bench-name' : '.bench-at', bench.el).focus({ preventScroll: true });
   }, ground);
 }
 function closeBench(fromHistory, still) {
-  if (!bench.open) return;
+  if (!bench.open) return; swapped();
   if (!fromHistory) {
-    if (history.state && history.state.wall) return void history.back();
+    // Back takes a moment. Asked for twice, it would leave the library.
+    if (history.state && history.state.wall) { if (performance.now() - bench.left > 1000) { bench.left = performance.now(); history.back(); } return; }
     history.replaceState(null, '', BOOT.home + (query ? '?q=' + encodeURIComponent(find.value.trim()) : ''));
   }
   const ground = bench.view.own || groundOf(bench.piece);
-  if (onlySaved && !state.saved.includes(bench.piece.id)) filter();
+  bench.left = -1e9; if (onlySaved && !state.saved.includes(bench.piece.id)) filter();
   const tile = tiles.get(bench.piece.id), shown = tile && !tile.hidden, top = bench.top && open.seen;
   if (shown && !top) { const r = tile.getBoundingClientRect(); if (r.bottom < 100 || r.top > innerHeight - 180) tile.scrollIntoView({ block: 'center' }); }
   const host = $('.bench-stage .host', bench.el);
   morph(!still && (top ? [['piece', host, () => $('.host', strip ? strip.mid() : open.stage)]] : shown && [['bench', bench.el, () => tile], ['piece', host, () => $('.host', tile)]]), () => {
     const id = bench.piece.id;
-    giveBack(); bench.piece = null; bench.open = false;
+    swapped(); giveBack(); bench.piece = null; bench.open = false;
     $('#wall').prepend($('#status')); document.body.append(toastBox);
     bench.el.close(); bench.el.textContent = ''; bench.el.classList.remove('reading', 'typing'); bench.el.style.padding = ''; document.body.classList.remove('benched'); document.title = baseTitle;
     tiles.forEach((t, key) => { const v = previews.get(key); if (v) v.show(!!t.seen); });
     if (open.view) open.view.show(open.seen); setPick(id); if (open.stale && open.seen) fillOpen(true);
     if (top) handOver($('#openEdit')); else if (shown) handOver($('h3 a', tile));
+    if (fromHistory) follow(); sayWhere(); settle();
   }, ground, true);
 }
 function step(by) {
   const list = order.filter(id => !tiles.get(id).hidden), at = list.indexOf(bench.piece.id);
-  const id = list[(at + by + list.length) % list.length]; if (id) whenReady(() => { goTo(id); $('#status').textContent = P.callOf(byId.get(id)); });
+  const id = list[(at + by + list.length) % list.length]; if (id) whenAsked(() => { goTo(id); $('#status').textContent = P.callOf(byId.get(id)); }, $(`[data-do=${by > 0 ? 'next' : 'prev'}]`, bench.el), id);
 }
 function goTo(id) {
   if (!byId.has(id) || id === bench.piece.id) return;
@@ -1568,12 +1696,12 @@ function showTray() {
   $$('.bench-name .w', bench.el).forEach(w => w.classList.toggle('on', w.dataset.w === key));
   const row = rowOf(key); if (row) showPicked(row, 50);
 }
-/** Chosen by its word in the sentence or by its tab. */
-function selectWord(key, byKey) {
+/** Chosen by its word in the sentence or by its tab. While a word is pulled the panel stays where it is, or the word would slip away under the hand. */
+function selectWord(key, byKey, still) {
   const old = rowOf('@piece'); if (old && key !== '@piece') old.remove();
   bench.key = key;
   if (key === '@piece' && !old) { kind = null; $('#trayBody').insertAdjacentHTML('afterbegin', picker('bench', key)); rowOf(key).insertAdjacentHTML('afterbegin', `<p class="ctl-name">${labelOf(bench.piece, key)}</p>`); }
-  showTray(); const row = rowOf(key); syncField(row, 'bench'); if (!beside.matches) return;
+  showTray(); const row = rowOf(key); syncField(row, 'bench'); if (!beside.matches || still) return;
   row.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
   const text = $('.txt-in', row), first = byKey && $('[role=radio][aria-checked=true],input:not([type=color])', row);
   if (text) { text.focus({ preventScroll: true }); text.select(); } else if (first) first.focus({ preventScroll: true });
@@ -1638,19 +1766,20 @@ const SEND_TO = [
   ['Bolt', 'https://bolt.new/?prompt=', '', 30000],
   ['Cursor', 'https://cursor.com/link/prompt?text=', '', 0]
 ];
-const send = $('#send');
-function openSend(button) {
-  if (justShut(send)) return;
+const send = $('#send'), hideSend = () => { if (send.showPopover && send.matches(':popover-open')) send.hidePopover(); };
+function openSend(button, still = false) {
+  if (!still && justShut(send)) return;
   const piece = bench.piece, item = addressOf(piece, '.json', 'r/', BOOT.origin), whole = encodeURIComponent(promptText(piece));
   const short = encodeURIComponent(`${P.plain(P.sentence(piece, valuesOf(piece), groundOf(piece)))}\n\nThe exact code, with my settings in it, is at ${addressOf(piece, '.md', '', BOOT.origin)}\nUse that code as the source of truth and keep its proportions, colors and timing. If you cannot open the link, ask me to paste the code. It is on my clipboard.`);
   const line = (text, said, label) => `<button role="menuitem" type="button" data-copy="${esc(text)}" data-said="${said}"><span class="txt">${label}</span></button>`;
   send.innerHTML = SEND_TO.map(([name, to, end, room]) => `<a role="menuitem" href="${esc(to + (whole.length < room ? whole : short) + end)}" target="_blank" rel="noopener">Open in ${name}${icon('out')}</a>`).join('') + line(addressOf(piece), 'Link copied', 'Copy a link to your version') + line(`npx shadcn@latest add "${item}"`, 'Install command copied', 'Copy the install command');
-  bench.el.append(send); // a dialog hides everything outside itself
+  bench.el.append(send); send.classList.toggle('still', still); // a dialog hides everything outside itself
   if (!send.showPopover) return void send.toggleAttribute('open');
   send.showPopover();
   const b = button.getBoundingClientRect(), w = send.offsetWidth, h = send.offsetHeight;
   send.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.right - w)) + 'px'; send.style.top = Math.max(8, b.top - h - 10) + 'px';
   $('a', send).focus({ preventScroll: true });
+  swapped(() => { if (!send.matches(':popover-open')) openSend(button, true); });
 }
 send.addEventListener('keydown', e => {
   const items = $$('[role=menuitem]', send), i = items.indexOf(document.activeElement), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: items.length - 1 }[e.key];
@@ -1658,7 +1787,7 @@ send.addEventListener('keydown', e => {
 });
 send.addEventListener('click', e => {
   const b = e.target.closest('[data-copy]');
-  if (b) copy(b.dataset.copy, b, b.dataset.said).then(ok => ok && setTimeout(() => { if (send.hidePopover && send.matches(':popover-open')) send.hidePopover(); }, 900));
+  if (b) copy(b.dataset.copy, b, b.dataset.said).then(ok => ok && setTimeout(hideSend, 900));
   else if (e.target.closest('a')) {
     // The tool may open with an empty box, so the whole prompt is on the clipboard as well.
     if (navigator.clipboard) navigator.clipboard.writeText(promptText(bench.piece)).then(() => toast('Copied too, in case the box opens empty.'), () => {});
@@ -1687,10 +1816,10 @@ bench.el.addEventListener('click', e => {
     case 'close': return closeBench();
     case 'prev': return step(-1);
     case 'next': return step(1);
-    case 'look': return read(!bench.el.classList.contains('reading'));
-    case 'copy': return void copy(currentText(valuesOf(piece)), b, { prompt: 'Prompt copied', html: 'HTML copied', react: 'React component copied' }[state.format], state.format === 'prompt' ? 'Copied. Now paste it.' : 'Copied');
+    case 'look': swapped(); return read(!bench.el.classList.contains('reading'));
+    case 'copy': return void copy(currentText(valuesOf(piece)), b, { prompt: 'Prompt copied', html: 'HTML copied', react: 'React component copied' }[state.format], state.format === 'prompt' ? PASTE : []);
     case 'save': {
-      const has = state.saved.includes(piece.id); state.saved = has ? state.saved.filter(id => id !== piece.id) : [...state.saved, piece.id];
+      swapped(); const has = state.saved.includes(piece.id); state.saved = has ? state.saved.filter(id => id !== piece.id) : [...state.saved, piece.id];
       b.setAttribute('aria-pressed', String(!has)); renderDock(); save(); return void ($('#status').textContent = has ? 'Removed from saved' : 'Saved'); }
     case 'share': {
       return void copy(addressOf(piece), b, 'Link copied').then(ok => ok && toast('Link copied. It opens your version.')); }
@@ -1705,11 +1834,29 @@ bench.el.addEventListener('click', e => {
 // Edge swipes, the Back button and the Forward button land here.
 addEventListener('popstate', e => {
   const id = location.pathname.startsWith(BOOT.base + '/') ? location.pathname.slice(BOOT.base.length + 1) : '';
-  if (byId.has(id)) { if (!bench.open) openBench(id); else if (bench.piece.id !== id) fillBench(byId.get(id)); } else closeBench(true, e.hasUAVisualTransition);
+  if (tiles.has(id)) return void whenReady(() => { if (!location.pathname.endsWith('/' + id)) return; if (!bench.open) openBench(id); else if (bench.piece.id !== id) fillBench(byId.get(id)); });
+  if (bench.open) return void closeBench(true, e.hasUAVisualTransition);
+  settle();
+  if (!leaving) { const { y } = history.state || {}; if (!follow() && y != null && history.scrollRestoration === 'manual') scrollTo({ top: y, behavior: 'instant' }); return; }
+  leaving = false;
+  if (looking()) { sayWhere(true); setTimeout(showFirst, 60); } // the next word was typed before the old search was left
+  else if (lost) comeBack();
+  lost = false;
 });
-beside.addEventListener('change', () => { if (!bench.piece) return; read(false); fitKeys(); renderPanel(); syncBench(); keepName(); });
+beside.addEventListener('change', () => {
+  if (!bench.piece) return; const reading = bench.el.classList.contains('reading'); read(false); fitKeys(); renderPanel(); syncBench(); keepName();
+  if (reading) requestAnimationFrame(() => { if (bench.piece) read(true); }); // whoever turns the phone for longer lines goes on reading
+});
 
-addEventListener('resize', () => { if (!bench.open) fitOpen(); });
+const size = { w: innerWidth, h: innerHeight };
+addEventListener('resize', () => {
+  const turned = innerWidth !== size.w, lower = innerHeight !== size.h; size.w = innerWidth; size.h = innerHeight;
+  // What hangs on a word or a button would be left where that was. A phone's own bars come and go all the time, so there only the width counts.
+  if (turned || wide.matches && lower) { hidePop(); hideSend(); }
+  if (!bench.open) fitOpen();
+  // Safari can keep the layout from before a phone was turned, although it knows the new width. A hair of padding makes it lay the page out again.
+  if (turned) requestAnimationFrame(() => { const { body } = document; body.style.paddingBottom = '.02px'; void body.offsetHeight; body.style.paddingBottom = ''; if (!bench.open) fitOpen(); });
+});
 /** Turning an iPad lays the whole wall out again. Safari keeps the number of pixels and not the place, so the piece that was in the middle comes back there. */
 const midst = { tile: null, at: 0, width: innerWidth }; let midstTimer = 0;
 const middleOf = tile => { const r = tile.getBoundingClientRect(); return r.top + r.height / 2 - innerHeight / 2; };
@@ -1743,15 +1890,25 @@ if (BOOT.piece) {
     else { save(); plainAddress(); }
   }
   document.body.classList.add('benched'); openBench(id);
-  if (guest) toast('You see the version from the link. Yours is kept.', 'Show mine', () => { if (guest) { const own = guest; guest = null; plainAddress(); wearVersion(id, own); } });
+  if (guest) toast('You see the version from the link. Yours is kept.', 'Show mine', () => { if (guest) { const own = guest; guest = null; plainAddress(); wearVersion(id, own); } }), toastBox.dataset.about = 'guest';
   // Somebody who comes straight to a piece has not seen it move yet: one round, then it waits for them.
   if (piece.demo) bench.view.tour(piece.demo.play ? piece.demo.play.length : 5);
 } else {
-  if (params.get('q') || params.has('saved')) { find.value = (params.get('q') || '').slice(0, 60); onlySaved = params.has('saved');
-    const [how] = performance.getEntriesByType('navigation'); whenReady(() => { filter(); if (!how || how.type === 'navigate') toFirst(); }); }
+  // Left for another page out of the editor, the wall still counts on us for its place.
+  if (history.scrollRestoration === 'manual') { const { y } = history.state || {}; if (y) scrollTo({ top: y, behavior: 'instant' }); history.scrollRestoration = 'auto'; }
+  // A word can be in the field already: typed before all this was here, or kept by the browser.
+  if (params.get('q') || params.has('saved') || find.value.trim()) { find.value = (params.get('q') || find.value).slice(0, 60); onlySaved = params.has('saved');
+    const [how] = performance.getEntriesByType('navigation'), typed = !params.get('q') && !onlySaved; whenReady(() => { filter(typed ? 'hand' : 'start'); if (typed) showFirst(); else if (looking() && (!how || how.type === 'navigate')) toFirst(); }); }
   if (BOOT.missing) { history.replaceState(null, '', BOOT.home); toast('That piece is not here any more. This is the whole library.'); }
   // Coming back part way down the wall, the sentence still holds the piece you had.
   ready.then(() => { if (state.pick && scrollY > innerHeight / 2) setPick(state.pick); }, () => {});
   playShow();
+}
+// The last press from before all this was here (early.js). A browser copies only while a button is being pressed, so for that one it takes another press.
+const kept1 = self.RSAKept && self.RSAKept(), late = kept1 && (kept1.el.isConnected ? kept1.el : wordAt(kept1.el.dataset.w || ''));
+if (late) {
+  stopShow();
+  if (late.matches('#openCopy,.copy,[data-do=copy],[data-do=share],[data-line]')) toast('Ready now. Press it once more to copy.');
+  else late.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: self, detail: 1, clientX: kept1.x, clientY: kept1.y }));
 }
 })();

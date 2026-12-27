@@ -41,7 +41,7 @@
   --round: 1;
   --speed: 1;
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
@@ -84,9 +84,10 @@
 .soft-toast-slip { position: absolute; left: 0; right: 0; top: 0; z-index: calc(20 - var(--i)); height: 84px; border-radius: calc(28px * var(--round)); background: var(--dome); box-shadow: -9px -9px 14px var(--lite), 10px 12px 20px var(--dark), 1px 2px 5px var(--dark); transform-origin: 50% 100%; translate: var(--x, 0px) calc(var(--i) * 11px); scale: calc(1 - var(--i) * .065); rotate: var(--tilt, 0deg); touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; transition: translate calc(.55s / var(--speed)) var(--out), scale calc(.55s / var(--speed)) var(--out), rotate calc(.55s / var(--speed)) var(--out), opacity calc(.35s / var(--speed)); }
 .soft-toast-slip.is-deep { opacity: 0; }
 .soft-toast-slip.is-held { cursor: grabbing; transition: none; }
-.soft-toast-slip.is-gone { opacity: 0; pointer-events: none; transition-timing-function: cubic-bezier(.3, .6, .5, 1); transition-duration: calc(.4s / var(--speed)); }
+.soft-toast-slip.is-gone { opacity: 0; pointer-events: none; transition-timing-function: cubic-bezier(.3, .6, .5, 1); transition-duration: calc(.4s / var(--speed)), calc(.4s / var(--speed)), calc(.4s / var(--speed)), calc(.26s / var(--speed)); }
 .soft-toast-slip.is-high { translate: 0 -74px; opacity: 0; scale: .94; }
-.soft-toast-slip > * { transition: opacity calc(.3s / var(--speed)); }
+.soft-toast-slip > * { transition: opacity calc(.15s / var(--speed)); }
+.soft-toast-slip.is-front > * { transition: opacity calc(.26s / var(--speed)) calc(.13s / var(--speed)); }
 .soft-toast-slip:not(.is-front) > * { opacity: 0; }
 .soft-toast-slip.is-gone > * { opacity: 1; }
 .soft-toast-icon { position: absolute; left: 18px; top: 19px; display: grid; place-items: center; width: 46px; height: 46px; border-radius: calc(16px * var(--round)); box-shadow: var(--well); color: var(--c1); }
@@ -158,6 +159,8 @@ document.querySelectorAll('.soft-toast').forEach(root => {
     });
     root.classList.toggle('is-empty', !slips.length);
     undo.classList.toggle('is-off', !gone || !slips.length); fresh.classList.toggle('is-off', !slips.length); all.classList.toggle('is-off', !!slips.length);
+    const now = root.getRootNode().activeElement; // a key that goes away hands the focus on
+    if ([undo, fresh, all].includes(now) && now.classList.contains('is-off')) (slips.length ? fresh : all).focus({ preventScroll: true });
     words(!slips.length ? 'You are up to date' : gone ? 'Put away' : numbers[slips.length] || slips.length + ' new');
   }
   function make(data) {
@@ -176,16 +179,16 @@ document.querySelectorAll('.soft-toast').forEach(root => {
     el.addEventListener('pointermove', event => { if (hold) { hold.to = (event.clientX - hold.x) / hold.k; move(hold.to); } });
     const drop = event => {
       if (!hold) return; const { to, at } = hold, quick = Math.abs(to) / Math.max(1, event.timeStamp - at) > .5; hold = null; el.classList.remove('is-held');
-      if (event.type === 'pointerup' && (Math.abs(to) > 100 || quick && Math.abs(to) > 24)) away(slip, Math.sign(to)); else move(0);
+      if (event.type === 'pointerup' && (Math.abs(to) > 100 || quick && Math.abs(to) > 24)) away(slip, to); else move(0);
     };
     ['pointerup', 'pointercancel'].forEach(name => el.addEventListener(name, drop));
     el.addEventListener('mousedown', event => { if (!event.target.closest('button')) event.preventDefault(); }); // Safari would mark the words beside it
     slip.move = move; return slip;
   }
-  function away(slip, side) {
+  function away(slip, x) { // a little further than it is, something may stand beside it
     if (!slips.includes(slip)) return;
-    slips = slips.filter(s => s !== slip); gone = slip; slip.side = side;
-    slip.el.classList.add('is-gone'); slip.el.inert = true; slip.move(side * 330);
+    slips = slips.filter(s => s !== slip); gone = slip;
+    slip.el.classList.add('is-gone'); slip.el.inert = true; slip.move(x + Math.sign(x) * 150);
     clearTimeout(slip.timer); slip.timer = setTimeout(() => slip.el.remove(), 420 / speed());
     clearTimeout(later); later = setTimeout(() => { gone = null; show(); }, 4200 / speed());
     show(); tell('away', { title: slip.data.title });
@@ -203,7 +206,7 @@ document.querySelectorAll('.soft-toast').forEach(root => {
   const push = data => { gone = null; clearTimeout(later); drop(make(data)); };
   fresh.addEventListener('click', () => push(more[turn++ % more.length]));
   root.addEventListener('push', event => event.detail && push(event.detail));
-  all.addEventListener('click', () => { gone = null; clearTimeout(later); [...first].reverse().forEach((data, i) => setTimeout(() => push(data), i * 190 / speed())); });
+  all.addEventListener('click', () => { if (!slips.length) [...first].reverse().forEach((data, i) => i ? setTimeout(() => push(data), i * 190 / speed()) : push(data)); });
 
   [...first].reverse().forEach(data => { const slip = make(data); slips.unshift(slip); list.append(slip.el); }); show();
 });

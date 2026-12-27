@@ -59,7 +59,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-l
 /* ── The sentence ──────────────────────────────────────────────────────────
    Fixed words are quiet, chosen words are loud. A color wears itself, a speed runs
    along its own line, and everything else is underlined like a blank you fill in. */
-.say,.bench-name{font-weight:600;letter-spacing:-.042em;line-height:1.11;color:var(--s);text-wrap:pretty;word-spacing:.02em}
+.say,.bench-name{touch-action:pan-y pinch-zoom;font-weight:600;letter-spacing:-.042em;line-height:1.11;color:var(--s);text-wrap:pretty;word-spacing:.02em}
 .w{display:inline;position:relative;font:inherit;letter-spacing:inherit;color:var(--i);text-align:left;text-decoration:none;white-space:normal;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .nb{white-space:nowrap}
@@ -89,6 +89,11 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .go:active{transform:scale(.97)}
 .go :focus-visible{outline-offset:4px}
 
+/* Pressed before the library is there: it was heard, and the answer is on its way. */
+.wait{animation:wait .6s .12s ease-in-out infinite alternate}
+@keyframes wait{to{opacity:.42}}
+@media(prefers-reduced-motion:reduce){.wait{animation:none;opacity:.6}}
+
 /* ── Opening ───────────────────────────────────────────────────────────── */
 .open{background:var(--g);color:var(--i);transition:background-color .2s var(--out);min-height:calc(100svh - var(--bar));display:flex;flex-direction:column;overflow:clip}
 .top{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px var(--pad) 0;font-weight:600;font-size:16px;letter-spacing:-.012em}
@@ -108,25 +113,27 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .open-stage .host{--cap-scale:2.4;--room-w:88cqw;--room-h:96cqh}
 .open-stage .host.fill{inset:22px 0 0;height:auto}
 .open-do{grid-column:1;grid-row:2;align-self:end;position:relative;z-index:1;display:grid;gap:20px;justify-items:start}
-.open-act{display:flex;gap:8px;width:100%}
+.open-act{display:flex;flex-wrap:wrap;gap:8px;width:100%} /* one row; with larger text on a phone the second button goes under the first */
 .go.calm{background:var(--p);color:var(--i)}
 .open-still{flex:none;display:grid;place-items:center;width:60px;height:60px;border-radius:18px;background:var(--p);transition:transform .16s var(--out)}
 .open-still svg{width:23px;height:23px}.open-still:active{transform:scale(.94)}
 .open-do p{max-width:34ch;font-size:17px;line-height:1.4;font-weight:500;text-wrap:pretty}
 .open-stage.in .host,.bench-stage.in .host{animation:drop .26s var(--pop)}
-@keyframes drop{from{transform:scale(calc(var(--fit)*.93))}}
+@keyframes drop{from{transform:scale(calc(var(--fit)*.93))}}@keyframes drop-sharp{from{transform:scale(calc(min(1,var(--fit))*.93))}}
 /* On the smallest phones the piece gives up some of its height, so the buttons are on the first screen. */
 @media(max-width:699px) and (max-height:660px){.open{--stage-low:160px}}
 @media(max-width:699px) and (max-height:600px){.open{--stage-low:136px}}
 /* On a tablet held upright the buttons have a third of the width, so the first one takes a line of its own. */
-@media(min-width:700px) and (max-width:999.98px){.in-glass .open-act{flex-wrap:wrap;max-width:260px}.in-glass .open-act .go{flex:1 1 auto;padding:0 18px}.in-glass .open-act .go:first-child{flex-basis:100%}}
+@media(min-width:700px) and (max-width:999.98px){.in-glass .open-in{row-gap:16px}.in-glass .open-act{flex-wrap:wrap;max-width:260px}.in-glass .open-act .go{flex:1 1 auto;padding:0 18px}.in-glass .open-act .go:first-child{flex-basis:100%}}
 /* Three rooms and the name do not fit on the narrowest phones: the mark stays. */
 @media(max-width:371.9px){.top .brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 @media(max-width:699px){
   .open-stage .host.fill{inset:0}
   .open{min-height:calc(100svh - 52px)}
   /* Clear of the 12 px strip along the top edge (.lid), which would cut the switch off. */
-  .top{gap:8px}.top .site{display:none}.top .rooms a{padding:0 11px}
+  .top{gap:8px}.top .site{display:none}.top .rooms{flex:none}.top .rooms a{padding:0 11px}
+  /* With larger text the rooms need the place of the name. It falls into a second line, and that one is cut off. */
+  .top .brand{flex:0 1 auto;flex-wrap:wrap;align-content:start;min-width:30px;height:44px;row-gap:20px;overflow:hidden}.top .brand>*{height:44px;display:flex;align-items:center}
   .open-act .go{flex:1 1 auto;min-width:0;padding:0 clamp(6px,2.4vw,10px);font-size:clamp(14px,4.5*var(--vwn),18.5px)}.open-still{width:clamp(48px,14.5vw,60px)}
   .open-in{grid-template:minmax(var(--stage-low,200px),1fr) auto auto/minmax(0,1fr);gap:14px;padding-top:0}
   .open-stage{grid-area:1/1;margin:0 calc(-1*var(--pad))}
@@ -146,12 +153,12 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .lined .open-stage:active{cursor:grabbing}
 .strip{--strip-h:min(90cqh,560px);--base-w:600px;--k:tan(atan2(var(--strip-h),var(--base-w)));position:relative;width:0;height:var(--strip-h);transform:translateX(calc(var(--shift,0)*var(--k)*-1px));will-change:transform}
 /* A piece taller than the rest shrinks to fit, instead of running under the header. */
-.slot{--w:var(--w0);--h:var(--h0);--box-h:calc(var(--h)*1px);--z:min(var(--k),tan(atan2(var(--strip-h),var(--box-h))));position:absolute;left:0;top:50%;width:calc(var(--w)*var(--z)*1px);height:calc(var(--h)*var(--z)*1px);display:grid;grid-template:100%/100%;place-items:center;transform:translate(calc(var(--x)*var(--k)*1px - 50%),-50%)}
+.slot{--w:var(--w0);--h:var(--h0);--b:var(--b0);--box-h:calc(var(--h)*1px);--z:min(calc(var(--k)*var(--b)),tan(atan2(var(--strip-h),var(--box-h))));position:absolute;left:0;top:50%;width:calc(var(--w)*var(--z)*1px);height:calc(var(--h)*var(--z)*1px);display:grid;grid-template:100%/100%;place-items:center;transform:translate(calc(var(--x)*var(--k)*1px - 50%),-50%)}
 .slot{cursor:pointer}.slot.mid{cursor:auto}
 /* With a mouse the piece in the middle can be used. The others come to the middle first. */
 .slot .host{--fit:var(--z)!important;pointer-events:none}@media not (pointer:coarse){.slot.mid .host{pointer-events:auto}}
 .slot.icon{border-radius:calc(64px*var(--k));background:#fff}
-.slot.icon .host{--fit:calc(var(--k)*1.15)!important}
+.slot.icon .host{--fit:calc(var(--z)*1.15)!important}
 .lined .open-do{grid-area:3/1;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:24px;width:100%}
 .lined .open-act{width:auto}.lined .open-do p{max-width:62ch;justify-self:end;font-size:16px}
 @media(max-width:699px){
@@ -159,7 +166,7 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
   .lined .open-stage{grid-area:1/1}.lined .open .say{grid-area:2/1;--say-h:21svh;min-height:5lh;align-content:end}.lined .open-do{grid-area:3/1;grid-template-columns:minmax(0,1fr);gap:12px}
   .lined .open-act{width:100%}.lined .open-do p{justify-self:start;font-size:15px}
   .strip{--strip-h:min(96cqh,560px)}
-  .slot{--w:var(--w1);--h:var(--h1);transform:translate(calc(var(--px)*var(--k)*1px - 50%),-50%)}
+  .slot{--w:var(--w1);--h:var(--h1);--b:var(--b1);transform:translate(calc(var(--px)*var(--k)*1px - 50%),-50%)}
 }
 @media(max-width:349.9px){.lined .open .say{min-height:6lh}}
 @media(max-width:299px){.open-act{flex-wrap:wrap}.open-act .go:first-child{flex-basis:100%}}
@@ -171,7 +178,7 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
   .open .say,.lined .open .say{grid-area:1/1;min-height:0;font-size:clamp(19px,3.3*var(--vwn),31px)}.lined .open .say{min-height:3lh}
   .open-do,.lined .open-do{grid-area:2/1;display:block;width:auto;align-self:end}.open-do p{display:none}
   .open-act,.lined .open-act,.in-glass .open-act{flex-wrap:nowrap;width:auto;max-width:none}
-  .open-act .go,.in-glass .open-act .go,.in-glass .open-act .go:first-child{flex:none;min-height:46px;padding:0 16px;border-radius:15px;font-size:16px}.open-still{width:46px;height:46px;border-radius:15px}
+  .open-act .go,.in-glass .open-act .go,.in-glass .open-act .go:first-child{flex:none;min-height:46px;padding:0 clamp(10px,2.4vw - 6px,16px);border-radius:15px;font-size:16px}.open-still{width:46px;height:46px;border-radius:15px}
   .open-stage,.lined .open-stage{grid-area:1/2/3/3;margin:0 calc(-1*var(--pad)) -16px 0}
   .lined .open-stage{overflow:clip;mask-image:linear-gradient(90deg,transparent,#000 9%)}
 }
@@ -261,6 +268,10 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .cats::-webkit-scrollbar{display:none}
 .cats a{position:relative;flex:none;display:flex;align-items:center;padding:0 10px;font-weight:600;font-size:18px;letter-spacing:-.02em;text-decoration:none;white-space:nowrap;color:var(--bs,var(--quiet));transition:color .16s var(--out)}
 .cats button{flex:none;padding:0 14px;height:36px;margin:auto 6px auto 10px;border-radius:12px;font-weight:600;font-size:16px;letter-spacing:-.02em;white-space:nowrap;background:color-mix(in oklab,currentColor 11%,transparent)}
+/* What was saved, and the way out of it, stay in sight. The shelves slide by behind them. */
+.cats .mine{position:sticky;left:10px;z-index:2;background:none}
+.cats .mine::before{content:'';position:absolute;z-index:-1;inset:-12px -12px -12px -14px;background:linear-gradient(90deg,var(--bg,var(--white)) calc(100% - 12px),transparent)}
+.cats .mine::after{content:'';position:absolute;z-index:-1;inset:0;border-radius:inherit;background:color-mix(in oklab,var(--bi,var(--ink)) 11%,var(--bg,var(--white)))}
 @media(min-width:1000px){.cats button{display:none}}
 .cats a.on{color:inherit}
 .cats a.on::after{content:'';position:absolute;inset:auto 10px 14px;height:2px;background:currentColor}
@@ -282,9 +293,11 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
   .find:focus-within svg,.find.has svg{left:22px}
   .find:focus-within input,.find.has input{color:inherit;background:color-mix(in oklab,currentColor 9%,transparent);padding:0 14px 0 42px;cursor:text}
   .bar-in:has(.find:focus-within),.bar-in:has(.find.has){background:var(--bg,var(--white))}
-  /* Safari scrolls to the letter you type, and the bar it stands in never moves: with room kept free for the bar, that would push the results down with every word. */
-  html:has(.find :focus){scroll-padding-top:0}html:has(.find :focus) .wall{scroll-margin-top:var(--bar)}
 }
+/* Safari scrolls to the letter you type, and the bar it stands in never moves: with room kept free for the bar, that would push the page down with every letter. */
+html:has(:is(.find,.find-wide) :focus){scroll-padding-top:0}
+html:has(:is(.find,.find-wide) :focus) .wall{scroll-margin-top:var(--bar)}
+@media(min-width:1000px){html:has(:is(.find,.find-wide) :focus) .wall{scroll-margin-top:calc(var(--head) + 14px)}}
 
 /* ── The wall ──────────────────────────────────────────────────────────── */
 .wall{--pad:var(--side);display:block;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);outline:0}
@@ -308,6 +321,8 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
   overflow-anchor:none}
 .host.fill{position:absolute;inset:0;width:100%;height:100%;transform:none}
 @media(max-width:699px){.host{--w:var(--w1,var(--w0));--h:var(--h1,var(--h0))}}
+/* Safari enlarges the finished picture of a part with frost, depth or motion, and that is blurred. What can bear it is drawn large instead. Inside a drawing Safari counts the zoom twice, so shadow.css takes it out again. */
+@media(min-width:860px),(min-width:600px) and (max-height:560px){@supports(font:-apple-system-body){:is(.tile,.bench-stage) .host.sharp{transform:scale(min(1,var(--fit)));zoom:max(1,var(--fit));--unzoom:min(1,1/var(--fit))}.bench-stage.in .host.sharp{animation-name:drop-sharp}}}
 /* Filters fill their frame to the edge, so low tiles keep a little more air above and below. */
 @container(min-width:43.75rem){[id$=filters] .host{--room-h:min(88cqh,100cqh - 50px)}}
 .cap{flex:none;height:var(--cap);display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 8px 0 16px}
@@ -349,17 +364,25 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 @starting-style{.said{opacity:0;transform:translateY(10px)}}
 .said.bye{opacity:0}
 
+/* A phone on its side: the ground of a kit runs on to both edges, and only what stands on it keeps clear of the Dynamic Island. */
+@media(max-width:999.98px){.lined .wall{padding-inline:0}.lined .shelf{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);background:var(--g)}}
+
 /* Looking for something, the shelves step back and the pieces come up. */
 .narrowed{min-height:100svh;background:var(--wash)}.narrowed.none{min-height:0}.narrowed~.close{display:none}
 .narrowed .shelf-head{padding-block:22px 16px}
 .narrowed .shelf-head h2{font-size:clamp(28px,3*var(--vwn),46px);letter-spacing:-.04em;line-height:1.05}
 .narrowed .shelf-head p{display:none}
 .narrowed .grid{background:var(--wash)}
-.lone .tile{grid-column:1/-1;grid-row:span 2}
-.solo .tile{grid-column:1/-1}
+.lone:not(.icons) .tile{grid-column:1/-1;grid-row:span 2}
+.solo .shelf:not(.icons) .tile{grid-column:1/-1}
+/* The flat and the soft room have a ground of their own, and what was found stands on it too. */
+@media(max-width:999.98px){.in-soft .narrowed{background:#f3f2ee}.in-flat .narrowed{background:#dad7df}.lined .narrowed .grid{background:none}}
 
 .empty{display:grid;justify-items:start;gap:18px;padding:clamp(40px,8vw,120px) var(--pad);background:var(--wash);min-height:60svh;align-content:center;--s:var(--quiet);--i:var(--ink);--g:var(--white)}
 .empty .say{font-size:clamp(40px,8*var(--vwn),130px);overflow-wrap:anywhere}
+.empty.unsure{visibility:hidden}
+/* With nothing found the page is still long enough to keep the field where it is, at the top, and the words stand clear of a phone's keyboard. */
+@media(max-width:999.98px){.none .empty,.none~.over.sole{min-height:calc(100svh - var(--bar));align-content:start;padding-top:clamp(40px,13svh,150px)}}
 .empty .w{cursor:default}
 
 /* ── Close ─────────────────────────────────────────────────────────────── */
@@ -377,7 +400,7 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .ai-line p{margin-top:12px;color:var(--s);font-size:15px}
 .ai:has([value=claude-code]:checked) [data-for=claude-code],.ai:has([value=claude]:checked) [data-for=claude],.ai:has([value=chatgpt]:checked) [data-for=chatgpt],.ai:has([value=cursor]:checked) [data-for=cursor],.ai:has([value=vscode]:checked) [data-for=vscode],.ai:has([value=codex]:checked) [data-for=codex],.ai:has([value=shadcn]:checked) [data-for=shadcn]{visibility:visible}
 .ai-line .go{background:var(--i);color:var(--g);min-width:112px}
-.ai-do>.ai-more{font-size:15px}.ai-more a{display:inline-block;padding-block:12px;margin-block:-12px;text-decoration-thickness:1.5px;text-underline-offset:.24em}
+.ai-do>.ai-more{font-size:15px}.ai-more a{padding-block:12px;text-decoration-thickness:1.5px;text-underline-offset:.24em}
 @media(max-width:699px){.ai-line{grid-template-columns:minmax(0,1fr)}.ai-line p{margin-top:8px}.ai-line .go{width:100%}}
 .close{--g:#FF6F4D;--i:#260000;--s:#260000;margin-top:var(--gap);background:var(--g);color:var(--i);padding:clamp(48px,8vw,130px) var(--pad) clamp(24px,3vw,44px);display:grid;gap:32px}
 .close .say{font-size:clamp(56px,12.4*var(--vwn),240px);line-height:.88;letter-spacing:-.055em;margin-left:-.04em;text-wrap:balance}
@@ -423,6 +446,7 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 @media(hover:hover) and (pointer:fine){.send a:hover{background:var(--p)}}
 .pop.wide{width:min(560px,100vw - 16px)}
 @starting-style{.pop:popover-open{opacity:0;transform:translateY(8px)}}
+.pop.still,.send.still{transition:none}
 .pop .go{width:100%;margin-top:12px}
 /* On a desktop the panel stands where it leaves the card with the prompt free (placePop in app.js). Everywhere else it lies along the bottom edge, and over
    the button that comes next, so it has that button in it. */
@@ -461,6 +485,7 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .chip input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .chip:focus-within{outline:3px solid var(--i);outline-offset:2px}
 .hex{width:92px;height:48px;padding:0 10px;border:0;border-radius:0 14px 14px 0;background:var(--p);font-size:16px;font-weight:500;text-transform:uppercase;letter-spacing:0;font-variant-numeric:tabular-nums}
+@supports(field-sizing:content){.hex{width:auto;min-width:92px;field-sizing:content}.tray .hex{min-width:98px}} /* larger text on a phone: all seven signs */
 .hex[aria-invalid=true]{box-shadow:inset 0 0 0 2.5px #C4201C}
 .steps{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .steps button,.seg label{position:relative;flex:1 0 auto;min-height:48px;display:grid;place-items:center;padding:0 12px;border-radius:14px;font-weight:600;font-size:16px;letter-spacing:-.02em;white-space:nowrap;color:var(--s);transition:background-color .16s var(--out),color .16s var(--out)}
@@ -481,7 +506,7 @@ button.w,span.w:not(.piece){display:inline-block;max-width:100%}
 .kinds button[aria-pressed=true]{color:var(--i);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.36em}
 /* A mouse cannot push a row sideways, so with room for it every kind is in sight. */
 @media(min-width:700px) and (min-height:481px){.kinds{flex-wrap:wrap;overflow:visible;mask-image:none;margin:0 -9px 4px;padding:0}.kinds button{min-height:38px}}
-.names{max-height:min(270px,32svh);overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding-bottom:14px;mask-image:linear-gradient(#000 calc(100% - 26px),transparent);font-weight:600;font-size:22px;letter-spacing:-.035em;line-height:1.2;scrollbar-width:thin}
+.names{max-height:min(254px,32svh);overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding-bottom:14px;mask-image:linear-gradient(#000 calc(100% - 26px),transparent);font-weight:600;font-size:22px;letter-spacing:-.035em;line-height:1.2;scrollbar-width:thin}
 .names button{display:inline-block;padding:8.5px 7px;border-radius:10px;font:inherit;letter-spacing:inherit;text-align:left;color:var(--s)}
 .names button[aria-checked=true]{background:var(--i);color:var(--g)}
 .names button:focus-visible{outline-offset:-3px}
@@ -597,6 +622,7 @@ html.given:not(.js) :is(.bench-stage,.bench-name,.bench-head){visibility:hidden;
   .bench[open]{--panel:min(432px,50vw);grid-template:auto minmax(0,1fr)/minmax(0,1fr) var(--panel)}
   .bench-top{gap:8px;padding:20px 24px 0}
   .bench-top .round{min-width:48px;height:48px;border-radius:16px;background:var(--p)}
+  @media(hover:hover) and (pointer:fine){.bench-top .round:hover{background:color-mix(in oklab,var(--i) 18%,var(--g))}.bench-top .round.done:hover{background:var(--i)}}
   .bench-top [data-do=close]{order:-1;margin:0}.bench-top [data-do=next]{order:0}.bench-top [data-do=share]{display:grid}
   .bench-at,.bench-top .words{display:none}
   .bench-stage.full{grid-row:1/3}
@@ -637,8 +663,10 @@ html.given:not(.js) :is(.bench-stage,.bench-name,.bench-head){visibility:hidden;
   .act{order:8;position:sticky;bottom:0;z-index:3;height:92px;margin:0!important;padding:8px 24px 24px;background:#fff}
   .act .main{min-height:60px;border-radius:14px;font-size:17px}.act .side{width:60px;height:60px;border-radius:14px}
 }
+/* On a large screen a switch would stand lost in the middle. */
+@media(min-width:1600px){.bench-stage.real .host{--cap-scale:2}}
 @media(min-width:600px) and (max-height:560px){
-  .bench-top{padding:14px 16px 0 max(16px,env(safe-area-inset-left))}.bench-stage.real .host{--room-h:calc(100cqh - 20px)}
+  .bench-top{padding:14px 16px 0 max(16px,env(safe-area-inset-left))}.bench-stage.real{padding-bottom:12px}.bench-stage.real .host{--room-h:calc(100cqh - 20px)}
   /* What can be changed comes right under the name. The sentence follows it. */
   .bench-head{padding:16px 0 4px}.bench-sub,.bench .cue{display:none}.tray{order:2;padding-top:8px}.bench-name{padding-top:14px;border-radius:14px}
   .bench-panel{scroll-padding:60px 0 92px}.code pre{max-height:none}
@@ -693,6 +721,7 @@ html.given:not(.js) :is(.bench-stage,.bench-name,.bench-head){visibility:hidden;
   .find-wide .astryx-kbd{position:absolute;right:10px;top:50%;translate:0 -50%;pointer-events:none}
   .find-wide:focus-within .astryx-kbd,.find-wide:has(input:not(:placeholder-shown)) .astryx-kbd{display:none}
   .astryx-side-nav-item{min-height:36px;border-radius:10px;font-weight:500}
+  .astryx-side-nav :is(a,span,h2,h3,button){white-space:normal;text-overflow:clip} /* larger text in the browser: a name takes a second line and stays whole */
   .astryx-side-nav-item .astryx-text{font-size:13px}
   .astryx-side-nav-item[aria-current]{background:var(--ink);color:#fff}
   .astryx-side-nav-item[aria-current] .astryx-text{color:rgb(255 255 255/.72)}
@@ -702,15 +731,15 @@ html.given:not(.js) :is(.bench-stage,.bench-name,.bench-head){visibility:hidden;
   #sideTools .dock-wall{display:grid;gap:2px}
   #sideTools [role=radiogroup]{justify-content:space-between;margin:0 -5px 6px}
   #sideTools .dot{width:34px;height:36px}#sideTools .dot i{width:24px;height:24px;border-radius:8px}
-  #sideTools .tool{display:flex;align-items:center;justify-content:start;gap:8px;width:calc(100% + 16px);height:36px;margin:0 -8px;padding:0 8px;border-radius:10px;font-weight:500;font-size:15px}
+  #sideTools .tool{display:flex;align-items:center;justify-content:start;gap:8px;width:calc(100% + 16px);height:auto;min-height:36px;margin:0 -8px;padding:0 8px;border-radius:10px;font-weight:500;font-size:15px}
   #sideTools .tool svg{width:20px;height:20px;stroke-width:1.6}
   #sideTools .tool b{margin-left:auto;font-weight:400;font-size:13px;color:var(--quiet)}
   #sideTools .tool[aria-pressed=true]{background:var(--wash)}
   /* In a low window the rows stand closer together, so all of them stay in sight. Lower still, a shade along the bottom edge says that there is more. */
   .astryx-side-nav>div:first-child{background:linear-gradient(#fff,#fff) bottom/100% 14px no-repeat local,linear-gradient(to top,rgb(23 23 28/.14),transparent) bottom/100% 10px no-repeat scroll}
-  @media(max-height:760px){.astryx-side-nav-item{min-height:32px;padding-block:0}#sideTools .tool,#sideTools .dot{height:32px}}
-  @media(max-height:690px){.astryx-side-nav-item{min-height:30px}#sideTools .tool,#sideTools .dot{height:30px}}
-  @media(max-height:650px){.astryx-side-nav-item{min-height:27px}#sideTools .tool,#sideTools .dot{height:28px}#sideTools{padding-bottom:0}}
+  @media(max-height:760px){.astryx-side-nav-item{min-height:32px;padding-block:0}#sideTools .tool{min-height:32px}#sideTools .dot{height:32px}}
+  @media(max-height:690px){.astryx-side-nav-item{min-height:30px}#sideTools .tool{min-height:30px}#sideTools .dot{height:30px}}
+  @media(max-height:650px){.astryx-side-nav-item{min-height:27px}#sideTools .tool{min-height:28px}#sideTools .dot{height:28px}#sideTools{padding-bottom:0}}
 
   /* The opening: what this is, a prompt you can change, and the piece it makes */
   .open{min-height:0;margin:var(--edge) var(--edge) 0;border-radius:var(--r);isolation:isolate}
@@ -726,6 +755,7 @@ html.given:not(.js) :is(.bench-stage,.bench-name,.bench-head){visibility:hidden;
   .open-do,.lined .open-do{grid-area:4/1;display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;width:auto;padding:16px 18px 18px;position:relative;align-self:end}
   .open-act,.lined .open-act{width:auto}
   .open .go{min-height:44px;padding:0 18px;border-radius:12px;font-size:16px}
+  @media(max-width:1060px){.open .go{padding-inline:14px}}
   .open .go.calm{background:var(--g)} /* the card it stands on has the other color */
   .open-do p.open-hint{flex:1 1 180px;max-width:44ch;font-size:13.5px;line-height:1.36;font-weight:500}
   .open-stage,.lined .open-stage{grid-area:1/2/5/3;margin:-32px -32px -32px 0;overflow:clip}

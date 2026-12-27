@@ -33,7 +33,7 @@
   background: none;
   font: inherit;
   text-align: left;
-  color: color-mix(in oklab, var(--c2) 34%, oklch(from var(--c1) clamp(.16, (.58 - l) * 99, .99) .03 h));
+  color: oklch(from color-mix(in oklab, var(--c2) 34%, oklch(from var(--c1) clamp(.16, (.58 - l) * 9999, .99) .03 h)) min(l, .28 + max(0, l - .5) * 9999) c h);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
@@ -46,6 +46,7 @@
 .tear-ticket-wave { animation: tear-ticket-wave calc(3.6s / var(--speed)) linear infinite; }
 .tear-ticket-boat { transform-box: fill-box; transform-origin: 50% 90%; animation: tear-ticket-boat calc(1.8s / var(--speed)) cubic-bezier(.65, 0, .35, 1) infinite alternate; }
 .tear-ticket-stub { transform-origin: 168px 92px; transition: transform calc(.35s / var(--speed)) cubic-bezier(.34, 1.6, .5, 1); }
+.tear-ticket-label, .tear-ticket-small { scale: var(--shrink, 1); transform-origin: 0 90%; }
 .tear-ticket-label { position: absolute; left: 31px; top: 41px; font-size: 26px; line-height: 1.1; font-weight: 750; letter-spacing: -.02em; white-space: nowrap; }
 .tear-ticket-small { position: absolute; left: 32px; top: 71px; font-size: 13.5px; line-height: 1.2; font-weight: 600; white-space: nowrap; }
 @media (hover: hover) {
@@ -73,7 +74,8 @@
 }
 @keyframes tear-ticket-tug { 0%, 6% { transform: none; } 9% { transform: rotate(.7deg); } 12% { transform: none; } 15% { transform: rotate(.9deg); } 19% { transform: none; } 24% { transform: rotate(1.2deg); } 29% { transform: rotate(-1.4deg); } 36%, 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .tear-ticket *, .tear-ticket.is-torn * { animation: none; transition: none; }
+  .tear-ticket * { animation: none !important; transition: none !important; }
+  .tear-ticket.is-torn .tear-ticket-stub { opacity: 0; }
 }
 </style>
 
@@ -110,6 +112,7 @@
 <script>
 document.querySelectorAll('.tear-ticket').forEach(root => {
   let whole = 0;
+  root.querySelectorAll('.tear-ticket-label, .tear-ticket-small').forEach(words => new ResizeObserver(() => words.style.setProperty('--shrink', Math.min(1, 132 / words.offsetWidth))).observe(words)); // longer words are set smaller
   root.addEventListener('click', event => {
     if (root.classList.contains('is-torn')) {
       if (!event.isTrusted) return; // a click from code waits, a press tears the next one

@@ -26,6 +26,8 @@
   --c1: #ff5a36;
   --c2: #2034cb;
   --c3: #fffaf0;
+  --ink: var(--c2);
+  --shine: rgb(255 255 255 / .8);
   --speed: 1;
   position: relative;
   display: block;
@@ -34,26 +36,30 @@
   margin: 0 4px 12px;
   border-radius: 9px;
   font: inherit;
-  color: var(--c2);
+  color: var(--ink);
   background: repeating-linear-gradient(125deg, var(--c1) 0 11px, var(--c3) 11px 20px, var(--c2) 20px 31px, var(--c3) 31px 40px);
   box-shadow: 0 0 0 .5px rgb(20 24 60 / .25), 6px 13px 16px -5px rgb(18 42 84 / .42);
   cursor: text;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+@supports (color: oklch(from red l c h)) {
+  .envelope-field { --ink: oklch(from color-mix(in oklab, oklch(from var(--c2) min(l, .56) c h) 24%, oklch(from var(--c3) 1 0 0 / clamp(0, (.62 - l) * 999, 1))) l c h / 1); --shine: oklch(from var(--c3) 1 0 0 / clamp(.08, (l - .62) * 999, .8)); }
+}
 .envelope-field:has(.envelope-field-input:valid:not(:placeholder-shown)) { animation: envelope-field-give calc(.5s / var(--speed)) calc(.2s / var(--speed)) linear; }
 .envelope-field:has(.envelope-field-input:focus-visible:not(:active)) { outline: 3px solid var(--c2); outline-offset: 3px; }
-.envelope-field-paper { position: absolute; inset: 8px; border-radius: 4px; background: linear-gradient(140deg, rgb(255 255 255 / .8), transparent 45%, rgb(90 70 20 / .07)), var(--c3); }
+.envelope-field-paper { position: absolute; inset: 8px; border-radius: 4px; background: linear-gradient(140deg, var(--shine), transparent 45%, rgb(90 70 20 / .07)), var(--c3); }
 .envelope-field-label { position: absolute; left: 20px; top: 85px; font-size: 21px; line-height: 26px; font-weight: 500; transform-origin: 0 50%; transition: transform calc(.42s / var(--speed)) cubic-bezier(.22, 1, .36, 1); pointer-events: none; }
-.envelope-field-input { position: absolute; left: 20px; top: 82px; box-sizing: border-box; width: 184px; height: 34px; margin: 0; padding: 0; border: 0; border-bottom: 2px solid color-mix(in oklab, var(--c2) 40%, var(--c3)); border-radius: 0; outline: none; font: inherit; font-size: 19px; font-weight: 600; letter-spacing: -.015em; color: color-mix(in oklab, var(--c2) 82%, #000); caret-color: var(--c1); background: none; }
-.envelope-field-rule { position: absolute; left: 20px; top: 114px; width: 184px; height: 2.5px; border-radius: 2px; background: var(--c2); transform: scaleX(0); transform-origin: 0 0; transition: transform calc(.5s / var(--speed)) cubic-bezier(.65, 0, .2, 1); }
+.envelope-field-input { position: absolute; left: 20px; top: 82px; box-sizing: border-box; width: 184px; height: 34px; margin: 0; padding: 0; border: 0; border-bottom: 2px solid color-mix(in oklab, var(--ink) 40%, var(--c3)); border-radius: 0; outline: none; font: inherit; font-size: 19px; font-weight: 600; letter-spacing: -.015em; color: color-mix(in oklab, var(--ink) 82%, #000); color: oklch(from var(--ink) clamp(l * .82, (l - .6) * 999, .97) calc(c * .82) h); caret-color: var(--c1); background: none; }
+.envelope-field-rule { position: absolute; left: 20px; top: 114px; width: 184px; height: 2.5px; border-radius: 2px; background: var(--ink); transform: scaleX(0); transform-origin: 0 0; transition: transform calc(.5s / var(--speed)) cubic-bezier(.65, 0, .2, 1); }
+.envelope-field-input:-webkit-autofill { transition: background-color 99999s, color 99999s !important; } /* a field the browser fills in keeps its look */
 .envelope-field-input:focus ~ .envelope-field-rule { transform: none; }
 .envelope-field-input:focus ~ .envelope-field-label { transform: translateY(-23px) scale(.72); }
 .envelope-field-input:not(:placeholder-shown) ~ .envelope-field-label { transform: translateY(-23px) scale(.72); }
-.envelope-field-place { position: absolute; right: 18px; top: 17px; width: 42px; height: 50px; box-sizing: border-box; border: 1.5px dashed color-mix(in oklab, var(--c2) 46%, var(--c3)); border-radius: 3px; }
+.envelope-field-place { position: absolute; right: 18px; top: 17px; width: 42px; height: 50px; box-sizing: border-box; border: 1.5px dashed color-mix(in oklab, var(--ink) 46%, var(--c3)); border-radius: 3px; }
 .envelope-field-stamp { position: absolute; right: 13px; top: 12px; width: 52px; height: 60px; overflow: visible; opacity: 0; transform: translate(9px, -16px) scale(1.7) rotate(16deg); filter: drop-shadow(1px 3px 2px rgb(20 24 60 / .4)); transition: transform calc(.18s / var(--speed)) ease-in, opacity calc(.16s / var(--speed)); }
-.envelope-field-tick { fill: none; stroke: var(--c3); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1.02; transition: stroke-dashoffset .01s; }
-.envelope-field-mark { position: absolute; right: 38px; top: 16px; width: 92px; height: 46px; overflow: visible; fill: none; stroke: color-mix(in oklab, var(--c2) 78%, var(--c3)); stroke-width: 1.9; stroke-linecap: round; clip-path: inset(-6px 100% -6px 0); transform: rotate(-5deg); transition: clip-path calc(.15s / var(--speed)); }
+.envelope-field-tick { fill: none; stroke: var(--c3); stroke: oklch(from var(--c1) clamp(.2, (.72 - l) * 999, .986) .014 85); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1.02; transition: stroke-dashoffset .01s; }
+.envelope-field-mark { position: absolute; right: 38px; top: 16px; width: 92px; height: 46px; overflow: visible; fill: none; stroke: color-mix(in oklab, var(--ink) 78%, var(--c3)); stroke-width: 1.9; stroke-linecap: round; clip-path: inset(-6px 100% -6px 0); transform: rotate(-5deg); transition: clip-path calc(.15s / var(--speed)); }
 .envelope-field-input:valid:not(:placeholder-shown) ~ .envelope-field-stamp { opacity: 1; transform: rotate(4deg); transition: transform calc(.4s / var(--speed)) cubic-bezier(.5, 0, .2, 1), opacity calc(.1s / var(--speed)); }
 .envelope-field-input:valid:not(:placeholder-shown) ~ .envelope-field-stamp .envelope-field-tick { stroke-dashoffset: 0; transition: stroke-dashoffset calc(.36s / var(--speed)) cubic-bezier(.65, 0, .35, 1) calc(.42s / var(--speed)); }
 .envelope-field-input:valid:not(:placeholder-shown) ~ .envelope-field-mark { clip-path: inset(-6px -4px -6px 0); transition: clip-path calc(.6s / var(--speed)) cubic-bezier(.65, 0, .35, 1) calc(.62s / var(--speed)); }
@@ -65,7 +71,7 @@
 
 <label class="envelope-field">
   <span class="envelope-field-paper" aria-hidden="true"></span>
-  <input class="envelope-field-input" type="email" placeholder=" " autocomplete="email" spellcheck="false" required pattern="[^@\s]+@[^@\s]+\.[a-z]{3,}">
+  <input class="envelope-field-input" type="email" placeholder=" " autocomplete="email" spellcheck="false" required pattern="[^@\s]+@[^@\s]+\.[A-Za-z]{2,}">
   <span class="envelope-field-label" data-edit="label">Your email</span>
   <span class="envelope-field-rule" aria-hidden="true"></span>
   <span class="envelope-field-place" aria-hidden="true"></span>

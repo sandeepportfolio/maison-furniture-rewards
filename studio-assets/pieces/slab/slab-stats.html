@@ -240,6 +240,12 @@ document.querySelectorAll('.slab-stats').forEach(root => {
     const { name = null, total, change } = slabs[open] || {};
     root.dispatchEvent(new CustomEvent('change', { bubbles: true, detail: { name, total, change } }));
   }
+  // The slabs move at once, so the second half of a double press can lie on another one. It presses nothing.
+  let hit = { at: -999 };
+  root.addEventListener('click', e => {
+    const to = e.target.closest('button'), { timeStamp: at, x, y } = e;
+    if (e.detail && to !== hit.to && at - hit.at < 350 && Math.hypot(x - hit.x, y - hit.y) < 20) e.stopPropagation(); else hit = { to, at, x, y };
+  }, true);
   block.addEventListener('keydown', e => {
     const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], at = slabs.findIndex(s => s.el === e.target);
     if (!by || at < 0) return;
@@ -258,5 +264,6 @@ document.querySelectorAll('.slab-stats').forEach(root => {
   lay();
   // Again when the width changes, and when the typeface arrives and the figures have a new width
   for (const el of [block, slabs[0].drawings[0].figure]) new ResizeObserver(lay).observe(el);
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

@@ -52,10 +52,11 @@
 }
 .soft-booking-face {
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
+  --say: oklab(from color-mix(in oklab, var(--c1), oklab(from var(--base) 0 0 0 / l)) clamp(2 * alpha - .7 - 9 * clamp(0, (alpha - .8) * 9999, 1), 2 * l * alpha, 2 * alpha + 7.75 - 9 * clamp(0, (alpha - .8) * 9999, 1)) calc(2 * a * alpha) calc(2 * b * alpha) / 1); /* the accent for words, never too close to the sheet */
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -72,7 +73,7 @@
 .soft-booking :where(button) { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-feature-settings: inherit; text-align: inherit; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-booking :where(button, input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--c1); outline-offset: 3px; }
 .soft-booking :where(svg) { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.soft-booking-face { position: relative; padding-top: 42px; color: var(--ink); box-shadow: 0 0 0 80px transparent; /* Safari paints only this box again, so it holds the shadows */ }
+.soft-booking-face { position: relative; padding-top: 42px; color: var(--ink); box-shadow: 0 0 0 80px transparent; /* for Safari's shadows */ }
 .soft-booking-face.is-turned { --base: oklab(from var(--surface) calc(.96 - .764 * var(--day)) calc(a * .4 + .0014 * var(--day)) calc(b * .4 + .007 - .0143 * var(--day))); }
 .soft-booking-old { position: absolute; z-index: -1; inset: 0; }
 .soft-booking-old * { transition: none !important; animation-delay: -30s !important; }
@@ -104,7 +105,8 @@
 .soft-booking-nub { position: relative; display: grid; place-items: center; width: 35px; height: 35px; border-radius: 50%; background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 4px 7px var(--dark), 1px 1px 2px var(--dark); }
 .soft-booking-nub::before { content: ""; position: absolute; inset: -9px -5px; }
 .soft-booking-nub:active { box-shadow: var(--well); }
-.soft-booking-nub:disabled { color: var(--mark); cursor: default; }
+.soft-booking-nub[aria-disabled="true"] { color: var(--mark); pointer-events: none; }
+.soft-booking [data-at="busy"] .soft-booking-pick { pointer-events: none; }
 .soft-booking-nub svg { width: 14px; height: 14px; stroke-width: 2.6; }
 .soft-booking-card .soft-booking-back, .soft-booking-card .soft-booking-next { position: absolute; right: 27px; top: 31px; }
 .soft-booking-card .soft-booking-back { right: 74px; }
@@ -119,7 +121,7 @@
 .soft-booking-month b::after { background: radial-gradient(circle, var(--glow), var(--haze) 70%); box-shadow: 0 0 0 1.4px var(--glow), 0 2px 9px var(--glow); opacity: 0; }
 .soft-booking-month button:active b { scale: .92; }
 .soft-booking-month button:active b::before { opacity: .3; }
-.soft-booking-month .is-end b, .soft-booking-month .is-in b { color: var(--c1); }
+.soft-booking-month .is-end b, .soft-booking-month .is-in b { color: var(--say); }
 .soft-booking-month .is-end b::after { opacity: 1; }
 .soft-booking-month .is-in b::before { opacity: 0; scale: .8; transition-delay: calc(var(--i) * .035s / var(--speed)); }
 .soft-booking-month .is-taken b { color: var(--quiet); font-weight: 500; }
@@ -139,7 +141,7 @@
 .soft-booking-key { position: relative; border-radius: calc(17px * var(--round)); background: var(--dome); box-shadow: -4px -4px 5px var(--lite), 4px 4px 8px var(--dark), 1px 1px 3px var(--dark); text-align: center; }
 .soft-booking-key::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--base); box-shadow: inset -3px -3px 4px var(--lite), inset 3px 3px 5px var(--dark); opacity: 0; transition: opacity calc(.24s / var(--speed)); }
 .soft-booking-key > * { position: relative; }
-.soft-booking-key:active::before, .soft-booking-key.is-down::before, .soft-booking-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
+.soft-booking-key:active::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
 .soft-booking-card .soft-booking-go { position: absolute; right: 27px; top: 466px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 132px; height: 53px; border-radius: calc(18px * var(--round)); color: var(--quiet); font-weight: 600; font-size: 13.5px; }
 .soft-booking-go svg { width: 16px; height: 16px; stroke-width: 2.3; }
 .soft-booking .is-ready .soft-booking-go { color: var(--ink); }
@@ -165,7 +167,7 @@
 .soft-booking-ticket svg { position: absolute; left: 50%; top: 68px; width: 19px; height: 19px; margin-left: -9.5px; color: var(--c1); }
 .soft-booking-ticket hr { position: absolute; left: 19px; right: 19px; top: 124.5px; height: 3px; margin: 0; border: 0; background: radial-gradient(circle, var(--mark) 1px, #0000 1.4px) 0 0 / 7px 3px repeat-x; }
 .soft-booking-code { position: absolute; left: 21px; top: 163px; display: flex; gap: 6px; }
-.soft-booking-ticket .soft-booking-code i { width: 26px; height: 32px; border-radius: calc(10px * var(--round)); box-shadow: var(--well); color: var(--c1); font: 600 15px/32px "Inter", system-ui, sans-serif; text-align: center; }
+.soft-booking-ticket .soft-booking-code i { width: 26px; height: 32px; border-radius: calc(10px * var(--round)); box-shadow: var(--well); color: var(--say); font: 600 15px/32px "Inter", system-ui, sans-serif; text-align: center; }
 .soft-booking-card .soft-booking-again { position: absolute; left: 27px; right: 27px; top: 472px; height: 52px; border-radius: calc(18px * var(--round)); background: linear-gradient(176deg, var(--top) 5%, var(--base) 55%, var(--low) 130%); font-weight: 600; font-size: 13.5px; }
 .soft-booking-heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -232,8 +234,9 @@ document.querySelectorAll('.soft-booking').forEach(root => {
   const move = (from, by) => { const d = date(from); d.setDate(d.getDate() + by); return key(d); };
   const write = (from, how) => date(from).toLocaleDateString('en-US', how), brief = from => write(from, { month: 'short', day: 'numeric' });
   const some = (n, word) => n + word + (n === 1 ? '' : 's');
-  let month = 0, from = '', to = '', guests = 2, at = 'pick', before = 0, lit = '';
+  let month = 0, from = '', to = '', guests = 2, at = 'pick', fresh = 0, before = 0, lit = '', since = 0;
 
+  const off = (key, yes) => key.setAttribute('aria-disabled', yes);
   const leave = old => { old.className += ' is-gone'; setTimeout(() => old.remove(), 260 / speed()); };
   function say(line, text, hot) {
     const old = line.lastElementChild; if (old && old.textContent === text && !hot) return;
@@ -262,7 +265,7 @@ document.querySelectorAll('.soft-booking').forEach(root => {
     grid.className = 'soft-booking-month'; grid.style.cssText = `--rows:${Math.ceil((lead + count) / 7)};--from:${way || 0}`;
     grid.innerHTML = Array.from({ length: count }, (_, i) => { const day = move(key(start), i), off = taken.includes(day); return `<button type="button" data-day="${day}" class="${off ? 'is-taken' : ''}"${off ? ' aria-disabled="true"' : ''} aria-label="${write(day, { weekday: 'long', month: 'long', day: 'numeric' })}${off ? ', taken' : ''}" style="--x:${(lead + i) % 7};--y:${Math.floor((lead + i) / 7)}"><b>${i + 1}</b></button>`; }).join('');
     days.append(grid); say(root.querySelector('h3'), start.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }));
-    $('back').disabled = !month; $('next').disabled = month === months - 1; paint();
+    off($('back'), !month); off($('next'), month === months - 1); paint();
   }
   function paint() {
     const grid = days.lastElementChild, all = [...grid.querySelectorAll('button')], stop = to || from; let run = null, n = 0;
@@ -279,7 +282,7 @@ document.querySelectorAll('.soft-booking').forEach(root => {
   }
   function show() {
     const { nights, price } = stay(), all = price || night(date('2027-06-01'), guests), [less, more] = step.querySelectorAll('button');
-    roll(step.querySelector('b'), String(guests), +step.textContent <= guests); less.disabled = guests < 2; more.disabled = guests > 3;
+    roll(step.querySelector('b'), String(guests), +step.textContent <= guests); off(less, guests < 2); off(more, guests > 3);
     roll($('cost'), '$' + all.toLocaleString('en-US'), all >= before); before = all;
     say($('sum'), nights ? `${some(nights, ' night')}, ${some(guests, ' guest')}` : 'a night, or a little more'); card.classList.toggle('is-ready', !!to);
   }
@@ -294,10 +297,17 @@ document.querySelectorAll('.soft-booking').forEach(root => {
     if (first) { from = day; to = ''; } else if (day === from) from = ''; else to = day;
     say($('ask'), to ? `${brief(from)} to ${brief(to)}` : from ? `From ${brief(from)}. When do you leave?` : 'When do you arrive?'); paint(); show(); tell('change', stay());
   }
-  function turn(name) { at = name; card.dataset.at = name; $('pick').inert = name !== 'pick'; $('done').inert = name !== 'done'; }
-  function start() { month = 0; from = to = lit = ''; guests = 2; $('heard').textContent = ''; turn('pick'); $('code').textContent = ''; root.querySelectorAll('[data-of]').forEach(e => { e.textContent = ''; }); draw(0); say($('ask'), 'When do you arrive?'); show(); }
+  const here = part => part.contains(root.getRootNode().activeElement); // by keyboard you keep a place
+  function turn(name) { const mine = here($('pick')), done = name === 'done'; at = name; fresh = performance.now(); card.dataset.at = name; $('pick').inert = done; $('done').inert = !done; if (mine && done) $('again').focus({ preventScroll: true }); }
+  function start() { const mine = here($('done')); month = 0; from = to = lit = ''; guests = 2; $('heard').textContent = ''; turn('pick'); $('code').textContent = ''; root.querySelectorAll('[data-of]').forEach(e => { e.textContent = ''; }); draw(0); say($('ask'), 'When do you arrive?'); show(); if (mine) days.lastElementChild.querySelector('button').focus({ preventScroll: true }); }
 
-  days.addEventListener('click', event => { const b = event.target.closest('button'); if (b) choose(b.dataset.day); });
+  // Not while busy, from a key that is off, or for the second press of a double tap.
+  for (const type of ['click', 'keydown']) $('pick').addEventListener(type, event => { if ((!event.key || /^( |Enter)$/.test(event.key)) && (at !== 'pick' || event.target.closest('.soft-booking-nub[aria-disabled=true]') || event.detail && performance.now() - fresh < 350)) { event.preventDefault(); event.stopPropagation(); } }, true);
+
+  days.addEventListener('click', event => { // a double tap is one
+    const day = event.target.closest('button')?.dataset.day, now = event.timeStamp;
+    if (day && !(event.detail && day === lit && now - since < 350)) { since = now; choose(day); }
+  });
   days.addEventListener('keydown', event => {
     const by = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 7, ArrowUp: -7 }[event.key], now = event.target.dataset.day; if (!by || !now) return;
     event.preventDefault(); const day = move(now, by), d = date(day), next = (d.getFullYear() - first[0]) * 12 + d.getMonth() - first[1];
@@ -322,9 +332,9 @@ document.querySelectorAll('.soft-booking').forEach(root => {
   $('again').addEventListener('click', start);
   start();
 
-  // Night spreads from the switch. The old look stays behind it with a hole that grows, so both casts of shadow are right.
+  // Night spreads from the switch: the old look stays behind it, a hole grows.
   const face = root.querySelector('.soft-booking-face'), theme = root.querySelector('.soft-booking-theme');
-  // The switch shows the moon whenever the sheet is dark, also when you give the piece a dark `--surface` yourself.
+  // The moon shows on every dark sheet, also on your own.
   const moon = () => { const c = getComputedStyle(root.querySelector('.soft-booking-card')).backgroundColor, n = c.match(/[\d.]+/g).map(Number), night = String(c.startsWith('rgb') ? n[0] + n[1] + n[2] < 400 : n[0] < .6); if (theme.getAttribute('aria-checked') !== night) theme.setAttribute('aria-checked', night); };
   moon(); new MutationObserver(moon).observe(root, { attributes: true, attributeFilter: ['style', 'class'] });
   let turning = null;

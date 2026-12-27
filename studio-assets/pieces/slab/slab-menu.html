@@ -408,15 +408,20 @@ document.querySelectorAll('.slab-menu').forEach(root => {
   on(lists, 'pointermove', e => { if (e.pointerType === 'mouse') point(e); });
   on(lists, 'pointerdown', point);
   on(lists, 'mousedown', e => e.preventDefault()); // the field keeps the keyboard
+  let since = -999;
   on(lists, 'click', e => {
+    if (performance.now() - since < 350) return; // the second half of a double press is no choice
+    since = performance.now();
     const p = open();
     if (p.say) home();
     else if (point(e)) pick();
     else if (!p.shown.length) { input.value = ''; layout(p); wake(); } // nothing found, so back to the whole list
   });
   on($('back'), 'mousedown', e => e.preventDefault());
+  on(input, 'mousedown', e => { if (performance.now() - since < 350) e.preventDefault(); }); // nor a wish to type
   on($('back'), 'click', () => {
     const had = document.activeElement === $('back');
+    since = performance.now();
     open().say ? home() : close();
     if (had && $('back').disabled) input.focus({ preventScroll: true });
   });

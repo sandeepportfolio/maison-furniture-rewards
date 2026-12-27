@@ -86,24 +86,26 @@ document.querySelectorAll('.running-stitch').forEach(root => {
     }
     sew(true);
   };
+  const pace = () => parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1;
   const sew = still => {
-    const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, plan = PATTERNS[turn % PATTERNS.length];
+    const speed = pace(), plan = PATTERNS[turn % PATTERNS.length];
     for (const { g, k, across, s } of lines) {
       const list = plan[across ? 0 : 1], late = list[Math.abs(k) % list.length] * s;
       g.style.transitionDuration = still ? '0s' : '';
       g.style.transitionDelay = still ? '0s' : ((across ? 0 : .7) + Math.abs(k) * .055) / speed + 's';
       g.style.transform = `translate${across ? 'X' : 'Y'}(${late}px)`;
     }
-    return speed;
   };
-  const next = () => {
-    if (!root.isConnected) return;
-    if (!calm.matches) turn++;
-    setTimeout(next, 4200 / sew(calm.matches));
-  };
+  let left = 900; // until the next pattern, counted down at the chosen speed
   build();
   new ResizeObserver(build).observe(root);
-  setInterval(() => root.isConnected && build(), 250);
-  setTimeout(next, 900);
+  setInterval(() => {
+    if (!root.isConnected) return;
+    build();
+    if ((left -= 250 * pace()) > 0) return;
+    left = 4200;
+    if (!calm.matches) turn++;
+    sew(calm.matches);
+  }, 250);
 });
 </script>

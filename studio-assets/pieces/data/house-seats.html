@@ -43,6 +43,10 @@
 .house-seats-row { position: absolute; left: 0; width: 100%; height: 34px; pointer-events: none; }
 .house-seats-seat { position: absolute; top: 0; width: 33px; height: 34px; padding: 0; border: 0; background: none; color: var(--c2); cursor: pointer; transform: translateY(var(--y)); -webkit-tap-highlight-color: transparent; }
 .house-seats-seat::before { content: ""; position: absolute; inset: -3px 0; }
+.house-seats-seat:is(:first-child, :nth-child(5))::before { left: -7px; }
+.house-seats-seat:is(:nth-child(4), :last-child)::before { right: -7px; }
+.house-seats-row:first-child .house-seats-seat::before { top: -9px; }
+.house-seats-row:last-child .house-seats-seat::before { bottom: -9px; }
 .house-seats-seat i { position: absolute; left: 3px; top: 2px; width: 27px; height: 28px; transform-origin: 50% 90%; }
 .house-seats-seat i::before { content: ""; position: absolute; left: 3px; right: 3px; top: 0; height: 21px; border-radius: 9px 9px 4px 4px; background: linear-gradient(color-mix(in oklab, currentColor 82%, #fff), currentColor 60%); transition: background-color .3s; }
 .house-seats-seat i::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 15px; border-radius: 5px 5px 7px 7px; background: linear-gradient(90deg, color-mix(in oklab, currentColor 84%, #30051a) 0 4px, transparent 4px 23px, color-mix(in oklab, currentColor 74%, #30051a) 23px), linear-gradient(transparent 5px, color-mix(in oklab, currentColor 74%, #30051a) 5px 6.500px, color-mix(in oklab, currentColor 94%, #fff) 6.500px); box-shadow: 1px 4px 4px rgb(16 0 8 / .5); }
@@ -110,7 +114,8 @@ document.querySelectorAll('.house-seats').forEach(root => {
     let wait = 1150;
     if (Date.now() - touched > 9000) {
       sell();
-      if (at < ORDER.length) pick(...ORDER[at++]); else { at = 0; free(); wait = 1500; }
+      while (ORDER[at] && !(open(...ORDER[at]) && open(ORDER[at][0], ORDER[at][1] + 1))) at++; // you may be sitting there
+      if (ORDER[at]) pick(...ORDER[at++]); else { at = 0; free(); wait = 1500; }
     }
     setTimeout(next, wait / speed);
   };

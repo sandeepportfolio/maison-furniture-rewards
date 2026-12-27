@@ -91,7 +91,7 @@
 }
 .bright-stay button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 
-/* The month's name is a wheel: the old one rolls out as the new one rolls in. */
+/* The month's name is a wheel: the old one rolls out, the new one in. */
 .bright-stay-head { position: absolute; left: 30px; right: 152px; top: 18px; display: flex; align-items: baseline; gap: 14px; }
 .bright-stay-title { position: relative; height: 68px; overflow: clip; font-size: min(60px, 9cqw); font-weight: 700; line-height: 64px; letter-spacing: -.045em; }
 .bright-stay-title span { display: block; width: max-content; padding-right: 4px; }
@@ -130,7 +130,7 @@
 .bright-stay-day.is-low small { color: var(--ink); font-weight: 700; }
 .bright-stay-hot :is(.bright-stay-day, small) { color: inherit; font-weight: 700; }
 
-/* The booked panel lies on top, cut to a circle that grows from the button. */
+/* The booked panel lies on top, in a circle that grows from the button. */
 .bright-stay-foot { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 140px; clip-path: inset(0 round 28px); background: var(--ink); color: var(--surface); }
 .bright-stay-booked { background: var(--accent); color: var(--on); }
 .bright-stay-foot p { position: absolute; left: 24px; top: 20px; }
@@ -156,7 +156,7 @@
 .bright-stay button:not(.bright-stay-day, :disabled):active { scale: .94; }
 .bright-stay .bright-stay-main:focus-visible { outline-offset: -7px; }
 
-/* Booked: everything that was not chosen steps aside, the furthest last. */
+/* Booked: what was not chosen steps aside, the furthest last. */
 .bright-stay-day, .bright-stay-names span { transition: scale calc(.28s / var(--speed)) cubic-bezier(.5, 0, .2, 1) calc(var(--far, 0) * 18ms / var(--speed)); }
 .bright-stay .is-booked :is(.bright-stay-cold > *, .bright-stay-names > *, .bright-stay-nav > *) { scale: 0; }
 
@@ -208,7 +208,7 @@
 
 <script>
 document.querySelectorAll('.bright-stay').forEach(root => {
-  // Your nights: one price each, from the first of the month, 0 where it is taken.
+  // Your nights: one price each, from the 1st, 0 where it is taken.
   const months = [
     { year: 2027, month: 1, nights: [284, 262, 214, 158, 162, 160, 166, 228, 236, 188, 0, 0, 164, 160, 232, 240, 196, 158, 158, 0, 162, 230, 244, 190, 166, 168, 0, 0, 248, 252, 204] },
     { year: 2027, month: 2, nights: [168, 176, 174, 168, 244, 260, 218, 190, 0, 0, 192, 256, 250, 216, 196, 178, 168, 180, 266, 242, 220, 190, 0, 0, 176, 258, 246, 202] },
@@ -227,7 +227,7 @@ document.querySelectorAll('.bright-stay').forEach(root => {
   const price = n => days[n].price ? money(days[n].price) : '\u2014';
   const short = n => say(n, { weekday: 'short' }) + ' ' + days[n].date.getDate();
 
-  // Springs. x is where a value is, to is where it is heading.
+  // Springs. x is where a value is, to is where it goes.
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
   let frame = 0, last = 0, speed = 1;
   const spring = x => { const s = { x, to: x, v: 0, wait: 0 }; springs.add(s); return s; };
@@ -300,7 +300,7 @@ document.querySelectorAll('.bright-stay').forEach(root => {
   const card = $('card'), grid = $('grid'), note = $('note'), line = $('line'), reserve = $('go'), undo = $('undo'), box = $('booked');
   const [now, old] = $('title').children, [before, after] = $('nav').children;
   const left = spring(0), right = spring(0), at = spring(0), turn = spring(0), room = spring(0), flood = spring(0);
-  let page, gone, m, from, to, open = false, booked = false, way = 1; // open: waiting for the last day
+  let page, gone, m, from, to, open = false, booked = false, since = -999, way = 1; // open: waiting for the last day
 
   function makePage(m) {
     const el = document.createElement('div'), count = months[m].nights.length, n = Math.ceil((lead[m] + count) / 7), high = grid.clientHeight / n;
@@ -361,17 +361,18 @@ document.querySelectorAll('.bright-stay').forEach(root => {
     return a < b;
   }
   function press(n) {
+    if (n === just) return; just = n; setTimeout(() => { just = -1; }, 350); // pressed twice
     if (open && n !== from) { if (stretch(from, n)) { open = false; tell(); } return; }
     if (!days[n].price) { note.textContent = `${short(n)} is taken`; return; }
     open = true; choose(n, n);
   }
 
-  let held = null; // the day a drag began on, and the end that stays put
+  let held = null, just; // where a drag began, and the end that stays
   const under = event => {
     const box = grid.getBoundingClientRect(), row = Math.floor((event.clientY - box.top) / box.height * page.hot.length), col = Math.floor((event.clientX - box.left) / box.width * 7);
     return keep(first[m] - lead[m] + keep(row, 0, page.hot.length - 1) * 7 + keep(col, 0, 6), first[m], first[m] + months[m].nights.length - 1);
   };
-  grid.addEventListener('mousedown', event => { event.preventDefault(); event.target.closest('button')?.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls the page
+  grid.addEventListener('mousedown', event => { event.preventDefault(); event.target.closest('button')?.focus({ preventScroll: true, focusVisible: false }); }); // or a drag in Safari marks words and scrolls
   grid.addEventListener('pointerdown', event => { const n = under(event); held = { x: event.clientX, y: event.clientY, from, to, last: n, anchor: open || n !== from && n !== to ? n : n === to ? from : to }; });
   grid.addEventListener('pointermove', event => {
     const n = under(event); if (!held || !event.buttons || n === held.last) return;
@@ -405,8 +406,9 @@ document.querySelectorAll('.bright-stay').forEach(root => {
   });
 
   function book(yes) {
-    const here = root.matches(':focus-within'); // move the focus only if it is here
-    booked = yes; card.classList.toggle('is-booked', yes);
+    const here = root.matches(':focus-within'); // then the focus goes along
+    if (performance.now() - since < 350) return; // or a double press takes it back
+    since = performance.now(); booked = yes; card.classList.toggle('is-booked', yes);
     grid.inert = $('nav').inert = $('sum').inert = yes; box.inert = !yes;
     box.style.visibility = ''; // a hidden button can not take the focus
     go(flood, yes ? 1 : -.04, yes ? .62 : .46, 0);
@@ -440,7 +442,7 @@ document.querySelectorAll('.bright-stay').forEach(root => {
     box.style.clipPath = `circle(${px(Math.max(0, flood.x) * (Math.hypot(x, y) + 4))} at ${px(x)} ${px(y)})`;
   }
 
-  // Measure again when the width or the typeface changes.
+  // Measure again when the width or typeface changes.
   function measure() {
     const pen = document.createElement('canvas').getContext('2d');
     pen.font = '700 200px ' + getComputedStyle(total).fontFamily;

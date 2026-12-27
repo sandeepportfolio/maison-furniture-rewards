@@ -40,10 +40,11 @@
   --round: 1;
   --speed: 1;
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
+  --say: oklab(from color-mix(in oklab, var(--c1), oklab(from var(--base) 0 0 0 / l)) clamp(2 * alpha - .7 - 9 * clamp(0, (alpha - .8) * 9999, 1), 2 * l * alpha, 2 * alpha + 7.75 - 9 * clamp(0, (alpha - .8) * 9999, 1)) calc(2 * a * alpha) calc(2 * b * alpha) / 1); /* the accent for words, never too close to the sheet */
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -73,7 +74,7 @@
 .soft-select-key > * { position: relative; }
 .soft-select-key:active::before, .soft-select-key.is-down::before, .soft-select-key[aria-pressed="true"]::before { opacity: 1; transition-duration: calc(.05s / var(--speed)); }
 .soft-select .soft-select-field { z-index: 2; display: block; width: 100%; height: 58px; border-radius: calc(19px * var(--round)); box-shadow: -5px -5px 8px var(--lite), 6px 7px 14px var(--dark), 1px 1px 4px var(--deep); text-align: left; }
-.soft-select-mark { position: absolute; left: 12px; top: 12px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; box-shadow: var(--well); color: var(--c1); }
+.soft-select-mark { position: absolute; left: 12px; top: 12px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; box-shadow: var(--well); color: var(--say); }
 .soft-select-mark svg { width: 18px; height: 18px; stroke-width: 2.1; }
 .soft-select-mark.is-new svg { animation: soft-select-drop calc(.45s / var(--speed)) var(--pop); }
 .soft-select-say { position: absolute; left: 58px; top: 11px; color: var(--quiet); font-size: 10.7px; line-height: 15px; white-space: nowrap; }
@@ -89,21 +90,22 @@
 .soft-select-roll i { position: relative; font-style: normal; }
 .soft-select-roll i[style]::before { content: "0"; visibility: hidden; }
 .soft-select-roll i[style]::after { content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; position: absolute; left: 0; top: 0; white-space: pre; translate: 0 calc(var(--n) * -10%); transition: translate calc(.8s / var(--speed)) calc(var(--i) * .06s / var(--speed)) var(--out); }
-.soft-select-roll i:not([style]) { margin: -3px .04em 0; color: var(--c1); }
+.soft-select-roll i:not([style]) { margin: -3px .04em 0; color: var(--say); }
 .soft-select-clock p { margin: 8px 0 0; color: var(--quiet); font-size: 12px; }
 
 /* The list, folded away under the field */
 .soft-select-panel { position: absolute; z-index: 1; left: 0; right: 0; top: 69px; height: 160px; border-radius: calc(22px * var(--round)); background: var(--base); box-shadow: -12px -10px 18px var(--lite), 14px 18px 30px var(--dark), 2px 3px 8px var(--dark); transform: perspective(700px) rotateX(-82deg); transform-origin: 50% 0; opacity: 0; visibility: hidden; transition: transform calc(.24s / var(--speed)) ease-in, opacity calc(.2s / var(--speed)), visibility 0s calc(.24s / var(--speed)); }
 .soft-select.is-open .soft-select-panel { transform: perspective(700px) rotateX(0deg); opacity: 1; visibility: visible; transition: transform calc(.5s / var(--speed)) var(--out), opacity calc(.15s / var(--speed)), visibility 0s; }
 .soft-select-list { position: relative; box-sizing: border-box; height: 100%; margin: 0; padding: 6px 6px 22px; border-radius: calc(22px * var(--round)); overflow-y: auto; scrollbar-width: none; list-style: none; -webkit-mask: linear-gradient(#0000, #000 var(--up), #000 var(--down), #0003); mask: linear-gradient(#0000, #000 var(--up), #000 var(--down), #0003); }
-.soft-select-here { position: absolute; left: 6px; right: 6px; top: 6px; height: 44px; border-radius: calc(16px * var(--round)); background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 6px var(--dark), 1px 1px 2px var(--dark); translate: 0 calc(var(--on) * 44px); transition: translate calc(.35s / var(--speed)) var(--out); }
+/* Moved by top: under a plate that slides by translate Safari loses the words. */
+.soft-select-here { position: absolute; left: 6px; right: 6px; top: calc(6px + var(--on) * 44px); height: 44px; border-radius: calc(16px * var(--round)); background: var(--dome); box-shadow: -2px -2px 4px var(--lite), 3px 3px 6px var(--dark), 1px 1px 2px var(--dark); transition: top calc(.35s / var(--speed)) var(--out); }
 .soft-select-row { position: relative; display: flex; align-items: center; height: 44px; padding: 0 14px 0 5px; border-radius: calc(16px * var(--round)); cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .soft-select-row span { display: grid; place-items: center; width: 34px; height: 34px; margin-right: 12px; color: var(--mark); transition: color calc(.25s / var(--speed)); }
 .soft-select-row svg { width: 18px; height: 18px; stroke-width: 2.1; }
 .soft-select-row b { font-weight: 600; font-size: 13px; letter-spacing: -.005em; }
-.soft-select-row em { color: var(--c1); font-style: normal; }
+.soft-select-row em { color: var(--say); font-style: normal; }
 .soft-select-row > svg { margin-left: auto; color: var(--c1); stroke-width: 2.8; opacity: 0; }
-.soft-select-row[aria-selected="true"] span { color: var(--c1); }
+.soft-select-row[aria-selected="true"] span { color: var(--say); }
 .soft-select-row[aria-selected="true"] > svg { opacity: 1; }
 @keyframes soft-select-drop { from { opacity: 0; scale: .5; } }
 @keyframes soft-select-word { from { opacity: 0; translate: 0 7px; } }
@@ -214,7 +216,7 @@ document.querySelectorAll('.soft-select').forEach((root, copy) => {
   const moved = e => { const was = spot; spot = `${e.clientX} ${e.clientY}`; return was && was !== spot; };
   rows.forEach((row, i) => {
     row.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && moved(e) && i !== on) { on = i; here.style.setProperty('--on', on); field.setAttribute('aria-activedescendant', row.id); } });
-    row.addEventListener('click', () => { move(i); choose(i); });
+    row.addEventListener('click', () => { if (open) { move(i); choose(i); } }); // not while the list closes under the second press of a double tap
   });
   list.addEventListener('mousedown', e => e.preventDefault()); // the field keeps the focus, or the list is gone before the press arrives
   // The list fades where it goes on.

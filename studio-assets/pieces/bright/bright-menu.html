@@ -187,6 +187,7 @@ document.querySelectorAll('.bright-menu').forEach((root, copy) => {
 
   /** Move the hot row. Its front edge is quicker than its back one, so it stretches toward its goal. */
   function point(i, move = go) {
+    if (going) return; // the row that opens stays where it is
     active = Math.max(0, Math.min(shown.length - 1, i));
     const y = HEAD + active * ROW, down = y > upper.to, open = shown.length ? 56 : 0;
     if (move === put || y !== upper.to || y + open !== lower.to) { move(upper, y, down ? .32 : .2, down ? .12 : .04); move(lower, y + open, down ? .2 : .32, down ? .04 : .12); }
@@ -279,7 +280,9 @@ document.querySelectorAll('.bright-menu').forEach((root, copy) => {
     else return;
     event.preventDefault();
   });
-  back.addEventListener('click', () => { const here = root.matches(':focus-within'); leave(); if (here) field.focus({ preventScroll: true }); });
+  let since = -999; // when Back was pressed
+  back.addEventListener('click', event => { const here = event.pointerType !== 'touch' && root.matches(':focus-within'); since = event.timeStamp; leave(); if (here) field.focus({ preventScroll: true }); }); // a finger would open a keyboard
+  field.addEventListener('mousedown', event => { if (event.timeStamp - since < 350) event.preventDefault(); }); // and so would the second half of a double press
 
   rows = shown = top.kids.map(makeRow);
   point(0, put); paint();

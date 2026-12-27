@@ -4,7 +4,7 @@
   "about": "A furniture shop's fabric picker: four pinked samples and an armchair that wears the one you choose.",
   "motion": "The new fabric floods across the chair from the side of the swatch you picked, and the chair sinks and springs back as if someone sat down.",
   "notes": [
-    "Two copies of the chair are stacked. The lower one keeps the old fabric while the upper one is revealed with a growing clip-path circle.",
+    "Every press lays a new copy of the chair on top and reveals it with a growing clip-path circle. The copy below goes once it is covered.",
     "Set your own fabrics by changing the four colors. Shades and seams are mixed from each one."
   ],
   "tags": ["color picker", "swatch", "radio", "product", "shop", "furniture"],
@@ -48,7 +48,7 @@
 .armchair-swatches-deep { fill: color-mix(in oklab, var(--f) 62%, #1a0d18); }
 .armchair-swatches-seam { fill: none; stroke: color-mix(in oklab, var(--f) 68%, #1a0d18); stroke-width: 1.8; stroke-linecap: round; }
 .armchair-swatches-glint { fill: none; stroke: color-mix(in oklab, var(--f) 50%, #fff); stroke-width: 2; stroke-linecap: round; }
-.armchair-swatches-samples { position: absolute; right: 0; top: 24px; width: 66px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 6px; }
+.armchair-swatches-samples { position: absolute; right: 0; top: 24px; width: 66px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 6px; box-shadow: 0 0 0 14px transparent; } /* or Safari cuts the shadow of a lifted sample */
 .armchair-swatches-swatch { position: relative; display: block; width: 30px; height: 36px; cursor: pointer; }
 .armchair-swatches-swatch:nth-child(1) { --s: var(--c1); --r: -5deg; }
 .armchair-swatches-swatch:nth-child(2) { --s: var(--c2); --r: 4deg; }
@@ -106,20 +106,19 @@
 
 <script>
 document.querySelectorAll('.armchair-swatches').forEach(root => {
-  const chair = root.querySelector('.armchair-swatches-chair'), [under, over] = chair.querySelectorAll('svg');
+  const chair = root.querySelector('.armchair-swatches-chair'), under = chair.querySelector('svg');
   const picks = [...root.querySelectorAll('.armchair-swatches-pick')], name = root.querySelector('.armchair-swatches-name span');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let from = 1;
+  let over = chair.querySelector('.armchair-swatches-new');
   root.addEventListener('change', event => {
     const to = picks.indexOf(event.target) + 1;
     if (!to) return;
-    under.style.setProperty('--f', `var(--c${from})`);
-    over.style.setProperty('--f', `var(--c${to})`);
+    const old = over, wear = chair => chair.style.setProperty('--f', `var(--c${to})`);
     name.textContent = event.target.value;
-    from = to;
-    if (calm.matches) return;
+    if (calm.matches) { wear(under); wear(over); return; }
+    chair.append(over = old.cloneNode(true)); wear(over); // on top of a flood that may still be running
     const speed = parseFloat(getComputedStyle(root).getPropertyValue('--speed')) || 1, y = to > 2 ? 52 : 24;
-    over.animate({ clipPath: [`circle(0% at 104% ${y}%)`, `circle(150% at 104% ${y}%)`] }, { duration: 1150 / speed, easing: 'cubic-bezier(.5, 0, .3, 1)' });
+    over.animate({ clipPath: [`circle(0% at 104% ${y}%)`, `circle(150% at 104% ${y}%)`] }, { duration: 1150 / speed, easing: 'cubic-bezier(.5, 0, .3, 1)' }).onfinish = () => { old.remove(); wear(under); };
     chair.animate({ transform: ['none', 'scale(1.045, .93)', 'scale(.98, 1.03)', 'scale(1.008, .99)', 'none'], easing: 'cubic-bezier(.4, 0, .3, 1)' }, { duration: 760 / speed, delay: 160 / speed });
   });
 });

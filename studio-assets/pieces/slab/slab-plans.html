@@ -280,6 +280,17 @@ document.querySelectorAll('.slab-plans').forEach(root => {
   const each = item => item.price * (yearly ? 12 - data.free : 12) / 12;
   const cost = item => each(item) * (counts.includes(item) ? item.n : 1);
 
+  // The slabs move at once, so the second half of a double press can lie on another one. It presses nothing.
+  let hit = { at: -999 };
+  root.addEventListener('click', e => {
+    const to = e.target.closest('button'), { timeStamp: at, x, y } = e;
+    if (e.detail && to !== hit.to && at - hit.at < 350 && Math.hypot(x - hit.x, y - hit.y) < 20) e.stopPropagation(); else hit = { to, at, x, y };
+  }, true);
+  function swap(item, on) {
+    item.on = on;
+    if (on) wall.push(item); else wall.splice(wall.indexOf(item), 1);
+    changed(...on ? [item.offer, item.drop] : [item.drop, item.offer]);
+  }
   for (const item of items) {
     const { id, name } = item, brick = add($('wall'), 'div', 'brick'), row = add(brick, 'div', 'row paint');
     [item.brick, item.high] = [brick, spring()];
@@ -293,9 +304,9 @@ document.querySelectorAll('.slab-plans').forEach(root => {
     }
     item.name.textContent = '';
     add(item.name, 'span', '', name);
-    item.drop = tool('drop', `Take out ${name}`, () => { item.on = false; wall.splice(wall.indexOf(item), 1); changed(item.drop, item.offer); });
+    item.drop = tool('drop', `Take out ${name}`, () => swap(item, false));
     item.drop.dataset.drop = id;
-    item.offer = button($('offers'), 'offer row paint', '', () => { item.on = true; wall.push(item); changed(item.offer, item.drop); });
+    item.offer = button($('offers'), 'offer row paint', '', () => swap(item, true));
     item.offer.dataset.add = id;
     item.share = spring(item.on ? 0 : 100);
     add(item.offer, 'span', '', name);
@@ -454,6 +465,7 @@ document.querySelectorAll('.slab-plans').forEach(root => {
   };
   items.forEach((item, i) => { item.level = i; });
   lay();
-  new ResizeObserver(lay).observe(block);
+  for (const el of [block, probe]) new ResizeObserver(lay).observe(el); // the room changed, or the typeface arrived
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

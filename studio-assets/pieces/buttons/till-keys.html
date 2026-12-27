@@ -83,14 +83,14 @@
   border-radius: var(--round);
   background: var(--well);
   box-shadow: 1px 1.5px 0 color-mix(in oklab, var(--c1) 60%, #fff), inset 2px 3px 5px #000;
-  color: oklch(from var(--c3) clamp(.243, (.58 - l) * 99, .98) .008 85);
+  color: oklch(from var(--c3) clamp(.243, (.58 - l) * 9999, .98) .008 85);
   font: inherit;
   text-align: left;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
-.till-keys-key.is-pay { grid-column: 4; grid-row: 1 / 3; --c3: var(--c2); color: oklch(from var(--c2) clamp(.2, (.58 - l) * 99, .98) .04 h); }
+.till-keys-key.is-pay { grid-column: 4; grid-row: 1 / 3; --c3: var(--c2); color: oklch(from var(--c2) clamp(.2, (.58 - l) * 9999, .98) .04 h); }
 .till-keys-cap {
   position: absolute;
   inset: 4px;
@@ -109,6 +109,7 @@
 }
 .till-keys-cap small { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .till-keys-key.is-pay .till-keys-cap { padding: 10px 12px; font-size: 24px; font-weight: 700; }
+.till-keys-key.is-pay span span { align-self: flex-start; scale: var(--shrink, 1); transform-origin: 0 0; }
 .till-keys-cap svg { width: 42px; height: 32px; }
 @media (hover: hover) {
   .till-keys-key:hover .till-keys-cap { filter: brightness(1.04); }
@@ -145,6 +146,7 @@ document.querySelectorAll('.till-keys').forEach(root => {
   const $ = name => root.querySelector('.till-keys-' + name);
   const paper = $('paper'), item = $('item'), total = $('total');
   let lines = [], paid = false;
+  root.querySelectorAll('.is-pay span span').forEach(words => new ResizeObserver(() => words.style.setProperty('--shrink', Math.min(1, 57 / words.offsetWidth))).observe(words)); // longer words are set smaller
   const show = text => { item.textContent = text; total.textContent = lines.reduce((sum, line) => sum + line[1], 0).toFixed(2); };
   const print = () => {
     paper.replaceChildren(...lines.map(line => {
@@ -163,7 +165,7 @@ document.querySelectorAll('.till-keys').forEach(root => {
   root.querySelectorAll('.till-keys-key').forEach(key => key.addEventListener('click', () => {
     key.classList.add('is-down');
     setTimeout(() => key.classList.remove('is-down'), 130);
-    if (paid) fresh();
+    if (paid && key.dataset.price) fresh();
     if (key.dataset.price) {
       const name = key.querySelector('.till-keys-cap').firstChild.textContent.trim();
       lines.unshift([name, parseFloat(key.dataset.price)]);

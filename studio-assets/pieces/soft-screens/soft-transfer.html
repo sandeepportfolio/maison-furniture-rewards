@@ -55,7 +55,7 @@
 .soft-transfer-slide { -webkit-user-select: none; user-select: none; }
 .soft-transfer-face {
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
@@ -152,7 +152,7 @@
 .soft-transfer-ring { position: absolute; inset: 0; width: 126px; height: 126px; rotate: -90deg; color: var(--c1); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--c1) 50%, transparent)); }
 .soft-transfer-ring circle { stroke-width: 4.6; stroke-dasharray: 100 200; stroke-dashoffset: 0; transition: stroke-dashoffset calc(.7s / var(--speed)) var(--out); }
 .soft-transfer .is-counting .soft-transfer-ring circle { stroke-dashoffset: 102; transition: stroke-dashoffset calc(6s / var(--speed)) calc(.7s / var(--speed)) linear; }
-.soft-transfer-tick { position: absolute; right: 3px; top: 3px; width: 29px; height: 29px; border-radius: 50%; background: var(--c1); box-shadow: 0 3px 8px color-mix(in srgb, var(--c1) 45%, transparent); color: #fff; scale: 0; }
+.soft-transfer-tick { position: absolute; right: 3px; top: 3px; width: 29px; height: 29px; border-radius: 50%; background: var(--c1); box-shadow: 0 3px 8px color-mix(in srgb, var(--c1) 45%, transparent); color: oklab(from var(--c1) calc(1 - .78 * clamp(0, (l - .78) * 9999, 1)) 0 0); scale: 0; }
 .soft-transfer-tick svg { width: 15px; height: 15px; margin: 7px; stroke-width: 3.2; }
 .soft-transfer-tick path { stroke-dasharray: 100 200; stroke-dashoffset: 102; }
 .soft-transfer [data-at="sent"] .soft-transfer-tick { scale: 1; transition: scale calc(.45s / var(--speed)) calc(.5s / var(--speed)) var(--pop); }
@@ -211,7 +211,7 @@ document.querySelectorAll('.soft-transfer').forEach(root => {
   const wait = ms => new Promise(done => setTimeout(done, ms / speed()));
   const tell = (name, detail) => root.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
   const money = n => '$' + (n % 1 ? n.toFixed(2) : n), first = () => people[who].split(' ')[0], order = () => ({ to: people[who], amount: +typed || 0 });
-  let at = 'pick', who = -1, typed = '', part = 0, held = null, round = 0;
+  let at = 'pick', fresh = 0, who = -1, typed = '', part = 0, held = null, round = 0;
 
   faces.innerHTML = people.map((name, i) => `<button type="button" role="radio" data-person="${i}" aria-label="${name}"><i>${name.split(' ').map(word => word[0]).join('')}</i>${name.split(' ')[0]}</button>`).join('');
   keys.innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, '.', 0, 'delete'].map(key => `<button class="soft-transfer-key" type="button" data-key="${key}" aria-label="${key === '.' ? 'Point' : key}">${key === 'delete' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8.5L2 12zM12.5 9.2l5.6 5.6M18.1 9.2l-5.6 5.6"/></svg>' : `<b>${key}</b>`}</button>`).join('');
@@ -235,7 +235,10 @@ document.querySelectorAll('.soft-transfer').forEach(root => {
     card.classList.toggle('is-full', +typed > 0); card.classList.toggle('is-ready', who >= 0 && +typed > 0);
   }
   function wrong(text) { card.classList.remove('is-wrong'); void card.offsetWidth; card.classList.add('is-wrong'); say(text, true); setTimeout(() => card.classList.remove('is-wrong'), 600 / speed()); }
-  function turn(to) { at = to; card.dataset.at = to; $('pick').inert = to !== 'pick'; $('sent').inert = to !== 'sent'; }
+  function turn(to) {
+    const was = root.getRootNode().activeElement, ring = was && was.matches(':focus-visible'); at = to; fresh = performance.now(); card.dataset.at = to; $('pick').inert = to === 'sent'; $('sent').inert = to !== 'sent';
+    if (ring && was.closest('[inert]') && root.contains(was)) (to === 'sent' ? $('undo') : faces.children[0]).focus({ preventScroll: true }); // by keyboard you keep a place
+  }
   function press(key) {
     if (at !== 'pick') return;
     const next = key === 'delete' ? typed.slice(0, -1) : key === '.' ? (typed || '0') + key : (typed === '0' ? '' : typed) + key;
@@ -264,7 +267,7 @@ document.querySelectorAll('.soft-transfer').forEach(root => {
   }
   /** Back to the start, with the money back if there was still time. */
   async function again() {
-    if (at !== 'sent') return;
+    if (at !== 'sent') return; at = 'back';
     const now = order(), back = card.classList.contains('is-counting') && await undo(now);
     round++; card.classList.remove('is-counting'); $('heard').textContent = '';
     if (back) { balance = +(balance + now.amount).toFixed(2); tell('undone', now); }
@@ -274,6 +277,8 @@ document.querySelectorAll('.soft-transfer').forEach(root => {
     await wait(1500); if (at === 'pick' && !typed) usual();
   }
 
+  // Nothing while it is on its way, or for the second press of a double tap on what has just come up.
+  for (const type of ['click', 'pointerdown', 'keydown']) $('pick').addEventListener(type, event => { if (event.key === 'Tab' || at === 'pick' && (type === 'keydown' || performance.now() - fresh > 350)) return; event.preventDefault(); event.stopPropagation(); }, true);
   faces.addEventListener('click', event => { const face = event.target.closest('button'); if (face) choose(+face.dataset.person); });
   faces.addEventListener('keydown', event => { const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]; if (!by) return; event.preventDefault(); choose(Math.max(0, who) + by); faces.children[who].focus(); });
   keys.addEventListener('click', event => {

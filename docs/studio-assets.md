@@ -56,6 +56,9 @@ phone and the end of the panel on a desktop.
 - Below 1000 px, every shelf closes without a hole at 2, 3 and 4 columns. `fitSizes()` in `prompt.js`
   resizes a few tiles to make that true, on the server and again in the browser for search. Neighbors should not share a ground; the
   order in `shelves.json` was chosen for that.
+- One color on every piece: `partner()` in `app.js` picks the second color that goes with it, and `clearOf()` moves a ground or a surface
+  that would swallow it. So the color somebody tries can be seen on every tile.
+- A low piece is drawn larger on the strip of the opening (`--b0`, `--b1`), or it would stand there with blank space above and below.
 - In `shelves.json`, `say` gives the words for a piece in the sentence ("a folding map
   button"). Without one, the page uses the piece's name and the shelf's `noun`.
 - The share images are `public/images/studio/share-studio-assets.png` and `share-studio-assets-flat.png`, 1200 by 630.
@@ -80,6 +83,29 @@ phone and the end of the panel on a desktop.
   12 px, or the strip cuts it off.
 - To see it without an iPhone: a `WKWebView` on macOS 26 with `obscuredContentInsets` paints the same strips
   (`WKColorExtensionView`), with the feature `TopContentInsetBackgroundCanChangeAfterScrolling` turned on for the top.
+
+## A visitor in a hurry
+
+Nobody waits for a page, presses once and reads the answer. The page and the pieces count on all of this:
+
+- **They press before the page is ready.** `early.js` keeps the last press made before `app.js` was there. The button shows that it
+  waits, and `app.js` carries the press out (`RSAKept`). Only copying cannot be done late: a browser copies while a button is
+  being pressed and at no other time, so a note asks for one more press.
+- **They press twice.** The second press of a double press lands on whatever has just come up under the finger: a Close button, a
+  color, a link. `swapped()` in `app.js` drops a press that comes within 450 ms and finds something new there. A piece does the same
+  for 350 ms where a press puts another part in its place. A stepper counts every press, however fast they come.
+- **They go back.** Opening a piece, a search and "Saved" are steps in the history, and each step remembers its own place on the
+  wall. A browser puts back an older place of its own, after `popstate`, so `history.scrollRestoration` is `manual` for that moment.
+- **They turn the phone.** Safari keeps the old layout for a while although the media queries have changed. A hair of padding
+  on `body`, one frame later, makes it look again.
+- **They come back later.** An iPhone takes the WebGL context from a page in the background. A piece that has one listens for
+  `webglcontextlost`, with `preventDefault()`, and builds itself again on `webglcontextrestored`. And every browser puts old
+  ticks and words back into the fields of a page, which a piece knows nothing of. So the code people copy has `autocomplete="off"` on
+  them (`forgets()` in `prompt.js`).
+- **They press Escape.** The editor is a dialog, so Escape closes it. A piece that goes back a step of its own with Escape calls
+  `event.preventDefault()`, and only when there was a step to go back.
+- **They read large type.** With larger text, or a zoomed page, the buttons of a tile and of the opening go under each other. Nothing
+  has a fixed height that holds words. A copy button keeps its width while it says "Copied" (`flash()`), so nothing beside it jumps.
 
 ## The desktop frame
 
@@ -124,8 +150,9 @@ rows. Below 1000 px it keeps the sentence as its opening, with the bar of shelve
   `regent-studio-assets`. Nothing is sent to the server.
 - **A link never overwrites a visitor's own version.** The address holds what was changed (`?c1=…&ground=…`). Who opens it sees the version of the
   link, their own is kept, and a note leads back to it ("Show mine"). It becomes theirs only when they change something or say so.
-- `early.js` runs before the first paint. When the address or `localStorage` has another look for the piece, it keeps the piece hidden until
-  `app.js` has dressed it, so nobody sees the old colors flash. It gives up after three seconds.
+- `early.js` runs before the first paint, on every page. When the address or `localStorage` has another look for the piece, it keeps the piece
+  hidden until `app.js` has dressed it, so nobody sees the old colors flash. It gives up after three seconds. It also keeps a press
+  that comes too early (see "A visitor in a hurry").
 
 ## Rules for a piece
 
@@ -165,6 +192,8 @@ The file is a JSON comment, one `<style>`, the markup, and at most one `<script>
 2. **Settings.** Every control's variable is declared with its default in the
    first `.<id> { }` rule. Colors are six-digit hex. Derive shades with
    `color-mix()` so the piece still looks right in any color a visitor picks.
+   Where words change from dark to light with the color under them, the switch is steep: `clamp(0, (.58 - l) * 9999, 1)`. With 99 a
+   color near the limit gets gray words on gray.
    Durations are `calc(3s / var(--speed))`. Three to six controls, seven at most on an icon or a soft piece.
 3. **Text controls** point at an element with `data-edit="<key>"` holding only text.
 4. **Already moving.** A piece is alive on the wall before anyone touches it, by
@@ -180,6 +209,8 @@ The file is a JSON comment, one `<style>`, the markup, and at most one `<script>
      sideways has `pan-y`, and only one that is dragged every way has `none`.
    - What is pressed has `user-select: none` (and `-webkit-`), or a long press marks its words.
    - A field has type of at least 16 px on a touch screen (`@media (pointer: coarse)`), or an iPhone zooms in on it.
+   - A dial takes `touchstart` away from the page (`preventDefault()`, with `{ passive: false }`) only on its rim. From the middle a finger
+     scrolls the page, and a tap still counts.
    - Every press has an answer that can be seen, and an area of about 44 px in the app kits, 24 px at the very least.
 6. **Cheap motion.** Animate `transform`, `opacity`, and small `clip-path` or
    `background-position` changes. Never `transition: all`, never an animated blur.
@@ -187,10 +218,19 @@ The file is a JSON comment, one `<style>`, the markup, and at most one `<script>
    everything inside `root`, listen only on `root` or its children, and end any
    `requestAnimationFrame` loop when `!root.isConnected`. Read settings from
    `getComputedStyle(root)` a few times a second, so edits show while it runs.
+   The library shows a piece larger or smaller than it is, so a drag is measured in the piece's own pixels: multiply by
+   `box.offsetWidth / box.getBoundingClientRect().width`. A list that the script scrolls has `overflow-anchor: none`, or the browser
+   scrolls it as well. To build something whole, without its entrance: `root.getAnimations({ subtree: true }).forEach(a => a.finish())`.
    In the library `document` is a small stand-in: it finds things inside the piece, creates elements, and knows `fonts`, `hidden`
    and `activeElement`. Its `addEventListener` does nothing, so a listener on the whole page would work in the copied code only.
 8. **Calm version.** A `prefers-reduced-motion` rule leaves a finished, good-looking still.
-9. **Real controls.** Buttons are buttons, fields have labels, icons are drawn inline.
+9. **Real controls.** Buttons are buttons, fields have labels, icons are drawn inline. The keyboard never loses its place, or the next press on the
+   space bar moves the page by a whole screen:
+   - A button that goes away when it is pressed hands the focus to what takes its place, with `focus({ preventScroll: true })`, and only when it
+     had it: `root.getRootNode().activeElement === button`.
+   - A button that is off for a moment says so with `aria-disabled="true"` and does nothing. `disabled` would throw the focus out.
+   - A field that is `readOnly` for a moment lets the space bar through to the page, so it holds it back:
+     `if (event.key === ' ' && field.readOnly) event.preventDefault()`. The test asks for that line.
 10. **Nothing from outside.** No images, fonts, libraries, links or brand logos.
    Borrowed work must be MIT, ISC, BSD, Apache-2.0 or CC0, with `credit` filled in.
 11. **Size.** Under 12 KB, 26 KB for isometric scenes, 32 KB for filters, 26 KB for flat kit pieces,
@@ -244,6 +284,22 @@ Mac's own engine as well: a `WKWebView` in a small Swift program is enough and n
 - **A `counter()` stands still** when its number comes from an animated variable. Write the number by script.
 - **A text keeps the first width it is measured with.** Pieces are built before they are seen, and a hidden one has no width, so a text sized in `cqw` stayed
   a sliver. `Preview.sync()` lays every piece out once before it hides it.
+- **What `scale()` enlarges is blurred.** Safari draws every part with frost, depth or motion at its own size and enlarges the finished
+  picture. In the editor on a desktop a piece is up to 2.7 times as large, and on the wall of a large window up to 1.6, so there it is drawn
+  large with `zoom` instead (`.sharp` in `app.css`). `index.js` picks the pieces that can bear it, which is nearly all of Glass and the soft icons:
+   - the styles know no container, and mix no `%` with `px` in a gradient (`calc(100% - 9px)` stays 9 small pixels; write it in `%`),
+   - no `<svg>` hands a line width down to its parts, because that one comes out too thick: `stroke-width="…"` stands on the path or the group,
+   - the script takes places from `getBoundingClientRect` only. Safari 26 gives those in the pixels from before the zoom, and `app.js` turns them into the
+     ones on the screen. Safari 27 gives the ones on the screen by itself, so `app.js` measures which kind it has. `offsetWidth` and its like are the piece's
+     own pixels in both.
+  Inside a drawing Safari counts the zoom twice, and `shadow.css` takes it out again.
+- **A field that a transform moves loses its words.** Move it with `left` and `top`. A layer of its own (`will-change`) helps too, but puts everything that
+  lies over it on layers as well, and those are blurred when enlarged.
+- **A dash needs two numbers.** With `stroke-dasharray: 100` and a negative `stroke-dashoffset` Safari draws it in the wrong place. `100 100` is right.
+- **Safari scrolls to the letter being typed,** and counts `scroll-padding`, so the page crept up with every letter in the search. While a search field
+  has the focus the page has none, and the shelves keep their distance with `scroll-margin-top`.
+- **Look at both Safaris.** Playwright's WebKit is a newer Safari than the one most people have. What is repaired for the old one has to hold in the new one too, so a
+  repair asks what the browser does (`CSS.supports`, or a measured box), never which browser it is.
 - Playwright's own pictures of WebKit flatten 3D, so the back of a card looks mirrored there. That is the picture, not the piece.
 
 ## Flat UI kits
@@ -294,6 +350,8 @@ of the flat kits apply here too. What is different:
   (`.solid`). Nothing with a shadow may be clipped.
 - **Day and night.** A flow has a switch above its card. It sends `ground` with `{ color, x, y, ms }`, and the
   site spreads the new color over the tile behind it from the same point and at the same pace.
+- **Words in the accent** have `color: var(--say)`, which is `--c1` kept at a distance from the sheet. A pale accent on a pale sheet is fine for a
+  ring or an icon and hard to read as a word.
 - **Settings.** `--c1`, `--surface`, `--depth`, `--round` (Corners) and `--speed`, then up to two texts. Every radius is
   `calc(18px * var(--round))`. A round thing stays round, so a dial or a knob leaves `--round` out when nothing else is left.
 - **Frame.** A flow is 340 by 620, the switch included. The rest is as in the flat kits.

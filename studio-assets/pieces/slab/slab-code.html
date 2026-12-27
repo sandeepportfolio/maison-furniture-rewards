@@ -270,6 +270,7 @@ document.querySelectorAll('.slab-code').forEach(root => {
   // ---- The input ----
   /** Puts the input on one figure, so the next key replaces it */
   function pick(i) {
+    if (state === 'asking') return; // or the code would stay unchecked
     at = clamp(i, 0, Math.min(input.value.length, COUNT - 1));
     turn('typing', 'Enter your code');
     mark();
@@ -338,9 +339,10 @@ document.querySelectorAll('.slab-code').forEach(root => {
     e.preventDefault();
     pick(next);
   });
-  let since = -999; // when the code was right
+  let since = -999; // when the button last became another one
   on(button, 'click', e => {
     if (performance.now() - since < 500) return; // this press was for another button
+    since = performance.now();
     const out = state === 'in', here = e.detail || document.activeElement === button; // a person, not a script
     if (out) clear(data.typed, data.left);
     else clear('', data.wait);

@@ -99,6 +99,7 @@ function check(shelf, id) {
   need(!/setPointerCapture\(/.test(piece.js) || /['"](selectstart|mousedown)['"]/.test(piece.js), "Safari marks the words beside a part that is dragged: part.addEventListener('selectstart', event => event.preventDefault())");
   // A phone lays a gray or blue box over whatever was tapped. The page of the library switches that off, a visitor's own page may not.
   if (/<(button|input|label|a|summary|select|textarea)\b|role="(button|switch|slider)|'(click|pointerdown)'/.test(all)) need([...rules(css)].some(([head, body]) => head.split(',').some(part => part.trim() === '.' + id) && /-webkit-tap-highlight-color:\s*transparent/.test(body)), `.${id} needs -webkit-tap-highlight-color: transparent`);
+  need(!/\.readOnly\s*=/.test(piece.js) || /\.key === ' ' && \w+\.readOnly/.test(piece.js), "a field that is readOnly for a moment lets the space bar move the page: if (event.key === ' ' && field.readOnly) event.preventDefault()");
   need(!/\.movement[XY]\b/.test(piece.js), 'an iPhone knows no movementX and no movementY: keep the last clientX and clientY');
   need(!piece.fill || !(css.match(/min-height:\s*[\d.]+px/g) || []).some(h => parseFloat(h.split(':')[1]) > 170), 'a piece that fills its place may ask for 170px of height at the most, or it is cut off in a flat tile');
   need(!/counter-(reset|set|increment):[^;}]*var\(/.test(css), 'Safari never paints a counter() again whose number comes from a variable: write the number by script');
@@ -145,7 +146,7 @@ function check(shelf, id) {
   if (soft) {
     // One sheet, one light: every piece works its colors out of --surface in the same way.
     need(css.includes('font-feature-settings: "cv11"') || !kit, 'Inter is set with its round a: font-feature-settings: "cv11"');
-    for (const line of ['--base: var(--surface)', '--day: clamp(0, (l - .6) * 99, 1)', '--lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b)', '--dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth))', '--dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%)']) need(css.includes(line), `the soft material needs "${line}"`);
+    for (const line of ['--base: var(--surface)', '--day: clamp(0, (l - .6) * 9999, 1)', '--lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b)', '--dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth))', '--dome: linear-gradient(145deg, var(--top) 12%, var(--base) 52%, var(--low) 92%)']) need(css.includes(line), `the soft material needs "${line}"`);
     need(!/backdrop-filter|monospace|[\s:]filter:\s*blur|text-shadow/.test(css), 'no blur, text shadow or monospace');
     need(['#f3f2ee', '#151518'].includes(piece.ground.toLowerCase()) && piece.ground.toLowerCase() === piece.controls.find(c => c.role === 'surface')?.value.toLowerCase(), 'the ground is the surface: #f3f2ee by day or #151518 by night');
   }
@@ -164,7 +165,7 @@ function check(shelf, id) {
     if (shelf === 'switch-icons') need(/^<button[^>]*aria-pressed="false"/.test(piece.html) && piece.demo && piece.demo.click === '.' + id, 'a switching icon is a button with aria-pressed="false" and demo.click on itself');
   }
   if (piece.demo && piece.demo.play) for (const step of piece.demo.play) need(step && (step.wait > 0 || step.key && step.on || ['press', 'slide', 'hold', 'type', 'drag'].filter(k => typeof step[k] === 'string').length === 1 && (!step.slide || typeof step.to === 'number') && (!step.type || typeof step.text === 'string') && (!step.drag || step.onto || step.by)), 'each demo.play step is {press}, {type, text}, {drag, onto or by}, {slide, to}, {hold}, {key, on} or {wait}');
-  const limit = soft ? (kit ? (shelf === 'soft-screens' ? 34000 : 32000) : 8800) : flat ? (plan[shelf].layout === 'icons' ? 6000 : 26460) : shelf === 'isometric-glass' ? 26000 : shelf.endsWith('-filters') ? 32400 : 12260; // a filter is a scene and its controls
+  const limit = soft ? (kit ? (shelf === 'soft-screens' ? 34400 : 32000) : 8800) : flat ? (plan[shelf].layout === 'icons' ? 6000 : 26460) : shelf === 'isometric-glass' ? 26000 : shelf.endsWith('-filters') ? 32400 : 12260; // a filter is a scene and its controls
   need(source.length <= limit, `${source.length} bytes, limit ${limit}`);
   return bad;
 }

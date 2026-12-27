@@ -346,27 +346,31 @@ document.querySelectorAll('.signal-voice').forEach(root => {
 
   // ── Hands. A press starts and another stops. Held down, it listens until you let go.
   let held = 0;
+  const twice = () => performance.now() - since < 350; // the second half of a double press must not stop it at once, or send it unread
   go.addEventListener('mousedown', e => e.preventDefault()); // or Safari marks words and scrolls the page meanwhile
-  go.addEventListener('pointerdown', e => { held = 0; if (e.button > 0 || state !== 'ready') return; try { go.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } held = performance.now(); listen(); });
+  go.addEventListener('pointerdown', e => { held = 0; if (e.button > 0 || state !== 'ready' || twice()) return; try { go.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } held = performance.now(); listen(); });
   go.addEventListener('keydown', e => { if (e.repeat) e.preventDefault(); }); // Enter held down is one press, not many
   // Safari does not focus a button you press, and Escape needs it.
   for (const name of ['pointerup', 'pointercancel']) go.addEventListener(name, () => { go.focus({ preventScroll: true }); if (held && performance.now() - held > 450 && state === 'listen') stop(); });
   go.addEventListener('click', e => {
     if (held && e.detail) { held = 0; return; } // this press has done its work already
-    if (state === 'listen') stop();
-    else if (state !== 'wait' && performance.now() - since > 350) state === 'text' ? send() : listen(); // a double press must not send it unread
+    if (state === 'wait' || twice()) return;
+    state === 'listen' ? stop() : state === 'text' ? send() : listen();
   });
   again.addEventListener('click', () => { listen(); go.focus({ preventScroll: true }); });
   field.addEventListener('input', () => { state = field.value.trim() ? 'text' : 'ready'; if (state === 'ready') empty = 'Press and talk, or type'; card.classList.toggle('is-ready', state === 'ready'); write(); lay(); });
   field.addEventListener('scroll', () => lay(true));
   field.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (state === 'text') send(); } });
-  root.addEventListener('keydown', e => { if (e.key === 'Escape' && (state === 'listen' || state === 'wait')) clear('Press and talk, or type'); });
+  root.addEventListener('keydown', e => { if (e.key === 'Escape' && (state === 'listen' || state === 'wait')) { e.preventDefault(); clear('Press and talk, or type'); } });
 
   // It opens with a note that was just said. Take these three lines away and it opens empty.
   heard = [...loudness].map(n => n / 9); seconds = heard.length / rate;
   field.value = sample.map(w => w[0]).join(' '); write(voice.words(seconds));
   for (const w of words) w.el.className = 'is-still';
   if (!field.value) state = 'ready';
-  new ResizeObserver(() => { if (!card.clientWidth) return; measure(); lay(true); draw(); }).observe(card);
+  function fit() { if (!card.clientWidth) return; measure(); lay(true); draw(); }
+  new ResizeObserver(fit).observe(card);
+  fit();
+  for (const a of root.getAnimations({ subtree: true })) a.finish(); // whole in its first frame
 });
 </script>

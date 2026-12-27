@@ -2,7 +2,7 @@
 {
   "name": "Lens search",
   "about": "A big magnifier that unfolds into a search line and finds plants as you type.",
-  "motion": "The lens shrinks to the left while its handle swings level and runs out to become the line you type on, then matches drop in underneath.",
+  "motion": "The lens shrinks to the left while its handle swings level and runs out to become the line you type on, then matches drop in underneath. Press one and its name goes into the line.",
   "notes": [
     "The handle and the underline are the same bar. It turns with rotate and slides out from behind a clipped edge, so its round end never stretches.",
     "Swap the list in the script for your own products or pages."
@@ -26,6 +26,7 @@
   --c1: #2034cb;
   --c2: #ffdf8e;
   --c3: #14182b;
+  --band: var(--c2);
   --line: 5px;
   --speed: 1;
   --t: calc(.8s / var(--speed)) cubic-bezier(.65, 0, .2, 1);
@@ -36,6 +37,10 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+@supports (color: oklch(from red l c h)) {
+  .lens-search { --band: oklch(from var(--c2) max(l, .8) c h); }
+}
+.lens-search-item { -webkit-user-select: none; user-select: none; }
 .lens-search-field { position: absolute; inset: 0; cursor: text; }
 .lens-search-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .lens-search-ring { position: absolute; left: 4px; top: 4px; box-sizing: border-box; width: 42px; height: 42px; border: var(--line) solid var(--c1); overflow: hidden; border-radius: 50%; background: linear-gradient(135deg, #fff, #e4ebf3 70%); transform: translate(74px, 41px) scale(2.3); transition: transform var(--t); }
@@ -44,17 +49,23 @@
 .lens-search-sprig path:nth-child(1) { fill: #1b7a55; }
 .lens-search-sprig path:nth-child(2) { fill: #125a3d; }
 .lens-search-sprig path:nth-child(3) { fill: none; stroke: #bfe6cf; stroke-width: .8; stroke-linecap: round; }
-.lens-search-arm { position: absolute; left: 39px; top: 37px; width: 184px; height: var(--line); overflow: hidden; border-radius: 0 9px 9px 0; transform: translate(86px, 51px) rotate(45deg) scale(2.3); transform-origin: 0 50%; transition: transform var(--t); }
-.lens-search-arm::after { content: ""; position: absolute; inset: 0; border-radius: 9px; background: var(--c1); transform: translateX(-163px); transition: transform var(--t); }
+.lens-search-arm { position: absolute; left: 39px; top: 37px; width: 184px; height: var(--line); overflow: hidden; border-radius: 0 9px 9px 0; transform: translate(89px, 54px) rotate(45deg) scale(2.3); transform-origin: 0 50%; transition: transform var(--t); }
+.lens-search-arm::after { content: ""; position: absolute; inset: 0; border-radius: 9px; background: var(--c1); transform: translateX(-164.8px); transition: transform var(--t); }
 .lens-search-input { position: absolute; left: 52px; top: 4px; width: 172px; height: 34px; margin: 0; padding: 0; border: 0; outline: none; font: inherit; font-size: 23px; font-weight: 600; letter-spacing: -.01em; color: inherit; background: none; caret-color: var(--c1); opacity: 0; transition: opacity calc(.2s / var(--speed)); -webkit-appearance: none; appearance: none; }
 .lens-search-input::placeholder { color: color-mix(in oklab, var(--c3) 74%, #fff); opacity: 1; font-weight: 500; }
 .lens-search-input::-webkit-search-cancel-button { display: none; }
 .lens-search-list { opacity: 0; visibility: hidden; position: absolute; left: 0; right: 0; top: 52px; margin: 0; padding: 0; list-style: none; }
 .lens-search:focus-within .lens-search-list, .lens-search[data-full] .lens-search-list { opacity: 1; visibility: visible; transition: opacity calc(.2s / var(--speed)) calc(.5s / var(--speed)); }
-.lens-search-item { display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 32px; margin: 0 0 4px; padding: 0 12px 0 9px; border-radius: 11px; font-size: 17px; font-weight: 500; background: #fff; box-shadow: 1px 3px 5px rgb(24 32 60 / .16); animation: lens-search-in calc(.5s / var(--speed)) cubic-bezier(.22, 1, .36, 1) calc((var(--i) * .07s + .06s) / var(--speed)) both; }
+.lens-search-item { position: relative; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 32px; margin: 0 0 4px; padding: 0 12px 0 9px; border: 0; border-radius: 11px; font: inherit; font-size: 17px; font-weight: 500; color: inherit; color: oklch(from var(--c3) min(l, .45) c h); background: #fff; cursor: pointer; transition: background-color .15s; box-shadow: 1px 3px 5px rgb(24 32 60 / .16); animation: lens-search-in calc(.5s / var(--speed)) cubic-bezier(.22, 1, .36, 1) calc((var(--i) * .07s + .06s) / var(--speed)) both; }
+.lens-search-item::after { content: ""; position: absolute; inset: -2px 0; }
+@media (hover: hover) {
+  .lens-search-item:hover { background: color-mix(in oklab, var(--band) 24%, #fff); }
+}
+.lens-search-item:active { background: color-mix(in oklab, var(--band) 55%, #fff); }
+.lens-search-item:focus-visible { outline: 3px solid var(--c1); outline-offset: 1px; }
 .lens-search-none { padding: 8px 4px; font-size: 17px; line-height: 24px; }
 .lens-search-item b { font-weight: 700; margin-right: auto; }
-.lens-search-item mark { color: inherit; background: linear-gradient(var(--c2), var(--c2)) 0 78% / 100% 46% no-repeat; }
+.lens-search-item mark { color: inherit; background: linear-gradient(var(--band), var(--band)) 0 78% / 100% 46% no-repeat; }
 .lens-search-item svg { flex: none; width: 20px; height: 20px; }
 .lens-search-leaf { fill: #1b7a55; }
 .lens-search-pot { fill: #c9633c; }
@@ -91,11 +102,20 @@ document.querySelectorAll('.lens-search').forEach(root => {
     const key = hits.map(hit => hit[0]).join() || 'none';
     if (key !== shown) {
       shown = key;
-      list.innerHTML = hits.map(([name, price], i) => `<li class="lens-search-item" style="--i:${i}"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="lens-search-leaf" d="M10.6 13C10.6 9 8 5.5 2.5 5.2C2.8 10 6 12.6 9.4 12.8ZM9.6 11C9.2 6.5 11.6 2.4 17.5 1.5C17.9 7 14.6 10.4 10.4 11.2Z"/><path class="lens-search-pot" d="M4.5 12.5h11l-1.3 6h-8.4z"/></svg><b>${name}</b>${price}</li>`).join('') || '<li class="lens-search-none">No plant by that name yet</li>';
+      const held = list.contains(root.getRootNode().activeElement);
+      list.innerHTML = hits.map(([name, price], i) => `<li><button class="lens-search-item" type="button" style="--i:${i}"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="lens-search-leaf" d="M10.6 13C10.6 9 8 5.5 2.5 5.2C2.8 10 6 12.6 9.4 12.8ZM9.6 11C9.2 6.5 11.6 2.4 17.5 1.5C17.9 7 14.6 10.4 10.4 11.2Z"/><path class="lens-search-pot" d="M4.5 12.5h11l-1.3 6h-8.4z"/></svg><b>${name}</b>${price}</button></li>`).join('') || '<li class="lens-search-none">No plant by that name yet</li>';
+      if (held) field.focus({ preventScroll: true }); // the match with the focus is gone
     }
     list.querySelectorAll('b').forEach((b, i) => { const name = hits[i][0], from = at(name), to = from + word.length; b.innerHTML = name.slice(0, from) + `<mark>${name.slice(from, to)}</mark>` + name.slice(to); });
   };
   field.addEventListener('input', find);
+  list.addEventListener('mousedown', event => event.preventDefault()); // the line keeps its caret
+  list.addEventListener('click', event => {
+    const item = event.target.closest('.lens-search-item');
+    if (!item) return;
+    field.value = item.querySelector('b').textContent; find();
+    if (!event.detail) field.focus({ preventScroll: true }); // pressed with the keyboard
+  });
   find();
 });
 </script>

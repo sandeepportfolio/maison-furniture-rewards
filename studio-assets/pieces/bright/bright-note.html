@@ -90,6 +90,7 @@
 }
 .bright-note button b { font-weight: inherit; }
 .bright-note button:active { scale: .94; }
+.bright-note button:active::after { content: ""; position: absolute; inset: -3.2%; } /* it keeps its size for the pointer, or a press near its end is lost */
 .bright-note button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .bright-note .bright-note-no { left: 16px; width: 112px; }
 .bright-note .bright-note-yes { left: 136px; right: 16px; background: var(--c1); color: color(from var(--c1) var(--words)); }
@@ -105,16 +106,17 @@
 .bright-note-line span { display: block; }
 /* A fill on the hot color steps away from its words: darker under white, lighter under black. */
 .bright-note .bright-note-undo {
-  --dim: calc(1.4 - .8 * var(--lit));
-  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim)) calc(y * var(--dim)) calc(z * var(--dim)));
+  /* Next to white and next to black there is no such step left, so it goes the other way. */
+  --dim: calc(1.4 - .8 * var(--lit) - .6 * clamp(0, (min(x, y, z) - .66) * 999, 1));
+  --lift: clamp(0, (.02 - max(x, y, z)) * 999, .035);
+  --well: color(from var(--accent) xyz-d65 calc(x * var(--dim) + .95 * var(--lift)) calc(y * var(--dim) + var(--lift)) calc(z * var(--dim) + 1.09 * var(--lift)));
   left: 16px;
   right: 16px;
-  overflow: hidden;
   background: var(--well);
   color: color(from var(--well) var(--words));
 }
 .bright-note .bright-note-undo:focus-visible { outline-color: currentColor; }
-.bright-note-undo span { position: absolute; inset: 0; background: var(--on); color: var(--accent); line-height: 56px; }
+.bright-note-undo span { position: absolute; inset: 0; border-radius: inherit; background: var(--on); color: var(--accent); line-height: 56px; }
 .bright-note .is-asking button span { animation: bright-note-drain calc(5s / var(--speed)) linear forwards; }
 .bright-note .bright-note-undo:focus-visible span { animation-play-state: paused; }
 @keyframes bright-note-drain { from { clip-path: inset(0); } to { clip-path: inset(0 100% 0 0); } }
@@ -181,7 +183,7 @@ document.querySelectorAll('.bright-note').forEach(root => {
   const $ = name => root.querySelector('.bright-note-' + name), px = n => n.toFixed(2) + 'px';
   const card = $('card'), page = $('page'), flood = $('flood'), word = $('word'), undo = $('undo');
   const cover = spring(0), ride = spring(1), rise = spring(1);
-  let at = 0, given = '', queued = '', from = { x: 0, y: 0, w: 0, h: 0 }, start = null; // where the color comes from, and where its word does
+  let at = 0, given = '', queued = '', since = -999, from = { x: 0, y: 0, w: 0, h: 0 }, start = null; // where the color comes from, and where its word does
 
   function write() {
     const message = messages[at];
@@ -201,7 +203,7 @@ document.querySelectorAll('.bright-note').forEach(root => {
     if (given) return;
     if (cover.x > .04) { queued = kind; return; } // the last color is still on its way out
     const button = $(kind), text = button.querySelector('b'), [say, line] = messages[at][kind] || later;
-    given = kind; word.textContent = say; $('line').firstChild.textContent = line;
+    given = kind; since = performance.now(); word.textContent = say; $('line').firstChild.textContent = line;
     flood.className = `bright-note-flood is-${kind} is-asking`;
     from = { x: button.offsetLeft + button.offsetWidth / 2, y: button.offsetTop + button.offsetHeight / 2, w: 0, h: 0 };
     if (kind === 'yes') { from.w = button.offsetWidth / 2; from.h = 28; } // this button has the color already, so it is the button that grows
@@ -214,13 +216,13 @@ document.querySelectorAll('.bright-note').forEach(root => {
     if (!given) return;
     flood.classList.remove('is-asking');
     if (undone) { tell(true); go(ride, start ? 0 : 1, .4, 0); } else { at = (at + 1) % messages.length; write(); from.w = from.h = 0; }
-    const kind = given; given = '';
+    const kind = given; given = ''; since = performance.now();
     turn(false, $(undone ? kind : 'yes')); go(cover, -.04, .46, 0, .06); go(rise, 1, .24, 0); // a little past zero, so the end does not linger
   }
   /** The time is up. This is the moment to send the answer. */
   const next = () => leave(false);
-  for (const kind of ['yes', 'no', 'later']) $(kind).addEventListener('click', () => answer(kind));
-  undo.addEventListener('click', () => leave(true));
+  for (const kind of ['yes', 'no', 'later']) $(kind).addEventListener('click', () => { if (performance.now() - since > 350) answer(kind); }); // or a double press on Undo would answer
+  undo.addEventListener('click', () => { if (performance.now() - since > 350) leave(true); }); // and one on Yes would take it back
   undo.addEventListener('animationend', next);
 
   function paint() {

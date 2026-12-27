@@ -127,7 +127,7 @@ document.querySelectorAll('.sort-wheel').forEach(root => {
   const picks = all('pick'), rows = all('row'), items = all('item'), tags = all('tag'), [drum] = all('drum'), [note] = all('note');
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), n = picks.length;
   const loop = d => ((d + n / 2) % n + n) % n - n / 2; // the wheel has no ends
-  let at = picks.findIndex(pick => pick.checked), wheel = { x: at, v: 0, to: at }, grip = null, moved = false, frame = 0, before = 0;
+  let at = picks.findIndex(pick => pick.checked), wheel = { x: at, v: 0, to: at }, grip = null, moved = false, again = false, tap = { timeStamp: -999 }, frame = 0, before = 0;
   const things = items.map(() => ({ p: { x: 0, v: 0 }, h: { x: 0, v: 0 } }));
   const sort = () => {
     const [col, way, tag, words] = sorts[at], top = Math.max(...plants.map(plant => plant[col]));
@@ -166,7 +166,11 @@ document.querySelectorAll('.sort-wheel').forEach(root => {
   root.addEventListener('change', () => { turn(wheel.to + Math.round(loop(picks.findIndex(q => q.checked) - wheel.to))); run(); });
   // Dragging. Previews that cannot be focused leave the finger to the page.
   drum.classList.toggle('is-live', picks[at].tabIndex >= 0);
-  drum.addEventListener('pointerdown', event => { moved = false; if (picks[at].tabIndex >= 0) grip = { y: event.clientY, x: wheel.x, v: 0, t: event.timeStamp, k: 44 * drum.getBoundingClientRect().height / drum.offsetHeight }; });
+  drum.addEventListener('pointerdown', event => {
+    // A hasty double tap counts once. By the second tap another row has come under the finger.
+    again = event.timeStamp - tap.timeStamp < 350 && Math.abs(event.clientY - tap.clientY) < 16; if (!again) tap = event;
+    moved = false; if (picks[at].tabIndex >= 0) grip = { y: event.clientY, x: wheel.x, v: 0, t: event.timeStamp, k: 44 * drum.getBoundingClientRect().height / drum.offsetHeight };
+  });
   drum.addEventListener('pointermove', event => {
     if (!grip || !event.buttons) return;
     if (!moved && Math.abs(event.clientY - grip.y) < 5) return;
@@ -179,7 +183,7 @@ document.querySelectorAll('.sort-wheel').forEach(root => {
   drum.addEventListener('pointerup', drop);
   drum.addEventListener('pointercancel', drop);
   drum.addEventListener('mousedown', event => event.preventDefault()); // or a drag in Safari marks words and scrolls the page
-  drum.addEventListener('click', event => { if (moved && event.detail) { event.preventDefault(); moved = false; } });
+  drum.addEventListener('click', event => { if ((moved || again) && event.detail) { event.preventDefault(); moved = false; } });
   let turned = 0;
   drum.addEventListener('wheel', event => {
     if (!drum.matches(':focus-within')) return;

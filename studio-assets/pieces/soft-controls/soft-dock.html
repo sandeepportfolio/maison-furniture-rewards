@@ -40,10 +40,11 @@
   --round: 1;
   --speed: 1;
   --base: var(--surface);
-  --day: clamp(0, (l - .6) * 99, 1);
+  --day: clamp(0, (l - .6) * 9999, 1);
   --ink: oklab(from var(--base) calc(.985 - .78 * var(--day)) 0 0);
   --quiet: oklab(from var(--base) calc(var(--day) * min(.53, l - .34) + (1 - var(--day)) * max(.66, l + .34)) a b);
   --mark: oklab(from var(--base) calc(var(--day) * min(.67, l - .24) + (1 - var(--day)) * max(.56, l + .24)) a calc(b + .004 * var(--day)));
+  --say: oklab(from color-mix(in oklab, var(--c1), oklab(from var(--base) 0 0 0 / l)) clamp(2 * alpha - .7 - 9 * clamp(0, (alpha - .8) * 9999, 1), 2 * l * alpha, 2 * alpha + 7.75 - 9 * clamp(0, (alpha - .8) * 9999, 1)) calc(2 * a * alpha) calc(2 * b * alpha) / 1); /* the accent for words, never too close to the sheet */
   --lite: oklab(from var(--base) calc(l + (.01 + .036 * l) * var(--depth)) a b);
   --dark: oklab(from var(--base) calc(l - (.06 + .042 * l) * var(--depth)) calc(a + .002 * var(--day)) calc(b + .006 * var(--day)));
   --deep: oklab(from var(--base) calc(l - .17 * var(--depth)) calc(a + .003 * var(--day)) calc(b + .007 * var(--day)));
@@ -90,7 +91,7 @@
 @media (hover: hover) {
   .soft-dock-tab:hover { color: var(--quiet); }
 }
-.soft-dock-tab.is-on { color: var(--c1); }
+.soft-dock-tab.is-on { color: var(--say); }
 .soft-dock-art { position: absolute; left: 50%; top: 31px; width: 22px; height: 22px; margin-left: -11px; transition: translate calc(.55s / var(--speed)) var(--pop), scale calc(.2s / var(--speed)); }
 .soft-dock-art svg { width: 22px; height: 22px; stroke-width: 2.1; }
 .soft-dock-tab:active .soft-dock-art { scale: .88; }
@@ -109,7 +110,7 @@
 .soft-dock-plus { transform-origin: 50% 50%; transition: rotate calc(.55s / var(--speed)) var(--pop); }
 .soft-dock-tab.is-on .soft-dock-plus { rotate: 135deg; }
 
-.soft-dock-badge { position: absolute; left: 13px; top: -7px; min-width: 17px; height: 17px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; background: linear-gradient(100deg, var(--c1), color-mix(in oklab, var(--c1), #fff 10%)); box-shadow: 0 0 7px color-mix(in srgb, var(--c1) 55%, transparent); color: #fff; font-weight: 700; font-size: 10px; line-height: 17px; text-align: center; transition: scale calc(.4s / var(--speed)) var(--pop), opacity calc(.2s / var(--speed)); }
+.soft-dock-badge { position: absolute; left: 13px; top: -7px; min-width: 17px; height: 17px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; background: linear-gradient(100deg, var(--c1), color-mix(in oklab, var(--c1), #fff 10%)); box-shadow: 0 0 7px color-mix(in srgb, var(--c1) 55%, transparent); color: oklab(from var(--c1) calc(1 - .78 * clamp(0, (l - .78) * 9999, 1)) 0 0); font-weight: 700; font-size: 10px; line-height: 17px; text-align: center; transition: scale calc(.4s / var(--speed)) var(--pop), opacity calc(.2s / var(--speed)); }
 .soft-dock-badge.is-gone { scale: 0; opacity: 0; transition-timing-function: ease-in; }
 
 /* The three small buttons over the plus */
@@ -208,7 +209,7 @@ document.querySelectorAll('.soft-dock').forEach(root => {
     // For a moment the page says what was done
     pages.find(p => p.dataset.page === 'added').firstElementChild.textContent = done; read('added'); back = setTimeout(() => read(place.dataset.name), 1900 / speed());
   }));
-  root.addEventListener('keydown', event => { if (event.key === 'Escape' && root.classList.contains('is-open')) { open(false); plus.focus(); } });
+  root.addEventListener('keydown', event => { if (event.key === 'Escape' && root.classList.contains('is-open')) { event.preventDefault(); open(false); plus.focus({ preventScroll: true }); } });
   new MutationObserver(count).observe(root, { attributes: true, attributeFilter: ['data-new'] });
   count();
 });

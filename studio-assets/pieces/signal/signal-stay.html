@@ -53,7 +53,7 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-/* Every surface works out its own text color. y is how bright the surface is, from 0 to 1. */
+/* Every surface works out its own text color. y is how bright the surface is. */
 .signal-stay, .signal-stay-night, .signal-stay-go {
   --flip: (.18 - y) * 99999; /* huge on a dark color, below zero on a light one */
   --deep: ((y + .05) / 5.3 - .05) / max(y, .1); /* a light color, darkened until it reads 5.3 to 1 */
@@ -63,13 +63,14 @@
   color: var(--ink);
 }
 .signal-stay *, .signal-stay *::before, .signal-stay *::after { box-sizing: border-box; margin: 0; }
-.signal-stay-turn, .signal-stay-day, .signal-stay-go { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.signal-stay-turn, .signal-stay-day, .signal-stay-go { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
 .signal-stay-card { display: flex; flex-direction: column; height: 580px; padding: 24px 32px 30px; border-radius: 32px; overflow: clip; background: var(--surface); -webkit-user-select: none; user-select: none; }
 .signal-stay-top { display: flex; align-items: center; height: 48px; }
 .signal-stay-month { flex: 1; font-size: 42px; font-weight: 540; font-stretch: 108%; line-height: 1.1; letter-spacing: -.045em; white-space: nowrap; overflow: hidden; }
 .signal-stay-month span { color: var(--quiet); }
 .signal-stay-turn { display: grid; place-items: center; width: 44px; height: 44px; transition: color calc(.2s / var(--speed)); }
 .signal-stay-turn:last-child { margin-right: -14px; }
+.signal-stay-turn svg { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .signal-stay-turn[aria-disabled=true] { color: var(--idle); cursor: default; }
 .signal-stay-week { position: relative; height: 20px; margin-top: 10px; font-size: 15px; line-height: 20px; text-align: center; color: var(--quiet); }
 .signal-stay-week span { position: absolute; }
@@ -77,13 +78,13 @@
 .signal-stay-grid { position: relative; flex: 1; margin-top: 6px; touch-action: pan-y; }
 .signal-stay-day { position: absolute; left: 0; top: 0; }
 .signal-stay-day[hidden], .signal-stay-pin[hidden] { display: none; }
-/* A night is drawn twice, plain and chosen. Both are cut to the height of the price, and the chosen one rises over the other. */
-.signal-stay-night { --surface: var(--soft); position: absolute; inset: 0; background: var(--surface); }
+/* A night is drawn twice, plain and chosen. Both are as high as the price, and the chosen one rises over the other. */
+.signal-stay-night { --surface: var(--soft); position: absolute; inset: 0; background: var(--surface); box-shadow: 0 0 0 1px #0000; /* Safari left a line */ }
 .signal-stay-night.is-on { --surface: var(--c2); }
 .signal-stay-night b { position: absolute; inset: auto 0 27px; font-size: 21px; font-weight: 580; line-height: 24px; letter-spacing: -.035em; }
 .signal-stay-night span { position: absolute; inset: auto 0 11px; font-size: 13px; line-height: 15px; letter-spacing: -.02em; }
 .signal-stay-night:not(.is-on) span { color: var(--quiet); }
-/* What stands behind a night: a dot once the others have sunk, or a row of short strokes when it is taken. */
+/* Behind a night: a dot once the others have sunk, or a row of short strokes when it is taken. */
 .signal-stay-under { position: absolute; left: calc(50% - 2.5px); bottom: 0; width: 5px; height: 5px; border-radius: 50%; background: var(--idle); }
 .signal-stay .is-taken .signal-stay-under { left: 3px; right: 0; width: auto; height: 14px; border-radius: 0; transition: transform calc(.3s / var(--speed)); transform-origin: 0 100%; -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 7px); mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 7px); }
 .signal-stay .is-taken .signal-stay-night { --surface: inherit; background: none; color: var(--quiet); }
@@ -135,8 +136,8 @@
   <section class="signal-stay-card" aria-label="Pick your stay">
     <header class="signal-stay-top">
       <h3 class="signal-stay-month" aria-live="polite"></h3>
-      <button class="signal-stay-turn" type="button" aria-label="Month before"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
-      <button class="signal-stay-turn" type="button" aria-label="Month after"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
+      <button class="signal-stay-turn" type="button" aria-label="Month before"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+      <button class="signal-stay-turn" type="button" aria-label="Month after"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>
     </header>
     <div class="signal-stay-week" aria-hidden="true"></div>
     <div class="signal-stay-grid">
@@ -167,7 +168,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
   const money = n => '$' + Math.round(n).toLocaleString('en-US');
   const keep = (n, low, high) => Math.max(low, Math.min(high, n));
 
-  // ── Springs. Each can be sent somewhere new at any moment.
+  // ── Springs. Each can be sent on at any moment.
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), springs = new Set();
   let frame = 0, last = 0;
   function spring(x, time = .4, bounce = .12) {
@@ -244,15 +245,15 @@ document.querySelectorAll('.signal-stay').forEach(root => {
     };
   }
 
-  // ── One long list of nights, so a stay can run from one month into the next. It is nights a to b, and b is the day you leave.
+  // ── One long list of nights, so a stay can run into the next month. It is nights a to b, and b is the day you leave.
   const pad = n => String(n).padStart(2, '0');
   const nights = [...months, [0]].flatMap((prices, m) => prices.map((price, d) => ({ m, day: d + 1, price, date: new Date(year, m, d + 1), iso: `${year}-${pad(m + 1)}-${pad(d + 1)}` })));
   const say = (n, options) => nights[n].date.toLocaleDateString('en-US', options), brief = n => `${say(n, { weekday: 'short' })} ${nights[n].day}`, long = { weekday: 'long', month: 'long', day: 'numeric' };
-  let a = nights.findIndex(n => n.iso === stay.from), b = nights.findIndex(n => n.iso === stay.to), open = false, done = false, note = '', hold = null;
+  let a = nights.findIndex(n => n.iso === stay.from), b = nights.findIndex(n => n.iso === stay.to), open = false, done = false, since = -999, note = '', hold = null;
   const first = () => nights.findIndex(n => n.m === month), size = () => months[month].length, bill = () => nights.slice(a, b).reduce((sum, n) => sum + n.price, 0);
   const tell = name => root.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: { from: nights[a].iso, to: nights[b].iso, nights: b - a, total: bill() } }));
 
-  /** As far as you can go from one night toward another before a taken one. */
+  /** As far as the taken nights allow. */
   function reach(from, to) {
     const by = to < from ? -1 : 1;
     let n = from; note = '';
@@ -266,25 +267,26 @@ document.querySelectorAll('.signal-stay').forEach(root => {
   }
   const pull = (pin, day) => pin ? set(a, reach(a, Math.max(day - 1, a))) : set(reach(b - 1, Math.min(day, b - 1)), b - 1);
   function tap(n) {
+    if (n === just) return; just = n; setTimeout(() => { just = -1; }, 350); // pressed twice
     if (done) return reserve(); // it opens again
     if (!nights[n].price) { note = `${brief(n)} is taken`; write(); }
     else if (open && n > a) { open = false; set(a, reach(a, n)); }
     else { open = true; note = ''; set(n, n); }
   }
 
-  // ── A page of the calendar: a fortnight to a row when there is room, a week when there is not.
+  // ── A page of the calendar: a fortnight to a row, or a week where it is narrow.
   const grid = find('grid'), week = find('week'), go = find('go'), sheet = find('bill'), turns = root.querySelectorAll('.signal-stay-turn');
   const total = counter(find('total'), () => root.clientWidth > 480 ? sheet.clientWidth - 184 : sheet.clientWidth * 1.02);
   const days = Array.from({ length: 31 }, (_, i) => {
     const el = make('button', 'day', grid), face = `<b>${i + 1}</b><span></span>`;
     el.type = 'button'; el.dataset.day = i + 1;
     el.innerHTML = `<i class="signal-stay-under"></i><span class="signal-stay-night">${face}</span><span class="signal-stay-night is-on">${face}</span>`;
-    el.addEventListener('click', e => { cursor = i; if (!swept || !e.detail) tap(first() + i); swept = false; }); // detail is 0 from the keyboard
+    el.addEventListener('click', e => { cursor = i; if (!swept || !e.detail) tap(first() + i); swept = false; }); // 0 from a key
     return { el, faces: el.querySelectorAll('.signal-stay-night'), x: spring(0, .42, .12), y: spring(0, .42, .12), tall: spring(0, .46, .14), on: spring(0, .3, .06) };
   });
   const pins = [...root.querySelectorAll('.signal-stay-pin')].map(el => ({ el, x: spring(0, .24, .1), y: spring(0, .24, .1) }));
   grid.append(...pins.map(p => p.el)); // above the nights
-  let cols = 14, wide = 44, high = 100, step = 120, lead = 0, cursor = nights[a].day - 1, swept = false;
+  let cols = 14, wide = 44, high = 100, step = 120, lead = 0, cursor = nights[a].day - 1, swept = false, just;
   const left = col => col * wide + (cols === 14 && col > 6 ? 12 : 0), chosen = n => n >= a && n < b;
 
   /** Put the month on the page. */
@@ -310,7 +312,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
     grid.classList.toggle('is-reserved', done);
   }
 
-  /** Say which nights are chosen and what they cost. */
+  /** Say which nights are chosen and their cost. */
   function write(jump) {
     const how = jump ? 'set' : 'go', from = first(), count = b - a;
     days.forEach((d, i) => {
@@ -318,7 +320,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
       if (on !== !!d.on.to) d.on[how](+on, on ? Math.min(n - a, b - 1 - n) * .03 : 0);
       d.el.setAttribute('aria-pressed', on); d.el.tabIndex = i === cursor ? 0 : -1;
     });
-    pins.forEach((p, i) => { // each stands at the outer side of its night
+    pins.forEach((p, i) => { // each at the outer side of its night
       const n = i ? b - 1 : a, cell = lead + n - from, move = p.el.hidden ? 'set' : how;
       p.el.hidden = done || n < from || n >= from + size();
       p.x[move](left((cell + cols * 9) % cols) + i * wide); p.y[move](Math.floor(cell / cols) * step);
@@ -335,8 +337,7 @@ document.querySelectorAll('.signal-stay').forEach(root => {
     days.forEach((d, i) => {
       const n = first() + i, tall = Math.max(0, d.tall.x), on = keep(d.on.x, 0, 1), l = n === a ? 17 : 5, r = n === b - 1 ? 17 : 5; // the ends of the stay are rounder
       d.el.style.transform = `translate(${d.x.x}px,${d.y.x}px)`;
-      d.faces[0].style.clipPath = `inset(${high - tall}px 1px 0 round 12px)`; d.faces[0].style.visibility = on < 1 ? '' : 'hidden';
-      d.faces[1].style.clipPath = `inset(${high - tall * on}px 1px 0 round ${l}px ${r}px ${r}px ${l}px)`;
+      d.faces.forEach(({ style: f }, k) => { const up = tall * (k ? on : on < 1); f.clipPath = `inset(${high - up}px 1px 0 round ${k ? `${l}px ${r}px ${r}px ${l}px` : '12px'})`; f.visibility = up > 1 ? '' : 'hidden'; });
     });
     for (const p of pins) p.el.style.transform = `translate(${p.x.x}px,${p.y.x}px)`;
     total.draw();
@@ -381,7 +382,8 @@ document.querySelectorAll('.signal-stay').forEach(root => {
   });
   function turn(by) { month += by; cursor = 0; note = ''; lay(); write(); }
   turns.forEach((el, i) => el.addEventListener('click', () => { if (!done && months[month + i * 2 - 1]) turn(i * 2 - 1); }));
-  function reserve() { done = !done; open = false; note = ''; if (done) { month = nights[a].m; tell('reserve'); } lay(); write(); }
+  function reserve() { // not the second half of a double press
+    if (performance.now() - since < 350) return; since = performance.now(); done = !done; open = false; note = ''; if (done) { month = nights[a].m; tell('reserve'); } lay(); write(); }
   go.addEventListener('click', reserve);
 
   function fit() { if (grid.clientWidth) { lay(true); write(true); draw(); } }
