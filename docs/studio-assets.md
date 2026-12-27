@@ -94,6 +94,8 @@ Nobody waits for a page, presses once and reads the answer. The page and the pie
 - **They press twice.** The second press of a double press lands on whatever has just come up under the finger: a Close button, a
   color, a link. `swapped()` in `app.js` drops a press that comes within 450 ms and finds something new there. A piece does the same
   for 350 ms where a press puts another part in its place. A stepper counts every press, however fast they come.
+- **They press what they see only half of.** A chip that the edge of its row cuts off comes into full view when it is pressed (`chip-shelf`). The row
+  does that with its own `scrollTo()`. `scrollIntoView()` would move the page as well, even while the piece only plays its demo.
 - **They go back.** Opening a piece, a search and "Saved" are steps in the history, and each step remembers its own place on the
   wall. A browser puts back an older place of its own, after `popstate`, so `history.scrollRestoration` is `manual` for that moment.
 - **They turn the phone.** Safari keeps the old layout for a while although the media queries have changed. A hair of padding
@@ -168,6 +170,7 @@ The file is a JSON comment, one `<style>`, the markup, and at most one `<script>
   "tags": ["words", "people", "search"],
   "size": "s",                             s 1x1, w 2x1, t 1x2, l 2x2 on the wall
   "frame": [260, 180],                     natural size in px of the box it needs, or "fill": true
+  "least": 340,                            only when the design goes wrong in less room, see rule 13
   "ground": "blush",                       a name from GROUNDS in index.js, or a hex
   "webgl": true,                           only for WebGL
   "controls": [
@@ -239,6 +242,20 @@ The file is a JSON comment, one `<style>`, the markup, and at most one `<script>
     Choices that would give nothing are visibly unavailable. Everything applied can be
     removed one at a time and all at once. App filters have 44px targets, dashboard
     filters at least 24px. Controls work by keyboard, and the demo stops when used.
+13. **It fits every page.** The library shows a piece in the size that suits it. The copied code lands on somebody's page, which has 288 to
+    361 px for it on a phone.
+    - A piece gives way by itself (`width: 100%` and a `max-width`), or its first rule has `width` and `height` in px. When that is more than
+      288 px, `code()` and `react()` in `prompt.js` put two boxes around it, `<id>-fit` and a `div` in it, that make the whole piece smaller with its place.
+      In full size they change nothing. The outer one is a grid with one column, `minmax(0, 600px)`: only so does a place that takes its width from what is in
+      it (a card in a centered row, a column of `1fr`, a table) see something that needs nothing and would like 600 px. One box alone pushed such places open, and a
+      grid that is its own container has no width at all in Firefox, so the piece was gone.
+    - A piece that gives way only down to a certain width says so in its head: `"least": 340`. Below it the same boxes take over. The soft pieces with a dial, a
+      keypad or two columns have it. Without it days were cut off and words lay on buttons.
+    - Nothing in a piece makes the page wider. Whatever reaches past its right edge does, even at `opacity: 0`, clipped, or moved there by a transform, and then
+      the whole page can be pushed sideways with a finger. `contain: layout` on the outer element makes all of that mere paint. The inner box has it, and so has every
+      smaller piece with a shadow or a part that flies off. (What an svg with `overflow: visible` or a `box-shadow` paints never counts.)
+    - Firefox forgets that for parts with `position: absolute` directly in that element, as soon as one of them moves. So the part that reaches far (the knob of a
+      slider, a notice that flies off) stands in a box of the normal flow, `position: relative; height: 100%`, in the same place.
 
 ## Look at it in the Safari people have
 
@@ -276,6 +293,9 @@ Mac's own engine as well: a `WKWebView` in a small Swift program is enough and n
   `user-select: none` the first selection begins outside, where the part never hears of it. There the part takes the press itself:
   `part.addEventListener('mousedown', event => { event.preventDefault(); part.focus({ preventScroll: true, focusVisible: false }); })`, but never on a part
   that holds a text field. The test asks for one of the two. On our own pages `app.js` keeps every press on a piece from marking anything.
+- **The ring for the keyboard shows after a press with the mouse.** Safari does not focus a button or a slider that is pressed, so scripts move the focus there. On a
+  freshly opened page Safari then draws the ring, as if somebody had used the Tab key. Everything that answers a pointer says
+  `focus({ preventScroll: true, focusVisible: false })`. Look at it on a new page: after the first click on anything that takes the focus the ring no longer shows.
 - **The page runs away under a drag.** While a dragged part is held near the edge of the window, Safari scrolls the whole page, as if words were being marked.
   Only a refused `mousedown` stops that, so the line with `mousedown` above is the better one for everything that is dragged.
 - **A finger is held where `touch-action: none` lies.** Give it to the handle, not to the whole field, or nobody can scroll past the piece. The page around
@@ -301,6 +321,8 @@ Mac's own engine as well: a `WKWebView` in a small Swift program is enough and n
 - **Look at both Safaris.** Playwright's WebKit is a newer Safari than the one most people have. What is repaired for the old one has to hold in the new one too, so a
   repair asks what the browser does (`CSS.supports`, or a measured box), never which browser it is.
 - Playwright's own pictures of WebKit flatten 3D, so the back of a card looks mirrored there. That is the picture, not the piece.
+- **And in Firefox.** All 400 pieces were used there on 26 December 2026. Its pictures leave out `backdrop-filter`, so the glass looks as if it had no blur. Record a
+  video (`recordVideo`) and look at its last frame instead: that one comes from the screen, and the blur is there.
 
 ## Flat UI kits
 
@@ -408,8 +430,11 @@ editor's own share links. The MCP server is read-only, needs no sign-in and keep
 between calls. It speaks the stateless 2026-07-28 protocol and the older ones that begin
 with `initialize`. React output is made on the server by a small markup reader in
 `prompt.js`, so keep pieces to plain, well-formed HTML. JSX drops the spaces at both ends of a
-line, so a space between a word and a tag is written out (`{"9 "}<b>of 25</b>`). After a change
-there, show every piece both ways and compare where each word stands.
+line, so a space between a word and a tag is written out (`{"9 "}<b>of 25</b>`). The style is given with
+`dangerouslySetInnerHTML`: a server with React 18 writes `<style>{css}</style>` with `&quot;` and `&gt;` in it, so the piece came without
+half of its style, and React then threw the whole page away. For the same reason it says `inert="inert"`, and the origin of a turn in a
+drawing stands in `style`, not in the attribute `transform-origin`. After a change there, show every piece both ways and compare where
+each word stands, and render it on a server with React 18 and 19.
 
 Run `node scripts/test-studio-assets.cjs` after adding one, and look at it at
 `http://localhost:4180/studio/assets?only=<id>` on a desktop and a phone width.

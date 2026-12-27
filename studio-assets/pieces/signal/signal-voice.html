@@ -351,13 +351,13 @@ document.querySelectorAll('.signal-voice').forEach(root => {
   go.addEventListener('pointerdown', e => { held = 0; if (e.button > 0 || state !== 'ready' || twice()) return; try { go.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ } held = performance.now(); listen(); });
   go.addEventListener('keydown', e => { if (e.repeat) e.preventDefault(); }); // Enter held down is one press, not many
   // Safari does not focus a button you press, and Escape needs it.
-  for (const name of ['pointerup', 'pointercancel']) go.addEventListener(name, () => { go.focus({ preventScroll: true }); if (held && performance.now() - held > 450 && state === 'listen') stop(); });
+  for (const name of ['pointerup', 'pointercancel']) go.addEventListener(name, () => { go.focus({ preventScroll: true, focusVisible: false }); if (held && performance.now() - held > 450 && state === 'listen') stop(); });
   go.addEventListener('click', e => {
     if (held && e.detail) { held = 0; return; } // this press has done its work already
     if (state === 'wait' || twice()) return;
     state === 'listen' ? stop() : state === 'text' ? send() : listen();
   });
-  again.addEventListener('click', () => { listen(); go.focus({ preventScroll: true }); });
+  again.addEventListener('click', e => { listen(); go.focus({ preventScroll: true, focusVisible: !e.detail }); });
   field.addEventListener('input', () => { state = field.value.trim() ? 'text' : 'ready'; if (state === 'ready') empty = 'Press and talk, or type'; card.classList.toggle('is-ready', state === 'ready'); write(); lay(); });
   field.addEventListener('scroll', () => lay(true));
   field.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (state === 'text') send(); } });

@@ -103,7 +103,7 @@ function parsePiece(source, id, shelf, plan = {}) {
   return {
     id, shelf, name: meta.name, about: meta.about, motion: meta.motion, notes: meta.notes || [],
     tags: meta.tags || [], size: SIZES.includes(meta.size) ? meta.size : 's',
-    frame: meta.fill ? null : meta.frame, phone: meta.phone || undefined, fill: !!meta.fill, webgl: !!meta.webgl, sharp: !meta.fill && !/^icon-/.test(id) && !PLACES.test(js) && !BOXES.test(css) && !ROOTS.test(html + js) || undefined,
+    frame: meta.fill ? null : meta.frame, phone: meta.phone || undefined, least: meta.least || undefined, fill: !!meta.fill, webgl: !!meta.webgl, sharp: !meta.fill && !/^icon-/.test(id) && !PLACES.test(js) && !BOXES.test(css) && !ROOTS.test(html + js) || undefined,
     ground: GROUNDS[meta.ground] || meta.ground || GROUNDS.paper,
     controls, demo: meta.demo || null, credit: meta.credit || null, hands: HANDS.test(html + js) || undefined,
     css: css.trim(), html, js: js.trim(), props,

@@ -97,9 +97,14 @@ function check(shelf, id) {
   // The hand that shows a kit piece on the wall is not a real pointer, so taking hold of it fails, and a visitor may have let go already.
   if (piece.demo && piece.demo.play && piece.demo.play.some(s => s.drag || s.hold)) need([...piece.js.matchAll(/setPointerCapture\(/g)].every(m => /try\s*\{[^}]*$/.test(piece.js.slice(Math.max(0, m.index - 90), m.index))), 'setPointerCapture() stands in try { } catch { }');
   need(!/setPointerCapture\(/.test(piece.js) || /['"](selectstart|mousedown)['"]/.test(piece.js), "Safari marks the words beside a part that is dragged: part.addEventListener('selectstart', event => event.preventDefault())");
+  // A phone page has 288 to 361px for it. What is wider gives way by itself, or the copied code makes the whole piece smaller, and for that it has to know its size.
+  const own = [...rules(css)].filter(([head]) => head === '.' + id).map(([, body]) => body).join(';');
+  if (piece.frame && piece.frame[0] > 288) need(/max-width/.test(own) || words.sizeOf(piece), `.${id} is wider than a phone page: width: 100% and a max-width, or width and height in px in its first rule`);
+  need(piece.least === undefined || piece.least > 288 && piece.least <= piece.frame[0] && (piece.least === piece.frame[0] || piece.phone && piece.phone[0] >= piece.least), '"least" is the least width in px the design is made for: more than 288, not more than the frame, and a wider frame needs "phone" for the height there');
   // A phone lays a gray or blue box over whatever was tapped. The page of the library switches that off, a visitor's own page may not.
   if (/<(button|input|label|a|summary|select|textarea)\b|role="(button|switch|slider)|'(click|pointerdown)'/.test(all)) need([...rules(css)].some(([head, body]) => head.split(',').some(part => part.trim() === '.' + id) && /-webkit-tap-highlight-color:\s*transparent/.test(body)), `.${id} needs -webkit-tap-highlight-color: transparent`);
   need(!/\.readOnly\s*=/.test(piece.js) || /\.key === ' ' && \w+\.readOnly/.test(piece.js), "a field that is readOnly for a moment lets the space bar move the page: if (event.key === ' ' && field.readOnly) event.preventDefault()");
+  need(!piece.js.split('\n').some(line => /pointerType === 'mouse'|\('(pointer|mouse)\w+',/.test(line) && [...line.matchAll(/\.focus\(([^)]*)\)/g)].some(call => !/focusVisible/.test(call[1]))), 'a press with the mouse that moves the focus shows the ring for the keyboard in Safari: focus({ preventScroll: true, focusVisible: false })');
   need(!/\.movement[XY]\b/.test(piece.js), 'an iPhone knows no movementX and no movementY: keep the last clientX and clientY');
   need(!piece.fill || !(css.match(/min-height:\s*[\d.]+px/g) || []).some(h => parseFloat(h.split(':')[1]) > 170), 'a piece that fills its place may ask for 170px of height at the most, or it is cut off in a flat tile');
   need(!/counter-(reset|set|increment):[^;}]*var\(/.test(css), 'Safari never paints a counter() again whose number comes from a variable: write the number by script');
@@ -192,13 +197,22 @@ if (want.length) process.exit(failed ? 1 : 0);
     const code = words.code(piece, { [color.var]: '#123456' });
     assert.ok(new RegExp(`${color.var}:\\s*#123456;`).test(code), `${piece.id}: a chosen color reaches the copied code`);
     assert.ok(!/data-edit/.test(code.replace(piece.js, '')), `${piece.id}: editor marks stay out of the copied code`);
+    const size = words.sizeOf(piece), box = piece.id + '-fit', all3 = [code, words.react(piece, {}), words.prompt(piece, {})];
+    if (!size) assert.ok(!all3.some(text => text.includes(box)), `${piece.id}: needs no box around it`);
+    else {
+      assert.ok(all3[0].includes(`<div class="${box}"><div>\n`) && new RegExp(`<div className="${box}">\\s*<div>\\s*<`).test(all3[1]), `${piece.id}: stands in its two boxes`);
+      assert.ok(all3.every(text => text.includes(`.${box} { display: grid; grid-template-columns: minmax(0, ${size[0]}px); max-width: ${size[0]}px; }\n.${box} > div { container-type: inline-size; contain: layout; }`) && text.includes(`--fit-full: ${size[1]}px;`)), `${piece.id}: its boxes make it smaller where there is less room`);
+      assert.ok(all3[2].includes(`The two boxes around it, .${box} and the div in it`), `${piece.id}: the prompt says what the boxes are for`);
+    }
     const text = piece.controls.find(c => c.type === 'text');
     if (text) assert.ok(!words.code(piece, { [text.key]: '<b>x</b>' }).includes('<b>x</b>'), `${piece.id}: typed text is escaped`);
     assert.deepEqual(words.clean(piece, { [color.var]: 'red;} body{display:none', nope: 1 }), {}, `${piece.id}: bad link values are dropped`);
     // Two copies on one page, or React running an effect twice: each copy is set up once and shares no names with the other.
     if (piece.js) { assert.match(words.jsFor(piece), /^document\.querySelectorAll\('\.[\w-]+:not\(\[data-ready\]\)'\)/, `${piece.id}: the copied script sets each copy up once`); new Function(words.jsFor(piece)); }
-    const jsx = words.react(piece, {}).split('return (')[1];
+    const jsx = words.react(piece, {}).split('\n  return (\n    <>\n')[1];
     assert.ok(!/ (enterkeyhint|datetime|autocapitalize|tabindex|maxlength|for|class)=/.test(jsx), `${piece.id}: attributes have their React names`);
+    // A server with React 18 writes <style>{css}</style> with &quot; in it, leaves a bare inert out and does not know transform-origin on a drawing.
+    assert.ok(jsx.includes('<style dangerouslySetInnerHTML={{ __html: css }} />') && !/ transformOrigin=| inert(?!="inert")[ >]/.test(jsx), `${piece.id}: React 18 and 19 both take it on a server`);
     if (/type="radio"/.test(piece.html)) assert.ok(piece.js ? /el\.name \+= own/.test(words.jsFor(piece)) : /type="radio" name=\{id/.test(jsx), `${piece.id}: every copy has its own radio group`);
   }
   // React: JSX drops the spaces at both ends of a line, reads a bare name as true and turns &copy; into a sign.

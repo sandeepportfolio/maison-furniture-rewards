@@ -1137,7 +1137,7 @@ addEventListener('pointerdown', e => {
   };
   const move = ev => { if (ev.pointerId !== e.pointerId || !on && Math.abs(ev.clientX - x) < 4) return; if (!on) { on = true; try { row.setPointerCapture(e.pointerId); } catch { /* lifted */ } } put(ev.clientX); };
   const end = ev => { if (ev.pointerId !== e.pointerId) return; if (!on && ev.type === 'pointerup') put(ev.clientX); removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); };
-  if (mouse) { e.preventDefault(); on = true; try { row.setPointerCapture(e.pointerId); } catch { /* lifted */ } put(x); input.focus({ preventScroll: true }); }
+  if (mouse) { e.preventDefault(); on = true; try { row.setPointerCapture(e.pointerId); } catch { /* lifted */ } put(x); input.focus({ preventScroll: true, focusVisible: false }); }
   addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
 });
 

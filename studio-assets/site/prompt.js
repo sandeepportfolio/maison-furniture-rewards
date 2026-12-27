@@ -244,8 +244,31 @@
   /** An iPhone shows the pressed look (:active) only where the page listens for touches, so a piece that has one brings an empty listener. React listens anyway. */
   const pressed = piece => piece.css.includes(':active');
   const forTouch = (piece, html) => pressed(piece) ? html.replace(/^(\s*<[\w-]+)/, '$1 ontouchstart=""') : html;
+  /** What a piece needs: its full width, the least width its design is made for, and its height there. A drawn piece has one size in px, a piece that gives way
+      names its least width in the head of its file. The narrowest phone leaves 288px between two margins, so what needs less than that is fine as it is. */
+  function sizeOf(piece) {
+    if (piece.least) return [piece.frame[0], piece.least, (piece.frame[0] > piece.least ? piece.phone : piece.frame)[1]];
+    const at = piece.css.search(new RegExp('\\.' + piece.id + '\\s*\\{')), head = at < 0 ? '' : piece.css.slice(at, piece.css.indexOf('}', at));
+    const [w, h] = ['width', 'height'].map(side => Number((head.match(new RegExp('[\\s;{]' + side + ':\\s*([\\d.]+)px')) || [])[1]));
+    return w > 288 && h ? [w, w, h] : null;
+  }
+  /** Such a piece brings two boxes that are as wide as their place, and gets smaller with them. The outer one is a grid with one column, minmax(0, 600px). So a place
+      that takes its width from what is in it (a card in a centered row, a column of 1fr) sees something that needs nothing and would like 600px. One box alone can
+      only ask for the same width both times, and a grid that is its own container has no width at all in Firefox. Whatever sticks out of the inner box, a shadow or
+      a part that flies off, never makes the page wider: contain: layout. */
+  function fitCss(piece) {
+    const size = sizeOf(piece), box = '.' + piece.id + '-fit';
+    if (!size) return '';
+    const [w, least, h] = size, gives = w > least, share = 'tan(atan2(var(--fit-room), var(--fit-full)))', less = value => gives ? `min(0px, ${value})` : `calc(${value})`;
+    // Both lengths are registered: Safari reads atan2() of a relative length wrong, and counts the zoom of a page into a registered one.
+    return `\n\n/* ${gives ? `It needs ${least}px` : `${w}px wide`}. Where there is less room, the two boxes around it make the whole piece smaller. */\n` +
+      ['room', 'full'].map(name => `@property --fit-${name} { syntax: "<length>"; inherits: false; initial-value: 1px; }\n`).join('') +
+      `${box} { display: grid; grid-template-columns: minmax(0, ${w}px); max-width: ${w}px; }\n${box} > div { container-type: inline-size; contain: layout; }\n` +
+      `${box} > div > .${piece.id} { --fit-room: 100cqw; --fit-full: ${least}px; ${piece.least ? `width: ${gives ? `max(100%, ${least}px)` : `${least}px`}; ` : ''}scale: ${gives ? `min(1, ${share})` : share}; transform-origin: top; margin: 0 ${less(`50cqw - ${least / 2}px`)} ${less(`${+(h / least * 100).toFixed(3)}cqw - ${h}px`)}; }`;
+  }
+  const fitHtml = (piece, html) => sizeOf(piece) ? `<div class="${piece.id}-fit"><div>\n${html.trim()}\n</div></div>` : html;
   function code(piece, values) {
-    return '<!-- ' + credit(piece) + ' -->\n<style>\n' + cssFor(piece, values) + '\n</style>\n\n' + forTouch(piece, htmlFor(piece, values)) +
+    return '<!-- ' + credit(piece) + ' -->\n<style>\n' + cssFor(piece, values) + fitCss(piece) + '\n</style>\n\n' + fitHtml(piece, forTouch(piece, htmlFor(piece, values))) +
       (piece.js ? '\n\n<script>\n' + jsFor(piece) + '\n</script>' : '') + (notice(piece) ? '\n\n<!-- ' + notice(piece) + ' -->' : '');
   }
   /** Each copy on a page is set up once, however often the script runs: two copies pasted in, or React running effects twice. */
@@ -265,6 +288,7 @@
       `See them move: ${home}${kit.at}${kit.spot}`].join('\n');
   }
   function prompt(piece, values, ground) {
+    const size = sizeOf(piece), outer = kind => size ? '.' + piece.id : 'the outer ' + kind;
     return [
       plain(sentence(piece, values, ground)),
       '',
@@ -275,9 +299,10 @@
       'How to build it:',
       '- Use the code below as the source of truth. Keep its proportions, colors, layering and timing.',
       '- If my project uses a framework, turn it into one component there and keep the class names.',
-      '- The settings are CSS variables on the outer class. Leave them there so I can change them later.',
-    ].concat(typeNote(piece.css), pressed(piece) ? ['- Keep the empty ontouchstart on the outer element. Without it an iPhone does not show the pressed look. React needs none.'] : [], piece.notes.map(note => '- ' + note), piece.fill ? [] : piece.melt ? ['- Give the page behind it the same color as the card, ' + String(valueOf(baseOf(piece), values)).toUpperCase() + '. The light and the shadow only look soft when the two are one surface.'] : ['- It is shown on ' + nameOf(ground || piece.ground) + ' (' + bare(ground || piece.ground).toUpperCase() + '). Match its contrast if my background is different.'], [
+      `- The settings are CSS variables on ${outer('class')}. Leave them there so I can change them later.`,
+    ].concat(typeNote(piece.css), pressed(piece) ? [`- Keep the empty ontouchstart on ${outer('element')}. Without it an iPhone does not show the pressed look. React needs none.`] : [], piece.notes.map(note => '- ' + note), piece.fill ? [] : piece.melt ? ['- Give the page behind it the same color as the card, ' + String(valueOf(baseOf(piece), values)).toUpperCase() + '. The light and the shadow only look soft when the two are one surface.'] : ['- It is shown on ' + nameOf(ground || piece.ground) + ' (' + bare(ground || piece.ground).toUpperCase() + '). Match its contrast if my background is different.'], [
       '- Do not add any libraries, and keep the prefers-reduced-motion rules.',
+      ...(size ? [`- It ${size[0] > size[1] ? 'needs' : 'is'} ${size[1]}px${size[0] > size[1] ? '' : ' wide'}. The two boxes around it, .${piece.id}-fit and the div in it, make the whole piece smaller where there is less room, as on a ${size[1] > 358 ? '' : 'small '}phone. Keep both.`] : []),
       '- Place it where it fits my page, then check it at phone width.',
       '',
       '```html',
@@ -335,6 +360,7 @@
       else if (/^(aria|data)-/.test(name)) name = key;
       else if (node.svg || name.includes('-')) name = camel(name);
       if (own.has(value) && /^(id|name|for|aria-\w+)$/.test(key)) return ' ' + name + '={id + "-' + value + '"}';
+      if (name === 'inert') return ' inert="inert"'; // React 18 leaves a bare `inert` out, React 19 an empty one, and it complains about "true"
       return value === '' && BARE.test(name) ? ' ' + name : ' ' + name + '=' + (/["{}\\]|&#?\w+;/.test(value) ? '{' + JSON.stringify(value) + '}' : '"' + value + '"');
     }).join('');
     const inner = node.kids.map((child, i) => jsx(child, depth + 1, own, node.kids[i - 1], node.kids[i + 1])).join('');
@@ -345,14 +371,15 @@
   const nameFor = piece => piece.id.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join('').replace(/^\d/, 'N$&');
   function react(piece, values) {
     // What ties a label to its field, or radio buttons to each other, gets a name of its own in every copy.
-    const html = htmlFor(piece, values), code = piece.css + (piece.js || ''), own = new Set([...html.matchAll(/ (?:for|aria-controls|aria-labelledby|aria-describedby)="([\w-]+)"/g), ...(piece.js ? [] : html.matchAll(/type="radio"[^>]*? name="([\w-]+)"|name="([\w-]+)"[^>]*? type="radio"/g))].map(m => m[1] || m[2]).filter(id => !code.includes('#' + id) && !code.includes('"' + id) && !code.includes("'" + id)));
+    const html = fitHtml(piece, htmlFor(piece, values)), code = piece.css + (piece.js || ''), own = new Set([...html.matchAll(/ (?:for|aria-controls|aria-labelledby|aria-describedby)="([\w-]+)"/g), ...(piece.js ? [] : html.matchAll(/type="radio"[^>]*? name="([\w-]+)"|name="([\w-]+)"[^>]*? type="radio"/g))].map(m => m[1] || m[2]).filter(id => !code.includes('#' + id) && !code.includes('"' + id) && !code.includes("'" + id)));
     const roots = parse(html).map(n => jsx(n, 3, own)).join(''), uses = [piece.js && 'useEffect', own.size && 'useId'].filter(Boolean);
     const tick = s => s.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
     // Plain DOM code in a typed project: the two marks keep the checkers from stopping a build over it.
     return '/* eslint-disable */\n// @ts-nocheck\n// ' + credit(piece) + '\n' + (piece.js ? '"use client";\n\n' : '') + (uses.length ? 'import { ' + uses.join(', ') + ' } from "react";\n\n' : '\n') +
-      'const css = `\n' + tick(cssFor(piece, values)) + '\n`;\n\nexport default function ' + nameFor(piece) + '() {\n' + (own.size ? '  const id = useId();\n' : '') +
+      'const css = `\n' + tick(cssFor(piece, values) + fitCss(piece)) + '\n`;\n\nexport default function ' + nameFor(piece) + '() {\n' + (own.size ? '  const id = useId();\n' : '') +
       (piece.js ? '  useEffect(() => {\n' + jsFor(piece).split('\n').map(l => l ? '    ' + l : l).join('\n') + '\n  }, []);\n\n' : '') +
-      '  return (\n    <>\n      <style>{css}</style>\n' + roots + '    </>\n  );\n}\n' + (notice(piece) ? '\n// ' + notice(piece) + '\n' : '');
+      // <style>{css}</style> reaches a page that React 18 renders on a server with &quot; and &gt; in it, and React then throws the whole page away.
+      '  return (\n    <>\n      <style dangerouslySetInnerHTML={{ __html: css }} />\n' + roots + '    </>\n  );\n}\n' + (notice(piece) ? '\n// ' + notice(piece) + '\n' : '');
   }
   // ── The editor's frame ───────────────────────────────────────────────────
   // The server draws it on a piece's own page and app.js draws the same one everywhere else, so nothing moves when the scripts arrive.
@@ -457,5 +484,5 @@
   /** Does a text have this search word? Short ones count only at the start of a word, so that “ai” does not find “daily”. */
   const says = (text, word) => word.length > 3 ? text.includes(word) : (' ' + text.replace(/[^\p{L}\p{N}]+/gu, ' ')).includes(' ' + word);
 
-  return { icon, frame, kindOf, COPIES, says, holes, fitSizes, frameCss, slotCss, along, style, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, baseOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, cssFor, shownCss, htmlFor, jsFor, nameFor, credit, notice, NOTICE, code, prompt, react, keyOf, valueOf, cssValue, show };
+  return { icon, frame, kindOf, COPIES, says, holes, fitSizes, frameCss, slotCss, along, style, clean, say, sentence, lead, rest, plain, callOf, wordFor, nameOf, mainOf, baseOf, accentOf, isSpeed, PACES, inkOf, toLch, toHex, gap, contrast, sizeOf, cssFor, shownCss, htmlFor, jsFor, nameFor, credit, notice, NOTICE, code, prompt, react, keyOf, valueOf, cssValue, show };
 });
