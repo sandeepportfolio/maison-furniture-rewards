@@ -214,6 +214,10 @@ The file is a JSON comment, one `<style>`, the markup, and at most one `<script>
    - A field has type of at least 16 px on a touch screen (`@media (pointer: coarse)`), or an iPhone zooms in on it.
    - A dial takes `touchstart` away from the page (`preventDefault()`, with `{ passive: false }`) only on its rim. From the middle a finger
      scrolls the page, and a tap still counts.
+   - A number in a round dial stands in its very middle, and the words above and below it are equally far from it. Measure the ink in a picture, not the
+     boxes. Two lines without one above are placed in the middle together.
+   - A number that rolls moves its reel by a tenth of the reel (`translate: 0 calc(var(--n) * -10%)`), never by the height of a line in px. The site shows
+     pieces larger or smaller, Safari rounds the height of a line then, and the digits no longer stand in one row.
    - Every press has an answer that can be seen, and an area of about 44 px in the app kits, 24 px at the very least.
 6. **Cheap motion.** Animate `transform`, `opacity`, and small `clip-path` or
    `background-position` changes. Never `transition: all`, never an animated blur.
