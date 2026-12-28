@@ -38,7 +38,7 @@ export const frame = (
             </form>
           }
           endContent={<>
-            <TopNavItem label="Work" href="/studio#work" />
+            <TopNavItem label="Work" href="/studio#websites" />
             <TopNavItem label="Pricing" href="/studio#pricing" />
             <Button variant="primary" label="Book a call" href="/studio/book" />
           </>}
