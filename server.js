@@ -4753,7 +4753,7 @@ const PROPERTY_DATA = {
     city: 'Dallas',
     state: 'Texas',
     hostingId: '1800288693260869611', // photo CDN path only (Hosting-<id>/original/...); the Airbnb link is airbnbUrl
-    airbnbUrl: 'https://www.airbnb.com/h/regent-highland-resort',
+    airbnbUrl: 'https://www.airbnb.com/h/regent-highland',
     guests: 16, beds: 5, baths: 2.5,
     bedConfig: [{ label: 'King Bed', quantity: 2 }, { label: 'Queen Bed', quantity: 2 }, { label: 'Full Bed', quantity: 2 }, { label: 'Sleeper Couch', quantity: 1 }, { label: 'Queen Air Mattress', quantity: 1 }],
     rating: null, reviews: 0,
@@ -5096,7 +5096,7 @@ const GUESTY_MAP = {
   'regent-sol': '6ab471bc946a45001142aa79',
   'regent-soco': '6abeb5131911ca0049cbf028',
   'regent-texan': '6ad0645f394a9700317801ec',
-  'regent-highland': '6b21a480396fb000643fc5bf',
+  'regent-highland': '6b32cbf671bd0900133b2db0',
   'regent-edition': '6aeed2683fcdfe00129937b6',
   'regent-fairyland': '6b135df42f9c560014d13b7e',
 };
