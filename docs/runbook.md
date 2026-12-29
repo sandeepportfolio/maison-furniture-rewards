@@ -61,6 +61,7 @@ pricing on /regent-ai" means `regent-ai.html` at `/regent-inbox#pricing`.
 | `/studio`, `/studio/book`, `/studio/privacy`, `/studio/assets` | Moved to https://regentstudio.dev, see `studio-moved.js`. The booking engine (`/api/studio/*`) and the email pictures (`/studio/emails/*`) stay. The library's source is still `studio-assets/` ([docs/studio-assets.md](studio-assets.md)) |
 | `/management`, `/careers`, `/reward`, `/maintenance` | their matching files |
 | `/privacy-policy` (`/privacy` 301s to it) | `public/privacy-policy.html` |
+| `/terms-of-service` (`/terms` 301s to it) | `public/terms-of-service.html` |
 | `/robots.txt`, `/sitemap.xml`, `/health`, `/api/version` | generated in `server.js` |
 
 The sitemap is generated from `Object.keys(PROPERTY_DATA)`, so a property added

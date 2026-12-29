@@ -509,7 +509,8 @@ app.get('/sitemap.xml', (req, res) => {
     { loc: '/management', priority: '0.7', changefreq: 'monthly' },
     { loc: '/regent-inbox', priority: '0.6', changefreq: 'monthly' },
     { loc: '/regent-inbox/privacy', priority: '0.3', changefreq: 'yearly' },
-    { loc: '/privacy-policy', priority: '0.3', changefreq: 'yearly' }
+    { loc: '/privacy-policy', priority: '0.3', changefreq: 'yearly' },
+    { loc: '/terms-of-service', priority: '0.3', changefreq: 'yearly' }
   ];
   // Property URLs are listed at /property/<slug> because that is what the
   // glance pages declare as their canonical. A sitemap should only ever
@@ -2697,6 +2698,10 @@ app.get('/privacy-policy', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'privacy-policy.html'));
 });
 app.get('/privacy', (req, res) => res.redirect(301, '/privacy-policy'));
+app.get('/terms-of-service', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'terms-of-service.html'));
+});
+app.get('/terms', (req, res) => res.redirect(301, '/terms-of-service'));
 
 // ── ADMIN: Custom Invoice ──
 // Creates a reservation in Guesty with admin-specified pricing. Guesty's Guest
