@@ -58,7 +58,10 @@ In priority order, a booting process tries:
 
 1. **Env bootstrap** — `GUESTY_ACCESS_TOKEN` plus an expiry under any of
    `GUESTY_ACCESS_TOKEN_EXPIRY` / `_EXPIRES_AT` / `GUESTY_TOKEN_*`. Wins
-   outright, even past its stated expiry.
+   outright, even past its stated expiry — but one with no expiry, or an expired
+   one, is *unproven*: the peer handoff still runs at startup and a dated token
+   from the live site replaces it. `server.js` does not listen until that
+   handoff has answered, so during a deploy it can only reach the old container.
 2. **Disk cache** — `db/guesty-token.json` (gitignored; also restores the
    burned-token hashes and any in-flight rate-limit cooldown).
 3. **Peer handoff** — the live site's token.

@@ -20,6 +20,8 @@ const scenario = process.argv[2];
 let oauthCalls = 0;
 let apiCalls = 0;
 let api401sRemaining = Number(process.env.SCENARIO_API_401S || 0);
+const bearers = []; // which token each data call carried (test values only)
+const startedAt = Date.now();
 
 const MINTED_TOKEN = 'minted-token-' + scenario;
 
@@ -40,14 +42,34 @@ global.fetch = async (url, options) => {
     };
   }
 
-  // The peer handoff read. Always a miss here: these scenarios are about this
-  // process's own storage, not about the live site.
+  // The peer handoff read. A miss unless the scenario gives the "live site" a
+  // token. PEER_WINDOW_MS models a deploy: the public URL reaches the old
+  // container only until this process is listening, then it reaches itself.
   if (href.includes('/api/internal/guesty-handoff')) {
+    const peerToken = process.env.SCENARIO_PEER_TOKEN;
+    const windowMs = Number(process.env.SCENARIO_PEER_WINDOW_MS || 0);
+    if (peerToken && (!windowMs || Date.now() - startedAt < windowMs)) {
+      const handoff = require('../guesty-token-handoff.js');
+      let status = 200;
+      let payload = {};
+      const ttl = Number(process.env.SCENARIO_PEER_TTL_MS || 20 * 3600_000);
+      handoff.handler(() => ({ token: peerToken, expiry: Date.now() + ttl }))(
+        { get: (h) => options.headers[h] },
+        { set() {}, status(c) { status = c; return this; }, json(v) { payload = v; } }
+      );
+      return { ok: status === 200, status, headers: { get: () => null }, async json() { return payload; } };
+    }
     return { ok: false, status: 404, headers: { get: () => null }, async text() { return ''; }, async json() { return {}; } };
   }
 
   // Any data API call.
   apiCalls += 1;
+  const bearer = String(options?.headers?.Authorization || '').replace('Bearer ', '');
+  bearers.push(bearer);
+  if (process.env.SCENARIO_DEAD_TOKEN && bearer === process.env.SCENARIO_DEAD_TOKEN) {
+    await new Promise((r) => setTimeout(r, Number(process.env.SCENARIO_DEAD_401_DELAY_MS || 0)));
+    return { ok: false, status: 401, headers: { get: () => null }, async text() { return 'unauthorized'; }, async json() { return {}; } };
+  }
   if (api401sRemaining > 0) {
     api401sRemaining -= 1;
     return { ok: false, status: 401, headers: { get: () => null }, async text() { return 'unauthorized'; }, async json() { return {}; } };
@@ -65,6 +87,23 @@ const guesty = require('../guesty.js');
       // them into ONE OAuth call.
       const [a, b] = await Promise.all([guesty.getToken(), guesty.getToken()]);
       out.sameToken = a === b;
+    } else if (scenario === 'late-401') {
+      const day = (n) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
+      guesty.injectToken('doomed-token', 6 * 3600); // seconds
+      const pending = guesty.getCalendar('listing-under-test', day(1), day(3)).catch(() => null);
+      await new Promise((r) => setTimeout(r, 20));
+      guesty.injectToken('fresh-token', 6 * 3600);
+      await pending;
+      out.bearers = bearers;
+    } else if (scenario === 'data-call') {
+      // A data call, either at once (the listen-time photo refresh) or after
+      // the deploy has switched traffic over to this process.
+      const delay = Number(process.env.SCENARIO_CALL_DELAY_MS || 0);
+      if (delay) await new Promise((r) => setTimeout(r, delay));
+      const day = (n) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
+      await guesty.getCalendar('listing-under-test', day(1), day(3)).catch(() => null);
+      out.bearers = bearers;
+      out.shared = guesty.shareableToken()?.token || null;
     } else if (scenario !== 'load-only') {
       out.token = Boolean(await guesty.getToken().catch(() => null));
     }

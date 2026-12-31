@@ -150,6 +150,47 @@ try {
     }
   });
 
+  // 9. The production deploy that kept spending a slot: a long-dead
+  //    GUESTY_ACCESS_TOKEN is still set, and the live site can only be reached
+  //    until this process takes over its URL.
+  const DEAD_ENV = { GUESTY_ACCESS_TOKEN: 'dead-env-token', SCENARIO_DEAD_TOKEN: 'dead-env-token', SCENARIO_PEER_TOKEN: 'live-peer-token', SCENARIO_PEER_WINDOW_MS: '100' };
+  check('a dead undated env token does not stop the boot-time handoff', () => {
+    const r = run('data-call', { file: null, env: { ...DEAD_ENV, SCENARIO_CALL_DELAY_MS: '250' } });
+    assert.strictEqual(r.oauthCalls, 0, `a deploy with a live peer must not mint, got ${r.oauthCalls}`);
+    assert.deepStrictEqual(r.bearers, ['live-peer-token']);
+    assert.strictEqual(r.shared, 'live-peer-token', 'the next deploy can borrow it again');
+  });
+
+  // 10. A call made the instant the process starts waits for that handoff
+  //     rather than putting the unproven env token on the wire.
+  check('a call at startup waits for the handoff before using an unproven token', () => {
+    const r = run('data-call', { file: null, env: DEAD_ENV });
+    assert.strictEqual(r.oauthCalls, 0);
+    assert.deepStrictEqual(r.bearers, ['live-peer-token']);
+  });
+
+  // 11. A dated env token is still the operator's choice and is left alone.
+  check('a dated env token still wins over the peer', () => {
+    const r = run('data-call', { file: null, env: { GUESTY_ACCESS_TOKEN: 'operator-token', GUESTY_ACCESS_TOKEN_EXPIRY: new Date(Date.now() + 6 * HOUR).toISOString(), SCENARIO_PEER_TOKEN: 'live-peer-token' } });
+    assert.strictEqual(r.oauthCalls, 0);
+    assert.deepStrictEqual(r.bearers, ['operator-token']);
+  });
+
+  // 12. No peer at all: the unproven env token is still tried before minting.
+  check('with no peer a working env token is used and nothing is minted', () => {
+    const r = run('data-call', { file: null, env: { GUESTY_ACCESS_TOKEN: 'undated-but-good' } });
+    assert.strictEqual(r.oauthCalls, 0);
+    assert.deepStrictEqual(r.bearers, ['undated-but-good']);
+  });
+
+  // 13. A 401 for an old token must not throw away a newer one adopted while
+  //     that request was still in flight.
+  check('a late 401 does not discard a newer token', () => {
+    const r = run('late-401', { file: null, env: { GUESTY_ACCESS_TOKEN: '', SCENARIO_DEAD_TOKEN: 'doomed-token', SCENARIO_DEAD_401_DELAY_MS: '100' } });
+    assert.strictEqual(r.oauthCalls, 0, `got ${r.oauthCalls} mint(s)`);
+    assert.deepStrictEqual(r.bearers, ['doomed-token', 'fresh-token']);
+  });
+
   console.log(`\nOK: Guesty token reuse contract — ${results.length} scenarios passed`);
 } finally {
   if (hadFile) writeTokenFile(saved.toString());

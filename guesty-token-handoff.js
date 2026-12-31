@@ -90,6 +90,21 @@ async function fetchFromPeer() {
   }
 }
 
+/**
+ * Is another version of the site answering at the peer address right now? True
+ * only during a deploy: a restart with no other instance up, or a sleeping one,
+ * gives no JSON with a different commit. Never throws.
+ */
+async function liveRunsAnotherVersion(commit) {
+  try {
+    const res = await fetch(peerOrigin() + '/api/version', { signal: AbortSignal.timeout(5_000) });
+    const live = (await res.json()).commit;
+    return Boolean(live) && live !== commit;
+  } catch (_) {
+    return false;
+  }
+}
+
 // ── Server ────────────────────────────────────────────────────────────
 
 const seen = new Map();   // signature -> expiry, to refuse a replay inside the window
@@ -135,4 +150,4 @@ function describe() {
   return { configured: isConfigured(), paused: Date.now() < downUntil, lastFetch: status.lastFetch, served: status.served };
 }
 
-module.exports = { PATH, isConfigured, fetchFromPeer, handler, describe };
+module.exports = { PATH, isConfigured, fetchFromPeer, liveRunsAnotherVersion, handler, describe };

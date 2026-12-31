@@ -297,7 +297,9 @@ async function adoptSharedToken(newerThan = 0) {
   if (shared.expiry - Date.now() < SHARED_TOKEN_MIN_RUNWAY_MS) return null;
   // Never replace a token we already hold with one that is no fresher — the
   // startup read can land after a request has already minted its own.
-  if (shared.expiry <= Math.max(newerThan, cachedToken ? tokenExpiry : 0)) return null;
+  // An assumed expiry is our own guess, so it never outranks a real one.
+  const heldUntil = cachedToken && !tokenExpiryAssumed ? tokenExpiry : 0;
+  if (shared.expiry <= Math.max(newerThan, heldUntil)) return null;
   cachedToken = shared.token;
   tokenExpiry = shared.expiry;
   tokenExpiryAssumed = false;
@@ -399,10 +401,24 @@ if (!cachedToken) {
 }
 // Schedule the once-a-day refresh off the request path (no-op without creds).
 setTimeout(() => scheduleProactiveRefresh(), 0);
-// Ask the live site for its token now so the first guest request finds one
-// ready. This only ever reads — it never spends an OAuth slot.
-if (!cachedToken && tokenHandoff.isConfigured()) {
-  setTimeout(() => { adoptSharedToken().catch(() => {}); }, 0);
+// Ask the live site for its token before anything needs one. server.js waits for
+// the answer before it listens: during a deploy the public URL can only reach the
+// old container until then. An env token on an assumed expiry is unproven, so it
+// does not count as having one — a long-dead GUESTY_ACCESS_TOKEN once made every
+// deploy spend a slot. This only ever reads; it never calls OAuth.
+let startupHandoff = null;
+if ((!cachedToken || tokenExpiryAssumed) && tokenHandoff.isConfigured()) {
+  // Deferred one turn so the 1.5s limit starts after the files that are still
+  // loading have finished, not while they block.
+  startupHandoff = new Promise(resolve => setTimeout(resolve, 0))
+    .then(() => adoptSharedToken())
+    .catch(() => null)
+    .finally(() => { startupHandoff = null; });
+}
+
+/** Resolves once the startup handoff has answered (at once if there was none). */
+function startupSettled() {
+  return Promise.resolve(startupHandoff);
 }
 
 function persistToken() {
@@ -535,6 +551,10 @@ async function proactiveRefresh() {
 }
 
 async function getToken() {
+  // Give the startup handoff (1.5s at most) its answer before putting an
+  // unproven token on the wire or thinking about OAuth.
+  if (startupHandoff && (!cachedToken || tokenExpiryAssumed)) await startupHandoff;
+
   // A token on an ASSUMED expiry is used until Guesty 401s it — its clock is
   // our own guess and must never justify an OAuth call (quota: 5/24h).
   if (cachedToken && tokenExpiryAssumed) {
@@ -697,8 +717,12 @@ async function guestyFetch(pathname, { method = 'GET', body, retryOnAuth = true,
     // the rate-limit cooldown and the burn ledger; wiping it meant a cold start
     // right after a 401 forgot the cooldown and resumed hammering Guesty.
     burnToken(token);
-    cachedToken = null;
-    tokenExpiry = 0;
+    // Forget it only if it is still the one held: a newer token may have been
+    // adopted while this request was in flight.
+    if (cachedToken === token) {
+      cachedToken = null;
+      tokenExpiry = 0;
+    }
     persistToken();
     return guestyFetch(pathname, { method, body, retryOnAuth: false });
   }
@@ -1681,6 +1705,7 @@ module.exports = {
   rateLimitRetryAfter,
   tokenStatus,
   shareableToken,
+  startupSettled,
   getCachedCalendar,
   clearAllCaches,
   injectToken,

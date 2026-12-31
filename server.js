@@ -7244,7 +7244,7 @@ function getMaintenanceFormHTML() {
 </html>`;
 }
 
-app.listen(PORT, '0.0.0.0', () => {
+const startServer = () => app.listen(PORT, '0.0.0.0', () => {
   console.log(`\n  Regent Review Portal`);
   console.log(`  Local:  http://localhost:${PORT}`);
   console.log(`  Admin:  http://localhost:${PORT}/admin\n`);
@@ -7304,3 +7304,19 @@ app.listen(PORT, '0.0.0.0', () => {
     console.log('Trip-code seeding from Guesty skipped (not a production host) — set GUESTY_SEED_TRIP_CODES=true to run it.');
   }
 });
+
+// Listen only once the startup handoff has answered (1.5s at most): until this
+// server listens, the public URL can only reach the one it is replacing.
+// Until 00:00 UTC on 1 January 2027 there is also no Guesty token left to mint,
+// so a new version that could not borrow one exits and Render keeps the old one
+// serving. That clause does nothing afterwards and can be deleted.
+const NO_SPARE_TOKEN_UNTIL = Date.parse('2027-01-01T00:00:00Z');
+(async () => {
+  await guesty.startupSettled();
+  if (process.env.RENDER && Date.now() < NO_SPARE_TOKEN_UNTIL && !guesty.shareableToken()
+      && await tokenHandoff.liveRunsAnotherVersion(process.env.RENDER_GIT_COMMIT)) {
+    console.error('Startup: could not borrow the live Guesty token and none can be minted today. Not taking over.');
+    process.exit(1);
+  }
+  startServer();
+})();
