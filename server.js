@@ -3778,7 +3778,8 @@ app.get('/api/events', async (req, res) => {
 });
 
 // Curated sample events for when the API key is missing or API is down.
-// Anything south of Waco is the Austin metro; everything else is DFW.
+// South of Waco is Houston east of College Station and Austin west of it;
+// everything else is DFW.
 function getSampleEvents(lat, lng) {
   const now = new Date();
   const makeDate = (daysAhead) => {
@@ -3786,6 +3787,18 @@ function getSampleEvents(lat, lng) {
     d.setDate(d.getDate() + daysAhead);
     return d.toISOString().slice(0, 10);
   };
+  if (lat < 31.5 && lng > -96.3) {
+    return [
+      { id:'h1', name:'Live at 713 Music Hall — Concert Night', date:makeDate(2), time:'20:00:00', venue:'713 Music Hall', city:'Houston', category:'Music', subcategory:'Rock', image:'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=640&q=80', url:'https://www.713musichall.com', lat:29.7655, lng:-95.3664, priceRange:{min:35,max:120,currency:'USD'} },
+      { id:'h2', name:'Houston Dynamo FC Home Match', date:makeDate(4), time:'19:30:00', venue:'Shell Energy Stadium', city:'Houston', category:'Sports', subcategory:'Soccer', image:'https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=640&q=80', url:'https://www.houstondynamofc.com', lat:29.7522, lng:-95.3524, priceRange:{min:25,max:140,currency:'USD'} },
+      { id:'h3', name:'Live at Toyota Center', date:makeDate(6), time:'19:00:00', venue:'Toyota Center', city:'Houston', category:'Music', subcategory:'Pop', image:'https://images.unsplash.com/photo-1571902943202-507ec2618e8f?w=640&q=80', url:'https://www.toyotacenter.com', lat:29.7508, lng:-95.3621, priceRange:{min:45,max:250,currency:'USD'} },
+      { id:'h4', name:'Alley Theatre: Mainstage Performance', date:makeDate(1), time:'19:30:00', venue:'Alley Theatre', city:'Houston', category:'Arts & Theatre', subcategory:'Theatre', image:'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=640&q=80', url:'https://www.alleytheatre.org', lat:29.7616, lng:-95.3653, priceRange:{min:30,max:95,currency:'USD'} },
+      { id:'h5', name:'Urban Harvest Farmers Market', date:makeDate(3), time:'08:00:00', venue:'St. John\'s School', city:'Houston', category:'Arts & Theatre', subcategory:'Food & Drink', image:'https://images.unsplash.com/photo-1488459716781-31db52582fe9?w=640&q=80', url:'https://www.urbanharvest.org', lat:29.733, lng:-95.425, priceRange:null },
+      { id:'h6', name:'Discovery Green: Community Nights', date:makeDate(8), time:'18:00:00', venue:'Discovery Green', city:'Houston', category:'Arts & Theatre', subcategory:'Food & Drink', image:'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=640&q=80', url:'https://www.discoverygreen.com', lat:29.7533, lng:-95.3595, priceRange:null },
+      { id:'h7', name:'White Oak Music Hall: Lawn Show', date:makeDate(9), time:'19:00:00', venue:'White Oak Music Hall', city:'Houston', category:'Music', subcategory:'Indie', image:'', url:'https://whiteoakmusichall.com', lat:29.7822, lng:-95.3655, priceRange:{min:20,max:75,currency:'USD'} },
+      { id:'h8', name:'Miller Outdoor Theatre: Free Performance', date:makeDate(5), time:'20:00:00', venue:'Miller Outdoor Theatre', city:'Houston', category:'Arts & Theatre', subcategory:'Performance', image:'', url:'https://www.milleroutdoortheatre.com', lat:29.7189, lng:-95.389, priceRange:null }
+    ];
+  }
   if (lat < 31.5) {
     return [
       { id:'a1', name:'Live at ACL Live — Concert Night', date:makeDate(2), time:'20:00:00', venue:'ACL Live at The Moody Theater', city:'Austin', category:'Music', subcategory:'Rock', image:'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=640&q=80', url:'https://www.acllive.com', lat:30.2653, lng:-97.7473, priceRange:{min:35,max:120,currency:'USD'} },
@@ -5087,6 +5100,84 @@ const PROPERTY_DATA = {
       'ac213e50-dd73-484d-94a8-9d47d798a6b5.png'
     ]
   },
+  'regent-oakmont': {
+    name: 'Regent Oakmont',
+    slug: 'regent-oakmont',
+    category: 'villa',
+    city: 'Houston',
+    state: 'Texas',
+    hostingId: '1558877725206722464',
+    airbnbUrl: 'https://www.airbnb.com/h/oakmontheightsstay',
+    guests: 8, beds: 3, baths: 2.5,
+    bedConfig: [{ label: 'King Bed', quantity: 1 }, { label: 'Queen Bed', quantity: 1 }, { label: 'Single Bed', quantity: 2 }, { label: 'Couch', quantity: 1 }],
+    rating: 4.71, reviews: 17,
+    lat: 29.846748, lng: -95.431939,
+    isVilla: true,
+    amenities: [
+      { label: 'Private Backyard', premium: true },
+      { label: 'Gated Community', premium: true },
+      { label: 'Two-Car Garage', premium: true },
+      { label: 'Soaking Tub', premium: false },
+      { label: 'Smart TVs', premium: false },
+      { label: 'Dedicated Workspace', premium: false }
+    ],
+    description: 'A three-bedroom house in a quiet gated community in northwest Houston — about 2,200 square feet, with a fenced private backyard, a covered front porch and an attached two-car garage. Upstairs are a king primary suite with a soaking tub and walk-in closet, a queen room and a room with two single beds; a deep sectional in the open living room brings it to eight. The Heights, Oak Forest, Memorial Park and downtown are all close by.',
+    fullAmenities: {Bathroom:['Bathtub','Body soap','Conditioner','Hair dryer','Hot water','Shampoo','Shower gel'],'Bedroom & Laundry':['Bed linens','Dryer','Essentials','Extra pillows and blankets','Hangers','Iron','Washer'],'Heating & Cooling':['Air conditioning','Ceiling fan','Heating'],Entertainment:['TV'],'Kitchen & Dining':['Blender','Coffee','Coffee maker','Cookware','Dining table','Dishes and silverware','Dishwasher','Freezer','Kettle','Kitchen','Microwave','Oven','Refrigerator','Stove','Toaster','Wine glasses'],'Work & Tech':['Laptop friendly workspace','Wireless Internet'],Outdoor:['Garden or backyard','Patio or balcony'],'Parking & Facilities':['Garage','Private entrance'],Family:['Suitable for children (2-12 years)','Suitable for infants (under 2 years)'],Safety:['Carbon monoxide detector','Fire extinguisher','Smoke detector'],Cleaning:['Cleaning products'],'Home Highlights':['Long term stays allowed','Pets allowed']},
+    photoLabels: [
+      'Living Room',
+      'Living Room',
+      'Kitchen',
+      'Kitchen',
+      'Dining Area',
+      'Dining Area',
+      'Bedroom 1',
+      'Bedroom 1',
+      'Bedroom 1',
+      'Bedroom 1',
+      'Full Bathroom 1',
+      'Full Bathroom 1',
+      'Bedroom 2',
+      'Bedroom 2',
+      'Bedroom 3',
+      'Bedroom 3',
+      'Full Bathroom 2',
+      'Full Bathroom 2',
+      'Half Bathroom',
+      'Half Bathroom',
+      'Laundry Area',
+      'Backyard Patio',
+      'Front Porch',
+      'Exterior — Private Garage',
+      'Exterior — Private Garage'
+    ],
+    photos: [
+      'e0565c6b-4309-4af7-8a1a-48924ee91254.jpeg',
+      '53f34c2e-c53b-4c16-8dd8-3f6f692eb34b.jpeg',
+      '6c91a66c-d256-41a7-bf92-ae97f69e4d39.jpeg',
+      'd1d8788a-d82b-4264-b7ff-73035a9123f0.jpeg',
+      '5031a060-bcd9-44ee-8fd2-1491cf3d746f.jpeg',
+      '91e5938e-1504-4bad-a910-2ff97bb17bd9.jpeg',
+      '54e55da6-2348-4a6f-b85a-5646761c0be4.jpeg',
+      '1ab8fc36-d46c-4ed9-90ce-3a501c129f1d.jpeg',
+      'ce4ac949-9fa2-4378-be1e-f16c7ab7619e.jpeg',
+      'fbd04443-e5cf-46cf-8207-8782af5d9846.jpeg',
+      '68be82cc-73df-4e91-93d4-119c2ace769e.jpeg',
+      '7947ee75-d17b-4a36-99f1-0e88c627f7f4.jpeg',
+      '1de972bc-a120-4bf7-bf97-b3937ff571ac.jpeg',
+      'ce9168ca-f2b3-495b-bd96-666f4b88fa3e.jpeg',
+      '7434fa2d-2e65-4864-950a-4202692ef24f.jpeg',
+      'b9603abd-f64f-4c0f-b7ad-178571596919.jpeg',
+      'c284dd0d-033f-480a-959a-4ab012c438ca.jpeg',
+      '0b5417df-eb85-457f-802c-92143a06d8e3.jpeg',
+      'd516794c-eb51-468d-9506-90f5a8e8683c.jpeg',
+      '0f853a41-a0b5-44da-8585-b339aa829469.jpeg',
+      '5928fc93-5ad6-4643-bac3-b0130dc4feb8.jpeg',
+      '6219481d-aed5-4e9f-ab4e-1867a7629127.jpeg',
+      '26aa03f4-40ca-4d35-96cb-16ca1c28fa2e.jpeg',
+      '58d9e4cc-9229-4b36-88e3-eb27252ea136.jpeg',
+      '638882bc-eb1b-4b93-90c3-e84bef280154.jpeg'
+    ]
+  },
 };
 
 const GUESTY_MAP = {
@@ -5104,6 +5195,7 @@ const GUESTY_MAP = {
   'regent-highland': '6b32cbf671bd0900133b2db0',
   'regent-edition': '6aeed2683fcdfe00129937b6',
   'regent-fairyland': '6b135df42f9c560014d13b7e',
+  'regent-oakmont': '6b35ae2ab41dd500f3c6eb7e',
 };
 
 // Builds a displayable photo URL for a property photo entry. Legacy
@@ -5344,7 +5436,7 @@ function renderGlancePage(slug, res) {
   // 'stunning-lake' is Regent Lakefront; 'lake-view' is Regent Waterfront.
   // Those two names read alike and the slugs do not match them in the obvious
   // order, so check guesty.js LISTINGS before editing this list.
-  const SANDEEP_HOST_SLUGS = ['regent-soco', 'regent-skyline', 'designer-game', 'executive', 'stunning-lake', 'regent-crown', 'regent-highland'];
+  const SANDEEP_HOST_SLUGS = ['regent-soco', 'regent-skyline', 'designer-game', 'executive', 'stunning-lake', 'regent-crown', 'regent-highland', 'regent-oakmont'];
   // Both faces come from the hosts' own Airbnb profiles: the avatar rendered
   // beside "Hosted by Sandeep" on Regent SoCo, and beside "Hosted by Jatin"
   // on Regent Sol.

@@ -134,7 +134,7 @@ while `glance.html` uses a real `·`. Match the file you are editing.
 
 **Automatic, no edit needed:** `sitemap.xml` (from `Object.keys(PROPERTY_DATA)`),
 the map pin and cluster and the city filter (from the `PROPERTIES` entry's
-`lat`/`lng`/`city` via `propertyMetro()` and `AUSTIN_METRO`), the availability
+`lat`/`lng`/`city` via `propertyMetro()`, `AUSTIN_METRO` and `HOUSTON_METRO`), the availability
 API, and `/api/guesty/listings` (which returns only slugs declared in
 `LISTINGS` — a Guesty listing with no local slug is invisible to it).
 
