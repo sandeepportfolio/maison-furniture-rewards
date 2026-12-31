@@ -4744,6 +4744,7 @@ const PROPERTIES = [
   {
     name: 'Regent Oakmont',
     slug: 'regent-oakmont',
+    bookUrl: 'https://www.airbnb.com/h/oakmontheightsstay', // until it is on Guesty's booking website
     category: 'villa',
     city: 'Houston',
     state: 'Texas',
@@ -5110,6 +5111,7 @@ async function fetchAndApplyPrices() {
       if (listing.minNights != null) {
         prop.minNights = listing.minNights;
       }
+      prop.bookUrl = listing.bookUrl || null;
       // Store the lowest available nightly rate from calendar scan
       const lp = lowestPrices[listing.slug];
       if (lp && lp.lowestPrice != null) {
@@ -5489,6 +5491,12 @@ function calMove(dir) {
 function openBooking(slug) {
   const prop = PROPERTIES.find(p => p.slug === slug);
   if (!prop) return;
+  // Not on Guesty's booking website yet (the server says so): book on Airbnb.
+  if (prop.bookUrl) {
+    const tab = window.open(prop.bookUrl, '_blank');
+    if (tab) tab.opener = null; else window.location.href = prop.bookUrl;
+    return;
+  }
   const guestyId = GUESTY_IDS[slug];
   if (!guestyId) { console.warn('No Guesty ID for', slug); return; }
 

@@ -772,7 +772,8 @@ app.get('/api/guesty/listings', async (req, res) => {
     // Raw picture lists stay server-side; only live-managed listings ship
     // their gallery so the homepage cards and detail view can use it.
     const out = listings.map(({ pictures, ...rest }) =>
-      liveGalleries[rest.slug] ? { ...rest, photos: liveGalleries[rest.slug].photos, photoLabels: liveGalleries[rest.slug].photoLabels } : rest);
+      liveGalleries[rest.slug] ? { ...rest, photos: liveGalleries[rest.slug].photos, photoLabels: liveGalleries[rest.slug].photoLabels } : rest)
+      .map(l => awaitingBookingSite.has(l.slug) ? { ...l, bookUrl: bookingUrlFor(l.slug) } : l);
     // Allow browsers/CDNs to cache for 5 min (server cache is 60 min)
     res.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=300');
     res.json({ listings: out });
@@ -5222,6 +5223,34 @@ function photoUrl(prop, filename, width) {
 // new order, new captions) reaches every page without a code change. The
 // static arrays stay as the fallback whenever Guesty is unreachable or returns
 // too few pictures to be a real gallery.
+// ── Homes not yet on the booking website ──
+// A listing can exist in Guesty before it is switched on for Guesty's booking
+// website, and until then every Book button opens "Page Not Found". Slugs listed
+// here are checked every 10 minutes; while the page is missing, Book goes to the
+// home's Airbnb listing. The first 200 switches the home to direct booking.
+const BOOKING_SITE = 'https://regent.guestybookings.com/en/properties/';
+const awaitingBookingSite = new Set(['regent-oakmont']);
+
+function bookingUrlFor(slug) {
+  const airbnb = PROPERTY_DATA[slug] && PROPERTY_DATA[slug].airbnbUrl;
+  if (awaitingBookingSite.has(slug) && airbnb) return airbnb;
+  return `${BOOKING_SITE}${GUESTY_MAP[slug] || ''}`;
+}
+
+function checkBookingSite() {
+  for (const slug of awaitingBookingSite) {
+    const req = require('https').get(`${BOOKING_SITE}${GUESTY_MAP[slug]}`, (res) => {
+      res.resume();
+      if (res.statusCode === 200) {
+        awaitingBookingSite.delete(slug);
+        console.log(`Booking site: ${slug} is published, Book now goes direct.`);
+      }
+    });
+    req.setTimeout(10000, () => req.destroy());
+    req.on('error', () => {});
+  }
+}
+
 const LIVE_PHOTO_SLUGS = ['regent-sol'];
 const MIN_LIVE_PHOTOS = 5;
 const STATIC_GALLERIES = {};
@@ -5304,7 +5333,7 @@ function renderPropertyPage(slug, res) {
 
   const coverPhoto = prop.photos[0];
   const coverImage = photoUrl(prop, coverPhoto, 1200);
-  const guestyUrl = `https://regent.guestybookings.com/en/properties/${GUESTY_MAP[slug] || ''}`;
+  const guestyUrl = bookingUrlFor(slug);
   // www, not the apex: the apex 301s here, and a canonical that points at a
   // redirect is a wasted signal.
   const ogUrl = `${SITE_ORIGIN}/property/${slug}`;
@@ -5422,7 +5451,7 @@ function renderGlancePage(slug, res) {
   const heroIdx = HERO_PHOTO_INDEX[slug] || 0;
   const coverPhoto = prop.photos[heroIdx] || prop.photos[0];
   const coverImage = photoUrl(prop, coverPhoto, 1200);
-  const guestyUrl = `https://regent.guestybookings.com/en/properties/${GUESTY_MAP[slug] || ''}`;
+  const guestyUrl = bookingUrlFor(slug);
   // www, not the apex: the apex 301s here, and a canonical that points at a
   // redirect is a wasted signal.
   const ogUrl = `${SITE_ORIGIN}/property/${slug}`;
@@ -7224,6 +7253,8 @@ app.listen(PORT, '0.0.0.0', () => {
   // the cached result synchronously.
   refreshLivePhotos();
   setInterval(refreshLivePhotos, 30 * 60 * 1000).unref();
+  checkBookingSite();
+  setInterval(checkBookingSite, 10 * 60 * 1000).unref();
 
   // Keep-alive: ping own /health endpoint every 13 minutes to prevent Render free-tier sleep
   if (process.env.RENDER_EXTERNAL_URL) {

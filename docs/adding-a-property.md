@@ -145,6 +145,17 @@ See [policies.md](policies.md). Set `PETS_ALLOWED[slug]` from **Guesty's**
 silently picking one — advertising pets the booking flow refuses is a real
 failure that has happened here (Regent Crown).
 
+## Booking website
+
+A listing is not on Guesty's booking website just because it exists in Guesty.
+Check that `https://regent.guestybookings.com/en/properties/<listing id>` answers
+200. If it is 404, someone has to add the listing to the booking website in
+Guesty (the MCP is read-only). Until then, list the slug in
+`awaitingBookingSite` in `server.js`: Book buttons go to the home's Airbnb page
+and switch to direct booking by themselves once the page exists. Regent Oakmont
+launched this way; once it is direct, remove its slug there and its `bookUrl`
+line in `public/index.html`.
+
 ## 8. Verify before deploying
 
 Boot the preview server and check, in a browser:
