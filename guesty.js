@@ -80,6 +80,7 @@ const LISTINGS = {
   'regent-edition': { id: '6aeed2683fcdfe00129937b6', name: 'Regent Edition',                     basePrice: 120, cleaningFee: 0,   minNights: 1, accommodates: 4,  bedrooms: 1, bathrooms: 1,   city: 'Round Rock', state: 'Texas' },
   'regent-oakmont': { id: '6b35ae2ab41dd500f3c6eb7e', name: 'Regent Oakmont',                     basePrice: 244, cleaningFee: 184.8, minNights: 2, accommodates: 8,  bedrooms: 3, bathrooms: 2.5, city: 'Houston', state: 'Texas' },
   'regent-metropolitan': { id: '6b36045ff2da8200fd8849cb', name: 'Regent Metropolitan',                 basePrice: 255, cleaningFee: 160, minNights: 1, accommodates: 12, bedrooms: 5, bathrooms: 2.5, city: 'Houston', state: 'Texas' },
+  'regent-bloom': { id: '6b361e0bfaa77c00134d8caf', name: 'Regent Bloom',                        basePrice: 312, cleaningFee: 160, minNights: 1, accommodates: 12, bedrooms: 4, bathrooms: 3, city: 'Houston', state: 'Texas' },
 };
 
 // Build static fallback listing data from LISTINGS — used when both
