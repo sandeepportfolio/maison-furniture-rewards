@@ -124,7 +124,7 @@ only add the slug if the property actually has one.
 |---|---|---|
 | `guesty.js` | 1 | `LISTINGS` — id, name, basePrice, cleaningFee, minNights, accommodates, bedrooms, bathrooms, city, state |
 | `server.js` | 4 | `PROPERTY_DATA` entry (the big one), `GUESTY_MAP`, plus any slug lists it belongs in |
-| `public/glance.html` | 8 | `HERO_CAPTIONS`, `GLANCE_TAGS`, `taglines`, `bedrooms`, `FEATURED_AMENITIES`, `PETS_ALLOWED`, `VILLA_PARKING` (villas) or `PARKING_DETAIL` (suites), `NEIGHBOURHOODS`; `CHECKIN_TIME` only if not 3:00 PM |
+| `public/glance.html` | 8 | `HERO_CAPTIONS`, `GLANCE_TAGS`, `taglines`, `bedrooms`, `FEATURED_AMENITIES`, `PETS_ALLOWED`, `VILLA_PARKING` (villas) or `PARKING_DETAIL` (suites), `NEIGHBOURHOODS` |
 | `public/admin.html` | 4 | three `<select>` option lists + the slug→name map |
 
 The homepage and `/availability` are built from `PROPERTY_DATA`, so a new home

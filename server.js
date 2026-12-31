@@ -5779,7 +5779,7 @@ function buildPropertyJsonLd(prop, ogUrl, coverImage) {
 }
 
 // ── Glance View (new mobile-first property preview) ──
-function renderGlancePage(slug, res) {
+async function renderGlancePage(slug, res) {
   const prop = PROPERTY_DATA[slug];
   if (!prop) {
     return res.status(404).send(PROPERTY_NOT_FOUND_HTML);
@@ -5847,6 +5847,7 @@ function renderGlancePage(slug, res) {
     .replace(/\{\{IS_VILLA\}\}/g, String(prop.isVilla))
     .replace(/\{\{CATEGORY\}\}/g, prop.category)
     .replace(/\{\{HERO_INDEX\}\}/g, String(heroIdx))
+    .replace(/\{\{STAY_TIMES\}\}/g, JSON.stringify(await guesty.getStayTimes(slug)))
     .replace(/\{\{JSON_LD\}\}/g, buildPropertyJsonLd(prop, ogUrl, coverImage))
     .replace(/\{\{HOST_NAME\}\}/g, hostName)
     .replace(/\{\{HOST_AVATAR\}\}/g, hostAvatar)
@@ -5869,8 +5870,8 @@ require('./site-pages').mountSitePages(app, {
   },
 });
 
-app.get('/glance/:slug', (req, res) => {
-  renderGlancePage(req.params.slug, res);
+app.get('/glance/:slug', (req, res, next) => {
+  renderGlancePage(req.params.slug, res).catch(next);
 });
 
 // Canonical, slug-based property URL (unchanged behavior): /property/<slug>
@@ -6586,7 +6587,7 @@ app.get('/api/trip/data', requireTripAuth, async (req, res) => {
       timezone: (listing?.timezone || ''),
 
       // ── Capacity ──
-      accommodates: (listing?.accommodates || 0),
+      accommodates: guesty.siteGuestCount(listingId, listing?.accommodates || 0),
       bedrooms: (listing?.bedrooms || 0),
       bathrooms: (listing?.bathrooms || 0),
       beds: (listing?.beds || 0),
@@ -6595,7 +6596,9 @@ app.get('/api/trip/data', requireTripAuth, async (req, res) => {
       bedConfig: buildBedConfig(listing?.listingRooms),
 
       // ── Times ──
-      checkInTime: (listing?.defaultCheckInTime || '16:00'),
+      // Blank rather than assumed when Guesty has no time. Door codes still stay
+      // locked until checkInDateTime above, which keeps its own safe default.
+      checkInTime: (listing?.defaultCheckInTime || resListing.defaultCheckInTime || ''),
       checkInEndTime: (listing?.defaultCheckInEndTime || ''),
       checkOutTime: (listing?.defaultCheckOutTime || '11:00'),
       minNights: (listing?.terms?.minNights || 0),

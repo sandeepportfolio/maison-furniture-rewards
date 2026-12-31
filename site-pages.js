@@ -475,7 +475,7 @@ ${groups}
     title: 'Terms of Service | Regent', path: '/terms-of-service', heading: 'Terms of Service',
     desc: 'The terms for booking and staying at a Regent short-term rental: payment, cancellations, house rules, damage, safety and liability.',
     lede: 'The agreement between you and Regent when you book, stay with us or use this website. Please read it before you book.',
-    updated: '29 December 2026', other: '<a href="/privacy-policy">Read the Privacy Policy</a>',
+    updated: '31 December 2026', other: '<a href="/privacy-policy">Read the Privacy Policy</a>',
   }));
   app.get('/terms', (req, res) => res.redirect(301, '/terms-of-service'));
   app.get('/privacy-policy', legal('privacy.html', {
