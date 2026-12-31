@@ -51,17 +51,17 @@ pricing on /regent-ai" means `regent-ai.html` at `/regent-inbox#pricing`.
 
 | URL | File |
 |---|---|
-| `/` | `public/index.html` (homepage + the client-side property dataset) |
+| `/` | `site-pages.js` + `views/home.html`, built from `PROPERTY_DATA` |
 | `/glance/:slug` | `public/glance.html`, templated per property |
 | `/property/:slug` | `public/property.html`, templated per property |
 | `/properties/:id` | redirect helper |
-| `/availability` | `public/availability.html` ("Available Now") |
+| `/availability` | `site-pages.js` + `views/availability.html` ("Available now") |
 | `/admin` | `public/admin.html` (session-cookie login) |
 | `/trip`, `/trip/:code`, `/trip/t/:token` | `public/trip.html` guest portal |
 | `/studio`, `/studio/book`, `/studio/privacy`, `/studio/assets` | Moved to https://regentstudio.dev, see `studio-moved.js`. The booking engine (`/api/studio/*`) and the email pictures (`/studio/emails/*`) stay. The library's source is still `studio-assets/` ([docs/studio-assets.md](studio-assets.md)) |
 | `/management`, `/careers`, `/reward`, `/maintenance` | their matching files |
-| `/privacy-policy` (`/privacy` 301s to it) | `public/privacy-policy.html` |
-| `/terms-of-service` (`/terms` 301s to it) | `public/terms-of-service.html` |
+| `/privacy-policy` (`/privacy` 301s to it) | `views/privacy.html`, in the shell from `site-pages.js` |
+| `/terms-of-service` (`/terms` 301s to it) | `views/terms.html`, in the shell from `site-pages.js` |
 | `/robots.txt`, `/sitemap.xml`, `/health`, `/api/version` | generated in `server.js` |
 
 The sitemap is generated from `Object.keys(PROPERTY_DATA)`, so a property added

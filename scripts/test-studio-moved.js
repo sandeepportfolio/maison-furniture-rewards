@@ -38,14 +38,17 @@ test('over http', async t => {
 });
 
 test('no page here links to the old ones, and the menus open Regent Studio in a new tab', () => {
-  const dir = path.join(__dirname, '../public');
+  const root = path.join(__dirname, '..');
+  const pages = dir => fs.readdirSync(path.join(root, dir)).filter(f => f.endsWith('.html') && !/^studio/.test(f)).map(f => `${dir}/${f}`);
   let links = 0;
-  for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.html') && !/^studio/.test(f))) {
-    const html = fs.readFileSync(path.join(dir, file), 'utf8');
+  // site-pages.js holds the one menu and footer that the pages in views/ share.
+  for (const file of [...pages('public'), ...pages('views'), 'site-pages.js']) {
+    const html = fs.readFileSync(path.join(root, file), 'utf8');
     assert.doesNotMatch(html, /href="(?:https:\/\/www\.bookwithregent\.com)?\/studio(?:\/book|\/privacy|\/assets)?"/, file);
     for (const [tag] of html.matchAll(/<a [^>]*href="https:\/\/regentstudio\.dev[^"]*"[^>]*>/g)) {
       assert.match(tag, /target="_blank"/, file); assert.match(tag, /rel="noopener"/, file); links++;
     }
   }
-  assert.ok(links >= 16, String(links));
+  assert.match(fs.readFileSync(path.join(root, 'site-pages.js'), 'utf8'), /regentstudio\.dev/);
+  assert.ok(links >= 4, String(links));
 });

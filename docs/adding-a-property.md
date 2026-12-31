@@ -1,7 +1,7 @@
 # Adding a property
 
 The procedure used for Regent Texan, Regent Edition and Regent Fairyland. A slug
-has to be registered in **23 places across 6 files**. Miss one and the property
+has to be registered in **17 places across 4 files**. Miss one and the property
 half-exists — which is exactly how it fails: no error, just a gap on one page.
 
 Work from a script with assertions rather than by hand. Every edit below was
@@ -89,7 +89,7 @@ property's own entry** — a global find/replace will silently alter another hom
 
 ## 4. The `beds` trap
 
-In `PROPERTY_DATA` and the homepage `PROPERTIES` array, **`beds` is the BEDROOM
+In `PROPERTY_DATA`, **`beds` is the BEDROOM
 count, not a bed count.** `public/glance.html` prints it as
 `PROP.beds + ' BEDROOM'` and derives the real bed total separately via
 `countTotalBeds()`, which parses the `bedrooms` map:
@@ -102,7 +102,7 @@ Fairyland: `beds: 3` (bedrooms) and the ticker correctly reads
 `3 BEDROOMS ✦ 7 BEDS ✦ 2 BATHS ✦ 12 GUESTS`. Setting it to Guesty's `beds: 4`
 printed "4 BEDROOMS" — wrong, and only caught by looking at the page.
 
-`bedConfig` is separate again and drives the homepage card pills.
+`bedConfig` is separate again and drives the property page pills.
 
 ## 5. House vs suite
 
@@ -118,23 +118,26 @@ not about villas in general.
 Also optional: `AIR_MATTRESS_PILL` in `server.js` is a hardcoded slug list —
 only add the slug if the property actually has one.
 
-## 6. The 23 registration points
+## 6. The 17 registration points
 
 | File | Count | What |
 |---|---|---|
 | `guesty.js` | 1 | `LISTINGS` — id, name, basePrice, cleaningFee, minNights, accommodates, bedrooms, bathrooms, city, state |
 | `server.js` | 4 | `PROPERTY_DATA` entry (the big one), `GUESTY_MAP`, plus any slug lists it belongs in |
-| `public/index.html` | 4 | `<option>` in the property select, `GUESTY_IDS`, the `PROPERTIES` entry (same shape as `PROPERTY_DATA`) |
 | `public/glance.html` | 8 | `HERO_CAPTIONS`, `GLANCE_TAGS`, `taglines`, `bedrooms`, `FEATURED_AMENITIES`, `PETS_ALLOWED`, `VILLA_PARKING` (villas) or `PARKING_DETAIL` (suites), `NEIGHBOURHOODS`; `CHECKIN_TIME` only if not 3:00 PM |
-| `public/availability.html` | 2 | `AMENITIES_MAP`, `PROP_NAMES` |
 | `public/admin.html` | 4 | three `<select>` option lists + the slug→name map |
 
-Encoding trap: `availability.html` stores middots as the literal escape `\xb7`,
-while `glance.html` uses a real `·`. Match the file you are editing.
+The homepage and `/availability` are built from `PROPERTY_DATA`, so a new home
+shows up there by itself: card, map pin, search, city filter, contact form.
+
+Optional but worth doing: add the slug to `TOURS` in `stay-photos.js`, a list of
+`[photo index, caption]` for the 5 to 7 photos its card shows. Look at each photo
+before you caption it. Without an entry the card picks photos by their labels,
+and some labels name the wrong room.
 
 **Automatic, no edit needed:** `sitemap.xml` (from `Object.keys(PROPERTY_DATA)`),
-the map pin and cluster and the city filter (from the `PROPERTIES` entry's
-`lat`/`lng`/`city` via `propertyMetro()`, `AUSTIN_METRO` and `HOUSTON_METRO`), the availability
+the homepage card, map pin and city filter (from the `PROPERTY_DATA` entry's
+`lat`/`lng`/`city` via `metroOf()` in `site-pages.js`), the availability
 API, and `/api/guesty/listings` (which returns only slugs declared in
 `LISTINGS` — a Guesty listing with no local slug is invisible to it).
 
@@ -153,8 +156,7 @@ Check that `https://regent.guestybookings.com/en/properties/<listing id>` answer
 Guesty (the MCP is read-only). Until then, list the slug in
 `awaitingBookingSite` in `server.js`: Book buttons go to the home's Airbnb page
 and switch to direct booking by themselves once the page exists. Regent Oakmont
-launched this way; once it is direct, remove its slug there and its `bookUrl`
-line in `public/index.html`.
+launched this way; once it is direct, remove its slug there.
 
 ## 8. Verify before deploying
 
