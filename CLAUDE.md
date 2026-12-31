@@ -2,7 +2,7 @@
 
 Short-term rental site for Regent. Node + Express, one big `server.js`, static
 pages in `public/`, deployed to Render as **maison-rewards**. No build step, no
-framework, no TypeScript. 15 properties, booked through Guesty.
+framework, no TypeScript. 16 properties, booked through Guesty.
 
 Read this file first, then the doc for whatever you are about to touch.
 
