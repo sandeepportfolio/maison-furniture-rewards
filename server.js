@@ -415,6 +415,9 @@ try {
 }
 
 app.use(express.json());
+// Files under /assets carry a content hash in their URL (site-pages.js), so they
+// can be cached for a year. Must come before the general static folder.
+app.use('/assets', express.static(path.join(__dirname, 'public', 'assets'), { maxAge: '365d', immutable: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
@@ -474,10 +477,8 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-// Availability page
-app.get('/availability', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'availability.html'));
-});
+// The homepage, /availability, the legal pages, /management, /careers and /reward are rendered
+// by site-pages.js, mounted further down once PROPERTY_DATA exists.
 
 // ── SEO: robots.txt + sitemap.xml ──
 // The apex domain 301s to www, so every canonical/sitemap URL uses the www
@@ -572,11 +573,6 @@ app.get('/api/version', (req, res) => res.status(200).json({
   branch: process.env.RENDER_GIT_BRANCH || null,
   deployedAt: process.env.RENDER_DEPLOY_START_TIME || null,
 }));
-
-// Route /reward to reward.html
-app.get('/reward', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'reward.html'));
-});
 
 // ── PUBLIC ──
 app.post('/api/submit', upload.single('proof'), (req, res) => {
@@ -2659,11 +2655,6 @@ app.put('/api/admin/pm-inquiries/:id', requireAuth, (req, res) => {
   }
 });
 
-// Serve management page
-app.get('/management', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'management.html'));
-});
-
 // Regent Inbox product marketing remains at /regent-inbox, with its privacy
 // policy at /regent-inbox/privacy. The scripted playground lives at /regent-ai.
 app.get(['/regent-inbox', '/regent-inbox/'], (req, res) => {
@@ -2687,22 +2678,6 @@ app.get(['/studio/demo', '/book-demo'], (req, res) => res.redirect(301, '/studio
 app.get(['/studio/privacy', '/studio/privacy/'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'studio-privacy.html'));
 });
-
-// Serve Careers page
-app.get('/careers', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'careers.html'));
-});
-
-// Serve Privacy Policy page. /privacy is a common guess and a common link
-// target in email footers, so send it to the canonical URL rather than a 404.
-app.get('/privacy-policy', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'privacy-policy.html'));
-});
-app.get('/privacy', (req, res) => res.redirect(301, '/privacy-policy'));
-app.get('/terms-of-service', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'terms-of-service.html'));
-});
-app.get('/terms', (req, res) => res.redirect(301, '/terms-of-service'));
 
 // ── ADMIN: Custom Invoice ──
 // Creates a reservation in Guesty with admin-specified pricing. Guesty's Guest
@@ -5804,7 +5779,7 @@ function buildPropertyJsonLd(prop, ogUrl, coverImage) {
 }
 
 // ── Glance View (new mobile-first property preview) ──
-function renderGlancePage(slug, res) {
+async function renderGlancePage(slug, res) {
   const prop = PROPERTY_DATA[slug];
   if (!prop) {
     return res.status(404).send(PROPERTY_NOT_FOUND_HTML);
@@ -5872,6 +5847,7 @@ function renderGlancePage(slug, res) {
     .replace(/\{\{IS_VILLA\}\}/g, String(prop.isVilla))
     .replace(/\{\{CATEGORY\}\}/g, prop.category)
     .replace(/\{\{HERO_INDEX\}\}/g, String(heroIdx))
+    .replace(/\{\{STAY_TIMES\}\}/g, JSON.stringify(await guesty.getStayTimes(slug)))
     .replace(/\{\{JSON_LD\}\}/g, buildPropertyJsonLd(prop, ogUrl, coverImage))
     .replace(/\{\{HOST_NAME\}\}/g, hostName)
     .replace(/\{\{HOST_AVATAR\}\}/g, hostAvatar)
@@ -5880,8 +5856,22 @@ function renderGlancePage(slug, res) {
   res.send(html);
 }
 
-app.get('/glance/:slug', (req, res) => {
-  renderGlancePage(req.params.slug, res);
+// ── Homepage, Available Now, Terms, Privacy, Owners, Careers, Rewards ──
+require('./site-pages').mountSitePages(app, {
+  PROPERTY_DATA, photoUrl, bookingUrlFor, siteOrigin: SITE_ORIGIN,
+  getPrices: () => guesty.getLowestPrices(),
+  getSettings: () => {
+    try {
+      return Object.fromEntries(db.prepare('SELECT key, value FROM settings').all().map(r => [r.key, r.value]));
+    } catch (err) {
+      console.error('Site settings unavailable:', err.message);
+      return {};
+    }
+  },
+});
+
+app.get('/glance/:slug', (req, res, next) => {
+  renderGlancePage(req.params.slug, res).catch(next);
 });
 
 // Canonical, slug-based property URL (unchanged behavior): /property/<slug>
@@ -6597,7 +6587,7 @@ app.get('/api/trip/data', requireTripAuth, async (req, res) => {
       timezone: (listing?.timezone || ''),
 
       // ── Capacity ──
-      accommodates: (listing?.accommodates || 0),
+      accommodates: guesty.siteGuestCount(listingId, listing?.accommodates || 0),
       bedrooms: (listing?.bedrooms || 0),
       bathrooms: (listing?.bathrooms || 0),
       beds: (listing?.beds || 0),
@@ -6606,7 +6596,9 @@ app.get('/api/trip/data', requireTripAuth, async (req, res) => {
       bedConfig: buildBedConfig(listing?.listingRooms),
 
       // ── Times ──
-      checkInTime: (listing?.defaultCheckInTime || '16:00'),
+      // Blank rather than assumed when Guesty has no time. Door codes still stay
+      // locked until checkInDateTime above, which keeps its own safe default.
+      checkInTime: (listing?.defaultCheckInTime || resListing.defaultCheckInTime || ''),
       checkInEndTime: (listing?.defaultCheckInEndTime || ''),
       checkOutTime: (listing?.defaultCheckOutTime || '11:00'),
       minNights: (listing?.terms?.minNights || 0),

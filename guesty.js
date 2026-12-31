@@ -83,6 +83,20 @@ const LISTINGS = {
   'regent-bloom': { id: '6b361e0bfaa77c00134d8caf', name: 'Regent Bloom',                        basePrice: 312, cleaningFee: 160, minNights: 1, accommodates: 12, bedrooms: 4, bathrooms: 3, city: 'Houston', state: 'Texas' },
 };
 
+// Guest counts the owner has set for the website where Guesty says otherwise.
+// Regent Highland sleeps 16 here and 12 in Guesty, on purpose (docs/policies.md).
+const SITE_GUEST_COUNT = { 'regent-highland': 16 };
+const slugForListingId = (id) => Object.keys(LISTINGS).find(s => LISTINGS[s].id === id) || null;
+function siteGuestCount(slugOrId, fromGuesty) {
+  return SITE_GUEST_COUNT[slugOrId] || SITE_GUEST_COUNT[slugForListingId(slugOrId)] || fromGuesty;
+}
+
+// "15:00" as Guesty stores it, or null when the listing has no usable time.
+function clockTime(t) {
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)/.exec(String(t == null ? '' : t).trim());
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+}
+
 // Build static fallback listing data from LISTINGS — used when both
 // API and cache are unavailable (e.g. during prolonged rate limits).
 function buildStaticListings() {
@@ -908,7 +922,9 @@ async function getListings() {
       cleaningFee: l.prices?.cleaningFee || 0,
       currency: l.prices?.currency || 'USD',
       minNights: l.terms?.minNights ?? l.defaultMinNights,
-      accommodates: l.accommodates,
+      accommodates: siteGuestCount(slug, l.accommodates),
+      checkInTime: clockTime(l.defaultCheckInTime),
+      checkOutTime: clockTime(l.defaultCheckOutTime),
       bedrooms: l.bedrooms,
       bathrooms: l.bathrooms,
       // Gallery as Guesty holds it now, in Guesty's order. server.js serves
@@ -924,7 +940,20 @@ async function getListings() {
 
   listingsCache = out;
   listingsCacheAt = Date.now();
+  if (results.length) stayTimes = Object.fromEntries(out.map(l => [l.slug, { checkIn: l.checkInTime, checkOut: l.checkOutTime }]));
   return out;
+}
+
+// Check in and check out times as Guesty last gave them, by slug. There is no
+// static copy on purpose: a home whose time is not known shows no time at all.
+let stayTimes = {};
+
+/** A home's times from Guesty. Waits at most `waitMs`, then answers with the
+ *  last known ones (nulls if there are none) while the fetch carries on. */
+async function getStayTimes(slug, waitMs = 1500) {
+  const fetching = getListings().catch(() => {});
+  if (!stayTimes[slug]) await Promise.race([fetching, sleep(waitMs)]);
+  return stayTimes[slug] || { checkIn: null, checkOut: null };
 }
 
 /** Availability calendar for one listing between two dates (YYYY-MM-DD).
@@ -1688,6 +1717,8 @@ module.exports = {
   isAllowedListing,
   resolveListingId,
   getListings,
+  getStayTimes,
+  siteGuestCount,
   getCalendar,
   getLowestPrices,
   getToken,

@@ -1,21 +1,22 @@
 #!/usr/bin/env node
-/* Validates every property photo URL in public/index.html actually loads
+/* Validates every property photo URL in server.js PROPERTY_DATA actually loads
    (HTTP 200 + non-zero image bytes + image/* content-type). */
 const fs = require('fs');
 const https = require('https');
 const path = require('path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 
-// Extract the PROPERTIES array literal from the inline script.
-const start = html.indexOf('const PROPERTIES = [');
-const end = html.indexOf('];', start);
-if (start === -1 || end === -1) { console.error('FATAL: could not locate PROPERTIES array'); process.exit(2); }
-const arrSrc = html.slice(start + 'const PROPERTIES = '.length, end + 1);
+// PROPERTY_DATA is the one list of homes. Read the literal without booting the server.
+const start = src.indexOf('const PROPERTY_DATA = {');
+const end = src.indexOf('\n};', start);
+if (start === -1 || end === -1) { console.error('FATAL: could not locate PROPERTY_DATA'); process.exit(2); }
 let PROPERTIES;
-try { PROPERTIES = eval(arrSrc); } catch (e) { console.error('FATAL: eval failed', e); process.exit(2); }
+try { PROPERTIES = Object.values(eval('(' + src.slice(start + 'const PROPERTY_DATA = '.length, end + 2) + ')')); }
+catch (e) { console.error('FATAL: eval failed', e); process.exit(2); }
 
-const imgUrl = (hid, uuid) => `https://a0.muscache.com/im/pictures/hosting/Hosting-${hid}/original/${uuid}?im_w=720`;
+// Same rules as photoUrl() in server.js. Files under public/images are checked on disk by the browser tests.
+const imgUrl = (hid, f) => /^https?:/.test(f) ? f : `https://a0.muscache.com/im/pictures/hosting/Hosting-${hid}/original/${f}?im_w=720`;
 
 function check(url) {
   return new Promise((resolve) => {
@@ -34,8 +35,7 @@ function check(url) {
   const tasks = [];
   let total = 0;
   for (const p of PROPERTIES) {
-    if (p.photos.length !== 20) console.error(`WARN: ${p.name} has ${p.photos.length} photos (expected 20)`);
-    for (const ph of p.photos) { tasks.push({ name: p.name, url: imgUrl(p.hostingId, ph) }); total++; }
+    for (const ph of p.photos.filter(f => !f.startsWith('/'))) { tasks.push({ name: p.name, url: imgUrl(p.hostingId, ph) }); total++; }
   }
   console.log(`Validating ${total} photo URLs across ${PROPERTIES.length} listings...\n`);
 
@@ -59,7 +59,7 @@ function check(url) {
   const byListing = {};
   for (const p of PROPERTIES) byListing[p.name] = results.filter(r => r.name === p.name && r.ok).length;
   console.log('\n--- Per-listing OK counts ---');
-  for (const [n, c] of Object.entries(byListing)) console.log(`  ${c}/20  ${n}`);
+  for (const [n, c] of Object.entries(byListing)) console.log(`  ${c}/${results.filter(r => r.name === n).length}  ${n}`);
   console.log(`\n=== ${results.length - failures.length}/${total} photos OK, ${failures.length} failed ===`);
   process.exit(failures.length ? 1 : 0);
 })();

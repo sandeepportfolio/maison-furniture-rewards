@@ -1396,6 +1396,7 @@ function init() {
 
   // Rules
   buildRules();
+  if (!STAY_TIMES.checkIn) lateStayTimes();
 
   // Neighbourhood
   buildNeighbourhood();
@@ -1986,17 +1987,27 @@ var PET_TERMS = {
   'regent-bloom': 'WELCOME \u00b7 UP TO 2'
 };
 
-// Check-in is 3:00 PM unless Guesty says otherwise for the listing.
-var CHECKIN_TIME = {
-  'regent-highland': '4:00 PM',
-  'regent-metropolitan': '4:00 PM'
-};
+// Both times come from Guesty with the page. If Guesty could not be reached in
+// time they are null: ask once more from here, and show no time until one arrives.
+var STAY_TIMES = {{STAY_TIMES}};
+function clock(t) {
+  var p = String(t).split(':'), h = +p[0];
+  return (h % 12 || 12) + ':' + p[1] + (h < 12 ? ' AM' : ' PM');
+}
+function lateStayTimes() {
+  fetch('/api/guesty/listings').then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
+    var l = d && d.listings.find(function(x) { return x.slug === SLUG; });
+    if (!l || !(l.checkInTime || l.checkOutTime)) return;
+    STAY_TIMES = { checkIn: l.checkInTime, checkOut: l.checkOutTime };
+    buildRules();
+  }).catch(function() {});
+}
 
 function buildRules() {
   var rules = [
-    { name: 'Self check-in', detail: 'SMART LOCK · ' + (CHECKIN_TIME[SLUG] || '3:00 PM') },
-    { name: 'Checkout', detail: '11:00 AM' }
+    { name: 'Self check-in', detail: 'SMART LOCK' + (STAY_TIMES.checkIn ? ' · ' + clock(STAY_TIMES.checkIn) : '') }
   ];
+  if (STAY_TIMES.checkOut) rules.push({ name: 'Checkout', detail: clock(STAY_TIMES.checkOut) });
   // Whether pets are allowed is a fact about the property, not about whether
   // it is a house, so it is stated for suites too. Every value comes from that
   // listing's petsAllowed record in Guesty, including the one-pet limit.

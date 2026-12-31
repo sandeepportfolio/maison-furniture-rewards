@@ -47,7 +47,12 @@ server.js                 ~7k lines: all routes, PROPERTY_DATA, GUESTY_MAP, page
 guesty.js                 Guesty Open API client, token lifecycle, price/calendar caches
 guesty-token-handoff.js   Lets a booting container borrow the live one's token
 guesty-beapi.js           Booking Engine API (quotes); falls back to local calculation
-public/                   Every page. index.html is the homepage AND the property data for it
+site-pages.js             Homepage, /availability, terms, privacy, /management, /careers, /reward (shell in one place)
+views/                    The words of those pages. terms.html and privacy.html hold legal text only
+stay-photos.js            Which photos each home card shows, in order, with captions checked by eye
+area-guide.js             "Nearby" places on the homepage
+public/assets/            CSS, JS, font and map library for those pages. Links carry a hash, so they cache for a year
+public/                   Every other page (glance.html and property.html are the property pages)
 scripts/deploy.sh         The only supported way to deploy
 scripts/test-*.js         Runnable test suites (no framework, plain node)
 db/                       Runtime state only — gitignored, and EPHEMERAL on Render

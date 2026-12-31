@@ -1,0 +1,115 @@
+<div class="page">
+<div class="page-grid">
+  <div class="page-left">
+    <h1>A little thank you for your kind words.</h1>
+    <p class="page-desc">Loved your Regent stay? Leave a review on any platform, share the proof, and we&rsquo;ll send a gift card your way.</p>
+    <div class="reward-badge">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8V21M3 12h18M7.5 8C7.5 8 7.5 3 12 3s4.5 5 4.5 5"/></svg>
+      <span>Get a <strong>$5 gift card</strong> within 72 hours</span>
+    </div>
+    <div class="steps">
+      <div class="how">
+        <div class="how-num">1</div>
+        <div class="how-text">Leave a review on Airbnb, Google, or any booking platform after your stay.</div>
+      </div>
+      <div class="how">
+        <div class="how-num">2</div>
+        <div class="how-text">Take a screenshot of the posted review and upload it here.</div>
+      </div>
+      <div class="how">
+        <div class="how-num">3</div>
+        <div class="how-text">We&rsquo;ll verify and send your $5 gift card within 72 hours.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="form-card">
+    <div class="form-header">
+      <h2>Claim your reward</h2>
+      <p>Upload your review screenshot and fill in the details.</p>
+    </div>
+    <form id="claim-form">
+      <div class="form-group">
+        <label>Review screenshot <span class="req">*</span></label>
+        <div class="upload-area" id="upload-area">
+          <div class="upload-icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+          <div class="upload-text">Drag & drop or <strong>browse</strong></div>
+          <div class="upload-hint">JPG, PNG or WEBP, up to 10MB</div>
+          <div class="file-name" id="file-name"></div>
+          <input type="file" name="screenshot" accept="image/*" id="file-input">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Email address <span class="req">*</span></label>
+        <input type="email" name="email" class="form-input" placeholder="you@example.com" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Your name</label>
+          <input type="text" name="name" class="form-input" placeholder="First name">
+        </div>
+        <div class="form-group">
+          <label>Where you reviewed</label>
+          <select name="platform" class="form-input">
+            <option>Airbnb</option><option>Google</option><option>Vrbo</option><option>Booking.com</option>
+            <option>Expedia</option><option>Furnished Finder</option><option>TripAdvisor</option>
+            <option>Facebook</option><option>Yelp</option><option>Other</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="submit-btn" id="submit-btn">Send my gift card</button>
+      <p class="form-note">We only use your email to send your reward. No spam, ever.</p>
+    </form>
+    <div class="success-msg" id="success-msg">
+      <div class="success-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B8654A" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div>
+      <h3>You&rsquo;re all set!</h3>
+      <p>Your reward is on its way. Check your email within 72 hours for your $5 gift card.</p>
+    </div>
+  </div>
+</div>
+</div>
+
+
+
+<script>
+const form=document.getElementById('claim-form');
+const uploadArea=document.getElementById('upload-area');
+const fileInput=document.getElementById('file-input');
+const fileName=document.getElementById('file-name');
+const submitBtn=document.getElementById('submit-btn');
+const successMsg=document.getElementById('success-msg');
+
+['dragenter','dragover'].forEach(e=>uploadArea.addEventListener(e,ev=>{ev.preventDefault();uploadArea.classList.add('drag-over')}));
+['dragleave','drop'].forEach(e=>uploadArea.addEventListener(e,ev=>{ev.preventDefault();uploadArea.classList.remove('drag-over')}));
+uploadArea.addEventListener('drop',e=>{if(e.dataTransfer.files.length){fileInput.files=e.dataTransfer.files;showFile()}});
+fileInput.addEventListener('change',showFile);
+function showFile(){
+  if(fileInput.files.length){
+    fileName.textContent=fileInput.files[0].name;
+    uploadArea.classList.add('has-file');
+  }
+}
+
+form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  submitBtn.disabled=true;
+  submitBtn.textContent='Sending...';
+  const fd=new FormData(form);
+  try{
+    const res=await fetch('/api/submit',{method:'POST',body:fd});
+    if(res.ok){
+      form.style.display='none';
+      successMsg.classList.add('show');
+    } else {
+      const data=await res.json().catch(()=>({}));
+      alert(data.error||'Something went wrong. Please try again.');
+      submitBtn.disabled=false;
+      submitBtn.textContent='Send my gift card';
+    }
+  }catch(err){
+    alert('Connection error. Please try again.');
+    submitBtn.disabled=false;
+    submitBtn.textContent='Send my gift card';
+  }
+});
+</script>

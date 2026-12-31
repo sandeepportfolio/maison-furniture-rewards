@@ -40,6 +40,19 @@ channels read them separately.
   Until that is done the site leads the source of truth, which is the reverse of
   the Crown problem but still a mismatch.
 
+## Guest counts
+
+**Regent Highland sleeps 16 on the website and 12 in Guesty, on purpose** (owner,
+31 December 2026). `SITE_GUEST_COUNT` in `guesty.js` holds it, so live Guesty data
+never puts 12 back on a page. Do not change Guesty to match.
+
+## Check in and check out times
+
+They are read from each Guesty listing (`defaultCheckInTime`,
+`defaultCheckOutTime`) and written nowhere else. When Guesty has no time, or
+cannot be reached, the page shows no time rather than a guess. The terms point to
+the property's page and the confirmation instead of naming one check in time.
+
 ## Parking
 
 Per-property, never generic. `VILLA_PARKING` (houses) and `PARKING_DETAIL`
