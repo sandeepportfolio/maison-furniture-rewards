@@ -720,27 +720,35 @@ function todayCT() { return CT_DATE_FMT.format(new Date()); }
 // `delay` const that would shadow it.
 function sleepMs(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-// ── Staggered fan-out over the 7 listings ─────────────────────────────
-// Firing all 7 calendar requests at once is what turns a single cold-start
-// request into a burst that trips Guesty's rate limit — and once the limiter
-// engages, all 7 fail together. Run them in small batches with a short gap
-// instead. `isCached` lets us skip the gap entirely when a listing is already
-// cached, so the warm path stays fast (no added latency at all on cache hits).
-const AVAILABILITY_BATCH_SIZE = 2;
-const AVAILABILITY_BATCH_GAP_MS = 350;
+// One night as the pages need it.
+const nightView = (day = {}) => ({
+  available: !!day.available && !day.cta,
+  minNights: day.minNights || null,
+  price: day.price || null,
+  currency: day.currency || 'USD',
+});
 
-async function staggeredMap(items, fn, { isCached } = {}) {
-  const out = [];
-  let pendingGap = false;
-
-  for (let i = 0; i < items.length; i += AVAILABILITY_BATCH_SIZE) {
-    const batch = items.slice(i, i + AVAILABILITY_BATCH_SIZE);
-    // Only pay the delay when the previous batch actually hit the network.
-    if (pendingGap) await sleepMs(AVAILABILITY_BATCH_GAP_MS);
-    pendingGap = isCached ? batch.some(item => !isCached(item)) : true;
-    out.push(...await Promise.allSettled(batch.map(fn)));
+// Tonight and tomorrow from what is already in memory, for the page itself to
+// carry, so a guest sees open homes without a second request. Anything older
+// than the normal limit is marked `stale`, and the browser checks it again at
+// once. Nothing is carried over from an earlier day or from more than 6 hours
+// ago. This never waits for Guesty: it only starts the reading the browser is
+// about to ask for.
+const PEEK_MAX_AGE_MS = 6 * 60 * 60_000;
+function peekNow() {
+  guesty.warmCalendars();
+  const today = todayCT();
+  const tomorrow = addDaysUTC(today, 1);
+  const properties = [];
+  let oldest = 0;
+  for (const slug of Object.keys(PROPERTY_DATA)) {
+    const known = guesty.peekCalendar(guesty.resolveListingId(slug), today, tomorrow);
+    if (!known || known.ageMs > PEEK_MAX_AGE_MS) return null;
+    oldest = Math.max(oldest, known.ageMs);
+    const on = (date) => nightView(known.days.find(d => d.date === date));
+    properties.push({ slug, today: on(today), tomorrow: on(tomorrow) });
   }
-  return out;
+  return { forDate: today, ageMs: oldest, stale: oldest > guesty.CALENDAR_CACHE_TTL, properties };
 }
 
 // Shared shape for "we could not reach Guesty" so both availability endpoints
@@ -858,7 +866,7 @@ app.get('/api/availability/now', async (req, res) => {
     const slugs = Object.keys(PROPERTY_DATA);
     const errors = [];
 
-    const results = await staggeredMap(slugs, async (slug) => {
+    const results = await Promise.allSettled(slugs.map(async (slug) => {
         const prop = PROPERTY_DATA[slug];
         const listingId = guesty.resolveListingId(slug);
         if (!listingId) return null;
@@ -908,22 +916,10 @@ app.get('/api/availability/now', async (req, res) => {
 
         return {
           ...base,
-          today: {
-            available: !!todayDay.available && !todayDay.cta,
-            minNights: todayDay.minNights || null,
-            price: todayDay.price || null,
-            currency: todayDay.currency || 'USD'
-          },
-          tomorrow: {
-            available: !!tomorrowDay.available && !tomorrowDay.cta,
-            minNights: tomorrowDay.minNights || null,
-            price: tomorrowDay.price || null,
-            currency: tomorrowDay.currency || 'USD'
-          }
+          today: nightView(todayDay),
+          tomorrow: nightView(tomorrowDay)
         };
-      },
-      { isCached: (slug) => !!guesty.getCachedCalendar(guesty.resolveListingId(slug), today, to) }
-    );
+      }));
 
     const properties = results
       .filter(r => r.status === 'fulfilled' && r.value)
@@ -944,7 +940,7 @@ app.get('/api/availability/now', async (req, res) => {
           const cached = JSON.parse(row.data);
           if (cached.forDate === today) {
             console.log(`Serving DB-cached availability (from ${row.updated_at}) — Guesty fully degraded`);
-            res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+            res.set('Cache-Control', 'no-store');
             return res.json({ ...cached, _cachedAt: row.updated_at, _cachedFallback: true });
           }
           console.log(`DB availability cache is for ${cached.forDate}, today is ${today} — refusing to serve stale dates as current`);
@@ -969,7 +965,7 @@ app.get('/api/availability/now', async (req, res) => {
           availabilityUnknown: true,
         };
       });
-      res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+      res.set('Cache-Control', 'no-store');
       return res.json({ asOf: new Date().toISOString(), properties: staticProps, _staticFallback: true, availabilityUnknown: true });
     }
 
@@ -984,7 +980,7 @@ app.get('/api/availability/now', async (req, res) => {
       }
     }
 
-    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    res.set('Cache-Control', 'no-store');
     if (degradation?.retryAfter) res.set('Retry-After', String(degradation.retryAfter));
     res.json({ asOf: new Date().toISOString(), properties, ...(degradation || {}) });
   } catch (err) {
@@ -996,7 +992,7 @@ app.get('/api/availability/now', async (req, res) => {
       if (row) {
         const cached = JSON.parse(row.data);
         if (cached.forDate === todayCT()) {
-          res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+          res.set('Cache-Control', 'no-store');
           return res.json({ ...cached, _cachedAt: row.updated_at, _cachedFallback: true });
         }
       }
@@ -1015,7 +1011,7 @@ app.get('/api/availability/now', async (req, res) => {
         availabilityUnknown: true,
       };
     });
-    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    res.set('Cache-Control', 'no-store');
     res.json({ asOf: new Date().toISOString(), properties: emergencyProps, _staticFallback: true, availabilityUnknown: true });
   }
 });
@@ -1136,7 +1132,7 @@ app.get('/api/availability/check', async (req, res) => {
     })();
     const scanTo = addDaysUTC(checkOut, ALT_SHIFT_DAYS);
 
-    const results = await staggeredMap(slugs, async (slug) => {
+    const results = await Promise.allSettled(slugs.map(async (slug) => {
         const prop = PROPERTY_DATA[slug];
         const listingId = guesty.resolveListingId(slug);
         if (!listingId) return null;
@@ -1193,9 +1189,7 @@ app.get('/api/availability/check', async (req, res) => {
             ? []
             : findAlternativeWindows(dayMap, checkIn, checkOut, nights, today),
         };
-      },
-      { isCached: (slug) => !!guesty.getCachedCalendar(guesty.resolveListingId(slug), scanFrom, scanTo) }
-    );
+      }));
 
     const properties = results
       .filter(r => r.status === 'fulfilled' && r.value)
@@ -5860,6 +5854,7 @@ async function renderGlancePage(slug, res) {
 require('./site-pages').mountSitePages(app, {
   PROPERTY_DATA, photoUrl, bookingUrlFor, siteOrigin: SITE_ORIGIN,
   getPrices: () => guesty.getLowestPrices(),
+  getNow: peekNow,
   getSettings: () => {
     try {
       return Object.fromEntries(db.prepare('SELECT key, value FROM settings').all().map(r => [r.key, r.value]));

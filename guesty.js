@@ -816,6 +816,8 @@ const calendarCache = new Map();
 // first place. Stale entries are still served (beyond this TTL) whenever a live
 // fetch fails, so the practical freshness cost is bounded.
 const CALENDAR_CACHE_TTL = 20 * 60_000;
+// Past this age an entry is still served, and a newer copy is fetched behind it.
+const CALENDAR_SOFT_TTL = 10 * 60_000;
 
 function getCalendarCacheKey(listingId, from, to) {
   return `${listingId}:${from}:${to}`;
@@ -992,11 +994,62 @@ async function getCalendar(listingId, from, to) {
   return fetchCalendarRange(listingId, from, to);
 }
 
+// Every calendar request goes through this gate: at most 10 in flight and one new
+// start every 80 ms. All 17 homes are asked within a second and a half, which is
+// still under Guesty's 15 a second and 120 a minute.
+const CALENDAR_PARALLEL = 10;
+const CALENDAR_GAP_MS = 80;
+let calendarActive = 0;
+let calendarNextStart = 0;
+const calendarWaiting = [];
+async function calendarSlot(fn) {
+  if (calendarActive >= CALENDAR_PARALLEL) await new Promise(r => calendarWaiting.push(r));
+  else calendarActive++;
+  try {
+    const wait = calendarNextStart - Date.now();
+    calendarNextStart = Math.max(Date.now(), calendarNextStart) + CALENDAR_GAP_MS;
+    if (wait > 0) await sleep(wait);
+    return await fn();
+  } finally {
+    const next = calendarWaiting.shift(); // hands this place straight on
+    if (next) next(); else calendarActive--;
+  }
+}
+
+/** What is already known for these dates, without asking Guesty: the days and
+ *  how old they are, or null. */
+function peekCalendar(listingId, from, to) {
+  const win = canonicalCalendarWindow();
+  if (from < win.from || to > win.to) return null;
+  const known = getStaleCalendar(listingId, win.from, win.to);
+  return known && { days: known.data.filter(d => d.date >= from && d.date <= to), ageMs: known.ageMs };
+}
+
+/** Start reading every calendar that is missing or ageing. Returns at once. */
+let lastWarmAt = 0;
+function warmCalendars() {
+  // Once every 30 seconds at most, so a failing Guesty is not asked on every page
+  if (shouldSkipLiveFetch() || Date.now() - lastWarmAt < 30_000) return;
+  lastWarmAt = Date.now();
+  const win = canonicalCalendarWindow();
+  for (const { id } of Object.values(LISTINGS)) {
+    const known = getStaleCalendar(id, win.from, win.to);
+    if (!known || known.ageMs > CALENDAR_SOFT_TTL) loadCalendar(id, win.from, win.to).catch(() => {});
+  }
+}
+
 /** The raw ranged fetch behind getCalendar: cached, deduped, stale-tolerant. */
 async function fetchCalendarRange(listingId, from, to) {
   // Check cache first
   const cached = getCachedCalendar(listingId, from, to);
-  if (cached) return cached;
+  if (cached) {
+    // Ageing but still good: answer now and have a newer copy ready for the
+    // next guest. This only ever follows a request, never a timer.
+    if (getStaleCalendar(listingId, from, to).ageMs > CALENDAR_SOFT_TTL && !shouldSkipLiveFetch()) {
+      loadCalendar(listingId, from, to).catch(() => {});
+    }
+    return cached;
+  }
 
   // Return stale cache when rate-limited
   if (shouldSkipLiveFetch()) {
@@ -1011,14 +1064,8 @@ async function fetchCalendarRange(listingId, from, to) {
     throw err;
   }
 
-  const fetchKey = `calendar:${listingId}:${from}:${to}`;
-  let days;
   try {
-    days = await deduplicatedFetch(fetchKey, () =>
-      guestyFetch(
-        `/availability-pricing/api/calendar/listings/${listingId}?startDate=${encodeURIComponent(from)}&endDate=${encodeURIComponent(to)}`
-      )
-    );
+    return await loadCalendar(listingId, from, to);
   } catch (err) {
     // Any live failure (429, 5xx, auth, network) — serving a stale calendar is
     // far better than telling guests the property is unavailable.
@@ -1030,22 +1077,31 @@ async function fetchCalendarRange(listingId, from, to) {
     if (err.status === 429 && !err.retryAfter) err.retryAfter = rateLimitRetryAfter();
     throw err;
   }
+}
 
-  const arr = Array.isArray(days) ? days : (days.data?.days || days.data || days.results || days.days || []);
-  const result = arr.map(d => ({
-    date: d.date,
-    status: d.status,                 // 'available' | 'unavailable' | 'booked' | ...
-    available: d.status === 'available',
-    minNights: d.minNights,
-    price: d.price,
-    currency: d.currency || 'USD',
-    cta: !!d.cta,                     // closed to arrival
-    ctd: !!d.ctd,                     // closed to departure
-  }));
+/** Ask Guesty for one calendar and remember the answer. One call per calendar,
+ *  however many guests are waiting for it. */
+function loadCalendar(listingId, from, to) {
+  return deduplicatedFetch(`calendar:${listingId}:${from}:${to}`, async () => {
+    const days = await calendarSlot(() => guestyFetch(
+      `/availability-pricing/api/calendar/listings/${listingId}?startDate=${encodeURIComponent(from)}&endDate=${encodeURIComponent(to)}`
+    ));
+    const arr = Array.isArray(days) ? days : (days.data?.days || days.data || days.results || days.days || []);
+    const result = arr.map(d => ({
+      date: d.date,
+      status: d.status,                 // 'available' | 'unavailable' | 'booked' | ...
+      available: d.status === 'available',
+      minNights: d.minNights,
+      price: d.price,
+      currency: d.currency || 'USD',
+      cta: !!d.cta,                     // closed to arrival
+      ctd: !!d.ctd,                     // closed to departure
+    }));
 
-  // Cache the processed result
-  setCachedCalendar(listingId, from, to, result);
-  return result;
+    // Cache the processed result
+    setCachedCalendar(listingId, from, to, result);
+    return result;
+  });
 }
 
 /**
@@ -1521,9 +1577,8 @@ function persistLowestPrices() {
  * Fetch the lowest available nightly rate for each listing by scanning
  * the next 90 days of calendar data. Returns a map of slug → { lowestPrice, currency }.
  *
- * Calendar fetches are SERIALIZED with 2s delays between them to avoid
- * bursting the 120 req/min rate limit. Each individual calendar call is
- * also de-duplicated and cached for 30 min.
+ * Calendar fetches share one paced gate (see calendarSlot) and the calendar
+ * cache, so a scan right after an availability check costs no calls.
  */
 async function getLowestPrices() {
   if (lowestPricesCache && Date.now() - lowestPricesCacheAt < LOWEST_PRICES_TTL) {
@@ -1568,40 +1623,23 @@ async function fetchLowestPricesCycle() {
     future.setDate(future.getDate() + 90);
     const to = future.toISOString().slice(0, 10);
 
-    const entries = Object.entries(LISTINGS);
+    // The gate in fetchCalendarRange paces these, and any calendar that is still
+    // fresh costs no call at all. A home that fails keeps its last known price.
     const results = {};
     let successCount = 0;
-
-    // Serialize calendar fetches with 2s delays to avoid rate-limit bursts.
-    // Each getCalendar call is itself cached (30 min) and de-duplicated, so
-    // if the calendar was recently fetched for a listing, no API call is made.
-    const win = canonicalCalendarWindow();
-    for (let i = 0; i < entries.length; i++) {
-      const [slug, meta] = entries[i];
-      // Add a 2s delay between API calls (skip the first one). getCalendar
-      // serves from the canonical per-listing window, so check THAT cache key.
-      if (i > 0 && !getCachedCalendar(meta.id, win.from, win.to)) {
-        await sleep(2_000);
-      }
+    await Promise.all(Object.entries(LISTINGS).map(async ([slug, meta]) => {
       try {
         const days = await getCalendar(meta.id, from, to);
         const available = days.filter(d => d.available && d.price > 0);
-        if (available.length > 0) {
-          const lowest = Math.min(...available.map(d => d.price));
-          results[slug] = { lowestPrice: lowest, currency: available[0].currency || 'USD' };
-        } else {
-          results[slug] = { lowestPrice: null, currency: 'USD' };
-        }
+        results[slug] = available.length
+          ? { lowestPrice: Math.min(...available.map(d => d.price)), currency: available[0].currency || 'USD' }
+          : { lowestPrice: null, currency: 'USD' };
         successCount++;
       } catch (err) {
         console.warn(`Lowest price fetch failed for ${slug}:`, err.message);
-        // If rate-limited mid-batch, stop fetching remaining listings
-        if (err.status === 429 || shouldSkipLiveFetch()) {
-          console.warn('Rate-limited mid-batch — stopping remaining lowest-price fetches');
-          break;
-        }
+        if (lowestPricesCache && lowestPricesCache[slug]) results[slug] = lowestPricesCache[slug];
       }
-    }
+    }));
 
     // Only update cache if we got at least some results.
     if (successCount > 0) {
@@ -1720,6 +1758,9 @@ module.exports = {
   getStayTimes,
   siteGuestCount,
   getCalendar,
+  peekCalendar,
+  warmCalendars,
+  CALENDAR_CACHE_TTL,
   getLowestPrices,
   getToken,
   guestyFetch,

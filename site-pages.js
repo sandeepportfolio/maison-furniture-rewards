@@ -56,7 +56,7 @@ const icon = {
 };
 
 function mountSitePages(app, ctx) {
-  const { PROPERTY_DATA, photoUrl, bookingUrlFor, getPrices, getSettings, siteOrigin } = ctx;
+  const { PROPERTY_DATA, photoUrl, bookingUrlFor, getPrices, getNow, getSettings, siteOrigin } = ctx;
 
   // ── Assets ── every URL carries a hash of the file, so browsers keep them
   const versions = {};
@@ -298,12 +298,11 @@ ${(o.scripts || []).map(f => `<script src="${asset(f)}" defer></script>`).join('
 </div></div>`;
   }
 
-  function results(list, { title, tabs }) {
+  function results(list, { title, tabs, groups: given }) {
     const count = (m) => list.filter(s => s.metro === m).length;
-    const groups = Object.keys(METROS).filter(count).map(m => {
-      const homes = list.filter(s => s.metro === m);
-      return `<h2 class="group" data-group="${m}">${METROS[m].label} <span>${plural(homes.length, 'home')}</span></h2>` + homes.map(s => card(s, list.indexOf(s))).join('\n');
-    }).join('\n');
+    const sets = given || Object.keys(METROS).filter(count).map(m => ({ key: m, label: METROS[m].label, homes: list.filter(s => s.metro === m) }));
+    let at = 0;
+    const groups = sets.map(g => `<h2 class="group"${g.key ? ` data-group="${g.key}"` : ''}>${g.label} <span>${plural(g.homes.length, 'home')}</span></h2>` + g.homes.map(s => card(s, at++)).join('\n')).join('\n');
     return `<section class="results wrap" id="homes" aria-label="Homes">
 ${tabs || ''}
 <div class="tools">
@@ -333,9 +332,28 @@ ${groups}
 </section>`;
   }
 
-  function staysData(list) {
+  // Tonight and tomorrow as the server knows them, or null. See peekNow in server.js.
+  function now() {
+    try { return getNow(); } catch (err) { console.warn('Open homes not ready for the page:', err.message); return null; }
+  }
+
+  // Open homes first, in the same groups stays.js makes, so nothing moves when it starts.
+  function openFirst(list, known) {
+    if (!known) return null;
+    const by = Object.fromEntries(known.properties.map(p => [p.slug, p]));
+    const tonight = (n) => n && n.today.available && !((n.today.minNights || 1) > 1 && !n.tomorrow.available);
+    const A = list.filter(s => tonight(by[s.slug]));
+    const B = list.filter(s => !A.includes(s) && by[s.slug] && by[s.slug].tomorrow.available);
+    const open = [...A, ...B], rest = list.filter(s => !open.includes(s));
+    const day = new Date(known.forDate + 'T00:00:00Z'); day.setUTCDate(day.getUTCDate() + 1);
+    const label = A.length && B.length ? 'Open tonight or tomorrow' : A.length ? 'Open tonight'
+      : 'Open tomorrow, ' + day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+    return [{ label, homes: open }, { label: 'Booked tonight and tomorrow', homes: rest }].filter(g => g.homes.length);
+  }
+
+  function staysData(list, known) {
     return `<script type="application/json" id="stays">${jsonForScript({
-      stays: list,
+      stays: list, now: known,
       metros: Object.fromEntries(Object.entries(METROS).map(([k, v]) => [k, v.name])),
       spots: GUIDE.map(g => ({ name: g.name, lat: g.lat, lng: g.lng, metro: metroOf(g.area) })),
       assets: { map: asset('map.js'), leafletJs: asset('leaflet/leaflet.js'), leafletCss: asset('leaflet/leaflet.css') },
@@ -373,6 +391,7 @@ ${groups}
     if (settings.maintenance_mode === 'true') return maintenance(res, settings);
     const prices = await currentPrices();
     const list = slugs().map(s => stay(s, prices));
+    const known = now();
     const t = totals();
     const hero = heroPhotos();
     const guide = guideHtml();
@@ -416,7 +435,7 @@ ${groups}
         areaServed: ['Dallas-Fort Worth, Texas', 'Austin, Texas', 'Houston, Texas'].map(name => ({ '@type': 'AdministrativeArea', name })),
         address: { '@type': 'PostalAddress', addressRegion: 'Texas', addressCountry: 'US' }, brand: { '@type': 'Brand', name: 'Regent' },
       })}</script>`,
-      end: staysData(list), scripts: ['stays.js'],
+      end: staysData(list, known), scripts: ['stays.js'],
     }));
   });
 
@@ -426,9 +445,10 @@ ${groups}
     if (settings.maintenance_mode === 'true') return maintenance(res, settings);
     const prices = await currentPrices();
     const list = slugs().map(s => stay(s, prices));
+    const known = now();
     const main = fill(view('availability.html'), {
       search: searchBar(),
-      results: results(list, { title: 'Checking tonight and tomorrow' }),
+      results: results(list, { title: 'Checking tonight and tomorrow', groups: openFirst(list, known) }),
     });
     res.set('Cache-Control', 'no-cache');
     res.send(page({
@@ -436,7 +456,7 @@ ${groups}
       desc: 'See which Regent homes are open tonight, tomorrow or this weekend in Dallas, Austin and Houston, or check your own dates.',
       path: '/availability', settings, body: 'avail', main,
       head: '<link rel="preconnect" href="https://a0.muscache.com">',
-      end: staysData(list), scripts: ['stays.js'],
+      end: staysData(list, known), scripts: ['stays.js'],
     }));
   });
 
