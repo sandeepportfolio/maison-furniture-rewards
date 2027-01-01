@@ -400,7 +400,8 @@ ${groups}
     const cityButtons = hero.map(h => `<button type="button" data-hero="${h.metro}" aria-pressed="false">${METROS[h.metro].name}</button>`);
     const headline = settings.hero_headline
       ? settings.hero_headline
-      : `Stay in ${cityButtons.slice(0, -1).join(', ')} or ${cityButtons.slice(-1)}`;
+      // Each comma stays on the line of the city before it
+      : `Stay in ${cityButtons.slice(0, -1).map((b, i, all) => `<span class="nowrap">${b}${i < all.length - 1 ? ',' : ''}</span>`).join(' ')} or ${cityButtons.slice(-1)}`;
     const sub = settings.hero_subheadline
       ? esc(settings.hero_subheadline)
       : `${list.length} homes and suites, booked straight from us. That saves you 5% every night.`;
