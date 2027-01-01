@@ -122,7 +122,10 @@
 
   /* ── State ─────────────────────────────────────────────────────────── */
   var S = { place: null, from: null, to: null, guests: 0, kind: null, feats: new Set() };
-  var live = null;      // answer from /api/availability/now
+  // The page carries tonight and tomorrow when the server already knows them.
+  // `stale` means it is older than usual: show it, say so, and check again now.
+  var live = D.now && D.now.forDate === TODAY ? D.now : null;
+  var liveAt = live ? Date.now() - live.ageMs : 0;
   var dated = null;     // answer for S.from and S.to
   var cache = new Map();
   var ask = 0;
@@ -268,6 +271,7 @@
         put(s, { tag: t, good: true, note: distNote(s) });
       });
     }
+    if (isAvail && !S.from && live && live.stale) words += '. Checking for changes';
     // Leave the cards alone when nothing moved, and keep each photo strip where
     // it was when something did: moving an element resets its scroll.
     out = out.filter(Boolean);
@@ -295,21 +299,36 @@
   function loadNow() {
     return getJson('/api/availability/now', 45000).then(function (d) {
       if (!d || !Array.isArray(d.properties)) throw new Error('empty');
-      live = d; if (d.degraded && isAvail && !S.from) say(d.notice || 'Live dates are refreshing. Open a home to check exact dates.');
+      live = d; liveAt = Date.now(); if (d.degraded && isAvail && !S.from) say(d.notice || 'Live dates are refreshing. Open a home to check exact dates.');
       render(); openStrip();
     }).catch(function () {
       openCount = 0; if ($('#open')) $('#open').hidden = true;
       if (isAvail && !S.from) { live = { properties: [], availabilityUnknown: true }; say('We could not load live dates just now. Open a home to check, or pick your dates above.'); render(); }
     });
   }
+  // Answers for a pair of dates, kept for five minutes. A request already on its
+  // way is shared, so a weekend asked for ahead of time is never asked for twice.
+  var KEEP = 3e5;
+  function dates(from, to) {
+    var key = from + to, c = cache.get(key);
+    if (c && (!c.at || Date.now() - c.at < KEEP)) return c.p;
+    c = { at: 0 };
+    c.p = getJson('/api/availability/check?checkIn=' + from + '&checkOut=' + to, 45000).then(function (d) {
+      if (d.degraded) cache.delete(key); else { c.at = Date.now(); c.d = d; }
+      return d;
+    }, function (e) { cache.delete(key); throw e; });
+    cache.set(key, c);
+    return c.p;
+  }
   function checkDates() {
     var key = S.from + S.to, mine = ++ask;
     say('');
-    if (cache.has(key)) { dated = cache.get(key); render(); return Promise.resolve(); }
+    var ready = cache.get(key);
+    if (ready && ready.d && Date.now() - ready.at < KEEP) { dated = ready.d; render(); return Promise.resolve(); }
     dated = null; grid.classList.add('busy'); render();
-    return getJson('/api/availability/check?checkIn=' + S.from + '&checkOut=' + S.to, 45000).then(function (d) {
+    return dates(S.from, S.to).then(function (d) {
       if (mine !== ask) return;
-      dated = d; if (d.degraded) say(d.notice || 'Live dates are refreshing. Open a home to check exact dates.'); else cache.set(key, d);
+      dated = d; if (d.degraded) say(d.notice || 'Live dates are refreshing. Open a home to check exact dates.');
     }).catch(function () {
       if (mine !== ask) return;
       dated = { properties: [] }; say('We could not check those dates just now. The booking page for each home has the live calendar.');
@@ -659,9 +678,17 @@
   var g = parseInt(q.get('guests'), 10); if (g > 0) S.guests = Math.min(16, g);
   var ci = q.get('checkin') || q.get('checkIn'), co = q.get('checkout') || q.get('checkOut'), iso = /^\d{4}-\d{2}-\d{2}$/;
   if (iso.test(ci) && iso.test(co) && ci >= TODAY && co > ci && nightsBetween(ci, co) <= 90) { S.from = ci; S.to = co; }
-  if (S.from) checkDates(); else if (S.place || S.guests || isAvail) render(); else paintControls();
+  if (S.from) checkDates(); else if (S.place || S.guests || live || isAvail) render(); else paintControls();
+  if (live) openStrip();
   if (S.place && $('[data-hero]')) heroTo(S.place.key || S.place.metro);
   if (location.hash) hash();
-  if (isAvail) loadNow(); else (window.requestIdleCallback || setTimeout)(loadNow, { timeout: 1500 });
-  addEventListener('visibilitychange', function () { if (!document.hidden && texasToday() !== TODAY) location.reload(); });
+  var idle = window.requestIdleCallback || function (f) { setTimeout(f, 300); };
+  var first = live && !live.stale ? Promise.resolve() : isAvail ? loadNow() : new Promise(function (r) { idle(function () { r(loadNow()); }, { timeout: 1500 }); });
+  // The two weekends are the next thing people press here, so have them ready
+  if (isAvail) first.then(function () { idle(function () { ['weekend', 'next'].forEach(function (k) { var q = quick(k); dates(q[0], q[1]).catch(function () {}); }); }); });
+  addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    if (texasToday() !== TODAY) location.reload();
+    else if (Date.now() - liveAt > 6e5) loadNow(); // back after a while: check again
+  });
 })();

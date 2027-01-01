@@ -85,6 +85,29 @@ Rules worth knowing before you touch any of it:
   deliberately does **not** refresh, because overlapping container restarts used
   to keep Guesty rate-limited indefinitely.
 
+## How open dates stay quick and correct
+
+One 186 day calendar per home is kept in memory (`calendarCache` in `guesty.js`)
+and every page reads from it.
+
+| Age of a calendar | What happens |
+|---|---|
+| under 10 minutes | served |
+| 10 to 20 minutes | served, and a newer copy is fetched behind it |
+| over 20 minutes | the request waits for Guesty |
+
+- All calendar calls go through `calendarSlot`: 10 in flight at most, one new start
+  every 80 ms. Do not add pauses around it in the routes.
+- Nothing runs on a timer. A page view is what starts a refresh.
+- The homepage and Available now carry tonight and tomorrow inside the page
+  (`peekNow` in `server.js`). If that copy is over 20 minutes old the page says it is
+  checking for changes and asks again at once. It never uses a copy from an
+  earlier day or from more than 6 hours ago.
+- Booking never relies on any of this. Book opens Guesty's own live calendar, and
+  reservations are created with `ignoreCalendar: false`.
+
+`node scripts/test-availability-speed.js` covers all of it.
+
 ## Observability
 
 ```bash
